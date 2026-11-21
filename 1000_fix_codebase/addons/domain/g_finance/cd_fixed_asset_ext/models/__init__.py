@@ -23,3 +23,7 @@ from . import fix_asset_gaps
 
 # the take-on provenance extends the register: loaded after fix_fixed_asset
 from . import fix_fixed_asset_takeon_ext
+# A05 FIN-15 / M13-14: the capitalise / book value / dispose-by-route API
+# another module (M13 rental fleet) calls; extends the register and the
+# depreciation run, so loaded last
+from . import fix_asset_source_api
