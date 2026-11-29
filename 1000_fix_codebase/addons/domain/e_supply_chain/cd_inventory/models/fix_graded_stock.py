@@ -248,8 +248,11 @@ class FixGradedStock(models.Model):
 
     def write(self, vals):
         watched = {"state"} | COST_FIELDS
+        # the value is read as the system: M14-30 limits the cost fields to
+        # costing staff, and a controller reserving or a clerk refused by the
+        # guard must not trip over a field they cannot see (A05 x A06)
         before = (
-            {rec.id: (rec.state, rec.inventory_valuation) for rec in self}
+            {rec.id: (rec.state, rec.sudo().inventory_valuation) for rec in self}
             if watched & set(vals)
             else {}
         )
@@ -277,9 +280,10 @@ class FixGradedStock(models.Model):
         vals = {}
         acquisition = source.graded_value or source.offered_value or 0.0
         refurb = source.refurbishment_cost if "refurbishment_cost" in source._fields else None
-        if abs((self.acquisition_cost or 0.0) - acquisition) > 1e-6:
+        own = self.sudo()  # M14-30: the cost fields are costing staff's only
+        if abs((own.acquisition_cost or 0.0) - acquisition) > 1e-6:
             vals["acquisition_cost"] = acquisition
-        if refurb is not None and abs((self.refurbishment_cost or 0.0) - refurb) > 1e-6:
+        if refurb is not None and abs((own.refurbishment_cost or 0.0) - refurb) > 1e-6:
             vals["refurbishment_cost"] = refurb
         if vals:
             super(FixGradedStock, self.sudo()._guarded()).write(vals)
