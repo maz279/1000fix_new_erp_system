@@ -26,7 +26,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 _N = itertools.count(1)
 INCOME_CODE = "450000"  # test chart: Other Income (fix_real: 400109, D1)
-EXPENSE_CODE = "600000"  # test chart: Expenses (fix_real: NEW 500910, D1)
+EXPENSE_CODE = "600000"  # test chart: Expenses (fix_real: NEW 500911, D1)
 
 
 def build(env):

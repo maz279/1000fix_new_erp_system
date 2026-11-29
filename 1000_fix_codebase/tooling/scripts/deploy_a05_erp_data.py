@@ -32,7 +32,9 @@ log = []
 ACCOUNTS = [
     ("200020", "Customer Security Deposit - Rental", "liability_current"),
     ("100513", "Stock of Inventory - Refurbished", "asset_current"),
-    ("500910", "E-waste Collection & Recycling Cost", "expense"),
+    # 500910 (the code proposed in D1, "check free") is fix_real's Impairment
+    # Loss on Fixed Assets: the recycling cost takes the next free code
+    ("500911", "E-waste Collection & Recycling Cost", "expense"),
     ("600008", "Refurbishment Cost Absorbed", "expense_direct_cost"),
     # existing on fix_real; created with the same identity only where missing
     ("400108", "Rental Service Income", "income"),
@@ -44,7 +46,9 @@ ACCOUNTS = [
     ("500905", "Write Off Inventory", "expense"),
     ("200005", "Provision For Warranty cost", "liability_current"),
     ("500229", "Warranty Cost Expense", "expense"),
+    ("200905", "Tax Payable", "liability_current"),
 ]
+NEW_CODES = {"200020", "100513", "500911", "600008"}
 
 Account = env["account.account"].sudo().with_company(company)
 
@@ -54,7 +58,14 @@ def account(code):
 
 
 for code, name, atype in ACCOUNTS:
-    if account(code):
+    found = account(code)
+    if found:
+        # a NEW account's code taken by another account is a clash, never a reuse
+        if code in NEW_CODES and (found.name or "").strip().lower() != name.lower():
+            raise SystemExit(
+                "account %s is already %r on this database, not %r - stop"
+                % (code, found.name, name)
+            )
         continue
     log.append("create account %s %s (%s)" % (code, name, atype))
     Account.create(
@@ -96,7 +107,7 @@ PARAMS = {
     "cd_fixed_asset_ext.account_code.resale_inventory": "100513",
     # M18 e-waste (S3)
     "cd_ewaste.account_code.recovery_income": "400109",
-    "cd_ewaste.account_code.recycling_cost": "500910",
+    "cd_ewaste.account_code.recycling_cost": "500911",
 }
 for key, value in PARAMS.items():
     if (ICP.get_param(key) or "") != value:

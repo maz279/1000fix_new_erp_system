@@ -55,7 +55,7 @@ Branch `fix/a05-erp-audit` (worktree `1000 fix/a05erp-wt`), rebased on the share
 
 ## Owner decisions (all applied)
 D1 accounts (400108 rental, NEW 200020 deposit liability, 400111 recovery, NEW 100513 refurbished stock,
-200101, 200905, 600001, 500905, 200005/500229, 400109 scrap, NEW 500910 e-waste cost) · D2 15% VAT via M51
+200101, 200905, 600001, 500905, 200005/500229, 400109 scrap, NEW 500911 e-waste cost; 500910 was taken by A07 impairment) · D2 15% VAT via M51
 (damage outside VAT) · D3 payout at purchase · D4 manual NEIR result with evidence · D5 defects + core gaps ·
 D6 listing price 4-eyes · D7 warranty provision A 2 / B 3 / C 5 % · D8 deposit = max(SKU floor, book value ×
 10/20/35 %) · D9 Rental Finance + Rental CFO = the 3 Finance Managers (CSH and Fleet Manager to be named) ·
@@ -75,7 +75,7 @@ Real branches BR-0002 Motijheel and BR-0003 Elephant Road, non-admin role users,
   the TDS line on that move; M06 wipe on the trade-in's own request; listing price approved by a second
   pricing manager; counter sale Cr 400101 30,000 + 4,500 VAT, COGS Dr 600001 / Cr 100513 20,000, provision
   Dr 500229 / Cr 200005 900 (grade B 3 %).
-- E-waste: full physical chain to an issued certificate; recycler fee as a pinned request debiting 500910 on
+- E-waste: full physical chain to an issued certificate; recycler fee as a pinned request debiting 500911 on
   the batch OU; recovery income Cr 400109 320 + 48 VAT; GRI 306-4 100 %; DoE mass balance closes.
 - The walk found four defects, fixed and tested: the damage treatment deployed active (now a proposal and
   invoicing needs sign-off), a paid refund left "queued" (consumer of `payment.executed`), an undated damage
