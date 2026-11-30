@@ -617,7 +617,26 @@ def test_leave_days_skip_public_holidays_and_locked_months_are_closed(x):
     casual = x.env["fix.leave.type"].search(
         [("code", "=", "casual"), ("company_id", "=", x.env.company.id)], limit=1
     )
+    # A09 M21-F6 (BLR 2015 r.106): a holiday inside CASUAL leave is charged;
+    # the holiday exclusion is a leave-type setting, shown on annual leave.
+    annual = x.env["fix.leave.type"].search(
+        [("code", "=", "annual"), ("company_id", "=", x.env.company.id)], limit=1
+    )
+    assert annual.excludes_holidays and not casual.excludes_holidays
     lv = (
+        x.env["fix.leave.request"]
+        .with_user(x.emp_u)
+        .create(
+            {
+                "employee_id": x.e_emp.id,
+                "leave_type_id": annual.id,
+                "date_from": date(2031, 2, 20),
+                "date_to": date(2031, 2, 22),
+            }
+        )
+    )
+    assert lv.days == 2
+    charged = (
         x.env["fix.leave.request"]
         .with_user(x.emp_u)
         .create(
@@ -629,7 +648,7 @@ def test_leave_days_skip_public_holidays_and_locked_months_are_closed(x):
             }
         )
     )
-    assert lv.days == 2
+    assert charged.days == 3
     # F11: a back-dated leave inside a locked (and paid) month is refused
     clean(x, date(2026, 1, 12), 8, 18)
     lock(x)
