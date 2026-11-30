@@ -20,3 +20,7 @@ from . import fix_hr_capture
 # assignment, exit knowledge handover, personal master change (last: extends
 # fix_hr_capture and the contract, exit, position and master-change models)
 from . import fix_hr_capture2
+
+# ERP readiness: the work contact is created as the system, outside the
+# party-master phone checks (extends hr.employee: last)
+from . import fix_hr_work_contact
