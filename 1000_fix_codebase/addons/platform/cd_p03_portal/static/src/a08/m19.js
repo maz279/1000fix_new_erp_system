@@ -324,7 +324,10 @@ export const SCREENS = {
    * an entry is reversed once. */
   'M19-posted-journals': { empty: 'No posted journal entry yet.', kind: 'model_list', model: 'account.move', create: false,
     domain: [['move_type', '=', 'entry'], ['state', '=', 'posted']],
-    cols: ['name', 'date', 'journal_id', 'ref', 'amount_total', 'reversed_entry_id', 'create_uid'],
+    /* create_uid is never served by /p03/model/records (_BLOCKED_FIELDS): the
+     * column rendered empty. The reversal's maker-checker lives on the routed
+     * request, not on this list. */
+    cols: ['name', 'date', 'journal_id', 'ref', 'amount_total', 'reversed_entry_id'],
     actions: [
       { m: 'action_fix_reverse_manual', l: 'Reverse (routed for approval)', ask: 'Why is this entry reversed?', kwarg: 'reason' },
     ] },
