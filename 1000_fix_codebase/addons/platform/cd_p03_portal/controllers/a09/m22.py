@@ -110,7 +110,7 @@ SURFACES = {
     "fix.ojt.record": {
         "order": "date_from desc, id desc",
         "limit": 300,
-        "actions": {"action_sign_off"},
+        "actions": {"action_request_approval", "action_sign_off"},
     },
     "fix.audit.evidence": {
         "order": "collected_on desc, id desc",

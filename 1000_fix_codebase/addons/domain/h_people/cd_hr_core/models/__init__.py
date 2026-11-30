@@ -12,6 +12,10 @@ from . import fix_hr_exit_controls, fix_hr_document_controls, fix_hr_identity_re
 from . import fix_hr_master_controls, fix_hr_exit_lifecycles, fix_hr_cleanup_report
 from . import fix_hr_cost_centre
 
+# ERP readiness: the work contact is created as the system, outside the
+# party-master phone checks (extends hr.employee only)
+from . import fix_hr_work_contact
+
 # M21 capture audit 2026-11-17: job architecture, privacy-notice acknowledgement,
 # exit interview (extends hr.employee, fix.org.position and fix.hr.exit: last)
 from . import fix_hr_capture
@@ -20,7 +24,3 @@ from . import fix_hr_capture
 # assignment, exit knowledge handover, personal master change (last: extends
 # fix_hr_capture and the contract, exit, position and master-change models)
 from . import fix_hr_capture2
-
-# ERP readiness: the work contact is created as the system, outside the
-# party-master phone checks (extends hr.employee: last)
-from . import fix_hr_work_contact

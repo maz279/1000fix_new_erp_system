@@ -138,7 +138,7 @@ SURFACES = {
     "fix.hse.emergency.plan": {
         "order": "branch_id, version desc, id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_review", "action_revise"},
+        "actions": {"action_request_approval", "action_approve", "action_review", "action_revise"},
     },
 }
 
