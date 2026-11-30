@@ -1027,11 +1027,35 @@ class FixConversation(models.Model):
         return round(100.0 * ai / total, 2) if total else 0.0
 
     @api.model
+    def _fix_match_caller(self, identity):
+        """The party a caller ID / chat identity belongs to (ERP readiness D8).
+
+        Exact string match missed the customer whenever the switch sent
+        +8801XXXXXXXXX and the party held 01XXXXXXXXX (or the reverse): both
+        sides are compared as the same BD number now. An e-mail identity is
+        matched on the e-mail. Merged tombstones never answer; among several
+        parties holding the number, an active customer is preferred."""
+        identity = (identity or "").strip()
+        Partner = self.env["res.partner"]
+        if not identity:
+            return Partner
+        if "@" in identity:
+            return Partner.search(
+                [("email", "=ilike", identity), ("party_status", "!=", "merged")], limit=1
+            )
+        found = Partner._fix_search_by_phone(identity, [("party_status", "!=", "merged")])
+        if not found:
+            return Partner
+        return found.sorted(lambda p: (p.party_status != "active", -(p.customer_rank or 0), p.id))[
+            :1
+        ]
+
+    @api.model
     def intake_hotline_call(
         self, caller_phone: str, call_sid: str = "", initial_utterance: str = "", lang: str = "bn"
     ):
         """INT-015: Inbound call on Hotline 16743 creates conversation in record (G4-04)."""
-        partner = self.env["res.partner"].search([("phone", "=", caller_phone)], limit=1)
+        partner = self._fix_match_caller(caller_phone)
         ou = self.env["operating.unit"].search([], limit=1)
         conv = self._guarded().create(
             {

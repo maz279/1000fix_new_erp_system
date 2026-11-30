@@ -33,6 +33,7 @@ from . import fix_a02_notifications
 # A02 ERP pass 2 X5-14: M27 notices for the SLA, MSP report and M06 events
 # (extends fix.notif.delivery).
 from . import fix_a02r2_notifications
+
 # A05 ERP audit XC-20: customer notifications for the M13 / M14 milestones
 # (extends fix.notif.delivery, after the M01 helper it reuses).
 from . import fix_a05_notifications
@@ -62,3 +63,7 @@ from . import fix_assistant_capture2
 # intake_message and _mark_abandoned and calls capture2's _log_unresolved, so
 # it imports after fix_assistant_capture2.
 from . import fix_assistant_signals
+
+# ERP readiness D9: the customer 360 (party -> conversations, and the agent
+# desk's extension hook). Extends res.partner and fix.conversation.
+from . import fix_customer_360

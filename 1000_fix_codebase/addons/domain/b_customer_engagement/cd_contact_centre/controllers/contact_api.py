@@ -110,6 +110,8 @@ class ContactApiController(http.Controller):
                     "open_orders": orders,
                     "devices": devices,
                     "recent_conversations": recent,
+                    # D9: complaints, surveys, loyalty (each owning module)
+                    **(conv._fix_customer_360_extra(conv.customer_id) if conv.customer_id else {}),
                 },
             }
         }
@@ -236,14 +238,9 @@ class ContactApiController(http.Controller):
             if not conv.exists():
                 return _error("not_found", "Conversation not found")
         else:
-            partner = (
-                conv_env.env["res.partner"].search(
-                    ["|", ("phone", "=", contact_identity), ("email", "=", contact_identity)],
-                    limit=1,
-                )
-                if contact_identity
-                else False
-            )
+            # D8: the identity is compared as a BD number (or an e-mail),
+            # not as the exact string the channel happened to send
+            partner = conv_env._fix_match_caller(contact_identity) or False
             ou = conv_env.env["operating.unit"].search([], limit=1)
             conv = conv_env._guarded().create(
                 {
