@@ -143,8 +143,17 @@ NEEDS_ARGUMENT = {
     },
     "M44-lc-pay": {"action_link_boe": "boe_no"},
     "M44-arrival": {"action_arrive": "arrival_date"},
-    "M44-advance": {"action_approve": "reason", "action_reject": "reason"},
+    # owner decision 4 (30 Nov 2026): the advance is approved from the M63
+    # inbox, so the screen requests the approval with its justification and
+    # offers no Approve button at all
+    "M44-advance": {"action_request": "justification", "action_reject": "reason"},
 }
+NO_DIRECT_APPROVE = ("M44-advance",)
+
+
+@pytest.mark.parametrize("sid", NO_DIRECT_APPROVE)
+def test_a_routed_approval_has_no_approve_button(sid):
+    assert not re.search(r"\{ m: 'action_approve',", ALL[sid]), sid
 
 
 @pytest.mark.parametrize("sid", sorted(NEEDS_ARGUMENT))
@@ -199,11 +208,14 @@ def test_the_form_serves_a_named_filtered_line_picker(odoo_env):
             }
         )
     orders[1].sudo()._guarded().write({"state": "received"})
+    # owner decision 2 (30 Nov 2026): the Bill of Entry is the import
+    # officer's register, not a plain employee's
+    officer = env.ref("cd_import_order.group_fix_import_officer")
     user = env["res.users"].create(
         {
             "name": "A06F Picker User",
             "login": "a06f.picker@a06.test",
-            "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+            "group_ids": [(6, 0, [env.ref("base.group_user").id, officer.id])],
         }
     )
     blk = FORMS["M44-form-boe"]

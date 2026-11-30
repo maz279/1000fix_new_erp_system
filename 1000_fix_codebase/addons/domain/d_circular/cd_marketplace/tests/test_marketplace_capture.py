@@ -445,7 +445,12 @@ def test_the_wiring_is_installed(mc):
     for code in (EVIDENCE, REVIEW, SIGNAL):
         assert env["ir.sequence"].sudo().search_count([("code", "=", code)]) == 1, code
         model = env["ir.model"]._get(code)
-        assert env["ir.model.access"].sudo().search_count([("model_id", "=", model.id)]) >= 2
+        acls = env["ir.model.access"].sudo().search([("model_id", "=", model.id)])
+        # the operator works each register; owner decision 2 (30 Nov 2026)
+        # took the plain internal user's read away, so no row names
+        # base.group_user any more (the trust signals are the operator's only)
+        assert env.ref("cd_marketplace.group_marketplace_operator") in acls.group_id, code
+        assert env.ref("base.group_user") not in acls.group_id, code
         assert env["ir.rule"].sudo().search_count([("model_id", "=", model.id)]) >= 2
     param = env["ir.config_parameter"].sudo().get_param("cd_marketplace.completion_evidence")
     assert "before_photo" in (param or "")

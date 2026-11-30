@@ -24,7 +24,12 @@ class M43:
         self.tag = uuid.uuid4().hex[:6].upper()
         self.company = env.company
         self.ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
-        self.this_month = date.today().replace(day=1)
+        # the Dhaka business day, as the models count months (M43-21): the
+        # machine's own date put a month on the wrong side of the window for
+        # the hours the two calendars differ (regression run 30 Nov 2026)
+        from odoo.addons.cd_demand_plan.models.fix_demand_common import dhaka_today
+
+        self.this_month = dhaka_today().replace(day=1)
         self.period = "%04d-%02d" % (self.this_month.year, self.this_month.month)
         last = _month(self.this_month, -1)
         self.last_period = "%04d-%02d" % (last.year, last.month)

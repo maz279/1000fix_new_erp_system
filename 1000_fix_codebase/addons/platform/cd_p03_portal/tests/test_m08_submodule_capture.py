@@ -262,14 +262,28 @@ def test_the_cover_of_a_contract_in_force_is_fixed(c, p03):  # noqa: F811 - the 
     assert len(k.covered_device_ids) == 1
 
 
+def _cover(c, p03, k):  # noqa: F811 - the imported fixtures, passed in
+    """BRU-CTR-01 (ERP readiness 30 Nov, D2): a contract that covers nothing
+    is not submitted; the officer lists its covered asset on the form."""
+    out = p03(c.officer).write(
+        model="fix.contract", record_id=k.id, values={"covered_device_ids": [_device(c).id]}
+    )
+    assert "error" not in out, out
+    k.invalidate_recordset()
+
+
 def test_the_submit_capture_routes_the_contract_for_approval(c, p03):  # noqa: F811 - the imported fixture
     k = _contract(c)
-    out = p03(c.officer).action(
-        model="fix.contract",
-        ids=[k.id],
-        method="action_request_approval",
-        kwargs={"justification": "Bank AMC at the list price"},
-    )
+    submit = {
+        "model": "fix.contract",
+        "ids": [k.id],
+        "method": "action_request_approval",
+        "kwargs": {"justification": "Bank AMC at the list price"},
+    }
+    out = p03(c.officer).action(**submit)
+    assert not out.get("success") and "covers nothing" in out["error"], out
+    _cover(c, p03, k)
+    out = p03(c.officer).action(**submit)
     assert out.get("success"), out
     k.invalidate_recordset()
     assert k.state == "pending_approval"
@@ -278,6 +292,7 @@ def test_the_submit_capture_routes_the_contract_for_approval(c, p03):  # noqa: F
 def test_the_legal_review_capture_records_the_reviewer(c, p03):  # noqa: F811 - the imported fixture
     k = _contract(c, value=1500000.0)
     assert k.legal_review_required
+    _cover(c, p03, k)
     k.with_user(c.officer).action_request_approval(justification="Hospital AMC, 1.5M")
     out = p03(c.legal).action(
         model="fix.contract",

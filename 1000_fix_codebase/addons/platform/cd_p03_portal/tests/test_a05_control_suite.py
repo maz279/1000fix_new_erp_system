@@ -148,7 +148,13 @@ ROUTED_ELSEWHERE = {"fix.rental.asset": "fix.rental.retirement"}
 # Routed A05 approvals raised by a checked wrapper of action_request_approval
 # (A05 ERP S1, XC-04: a loss write-off is requested with its gates and the
 # below-book-value justification).
-ROUTED_REQUEST = {"fix.rental.loss": "action_request_writeoff"}
+# The trade-in valuation override (owner decision 4) is raised by
+# action_request_override_approval, which calls the mixin's
+# action_request_approval; its direct approve is still refused below.
+ROUTED_REQUEST = {
+    "fix.rental.loss": "action_request_writeoff",
+    "fix.tradein.valuation": "action_request_override_approval",
+}
 
 
 def _routed_models(env):

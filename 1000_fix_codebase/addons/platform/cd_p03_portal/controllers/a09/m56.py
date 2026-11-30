@@ -563,6 +563,12 @@ def my_payslips(env, date_from=None, date_to=None, **params):
     )
 
 
+# Owner decision 2 (30 Nov 2026): the M56 packs are for payroll's roles, but
+# My Payslips reads only the caller's own published slips (fix_my_payslips
+# pins the employee to the caller), so it stays open to every internal user
+# as self-service. Every other pack keeps the role gate.
+SELF_SERVICE_REPORTS = frozenset({"my_payslips"})
+
 REPORTS = {
     "my_payslips": my_payslips,
     "salary_register": salary_register,

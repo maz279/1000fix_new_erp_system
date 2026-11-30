@@ -272,12 +272,15 @@ def test_pick_actions_run_the_workflow_not_a_write(m41, sid):
     assert not typed, "%s lets %s be written directly" % (sid, sorted(typed))
 
 
-def test_every_served_action_exists_on_its_model():
+def test_every_served_action_exists_on_its_model(odoo_env):
+    # read on the live registry, not the source: since owner decision 4
+    # (30 Nov 2026) Request Approval / Recall come from fix.approvable.mixin,
+    # which no cd_inventory model file defines (the putaway override)
     methods = _model_methods()
     for model, acts in _surfaces().items():
         if model not in methods:
             continue  # served from another addon (stock location, spare part...)
-        missing = acts - methods[model]
+        missing = {a for a in acts if not callable(getattr(odoo_env[model], a, None))}
         assert not missing, "%s serves %s, which the model lacks" % (model, sorted(missing))
 
 

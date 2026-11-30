@@ -32,6 +32,11 @@ SURFACES = {
         # R4: the ticket list reads in the CALLER's scope, so an employee sees his
         # own tickets and an agent those of his units (spec s13).
         "rules": True,
+        # Owner decision 2 (30 Nov 2026): a basic employee reads his own rows
+        # only. His own ticket is the one he REQUESTED (requester is an
+        # employee, which the generic owner test does not follow), exactly
+        # as the record rule for base.group_user reads it.
+        "self_domain": lambda env: [("requester_id.user_id", "=", env.uid)],
     },
     "fix.itsm.change": {
         "order": "planned_on desc, id desc",
@@ -68,6 +73,9 @@ SURFACES = {
         },
         # N-M66-7: an employee sees the assets allocated to him, not the register.
         "rules": True,
+        # decision 2's own-record path: the assets allocated to him (the
+        # base.group_user record rule), not every asset he ever touched.
+        "self_domain": lambda env: [("assigned_to_id.user_id", "=", env.uid)],
     },
     "fix.itsm.catalogue": {
         "order": "category, name",

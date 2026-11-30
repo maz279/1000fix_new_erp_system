@@ -367,6 +367,29 @@ def test_the_email_path_applies_the_same_policy(u, call):
     assert _logs(u.env, u.plain)
 
 
+def test_an_archived_row_lists_when_the_screen_asks_for_it_and_only_in_scope(u, call):
+    """Regression 1 Dec 2026: the caller's rows were found as the caller, then
+    re-read by a second sudo search that applied active_test again, so a
+    screen asking for archived rows (a released vehicle booking, a retired
+    van) got none. The caller's search decides activeness; the scope still
+    keeps an archived row from a caller who does not work the register."""
+    tag = "RDYA%d" % next(_SEQ)
+    gone = u.env["res.partner"].create({"name": "%s archived" % tag, "customer_rank": 1})
+    gone.active = False
+    seller = _user(u.env, "Seller", PARTY_ROLE)
+    both = [["id", "=", gone.id], ["active", "in", [True, False]]]
+
+    def listed(user, domain):
+        res = call(_as(u, user), "model_records", model="res.partner", cols=["name"], domain=domain)
+        return {r["id"] for r in res.get("rows") or []}
+
+    assert listed(seller, both) == {gone.id}
+    # not asked for: an archived row stays out, as anywhere in Odoo
+    assert listed(seller, [["id", "=", gone.id]]) == set()
+    # decision 2: a plain user asking for archived rows still gets none
+    assert listed(u.plain, both) == set()
+
+
 def test_list_scope_domain_json_still_applies_for_a_working_role(u, call):
     tag = "RDYS%d" % next(_SEQ)
     exporter = _user(

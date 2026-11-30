@@ -310,6 +310,33 @@ class FixQmsCertification(models.Model):
         not an edit."""
         return {"result", "valid_until", "certificate_no", "surveillance_band_notified"}
 
+    # What the Quality Manager records ON the new certification row, from the
+    # certificate in hand; frozen once the row exists (A1-F08). The guard
+    # refused them at creation too, so the form offered two inputs the server
+    # never accepted and no number or validity could be recorded at all
+    # (regression 1 Dec 2026).
+    _BIRTH_FIELDS = frozenset({"certificate_no", "valid_until"})
+
+    def _fix_form_locked_fields(self) -> set:
+        locked = super()._fix_form_locked_fields()
+        return locked if self else locked - self._BIRTH_FIELDS
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if self._fix_guard_open():
+            return super().create(vals_list)
+        vals_list = [dict(vals) for vals in vals_list]
+        births = [{k: vals.pop(k) for k in self._BIRTH_FIELDS if k in vals} for vals in vals_list]
+        # an empty input posted by the form records nothing
+        births = [{k: v for k, v in birth.items() if v} for birth in births]
+        if any(births):
+            _require_quality_manager(self.env, "record a certificate's number and validity")
+        records = super().create(vals_list)
+        for rec, birth in zip(records, births, strict=True):
+            if birth:
+                rec._guarded().write(birth)
+        return records
+
     # A10 deep audit (2026-11-22, A1-F03): the surveillance clock. Which
     # expiry band the Quality Managers were already told about ('90', '30',
     # 'overdue') — set once per band by the daily cron, never typed.

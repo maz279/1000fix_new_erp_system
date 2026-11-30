@@ -463,7 +463,10 @@ class P03GenericApiController(http.Controller):
             search_domain = list(conf.get("base_domain") or [])
             search_domain += _company_fence(env, model, conf)
             search_domain.append(("id", "in", allowed))
-            rec_model = env[model].sudo()
+            # active_test off: the caller's _search above already decided
+            # which rows are active (an archived row only when the screen
+            # names `active`), so this search must not drop them again.
+            rec_model = env[model].sudo().with_context(active_test=False)
             offset = max(int(offset or 0), 0)
             effective_limit = min(int(kw.get("limit") or conf["limit"]), _EXPORT_MAX_ROWS)
             records = rec_model.search(

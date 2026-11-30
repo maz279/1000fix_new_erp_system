@@ -190,6 +190,8 @@ NEW_MODELS = (
     "fix.telematics.device",
     "fix.vehicle.penalty",
 )
+# owner decision 2: money records a plain employee does not read
+MONEY_MODELS = ("fix.vehicle.penalty",)
 
 # What a form must never let a person type: the state, every decision stamp
 # and every derived figure.
@@ -363,11 +365,17 @@ def test_new_models_are_secured():
         assert rows, model
         assert all(r[-1].strip() == "0" for r in rows), "%s: nobody deletes" % model
         plain = [r for r in rows if r[3] == "base.group_user"]
+        assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
+        if model in MONEY_MODELS:
+            # owner decision 2 (30 Nov 2026): a penalty is a money record,
+            # read by the fleet officer and its DOFA approver only
+            # (cd_vehicle_ext test_erprdy_read_scope proves it on the ORM)
+            assert not plain, "%s: a plain employee reads a money record" % model
+            continue
         # any employee reports a defect (spec §13 R10-R12/R16); the rest is
         # the Fleet Officer's, and a plain employee only reads it
         want = ["1", "1", "1", "0"] if model == "fix.vehicle.defect" else ["1", "0", "0", "0"]
         assert plain and plain[0][4:8] == want, model
-        assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
 
 
 def test_the_new_file_loads_after_the_models_it_extends():
