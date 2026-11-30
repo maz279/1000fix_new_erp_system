@@ -275,7 +275,9 @@ def test_a_capability_profile_limits_the_workshop_of_its_branch(c, p03):
 
 # ---------------------------------------------------------- 2 Entity Structure
 def test_an_org_change_is_dated_forward_approved_by_a_second_person_and_kept(c, p03):
-    today = datetime.date.today()
+    # the caller's business day, as BRU-ADM-08 reads it: the machine's date
+    # is a day off for the hours the two calendars differ (regression 1 Dec)
+    today = fields.Date.context_today(c.env["fix.org.change"].with_user(c.pa1))
     old_name = c.branch.name
     back = p03.write(
         c.pa1,
