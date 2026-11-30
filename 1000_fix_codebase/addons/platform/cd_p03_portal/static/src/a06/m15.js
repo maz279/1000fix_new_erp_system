@@ -161,7 +161,9 @@ export const SCREENS = {
     actions: [
       { m: 'action_scan_and_consume', l: 'Scan & Consume' },
       { m: 'action_return_part', l: 'Return Part', ask: 'Return reason: wrong_diagnosis, defective_new (goes to quarantine), customer_refusal or excess_draw', kwarg: 'reason' },
-      { m: 'action_approve_zero_cost', l: 'Approve Uncosted Issue (controller)', ask: 'Why the uncosted stock may be issued', kwarg: 'note' }
+      /* ERP readiness 30 Nov: the controller decides it in the M63 inbox */
+      { m: 'action_request_approval', l: 'Request Uncosted-Issue Approval', ask: 'Why the uncosted stock must be issued now', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' }
     ] },
   'M15-network': { kind: 'table_report', module: 'M15', report: 'availability', title: 'Network Availability Search', period: false },
   /* serials are created by goods receipts and moved by the ledger: the lot's
@@ -195,8 +197,9 @@ export const SCREENS = {
   'M15-transfers': { kind: 'model_list', model: 'fix.stock.transfer', stateField: 'state',
     cols: ['name', 'from_location_id', 'to_location_id', 'ownership_class', 'requested_on', 'dispatched_on', 'state'],
     actions: [
+      /* ERP readiness 30 Nov: above the threshold Submit sends it to the M63 inbox */
       { m: 'action_submit', l: 'Submit for Approval' },
-      { m: 'action_approve', l: 'Approve (controller)' },
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'What changed / the information asked for', kwarg: 'justification' },
       { m: 'action_reject', l: 'Reject (controller)' },
       { m: 'action_dispatch', l: 'Dispatch' },
       { m: 'action_receive', l: 'Receive' },
@@ -218,8 +221,8 @@ export const SCREENS = {
   'M15-rtv': { kind: 'model_list', model: 'fix.stock.rtv', stateField: 'state',
     cols: ['name', 'partner_id', 'part_id', 'location_id', 'qty', 'reason', 'rtv_ref', 'state'],
     actions: [
-      { m: 'action_submit', l: 'Submit RTV' },
-      { m: 'action_approve', l: 'Approve RTV (controller)' },
+      { m: 'action_submit', l: 'Submit RTV (to the approver inbox)' },
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'What changed / the information asked for', kwarg: 'justification' },
       { m: 'action_ship', l: 'Ship to Vendor' },
       { m: 'action_mark_credited', l: 'Record Credit', ask: 'Vendor credit note / replacement reference', kwarg: 'credit_ref' },
       { m: 'action_cancel', l: 'Cancel' }
@@ -227,8 +230,8 @@ export const SCREENS = {
   'M15-classchange': { kind: 'model_list', model: 'fix.stock.class.change', stateField: 'state',
     cols: ['name', 'part_id', 'location_id', 'from_class', 'to_class', 'qty', 'requested_by_id', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_submit', l: 'Submit' },
-      { m: 'action_approve', l: 'Approve & Apply (controller)' },
+      { m: 'action_submit', l: 'Submit (to the approver inbox)' },
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'What changed / the information asked for', kwarg: 'justification' },
       { m: 'action_reject', l: 'Reject (controller)', ask: 'Why the class change is rejected', kwarg: 'note' }
     ] },
   /* capture pass 2 (2026-11-19) */

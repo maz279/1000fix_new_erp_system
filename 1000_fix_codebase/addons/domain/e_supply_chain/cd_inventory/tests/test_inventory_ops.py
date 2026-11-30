@@ -27,6 +27,14 @@ TAG = uuid.uuid4().hex[:6].upper()
 @pytest.fixture
 def ctx(odoo_env):
     env = odoo_env
+    # Written before the owner's D8 limits (A06 ERP audit 20 Nov: transfers at
+    # or under BDT 50,000 auto-approve, write-offs at or under BDT 5,000 scrap
+    # without approval): these tests walk the approval path, so they pin both
+    # limits to 0 ("every one needs approval"). D8 itself is proved in
+    # test_unknown_cost_approvals.py.
+    icp = env["ir.config_parameter"].sudo()
+    icp.set_param("cd_inventory.transfer_approval_threshold", "0")
+    icp.set_param("cd_inventory.writeoff_approval_threshold", "0")
     big = env["fix.stock.location"].create({"name": "Ops Central", "code": f"OPC-{TAG}"})
     hub = env["fix.stock.location"].create({"name": "Ops Hub", "code": f"OPH-{TAG}"})
     technician = env["hr.employee"].create({"name": f"Ops Tech {TAG}"})
@@ -219,6 +227,9 @@ def test_rtv_approve_then_ship(ctx):
     )
     with pytest.raises(UserError, match="approved"), env.cr.savepoint():
         rtv.action_ship()
+    # ERP readiness 30 Nov (owner decision 4): approving no longer submits a
+    # draft on the raiser's behalf; the raiser submits (that opens the request)
+    rtv.action_submit()
     rtv.action_approve()
     with pytest.raises(UserError, match="RMA"), env.cr.savepoint():
         rtv.action_ship()

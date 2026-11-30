@@ -50,7 +50,13 @@ SURFACES = {
         "order": "create_date desc, id desc",
         "limit": 300,
         # A06 ERP audit X19 / D4: an uncosted issue goes ahead on a controller's approval
-        "actions": {"action_scan_and_consume", "action_return_part", "action_approve_zero_cost"},
+        "actions": {
+            "action_scan_and_consume",
+            "action_return_part",
+            # ERP readiness 30 Nov: decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.stock.receipt": {
         "order": "create_date desc, id desc",
@@ -63,7 +69,8 @@ SURFACES = {
         "limit": 200,
         "actions": {
             "action_submit",
-            "action_approve",
+            # ERP readiness 30 Nov: approved in the M63 inbox
+            "action_request_approval",
             "action_reject",
             "action_cancel",
             "action_dispatch",
@@ -100,7 +107,7 @@ SURFACES = {
         "limit": 300,
         "actions": {
             "action_submit",
-            "action_approve",
+            "action_request_approval",
             "action_cancel",
             "action_ship",
             "action_mark_credited",
@@ -114,7 +121,7 @@ SURFACES = {
     "fix.stock.class.change": {
         "order": "create_date desc, id desc",
         "limit": 300,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {"action_submit", "action_request_approval", "action_reject"},
     },
     # capture pass 2 (2026-11-19): pages 3, 4, 5 and 7
     "fix.stock.reservation": {
@@ -1390,9 +1397,9 @@ REPORTS = {
     "genealogy": genealogy,
     "van_stock": van_stock,
     "valuation_by_class": valuation_by_class,
+    # ERP readiness 30 Nov: the misspelled pre-X32 alias "ageeing" is gone;
+    # it listed the ageing report twice (no screen names it any more)
     "ageing": ageing,
-    # the key the screens used before X32 (kept so a saved link still opens)
-    "ageeing": ageing,
     "abc_segmentation": abc_segmentation,
     "accuracy_audit": accuracy_audit,
     "van_variance": van_variance,

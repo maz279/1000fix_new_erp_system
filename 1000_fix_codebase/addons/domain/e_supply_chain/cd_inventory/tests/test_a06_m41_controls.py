@@ -8,6 +8,8 @@ import pytest
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
+from .conftest import inbox
+
 REFUSED = (UserError, AccessError, ValidationError, IntegrityError)
 GUARD = "changes only through its workflow"
 
@@ -133,7 +135,7 @@ def _doc_wave(w, qty=4):
     )
     tr.with_user(w.keeper).action_submit()
     if tr.state == "submitted":
-        tr.with_user(w.controller).action_approve()
+        inbox(tr, w.controller)
     demand = w.env["fix.wms.outbound.demand"].search([("transfer_id", "=", tr.id)])
     return w.env["fix.wms.wave"].browse(demand.with_user(w.operator).action_build_wave())
 

@@ -5,6 +5,8 @@
 import pytest
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .conftest import inbox
+
 REFUSED = (UserError, AccessError, ValidationError)
 GR = "cd_requisition.group_fix_procurement_receiver"
 
@@ -264,7 +266,7 @@ def _bill(inv, amount):
 
 def _credited_rtv(inv, qty=2.0):
     r = inv.rtv(inv.keeper, qty=qty, rtv_ref="RMA-AP-" + inv.tag)
-    r.with_user(inv.controller).action_approve()
+    inbox(r, inv.controller)
     r.with_user(inv.keeper).action_ship()
     r.with_user(inv.controller).action_mark_credited("MUSHAK-67-" + inv.tag)
     return r

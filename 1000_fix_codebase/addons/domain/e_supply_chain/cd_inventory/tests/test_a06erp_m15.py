@@ -7,7 +7,7 @@ import pytest
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .conftest import BRANCH, make_service_order
+from .conftest import BRANCH, inbox, make_service_order
 from .test_a06_m15_handoffs import po_world  # noqa: F401 (fixture)
 
 REFUSED = (UserError, AccessError, ValidationError)
@@ -361,14 +361,14 @@ def test_a14_consignment_moves_and_returns_as_consignment(inv):
     )
     transfer.with_user(inv.keeper).action_submit()
     if transfer.state == "submitted":
-        transfer.with_user(inv.controller).action_approve()
+        inbox(transfer, inv.controller)
     transfer.with_user(inv.keeper).action_dispatch()
     transfer.with_user(inv.keeper2).action_receive()
     assert inv.qty(inv.part, inv.hub, "consignment") == 2.0
     assert inv.qty(inv.part, inv.hub) == 0.0
     rtv = inv.rtv(inv.keeper, qty=1.0, ownership_class="consignment")
     rtv.with_user(inv.keeper).action_submit()
-    rtv.with_user(inv.controller).action_approve()
+    inbox(rtv, inv.controller)
     rtv.with_user(inv.keeper).write({"rtv_ref": "RMA-1"})
     rtv.with_user(inv.keeper).action_ship()
     assert inv.qty(inv.part, inv.central, "consignment") == 1.0
@@ -401,7 +401,7 @@ def test_a15_customer_property_and_own_stock_are_not_reclassed(inv):
         }
     )
     ok.action_submit()
-    ok.with_user(inv.controller).action_approve()
+    inbox(ok, inv.controller)
     assert ok.state == "done"
 
 
@@ -452,7 +452,7 @@ def test_a16_an_inter_ou_transfer_moves_its_value_between_ous(inv):
     same = inv.transfer(inv.keeper, qty=1.0)
     same.with_user(inv.keeper).action_submit()
     if same.state == "submitted":
-        same.with_user(inv.controller).action_approve()
+        inbox(same, inv.controller)
     same.with_user(inv.keeper).action_dispatch()
     same.with_user(inv.keeper2).action_receive()
     assert not inv.suspense(same.name, "transfer")
@@ -537,8 +537,13 @@ def test_x19_uncosted_stock_is_issued_only_on_a_controllers_approval(inv):
     inv.stock(free, inv.central, 3.0, 0.0)
     issue = inv.issue(inv.keeper, part=free, scanned_code=free.part_number)
     refused(inv, lambda: issue.with_user(inv.keeper).action_scan_and_consume(), "no cost")
-    refused(inv, lambda: issue.with_user(inv.keeper).action_approve_zero_cost(), "Inventory")
-    issue.with_user(inv.controller).action_approve_zero_cost("priced next week")
+    # ERP readiness 30 Nov (owner decision 4): the keeper requests it, a
+    # controller decides it in the M63 inbox; nobody approves it directly
+    refused(inv, lambda: issue.with_user(inv.keeper).action_approve_zero_cost(), "inbox")
+    issue.with_user(inv.keeper).action_request_approval(justification="job waiting")
+    refused(inv, lambda: inbox(issue, inv.keeper), "was not routed")
+    inbox(issue, inv.controller, "priced next week")
+    assert issue.zero_cost_approved_by_id == inv.controller
     issue.with_user(inv.keeper).action_scan_and_consume()
     assert issue.state == "consumed"
 
@@ -561,7 +566,7 @@ def test_a34_cancel_and_credit_need_their_role(inv):
     transfer.with_user(inv.keeper).action_cancel()
     rtv = inv.rtv(inv.keeper, qty=1.0)
     rtv.with_user(inv.keeper).action_submit()
-    rtv.with_user(inv.controller).action_approve()
+    inbox(rtv, inv.controller)
     rtv.with_user(inv.keeper).write({"rtv_ref": "RMA-2"})
     rtv.with_user(inv.keeper).action_ship()
     refused(inv, lambda: rtv.with_user(inv.keeper).action_mark_credited("CN-1"), "credit")

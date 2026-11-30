@@ -895,7 +895,9 @@ class FixStockUncostedRelease(models.Model):
     _name = "fix.stock.uncosted.release"
     _description = "Uncosted Stock Release"
     _order = "id desc"
-    _inherit = ["fix.inventory.approval.mixin", "mail.thread"]
+    # ERP readiness 30 Nov (owner decision 4): the approval is an M63 request.
+    # No amount: the stock carries no cost (that is why it needs a release).
+    _inherit = ["fix.inventory.routed.approval.mixin", "mail.thread"]
 
     name = fields.Char(required=True, default="New", copy=False)
     company_id = fields.Many2one(
@@ -954,9 +956,18 @@ class FixStockUncostedRelease(models.Model):
                 raise UserError("Release a positive quantity.")
             rec._inv_stamp_request()
             rec._guarded().write({"state": "submitted"})
+            rec._inv_request_approval(
+                "Uncosted release %s: %g x %s at %s (%s)."
+                % (rec.name, rec.qty, rec.part_id.part_number, rec.location_id.code, rec.reason)
+            )
         return True
 
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "submitted"):
+            rec._guarded().write({"state": "rejected", "approval_note": (comment or "")[:250]})
+
     def action_approve(self, note=None):
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Release %s is not awaiting approval." % rec.name)
@@ -971,6 +982,7 @@ class FixStockUncostedRelease(models.Model):
             if rec.state != "submitted":
                 raise UserError("Release %s is not awaiting approval." % rec.name)
         self._inv_check_approver()
+        self._inv_void_request("rejected by %s" % self.env.user.name)
         for rec in self.sudo():
             rec._inv_stamp_approval(note or "rejected")
             rec._guarded().write({"state": "rejected"})

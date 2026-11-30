@@ -15,6 +15,8 @@
 import pytest
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .conftest import inbox
+
 REFUSED = (UserError, AccessError, ValidationError)
 GR = "cd_requisition.group_fix_procurement_receiver"
 
@@ -202,7 +204,7 @@ def test_e3_09_10_13_credit_note_at_billed_price_with_vat_and_tds(p2p):
     avg = p2p.bucket(p2p.ssd, p2p.hub).unit_cost
     assert abs(avg - 1480.0) > 0.01  # the average is not the PO price
     r = _rtv(p2p, 5.0, receipt_id=p2p.grn.id, rtv_ref="RMA-E3B-" + p2p.tag)
-    r.with_user(p2p.controller).action_approve()
+    inbox(r, p2p.controller)
     r.with_user(p2p.keeper).action_ship()
     # the stock side is unchanged: out at the average cost
     assert abs(r.sudo().unit_cost - avg) < 0.01
@@ -221,7 +223,7 @@ def test_e3_09_10_13_credit_note_at_billed_price_with_vat_and_tds(p2p):
 def test_e3_11_an_rtv_without_a_grn_raises_no_guessed_note(p2p):
     _bill(p2p)
     r = _rtv(p2p, 1.0, rtv_ref="RMA-E3C-" + p2p.tag, no_receipt_reason="Stock taken on")
-    r.with_user(p2p.controller).action_approve()
+    inbox(r, p2p.controller)
     r.with_user(p2p.keeper).action_ship()
     r.with_user(p2p.controller).action_mark_credited("MUSHAK-67C-" + p2p.tag)
     assert r.state == "credited" and not r.vendor_note_res_id
@@ -258,7 +260,7 @@ def _vendor_bill(w, qty, ref):
 
 def _shipped_rtv(w, qty, ref):
     r = _rtv(w, qty, receipt_id=w.grn.id, rtv_ref="RMA-G5%s-%s" % (ref, w.tag))
-    r.with_user(w.controller).action_approve()
+    inbox(r, w.controller)
     r.with_user(w.keeper).action_ship()
     assert r.state == "shipped" and not r.vendor_invoice_res_id
     return r
@@ -305,7 +307,7 @@ def test_g5_a_return_after_billing_is_credited_not_netted(p2p):
 
 def _shipped_rtv_on_bill(w, bill, qty):
     r = _rtv(w, qty, receipt_id=w.grn.id, rtv_ref="RMA-G5C-" + w.tag)
-    r.with_user(w.controller).action_approve()
+    inbox(r, w.controller)
     assert r.vendor_invoice_res_id == bill.id
     r.with_user(w.keeper).action_ship()
     return r

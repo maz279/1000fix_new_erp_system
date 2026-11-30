@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A06 final pass B5 (spec section 13): the technician roles R10-R12 carry the
+  Van Technician grant, R06 the branch inventory approver and R26 the finance
+  inventory approver. cd_rbac_ext's role map names it with
+  raise_if_not_found=False, and cd_rbac_ext installs before cd_wms_structure,
+  so a clean install left it out (ERP readiness regression 30 Nov 2026,
+  test_b5_roles_are_mapped). Added here, where the group always exists; (4, id)
+  only adds, so the reviewed role map stays the source of everything else.
+-->
+<odoo>
+    <record id="cd_rbac_ext.role_r10" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('cd_wms_structure.group_van_technician'))]"/>
+    </record>
+    <record id="cd_rbac_ext.role_r11" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('cd_wms_structure.group_van_technician'))]"/>
+    </record>
+    <record id="cd_rbac_ext.role_r12" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('cd_wms_structure.group_van_technician'))]"/>
+    </record>
+    <record id="cd_rbac_ext.role_r06" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('cd_wms_structure.group_inventory_approver_branch'))]"/>
+    </record>
+    <record id="cd_rbac_ext.role_r26" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('cd_wms_structure.group_inventory_approver_finance'))]"/>
+    </record>
+</odoo>

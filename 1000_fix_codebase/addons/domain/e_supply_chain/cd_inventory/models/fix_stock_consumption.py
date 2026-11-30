@@ -85,7 +85,12 @@ class FixStockConsumption(models.Model):
 
     _name = "fix.stock.consumption"
     _description = "Job Parts Consumption"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the uncosted-issue approval is
+    # an M63 request (fix.approvable.mixin carries fix.guarded.mixin)
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+    _approval_apply_method = "action_approve_zero_cost"
+    _approval_group = CONTROLLER_GROUP
+    _approval_routed = True
 
     company_id = fields.Many2one(
         "res.company",
@@ -549,9 +554,41 @@ class FixStockConsumption(models.Model):
                 "one (D3)." % (self.location_id.code, order.name or self.service_order_ref)
             )
 
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -----------
+    def _fix_issue_uncosted(self) -> bool:
+        """True when the stock this draft issue draws carries no cost."""
+        self.ensure_one()
+        rec = self.sudo()
+        if not (rec.product_id and rec.location_id):
+            return False
+        cls = location_class(rec.location_id, rec.issue_class or "owned")
+        bucket = self.env["fix.stock.onhand"].sudo()._bucket(rec.product_id, rec.location_id, cls)
+        return cls in VALUED_CLASSES and (bucket.unit_cost if bucket else 0.0) <= 1e-9
+
+    def _approval_needed(self) -> bool:
+        return (
+            self.state == "draft"
+            and not self.sudo().zero_cost_approved_by_id
+            and self._fix_issue_uncosted()
+        )
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().technician_id.user_id).sudo()
+
+    def _approval_pinned_fields(self) -> set:
+        # the approval covers this part, this quantity, from this location
+        return super()._approval_pinned_fields() | {
+            "product_id",
+            "location_id",
+            "quantity",
+            "issue_class",
+        }
+
     def action_approve_zero_cost(self, note=None):
         """X19 / D4: an Inventory Controller (not the technician who issues
-        it) lets an issue of uncosted stock go ahead."""
+        it) lets an issue of uncosted stock go ahead. ERP readiness 30 Nov:
+        only from the controller's M63 inbox (Request Approval first)."""
+        self._approval_assert_routed()
         if not self.env.su and not self.env.user.has_group(CONTROLLER_GROUP):
             raise AccessError("Only an Inventory Controller approves the issue of uncosted stock.")
         for rec in self:

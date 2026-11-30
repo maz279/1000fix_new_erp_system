@@ -17,13 +17,15 @@ from odoo.addons.cd_inventory.tests.test_e3_rtv_credit import (  # noqa: F401
     p2p,
 )
 
+from .conftest import inbox
+
 PPV_PARAM = "cd_inventory.account_code.price_variance"
 
 
 def _credited(w, ref):
     _bill(w)
     r = _rtv(w, 5.0, receipt_id=w.grn.id, rtv_ref="RMA-G1%s-%s" % (ref, w.tag))
-    r.with_user(w.controller).action_approve()
+    inbox(r, w.controller)
     r.with_user(w.keeper).action_ship()
     r.with_user(w.controller).action_mark_credited("MUSHAK-67-G1%s-%s" % (ref, w.tag))
     assert r.state == "credited" and r.vendor_note_res_id

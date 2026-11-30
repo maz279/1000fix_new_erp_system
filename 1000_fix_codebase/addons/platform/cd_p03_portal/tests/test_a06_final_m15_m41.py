@@ -422,8 +422,18 @@ def test_b15_the_receiver_saves_the_received_quantity_on_the_form(s):
             }
         )
     )
+    s.env["ir.config_parameter"].sudo().set_param(
+        "cd_inventory.transfer_approval_threshold", "0"
+    )  # pre-D8 approval path: every transfer needs a second person
     assert s.act(s.keeper, transfer, "action_submit")["success"]
-    assert s.act(s.controller, transfer, "action_approve")["success"]
+    # ERP readiness 30 Nov (owner decision 4): the workspace no longer offers
+    # Approve; the controller decides it from the M63 inbox
+    assert not s.act(s.controller, transfer, "action_approve")["success"]
+    task = transfer.sudo().approval_request_id.task_ids.filtered(
+        lambda t: t.assigned_user_id == s.controller
+    )
+    task.with_user(s.controller).action_approve(comment="ok")
+    assert transfer.state == "approved"
     assert s.act(s.keeper, transfer, "action_dispatch")["success"]
     line = transfer.line_ids
     # the grid posts every column it shows

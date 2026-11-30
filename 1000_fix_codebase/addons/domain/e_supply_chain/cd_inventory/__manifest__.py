@@ -13,7 +13,7 @@ Features:
 - GV-005 suspense valuation ledger pending Wave-3 GL cutover
 - Transactional outbox events (stock.consumed, stock.returned, reorder.triggered, van.reconciled)
 """,
-    "version": "19.0.1.7.1",
+    "version": "19.0.1.7.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Inventory/Logistics",
@@ -48,6 +48,8 @@ Features:
         "data/fix_m15_capture_data.xml",
         "data/fix_wms_spec_data.xml",
         "data/fix_a06erp_m15_data.xml",
+        # ERP readiness 30 Nov: R10-R12 carry the van technician grant on a clean install
+        "data/fix_role_van_technician.xml",
         "views/fix_inventory_views.xml",
     ],
     "installable": True,

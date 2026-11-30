@@ -26,11 +26,13 @@ from collections import defaultdict
 from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
+from odoo.addons.cd_workflow_engine.models.fix_approval_engine import TASK_KEY
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from libs.py.fix_events import publish
 
 from .fix_inventory_approval import (
+    SUPERVISOR_GROUP,
     check_quantity,
     is_supervisor,
     is_whole_unit,
@@ -630,6 +632,7 @@ class FixWmsPutawayDirected(models.Model):
                 "override_approved_by_id": approver,
             }
         )
+        self._fix_route_override(True)
 
     # ---------------------------------------------------------------- actions
     def action_direct(self):
@@ -652,7 +655,49 @@ class FixWmsPutawayDirected(models.Model):
                 )
         return True
 
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -----------
+    _approval_apply_method = "action_approve_override"
+    _approval_group = SUPERVISOR_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return self.override_state == "pending"
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().override_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        # what Reject Override does: back to the directed bin
+        for rec in self.sudo().filtered(lambda r: r.override_state == "pending"):
+            rec._guarded().write(
+                {
+                    "to_bin_id": rec.directed_bin_id.id or False,
+                    "override_state": "none",
+                    "override_by_id": False,
+                }
+            )
+
+    def _fix_route_override(self, touched_bin):
+        """A pending override is a request in a supervisor's inbox; a
+        withdrawn or replaced one takes its request with it."""
+        if TASK_KEY in self.env.context:
+            return
+        for rec in self:
+            if rec.approval_state == "pending" and (rec.override_state != "pending" or touched_bin):
+                rec.sudo()._approval_void("the override it asked for was withdrawn or replaced")
+            if rec.override_state == "pending" and rec.approval_state != "pending":
+                rec.action_request_approval(
+                    justification="Put-away %s: %s instead of the directed %s (%s)."
+                    % (
+                        rec.name,
+                        rec.to_bin_id.name or "-",
+                        rec.directed_bin_id.name or "no eligible bin",
+                        dict(OVERRIDE_REASONS).get(rec.override_reason, "-"),
+                    )
+                )
+
     def action_approve_override(self):
+        self._approval_assert_routed()
         require_supervisor(self.env, "approve a put-away override")
         for rec in self:
             if rec.override_state != "pending":
@@ -683,6 +728,9 @@ class FixWmsPutawayDirected(models.Model):
 
     def action_reject_override(self):
         require_supervisor(self.env, "reject a put-away override")
+        self.filtered(lambda r: r.approval_state == "pending").sudo()._approval_void(
+            "the override was rejected by %s" % self.env.user.name
+        )
         for rec in self:
             if rec.override_state != "pending":
                 raise UserError("Put-away %s has no override awaiting approval." % rec.name)
@@ -2596,3 +2644,20 @@ class FixWmsProductivity(models.Model):
         if not self.env.su:
             raise AccessError("Productivity is measured, never typed.")
         return super().write(vals)
+
+
+class FixWmsPutawayOverrideRequest(models.Model):
+    """ERP readiness 30 Nov: an override withdrawn by any path (re-direct,
+    new source, back to the directed bin) takes its M63 request with it."""
+
+    _inherit = "fix.wms.putaway"
+
+    def write(self, vals):
+        res = super().write(vals)
+        if "override_state" in vals and TASK_KEY not in self.env.context:
+            withdrawn = self.filtered(
+                lambda r: r.override_state != "pending" and r.approval_state == "pending"
+            )
+            if withdrawn:
+                withdrawn.sudo()._approval_void("the override it asked for was withdrawn")
+        return res

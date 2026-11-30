@@ -38,6 +38,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from libs.py.fix_events import publish
 
 from .fix_inventory_approval import (
+    SUPERVISOR_GROUP,
     check_location_usable,
     inv_param,
     is_whole_unit,
@@ -721,7 +722,12 @@ class FixWmsSubstitution(models.Model):
     _name = "fix.wms.substitution"
     _description = "Pick Substitution"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved through M63; the
+    # mixin carries fix.guarded.mixin
+    _inherit = ["fix.approvable.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = SUPERVISOR_GROUP
+    _approval_routed = True
 
     name = fields.Char(required=True, default="New", copy=False)
     company_id = fields.Many2one(
@@ -839,9 +845,32 @@ class FixWmsSubstitution(models.Model):
         records = super(FixWmsSubstitution, self._guarded()).create(vals_list)
         records = records.with_env(self.env)
         records._fix_check()
+        for rec in records:
+            rec.action_request_approval(
+                justification="Substitute %s for %s x %g on wave %s%s."
+                % (
+                    rec.substitute_part_id.part_number,
+                    rec.part_id.part_number,
+                    rec.qty,
+                    rec.wave_id.name,
+                    ": %s" % rec.reason if rec.reason else "",
+                )
+            )
         return records
 
+    # ---- the M63 route ------------------------------------------------------
+    def _approval_needed(self) -> bool:
+        return self.state == "requested"
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().requested_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "requested"):
+            rec._guarded().write({"state": "rejected", "decided_by_id": self.env.user.id})
+
     def action_approve(self):
+        self._approval_assert_routed()
         require_supervisor(self.env, "approve a substitute part")
         Onhand = self.env["fix.stock.onhand"]
         Task = self.env["fix.wms.task"].sudo()
@@ -913,6 +942,9 @@ class FixWmsSubstitution(models.Model):
 
     def action_reject(self):
         require_supervisor(self.env, "reject a substitute part")
+        self.filtered(lambda r: r.approval_state == "pending").sudo()._approval_void(
+            "rejected by %s" % self.env.user.name
+        )
         for rec in self:
             if rec.state != "requested":
                 raise UserError("Substitution %s is %s." % (rec.name, rec.state))
