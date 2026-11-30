@@ -44,7 +44,7 @@ from odoo.addons.cd_import_order.tests.test_a06_m44_controls import (
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
 from odoo.addons.cd_p03_portal.controllers.a06 import m44 as m44_ctl
 from odoo.addons.cd_requisition.models.fix_requisition import GROUP_RECEIVER
-from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide, inbox_reject
 
 
 def _usd_lc(c, **kw):
@@ -918,8 +918,10 @@ def test_b8_decided_advance_is_fixed(c):
     adv = _advance(c)
     adv.with_user(c.officer).action_request()
     _refused(adv.with_user(c.officer).write, {"amount": 5000.0}, match="cannot be changed")
-    _refused(adv.with_user(c.approver).action_reject, match="why")
-    adv.with_user(c.approver).action_reject("No guarantee on file")
+    # ERP readiness 30 Nov (owner decision 4): the requested advance is
+    # rejected from the approver's inbox, which asks the reason too
+    _refused(lambda: inbox_reject(adv, c.approver, ""), match="why")
+    inbox_reject(adv, c.approver, "No guarantee on file")
     assert adv.state == "rejected" and adv.decision_reason == "No guarantee on file"
     _refused(adv.with_user(c.officer).action_cancel, match="undecided")
 

@@ -81,3 +81,5 @@ access_fix_import_landed_line_approver_read,fix.import.landed.line approver read
 access_fix_import_proforma_line_approver_read,fix.import.proforma.line approver read,model_fix_import_proforma_line,group_fix_import_approver,1,0,0,0
 access_fix_supplier_import_officer,fix.supplier.import.officer,cd_vendor_portal.model_fix_supplier,group_fix_import_officer,1,0,0,0
 access_fix_supplier_import_approver,fix.supplier.import.approver,cd_vendor_portal.model_fix_supplier,group_fix_import_approver,1,0,0,0
+access_fix_import_order_buyer_read,fix.import.order buyer read,model_fix_import_order,cd_requisition.group_fix_procurement_buyer,1,0,0,0
+access_fix_import_order_line_buyer_read,fix.import.order.line buyer read,model_fix_import_order_line,cd_requisition.group_fix_procurement_buyer,1,0,0,0
