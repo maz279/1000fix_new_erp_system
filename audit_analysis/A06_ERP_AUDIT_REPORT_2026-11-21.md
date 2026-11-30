@@ -170,6 +170,20 @@ a non-warranty and a warranty store (fix_real W0003 / WARRANTY-HO, fix_dev HO-NW
     158 of 4,685 lines take the part's quantity-weighted report cost elsewhere (BDT 2,747,419.63; one
     line's report costs differ by more than 50%). 4,527 lines cost 0 on every row of the legacy report
     itself, so only Finance can price them. Files: `A06_zero_cost_match_dryrun_2026-11-30.csv` and
-    `A06_zero_cost_unmatched_2026-11-30.csv` in `all_working_folder/working/`. Nothing posted: the
-    revaluation waits for the owner's OK.
+    `A06_zero_cost_unmatched_2026-11-30.csv` in `all_working_folder/working/`.
+  - The 158 were POSTED on fix_real 30 Nov on the owner's OK, after a backup
+    (`_migration/backups/fix_real_pre_a06_zero_cost_158_2026-11-30.dump`) and a rolled-back
+    rehearsal. Path: `action_price_uncosted_stock` (Dr brand stock / Cr 300101). Result: 158
+    revaluation rows posted as 158 journal entries (STJ/2026/11/0029 onward), BDT 2,747,419.64;
+    the stock / GL tie-out holds before and after.
+  - The remaining 4,527 lines (2,263 parts) have no cost anywhere: none on the part master
+    (unit, average or list cost) either. Owner decision: a template and loader for Finance.
+    `A06_zero_cost_pricing_template_2026-11-30.xlsx` (protected sheet; only the yellow Unit Cost and
+    Note columns are editable; positive-cost validation) and `A06_load_zero_cost_prices.py`. The
+    loader dry-runs by default and refuses a line that has moved, gained a cost or has a bad price;
+    COMMIT=1 posts through the same method. Tested on fix_real in dry run: a bad sheet was refused
+    with nothing posted, and a valid 5-line sheet priced BDT 520.00 with the tie-out intact, then
+    rolled back.
+  - Procurement Manager: left unassigned on the owner's decision; high-value purchase approvals
+    wait for an appointment.
 - Clean-up (owner OK 22 Nov): every A06 worktree, branch and private DB removed.
