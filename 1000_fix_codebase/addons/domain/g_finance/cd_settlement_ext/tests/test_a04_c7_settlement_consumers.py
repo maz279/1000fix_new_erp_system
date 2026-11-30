@@ -22,6 +22,7 @@ from odoo import fields
 from odoo.addons.cd_partner.tests.m40_fixtures import (
     approved_rate,
     configure_payout_accounts,
+    inbox_approve,
     make_onboardable,
     paid_invoice,
 )
@@ -255,7 +256,11 @@ def _approved_rebate(w):
     )
     audit.with_user(w.officer).write({"evidence_attachment_id": doc.id})
     audit.with_user(w.officer).action_submit()
-    audit.with_user(w.manager).action_approve()
+    # owner decision 4: the audit is decided from the manager's M63 inbox
+    with pytest.raises(UserError, match="inbox"), env.cr.savepoint():
+        audit.with_user(w.manager).action_approve()
+    inbox_approve(audit, w.manager)
+    assert audit.state == "approved" and audit.approved_by_id == w.manager
     rebate = (
         env["fix.partner.rebate"]
         .with_user(w.officer)
