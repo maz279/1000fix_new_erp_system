@@ -264,7 +264,9 @@ export const SCREENS = {
     cols: ['name', 'locale_pack_id', 'module_code', 'source_string', 'translated_string',
       'machine_translated', 'translated_by_id', 'reviewed_by_id', 'applied', 'is_stale', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (native-speaker review)', ask: 'You are the second person. What did you check (meaning, terminology, length on screen)?', kwarg: 'note' },
+      // owner decision 4 (30 Nov 2026): the native-speaker review is decided from the M63 inbox
+      { m: 'action_request_approval', l: 'Request Native-Speaker Review', ask: 'What should the reviewer check (meaning, terminology, length on screen)?', kwarg: 'justification', states: ['submitted'] },
+      { m: 'action_recall_approval', l: 'Recall Review Request', states: ['submitted'] },
       { m: 'action_reject', l: 'Reject', ask: 'Why is this translation rejected?', kwarg: 'note' }
     ] },
   'M65-rendering': { kind: 'model_list', model: 'fix.rendering.verification',

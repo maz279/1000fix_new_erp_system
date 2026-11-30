@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
 from odoo.addons.cd_rbac_ext.models.fix_access_ops import local_today
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -80,7 +81,7 @@ def _request(env, vals):
 
 def _approve(env, request, by):
     """The proper path: a real approver approves as themselves."""
-    request.with_user(by).action_approve()
+    inbox_approve(request, by)
 
 
 def _audit(env, event, ref_like=None):
@@ -106,14 +107,14 @@ def test_x1_requester_beneficiary_and_bystander_cannot_approve(odoo_env):
         pytest.raises(UserError, match="never the requester or the beneficiary"),
         env.cr.savepoint(),
     ):
-        req.with_user(requester).action_approve()
+        inbox_approve(req, requester)
     with (
         pytest.raises(UserError, match="never the requester or the beneficiary"),
         env.cr.savepoint(),
     ):
-        req.with_user(beneficiary).action_approve()
+        inbox_approve(req, beneficiary)
     with pytest.raises(UserError, match="Access Approver"), env.cr.savepoint():
-        req.with_user(bystander).action_approve()
+        inbox_approve(req, bystander)
     assert req.state == "submitted"
 
 
@@ -126,7 +127,7 @@ def test_x1_approver_group_and_requesters_manager_can_approve(odoo_env):
     req = _request(env, {"user": requester, "role": role, "by": requester})
 
     # a member of the shipped (empty-by-design) approver group decides
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     assert req.state == "approved"
     assert req.approver_id == approver
     assert req.decided_on
@@ -146,7 +147,7 @@ def test_x1_approver_group_and_requesters_manager_can_approve(odoo_env):
     )
     role2 = _role(env, "R-X02b", _group(env, "A12 X1 GC2"))  # req is still open on role
     req2 = _request(env, {"user": requester, "role": role2, "by": requester})
-    req2.with_user(manager).action_approve()
+    inbox_approve(req2, manager)
     assert req2.state == "approved"
     assert req2.approver_id == manager
 
@@ -187,7 +188,7 @@ def test_x1_grant_provisions_as_a_service_and_audits(odoo_env):
     requester = _user(env, "a12x1_req4")
     req = _request(env, {"user": beneficiary, "role": role, "by": requester})
 
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     # the requester cannot execute it (E23)...
     with pytest.raises(UserError, match="never the requester"), env.cr.savepoint():
         env["fix.access.request"].browse(req.id).with_user(requester).action_grant()
@@ -210,7 +211,7 @@ def test_x1_revoke_of_an_unheld_role_is_refused(odoo_env):
         env,
         {"user": beneficiary, "role": role, "extra": {"request_type": "revoke"}},
     )
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     with pytest.raises(UserError, match="nothing to revoke"), env.cr.savepoint():
         env["fix.access.request"].browse(req.id).action_grant()
 
@@ -362,7 +363,7 @@ def test_r1_revoke_keeps_groups_another_held_role_requires(odoo_env):
     approver = _user(env, "a12r1_appr", [APPROVER_GROUP])
 
     req = _request(env, {"user": user, "role": role_a, "extra": {"request_type": "revoke"}})
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     env["fix.access.request"].browse(req.id).action_grant()
 
     user.invalidate_recordset(["group_ids"])
@@ -407,7 +408,7 @@ def test_r2_gate_blocks_the_access_request_grant(odoo_env):
     user.sudo().write({"group_ids": [(4, ga.id)]})
     approver = _user(env, "a12r2b_appr", [APPROVER_GROUP])
     req = _request(env, {"user": user, "role": rb})
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     with pytest.raises(ValidationError, match="SOD-R2B"), env.cr.savepoint():
         env["fix.access.request"].browse(req.id).action_grant()
     user.invalidate_recordset(["group_ids"])
@@ -464,7 +465,7 @@ def test_r2_gate_blocks_an_expired_and_conflicting_elevation(odoo_env):
             },
         },
     )
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     with pytest.raises(UserError, match="expired"), env.cr.savepoint():
         env["fix.access.request"].browse(req.id).action_grant()
 
@@ -527,7 +528,7 @@ def test_r3_elevation_expiry_cron_revokes_lapsed_access(odoo_env):
             },
         },
     )
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     env["fix.access.request"].browse(req.id).action_grant()
     req.sudo().write({"valid_until": local_today(req) - timedelta(days=5)})
 

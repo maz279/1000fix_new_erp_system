@@ -6,7 +6,7 @@
 # four persona role centers (A1).
 {
     "name": "P03 Admin Operations Portal",
-    "version": "19.0.1.5.4",
+    "version": "19.0.1.5.5",
     "category": "Platform/Portal",
     "author": "1000FiX Services Ltd",
     "license": "LGPL-3",
@@ -18,6 +18,8 @@
         "cd_rbac_ext",
         "cd_design_tokens",
         "cd_service_order",
+        # ERP readiness 30 Nov 2026: the M29 approvals are routed (models/fix_rbac_routed_approvals.py)
+        "cd_workflow_engine",
     ],
     "data": [
         "security/ir.model.access.csv",

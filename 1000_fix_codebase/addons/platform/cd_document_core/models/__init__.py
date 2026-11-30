@@ -9,6 +9,7 @@ from . import (
     fix_document_template,
     fix_legal_hold,
     fix_retention_class,
+    fix_routed_approvals,
     ir_attachment_ext,
     res_users_tiers,
 )

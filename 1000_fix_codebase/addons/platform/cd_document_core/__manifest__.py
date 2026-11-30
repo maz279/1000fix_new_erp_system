@@ -15,7 +15,7 @@ Owns:
 Templates, e-signature envelopes, approval chains, legal hold and Mayan EDMS
 integration stay in W3/W5 — this is the kernel only.
 """,
-    "version": "19.0.2.1.0",
+    "version": "19.0.2.1.1",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Platform/Documents",

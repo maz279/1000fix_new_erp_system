@@ -11,3 +11,4 @@ from . import (
 )
 from . import fix_a08_group_controls
 from . import fix_m65_capture
+from . import fix_m65_routed_approvals

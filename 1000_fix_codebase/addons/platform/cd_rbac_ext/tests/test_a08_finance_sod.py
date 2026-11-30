@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 _SEQ = itertools.count(1)
@@ -128,7 +129,7 @@ def _grant(env, path, actor, target, group):
             {"user_id": target.id, "role_id": role.id, "reason": "SoD probe"}
         )
         approver = _access_approver(env)
-        request.with_user(approver).action_approve()
+        inbox_approve(request, approver)
         request.with_user(actor).action_grant()
     elif path == "jml_apply":
         role = _role(env, group)
@@ -173,7 +174,7 @@ def _mitigate(env, control, user, approver=None, days=30, start=None, approve=Tr
         )
     )
     if approve:
-        waiver.with_user(approver).action_approve()
+        inbox_approve(waiver, approver)
     return waiver
 
 
@@ -290,17 +291,17 @@ def test_exception_needs_an_approver_other_than_grantee_and_requester(odoo_env):
     )
     assert waiver.requested_by_id == requester
     with pytest.raises(UserError, match="grantee cannot approve"), env.cr.savepoint():
-        waiver.with_user(grantee).action_approve()
+        inbox_approve(waiver, grantee)
     with pytest.raises(UserError, match="requester cannot approve"), env.cr.savepoint():
-        waiver.with_user(requester).action_approve()
+        inbox_approve(waiver, requester)
     with pytest.raises(AccessError, match="SoD Exception Approver"), env.cr.savepoint():
-        waiver.with_user(plain).action_approve()
+        inbox_approve(waiver, plain)
     # Forging the decision by a write is refused (guarded fields).
     with pytest.raises(UserError, match="changes only through its workflow"), env.cr.savepoint():
         waiver.with_user(requester).write({"state": "approved", "approved_by_id": plain.id})
     assert waiver.state == "draft"
     third = _user(env, "CFO", [approver_group])
-    waiver.with_user(third).action_approve()
+    inbox_approve(waiver, third)
     assert waiver.state == "approved" and waiver.approved_by_id == third and waiver.is_live
     # Approved terms are pinned.
     with pytest.raises(UserError, match="cannot change"), env.cr.savepoint():
@@ -426,7 +427,7 @@ def test_role_pair_control_is_refused_at_access_request_and_assign_role(odoo_env
         {"user_id": holder.id, "role_id": rb.id, "reason": "probe"}
     )
     approver = _access_approver(env)
-    request.with_user(approver).action_approve()
+    inbox_approve(request, approver)
     with pytest.raises(ValidationError, match="Probe pair"), env.cr.savepoint():
         request.with_user(granters["non_admin"]).action_grant()
     emp = _employee(env, holder)
@@ -451,7 +452,7 @@ def test_superuser_grant_is_allowed_and_logged_but_workflow_grant_is_not(odoo_en
     request = env["fix.access.request"].create(
         {"user_id": other.id, "role_id": _role(env, gb).id, "reason": "probe"}
     )
-    request.with_user(approver).action_approve()
+    inbox_approve(request, approver)
     with pytest.raises(ValidationError, match=control.code), env.cr.savepoint():
         request.sudo().action_grant()
 

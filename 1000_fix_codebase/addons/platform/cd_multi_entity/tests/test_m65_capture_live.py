@@ -114,6 +114,20 @@ def _err(res):
     return res.get("error") or (res.get("success") is False and "failed")
 
 
+def _review(c, user, entry):
+    """Owner decision 4 (30 Nov 2026): the native-speaker review is decided
+    from the reviewer's M63 inbox. Returns {"error": ...} on a refusal, as the
+    workspace action did."""
+    from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
+
+    try:
+        with c.env.cr.savepoint():
+            inbox_approve(entry, user)
+    except (AccessError, UserError, ValidationError) as exc:
+        return {"error": str(exc)}
+    return {"success": True}
+
+
 def _report(env, user, name):
     from odoo.addons.cd_p03_portal.controllers.a12 import m65
 
@@ -463,18 +477,12 @@ def test_a_record_translation_is_approved_by_a_second_person_and_written(c, p03)
     assert entry.source_string == nepal.with_context(lang="en_US").name
     assert entry.translated_by_id == c.pa1 and entry.state == "submitted"
 
-    own = p03.action(
-        c.pa1, "fix.translation.entry", entry.id, "action_approve", note="Native check done"
-    )
+    own = _review(c, c.pa1, entry)
     assert _err(own) and entry.state == "submitted", own
     # a reviewer who may not edit countries cannot write the translation
-    blocked = p03.action(
-        c.pa2, "fix.translation.entry", entry.id, "action_approve", note="Native check done"
-    )
+    blocked = _review(c, c.pa2, entry)
     assert _err(blocked) and entry.state == "submitted", blocked
-    ok = p03.action(
-        c.sys, "fix.translation.entry", entry.id, "action_approve", note="Native check done"
-    )
+    ok = _review(c, c.sys, entry)
     assert not _err(ok), ok
     assert entry.state == "approved" and entry.applied and entry.reviewed_by_id == c.sys
     assert nepal.with_context(lang="bn_BD").name == "নেপাল"
@@ -499,13 +507,9 @@ def test_a_translator_never_approves_their_own_translation(c, p03):
             }
         )
     )
-    got = p03.action(
-        c.pa1, "fix.translation.entry", entry.id, "action_approve", note="Native check done"
-    )
+    got = _review(c, c.pa1, entry)
     assert "second person" in str(got) and entry.state == "submitted", got
-    ok = p03.action(
-        c.steward, "fix.translation.entry", entry.id, "action_approve", note="Native check done"
-    )
+    ok = _review(c, c.steward, entry)
     assert not _err(ok) and entry.reviewed_by_id == c.steward, ok
 
 
@@ -524,9 +528,7 @@ def test_machine_translation_and_stale_sources_are_refused(c, p03):
             }
         )
     )
-    got = p03.action(
-        c.pa1, "fix.translation.entry", mt.id, "action_approve", note="Native check done"
-    )
+    got = _review(c, c.pa1, mt)
     assert "Machine translation" in str(got) and mt.state == "submitted", got
     assert not _err(
         p03.action(
@@ -547,11 +549,7 @@ def test_machine_translation_and_stale_sources_are_refused(c, p03):
             }
         )
     )
-    assert not _err(
-        p03.action(
-            c.pa1, "fix.translation.entry", ui.id, "action_approve", note="Native check done"
-        )
-    )
+    assert not _err(_review(c, c.pa1, ui))
     assert ui.state == "approved" and not ui.applied
 
     nepal = c.env.ref("base.np")
@@ -570,9 +568,7 @@ def test_machine_translation_and_stale_sources_are_refused(c, p03):
     )
     nepal.sudo().with_context(lang="en_US").write({"name": "Federal Nepal"})
     assert stale.is_stale
-    got = p03.action(
-        c.sys, "fix.translation.entry", stale.id, "action_approve", note="Native check done"
-    )
+    got = _review(c, c.sys, stale)
     assert _err(got) and stale.state == "submitted", got
 
     rows = _report(c.env, c.pa1, "translation_completeness")["rows"]

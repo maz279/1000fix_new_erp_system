@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.service.model import call_kw
 
@@ -155,7 +156,7 @@ def areq(c, by, role, target, **kw):
 
 def granted(c, role, target):
     r = areq(c, c.p2, role, target)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
     return r
@@ -163,7 +164,7 @@ def granted(c, role, target):
 
 def revoke_via_request(c, role, target):
     r = areq(c, c.p2, role, target, request_type="revoke")
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "revoked"
     return r
@@ -304,7 +305,7 @@ def test_a12f_e1_future_leaving_date_waits_on_the_screen(c):
 )
 def test_a12f_e2_approved_request_is_pinned(c, vals):
     r = areq(c, c.p, "R-08", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     write = {}
     if "role" in vals:
         write["role_id"] = c.role(vals["role"]).id
@@ -318,7 +319,7 @@ def test_a12f_e2_approved_request_is_pinned(c, vals):
 
 def test_a12f_e2_requester_rewrites_refused_and_platform_admin_not_gained(c):
     r = areq(c, c.p, "R-08", c.p2)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     with pytest.raises(REFUSED):
         r.with_user(c.p).write({"role_id": c.role("R-33").id})
     r.invalidate_recordset()
@@ -341,7 +342,7 @@ def test_a12f_e2_requested_by_cannot_be_forged(c):
     )
     assert r.requested_by_id == c.appr
     with pytest.raises(REFUSED):
-        r.with_user(c.appr).action_approve()
+        inbox_approve(r, c.appr)
     with pytest.raises(REFUSED):
         r.with_user(c.appr).write({"requested_by_id": c.p2.id})
 
@@ -354,7 +355,7 @@ def test_a12f_e2_bystander_cannot_edit_a_submitted_request(c):
 
 def test_a12f_e2_elevated_user_cannot_extend_own_window(c):
     r = areq(c, c.p, "R-30", c.tgt, request_type="elevate", valid_until=c.today + timedelta(days=1))
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     with pytest.raises(REFUSED):
         r.with_user(c.tgt).write({"valid_until": str(c.today + timedelta(days=20))})
@@ -492,7 +493,7 @@ def test_a12f_e5_one_granted_role_holds_exactly_that_role(c):
 def test_a12f_e5_no_false_block_from_a_role_never_given(c):
     granted(c, "R-30", c.tgt)
     r = areq(c, c.p, "R-19", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
 
@@ -596,7 +597,7 @@ def test_a12f_e7_warn_control_needs_a_waiver_at_grant(c):
         user = _user(c.env, "a12f_warn_%d" % control.id)
         granted(c, control.role_a_id.code, user)
         r = areq(c, c.p, control.role_b_id.code, user)
-        r.with_user(c.appr).action_approve()
+        inbox_approve(r, c.appr)
         with pytest.raises(ValidationError, match="waiver"), c.env.cr.savepoint():
             r.with_user(c.appr).action_grant()
 
@@ -606,7 +607,7 @@ def test_a12f_e7_unrelated_grant_passes_a_conflict_already_held(c):
         {"group_ids": [(4, g.id) for g in rg(c, "R-19") | rg(c, "R-26")]}
     )
     r = areq(c, c.p, "R-44", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
 
@@ -632,7 +633,7 @@ def test_a12f_e8_approved_exception_lets_a_block_control_through(c):
     assert controls
     granted(c, "R-19", c.tgt)
     r = areq(c, c.p, "R-26", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     with pytest.raises(ValidationError), c.env.cr.savepoint():
         r.with_user(c.appr).action_grant()
     for control in controls:
@@ -650,7 +651,7 @@ def test_a12f_e8_approved_exception_lets_a_block_control_through(c):
                 }
             )
         )
-        exception.with_user(c.sodx).action_approve()
+        inbox_approve(exception, c.sodx)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
     assert all(has(c.tgt, g) for g in rg(c, "R-26"))
@@ -672,7 +673,7 @@ def test_a12f_e8_expired_or_revoked_exception_does_not_count(c):
             }
         )
     )
-    exception.with_user(c.sodx).action_approve()
+    inbox_approve(exception, c.sodx)
     exception.with_user(c.sodx).action_revoke()
     assert not c.env["fix.sod.control"]._fix_excepted(control, c.tgt)
 
@@ -680,7 +681,7 @@ def test_a12f_e8_expired_or_revoked_exception_does_not_count(c):
 # ================================================================ E9 one expiry clock
 def test_a12f_e9_expiry_clock_covers_any_time_boxed_grant_with_audit(c):
     r = areq(c, c.p, "R-30", c.tgt, valid_until=c.today + timedelta(days=1))
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     r.sudo().write({"valid_until": c.today - timedelta(days=1)})
     assert c.env["fix.access.request"].sudo().cron_expire_elevations() >= 1
@@ -690,7 +691,7 @@ def test_a12f_e9_expiry_clock_covers_any_time_boxed_grant_with_audit(c):
 
 def test_a12f_e9_expiry_of_an_elevation_keeps_a_later_permanent_grant(c):
     r = areq(c, c.p, "R-30", c.tgt, request_type="elevate", valid_until=c.today + timedelta(days=1))
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     granted(c, "R-30", c.tgt)
     r.sudo().write({"valid_until": c.today - timedelta(days=1)})
@@ -717,10 +718,15 @@ def test_a12f_e10_walk_through_the_screen(c, p03):
     assert s.state == "requested" and s.user_id == c.p and s.name.startswith("PS/")
     # nobody opens it, or approves it for himself
     assert not p03.action(c.p, model=s._name, ids=[s.id], method="action_open")["success"]
-    assert not p03.action(c.p, model=s._name, ids=[s.id], method="action_approve")["success"]
-    assert not p03.action(c.p2, model=s._name, ids=[s.id], method="action_approve")["success"]
-    ok = p03.action(c.appr, model=s._name, ids=[s.id], method="action_approve")
+    # owner decision 4 (30 Nov 2026): Approve is not a screen button any more -
+    # the holder routes the request, and the approver decides from the M63 inbox
+    assert not p03.action(c.appr, model=s._name, ids=[s.id], method="action_approve")["success"]
+    ok = p03.action(c.p, model=s._name, ids=[s.id], method="action_request_approval")
     assert ok["success"], ok
+    from odoo.addons.cd_p03_portal.tests.routed_approval import task_for
+
+    assert not task_for(s, c.p) and not task_for(s, c.p2)
+    inbox_approve(s, c.appr)
     assert s.state == "approved" and s.approver_id == c.appr
     assert s.expires_at <= fields.Datetime.now() + timedelta(hours=4, minutes=1)
     before = (
@@ -754,7 +760,7 @@ def test_a12f_e10_max_duration_from_parameter_default_four_hours(c):
         Session.create({"reason": "x", "duration_hours": 5})
     c.env["ir.config_parameter"].sudo().set_param("fix_rbac_ext.break_glass_max_hours", "8")
     s = Session.create({"reason": "x", "duration_hours": 5})
-    s.with_user(c.appr).action_approve()
+    inbox_approve(s, c.appr)
     assert s.expires_at <= fields.Datetime.now() + timedelta(hours=5, minutes=1)
 
 
@@ -767,7 +773,7 @@ def test_a12f_e10_reject_needs_a_reason_and_approval_lapses(c, p03):
     )
     assert ok["success"] and s.state == "rejected" and s.decision_note == "no ticket"
     s2 = c.env["fix.privileged.session"].with_user(c.p).create({"reason": "x"})
-    s2.with_user(c.appr).action_approve()
+    inbox_approve(s2, c.appr)
     s2.sudo().write({"expires_at": fields.Datetime.now() - timedelta(minutes=1)})
     with pytest.raises(UserError):
         s2.with_user(c.p).action_open()
@@ -777,7 +783,7 @@ def test_a12f_e10_reject_needs_a_reason_and_approval_lapses(c, p03):
 
 def test_a12f_e10_open_session_closed_at_its_expiry(c):
     s = c.env["fix.privileged.session"].with_user(c.p).create({"reason": "x", "duration_hours": 1})
-    s.with_user(c.appr).action_approve()
+    inbox_approve(s, c.appr)
     s.with_user(c.p).action_open()
     s.sudo().write({"expires_at": fields.Datetime.now() - timedelta(minutes=1)})
     c.env["fix.privileged.session"].sudo().cron_close_stale_sessions()
@@ -1304,7 +1310,7 @@ def test_a12f_e20_each_action_writes_a_row(c, act):
         r = areq(c, c.p, "R-08", c.tgt)
         before = audit_count(c, ref="fix.access.request,%d" % r.id)
         if act == "approve":
-            r.with_user(c.appr).action_approve()
+            inbox_approve(r, c.appr)
         else:
             r.with_user(c.appr).action_reject(reason="not needed")
         assert audit_count(c, ref="fix.access.request,%d" % r.id) == before + 1
@@ -1323,7 +1329,7 @@ def test_a12f_e20_each_action_writes_a_row(c, act):
         assert audit_count(c, "incident", "fix.security.incident,%d" % inc.id) == before + 1
     else:
         s = c.env["fix.privileged.session"].with_user(c.p).create({"reason": "x"})
-        s.with_user(c.appr).action_approve()
+        inbox_approve(s, c.appr)
         s.with_user(c.p).action_open()
         assert audit_count(c, "session_open", "fix.privileged.session,%d" % s.id) == 1
 
@@ -1422,7 +1428,7 @@ def test_a12f_e22_elevation_bounded_by_parameter_default_30(c):
 # ================================================================ E23 who executes
 def test_a12f_e23_grant_authority(c):
     r = areq(c, c.p2, "R-30", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     for user in (c.tgt, c.p2, c.p):
         with pytest.raises(UserError):
             r.with_user(user).action_grant()
@@ -1431,7 +1437,7 @@ def test_a12f_e23_grant_authority(c):
 
 def test_a12f_e23_approver_who_lost_authority(c):
     r = areq(c, c.p, "R-30", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     c.appr.sudo().write({"group_ids": [(3, c.env.ref(APPROVER).id)]})
     other = _user(c.env, "a12f_approver2", [APPROVER])
     with pytest.raises(UserError):
@@ -1552,7 +1558,7 @@ def test_a12f_e25_workspace_groups_refused_on_portal_users(c):
     with pytest.raises(ValidationError), c.env.cr.savepoint():
         group.sudo().write({"user_ids": [(4, portal.id)]})
     r = areq(c, c.p, "R-08", portal)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     with pytest.raises(REFUSED), c.env.cr.savepoint():
         r.with_user(c.appr).action_grant()
     assert group not in portal.sudo().all_group_ids

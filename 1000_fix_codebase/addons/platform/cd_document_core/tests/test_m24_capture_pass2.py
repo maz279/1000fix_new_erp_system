@@ -85,6 +85,28 @@ def act(x, user, model, ids, method, **kwargs):
     return p03(x, _MA, user, model=model, ids=ids, method=method, kwargs=kwargs or None)
 
 
+def _inbox_decide(record, approver):
+    """Owner decision 4 (30 Nov 2026): an M24 approval is decided from the
+    approver's M63 inbox, not by pressing Approve on the record."""
+    task = record.approval_request_id.task_ids.filtered(
+        lambda t: t.state == "pending" and t.assigned_user_id == approver
+    )
+    assert task, "no inbox task for %s (routed to %s)" % (
+        approver.login,
+        record.approval_request_id.task_ids.mapped("assigned_user_id.login"),
+    )
+    task.with_user(approver).action_approve(comment="checked")
+    return task
+
+
+def _has_task(record, user):
+    return bool(
+        record.approval_request_id.task_ids.filtered(
+            lambda t: t.state == "pending" and t.assigned_user_id == user
+        )
+    )
+
+
 def _doc(x, user=None, raw=b"document bytes", **vals):
     attachment = x.env["ir.attachment"].create({"name": "f", "datas": base64.b64encode(raw)})
     return (
@@ -302,9 +324,14 @@ def test_template_versions_are_approved_by_another_controller_and_never_edited(w
     assert "id" in res, res
     v1 = w.env["fix.document.template"].browse(res["id"])
     assert (v1.state, v1.version) == ("draft", 1)
-    with pytest.raises(AccessError):
+    with pytest.raises((AccessError, UserError)):
         v1.with_user(w.clerk).action_approve()
-    assert act(w, w.controller, "fix.document.template", v1.ids, "action_approve").get("success")
+    # owner decision 4: a press of Approve is refused; the version is routed
+    out = act(w, w.controller, "fix.document.template", v1.ids, "action_approve")
+    assert not out.get("success") and "inbox" in out["error"], out
+    v1.with_user(w.clerk).action_request_approval()
+    assert not _has_task(v1, w.clerk)
+    _inbox_decide(v1, w.controller)
     assert (v1.state, v1.approved_by_id) == ("approved", w.controller)
     out = write(w, w.clerk, "fix.document.template", {"name": "Edited in place"}, record_id=v1.id)
     assert "error" in out, out
@@ -321,9 +348,9 @@ def test_template_versions_are_approved_by_another_controller_and_never_edited(w
         _doc(w, template_id=v2.id, document_type="other")
     # its author (a controller) cannot approve it
     v2.with_user(w.controller2).write({"name": "Notice v2"})
-    with pytest.raises(UserError, match="Segregation"):
-        v2.with_user(w.controller2).action_approve()
-    v2.with_user(w.controller).action_approve()
+    v2.with_user(w.controller2).action_request_approval()
+    assert not _has_task(v2, w.controller2)  # its last editor is never asked
+    _inbox_decide(v2, w.controller)
     assert (v1.state, v2.state) == ("retired", "approved")
     with pytest.raises(UserError, match="retired"):
         _doc(w, template_id=v1.id, document_type="other")
@@ -397,12 +424,15 @@ def test_disposal_batch_is_prepared_by_one_and_approved_by_another(w):
     batch = w.env["fix.disposal.batch"].browse(res["id"])
     assert set(batch.document_ids.ids) == {d1.id, d2.id} and batch.excluded_held_ids == held
     assert act(w, w.records2, "fix.disposal.batch", batch.ids, "action_submit").get("success")
-    # the preparer cannot approve, even holding the approver role (SOD-23)
-    with pytest.raises(UserError, match="Segregation"):
+    # owner decision 4: submitting routed the batch to the disposal approvers;
+    # the preparer is never asked, even holding the approver role (SOD-23)
+    assert batch.approval_state == "pending"
+    assert not _has_task(batch, w.records2)
+    with pytest.raises(UserError):
         batch.with_user(w.records2).action_approve()
-    with pytest.raises(AccessError):
+    with pytest.raises((AccessError, UserError)):
         batch.with_user(w.records).action_approve()
-    assert act(w, w.approver, "fix.disposal.batch", batch.ids, "action_approve").get("success")
+    _inbox_decide(batch, w.approver)
     assert act(w, w.records, "fix.disposal.batch", batch.ids, "action_execute").get("success")
     assert batch.state == "completed" and batch.certificate_doc_id
     for d in (d1, d2):
@@ -418,7 +448,7 @@ def test_a_document_held_after_approval_fails_the_whole_batch(w):
     d1, d2 = (_expire(w, _doc(w, retention_class_id=w.rc.id)) for _ in range(2))
     batch = w.env["fix.disposal.batch"].with_user(w.records).create({"retention_class_id": w.rc.id})
     batch.action_submit()
-    batch.with_user(w.approver).action_approve()
+    _inbox_decide(batch, w.approver)
     d2.with_user(w.records).action_legal_hold("Late notice")
     batch.action_execute()
     assert batch.state == "failed" and d2.name in batch.outcome_note

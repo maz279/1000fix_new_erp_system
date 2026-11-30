@@ -626,15 +626,13 @@ def test_09_a_maintenance_window_is_bounded_and_approved_by_another_manager(c, u
     )
     # one device or one site, never neither (an empty field is not even posted)
     assert_refused(save(ui, c.cto, js, "M48-form-window", changes=dict(window, device_id=False)))
-    assert_done(
-        ui.action(
-            c.cto2,
-            model="fix.iot.maintenance.window",
-            ids=[wid],
-            method="action_approve",
-            kwargs={},
-        )
-    )
+    # owner decision 4 (30 Nov 2026): requesting the window routed it to the
+    # other IoT Manager, who decides from the M63 inbox (a press is refused above)
+    from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve, task_for
+
+    assert w.approval_state == "pending" and not task_for(w, c.cto)
+    inbox_approve(w, c.cto2)
+    assert w.state == "approved" and w.approved_by == c.cto2
     c.env["fix.iot.rule"].create(
         {"stream_id": c.stream.id, "operator": "gt", "threshold": 5.0, "severity": "major"}
     )

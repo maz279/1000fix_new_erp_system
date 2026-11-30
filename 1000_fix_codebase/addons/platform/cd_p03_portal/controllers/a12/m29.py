@@ -16,6 +16,23 @@ import datetime
 
 from odoo.exceptions import AccessError
 
+# Owner decision 2 (30 Nov 2026): the security audit trail and the user / role
+# lists are open to administrators and auditors only (p03_read_scope "readers").
+ADMIN_AND_AUDITOR = (
+    "base.group_system",
+    "base.group_erp_manager",
+    "cd_rbac_ext.group_security_auditor",
+)
+KEY_READERS = (
+    *ADMIN_AND_AUDITOR,
+    "cd_rbac_ext.group_key_custodian",
+    "cd_rbac_ext.group_security_officer",
+)
+
+# access_review scopes itself (a reviewer sees everyone, anyone else their own
+# line, E25), so it stays open to every internal user.
+SELF_SERVICE_REPORTS = frozenset({"access_review"})
+
 SURFACES = {
     # A08 S4 (FR-SEC-024): an SoD exception (mitigation) for a conflicting
     # grant. Approved by an SoD exception approver who is neither the grantee
@@ -23,24 +40,46 @@ SURFACES = {
     "fix.sod.mitigation": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject", "action_revoke"},
+        # owner decision 4: approved from the M63 inbox (fix_rbac_routed_approvals)
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_reject",
+            "action_revoke",
+        },
         "writable": frozenset(
             {"control_id", "user_id", "mitigating_control", "reason", "valid_from", "valid_until"}
         ),
     },
     # personal data: record rules apply (A09 pattern) — a plain user sees
     # only their own device logs, and res.users reads respect Odoo's rules
-    "res.users": {"order": "name", "limit": 400, "actions": set(), "rules": True},
-    "fix.role": {"order": "code", "limit": 200, "actions": set()},
+    "res.users": {
+        "order": "name",
+        "limit": 400,
+        "actions": set(),
+        "rules": True,
+        "readers": ADMIN_AND_AUDITOR,
+    },
+    "fix.role": {"order": "code", "limit": 200, "actions": set(), "readers": ADMIN_AND_AUDITOR},
     # who was actually given what: system-written, no action, no input (E3/E5)
-    "fix.role.assignment": {"order": "granted_on desc, id desc", "limit": 500, "actions": set()},
-    "res.groups": {"order": "name", "limit": 300, "actions": set()},
+    "fix.role.assignment": {
+        "order": "granted_on desc, id desc",
+        "limit": 500,
+        "actions": set(),
+        "readers": ADMIN_AND_AUDITOR,
+    },
+    "res.groups": {"order": "name", "limit": 300, "actions": set(), "readers": ADMIN_AND_AUDITOR},
     "fix.field.rule": {"order": "id", "limit": 400, "actions": set()},
     "fix.isolation.tier": {"order": "code", "limit": 50, "actions": set()},
     "fix.access.request": {
         "order": "requested_on desc, id desc",
         "limit": 400,
-        "actions": {"action_approve", "action_reject", "action_grant"},
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_reject",
+            "action_grant",
+        },
     },
     "fix.sod.control": {"order": "code", "limit": 300, "actions": set()},
     "fix.sod.test": {
@@ -54,7 +93,8 @@ SURFACES = {
         # M29 capture pass 2: emergency break-glass, the post-hoc justification,
         # the recorded actions (close asks for them) and the second-person review
         "actions": {
-            "action_approve",
+            "action_request_approval",
+            "action_recall_approval",
             "action_reject",
             "action_open",
             "action_close",
@@ -100,10 +140,12 @@ SURFACES = {
         "order": "code",
         "limit": 200,
         "actions": {"action_rotate"},
+        "readers": KEY_READERS,
     },
     "fix.security.audit": {
         "order": "occurred_at desc, id desc",
         "limit": 500,
+        "readers": ADMIN_AND_AUDITOR,
         # R5: chain verification reads the whole chain and reports — the
         # summary is the point (raises with the verified counts).
         "actions": {"action_verify_chain"},
@@ -152,8 +194,18 @@ SURFACES = {
         "limit": 200,
         "actions": {"action_receive_report", "action_close"},
     },
-    "ir.rule": {"order": "model_id, id", "limit": 400, "actions": set()},
-    "ir.model.access": {"order": "model_id, id", "limit": 800, "actions": set()},
+    "ir.rule": {
+        "order": "model_id, id",
+        "limit": 400,
+        "actions": set(),
+        "readers": ADMIN_AND_AUDITOR,
+    },
+    "ir.model.access": {
+        "order": "model_id, id",
+        "limit": 800,
+        "actions": set(),
+        "readers": ADMIN_AND_AUDITOR,
+    },
     # New User form (capture audit 2026-11-14): who has narrowed access to which
     # module. Read under the caller's rules: a person sees their own rows,
     # Access Approvers and administrators see everyone's.
@@ -438,9 +490,11 @@ def access_review(env, date_from=None, date_to=None, **params):
     ):
         domain.append(("id", "=", env.uid))
     users = _caller_search(env, "res.users", domain)
+    # ERP readiness 30 Nov 2026: read set-based (was one role resolution per user)
+    held = Sod.user_held_roles_bulk(users)
     rows = []
     for user in users:
-        codes = sorted(Sod.user_held_roles(user).mapped("code"))
+        codes = sorted(held[user.id].mapped("code"))
         rows.append(
             {
                 "login": user.login,
