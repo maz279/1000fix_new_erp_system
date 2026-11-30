@@ -322,7 +322,11 @@ def test_exposure_limits_are_finance_only_and_masked(c):
         exp.with_user(c.clerk).read(["exposure_limit"])
     with pytest.raises(AccessError):
         exp.with_user(c.clerk).write({"exposure_limit": 10**9})
-    assert exp.with_user(c.clerk).read(["partner_id"])
+    # owner decision 2 (30 Nov 2026): the exposure register is read by its
+    # finance role only; a plain employee no longer reads even the party
+    with pytest.raises(AccessError):
+        exp.with_user(c.clerk).read(["partner_id"])
+    assert exp.with_user(fin).read(["exposure_limit"])[0]["exposure_limit"] == 1000
 
 
 def test_an_exposure_override_is_a_routed_tiered_approval(c):
