@@ -441,8 +441,9 @@ def test_the_hire_carries_the_biodata_to_the_employee(x):
     # M58-F4: nothing clear of the passport is left in the candidate's row (the
     # copy to the employee is exercised in test_m58_identity_residency.py, with
     # a store that serves the value back)
-    cand.env.cr.execute("SELECT passport_number FROM fix_candidate WHERE id = %s", (cand.id,))
-    assert not cand.env.cr.fetchone()[0]
+    from odoo.addons.cd_talent.tests.test_m58_identity_residency import _column
+
+    assert not _column(cand.env, cand, "passport_number")
     # the pre-boarding NID arrives verified by its own verifier
     plan = x.env["fix.onboarding.plan"].search([("candidate_id", "=", cand.id)])
     nid_item = plan.document_ids.filtered(lambda d: d.document_type == "nid")

@@ -28,10 +28,37 @@ def x(odoo_env):
     return make_x(odoo_env)
 
 
+def _has_column(env, name):
+    env.cr.execute(
+        "SELECT 1 FROM information_schema.columns WHERE table_name = 'fix_candidate' "
+        "AND column_name = %s",
+        (name,),
+    )
+    return bool(env.cr.fetchone())
+
+
 def _column(env, cand, name):
-    """What the candidate's row actually holds in `name` (bypasses the ORM)."""
+    """What the candidate's row actually holds in `name` (bypasses the ORM).
+    A clean install has no pre-residency clear column at all: nothing held."""
+    if not _has_column(env, name):
+        return None
     env.cr.execute("SELECT %s FROM fix_candidate WHERE id = %%s" % name, (cand.id,))
     return env.cr.fetchone()[0]
+
+
+def legacy_column(env, monkeypatch, name="nid_number"):
+    """Stand the pre-residency clear column back up, as an upgraded database
+    still has it (a clean install never had it). DDL is transactional, so the
+    test's rollback drops it again; the model's column cache is restored too."""
+    Candidate = env["fix.candidate"]
+    monkeypatch.setattr(
+        Candidate.pool,
+        "_fix_candidate_identity_legacy_cols",
+        dict(getattr(Candidate.pool, "_fix_candidate_identity_legacy_cols", None) or {}),
+        raising=False,
+    )
+    env.cr.execute('ALTER TABLE fix_candidate ADD COLUMN IF NOT EXISTS "%s" varchar' % name)
+    Candidate._fix_identity_legacy_columns(refresh=True)
 
 
 def test_the_candidate_nid_never_lands_in_the_regional_database(x, monkeypatch):
@@ -136,6 +163,7 @@ def test_the_upgrade_moves_a_value_left_in_the_clear_column(x, monkeypatch):
     """The post-migrate moves the rows written before this change. Idempotent;
     a row it cannot move keeps its value for the next run."""
     store = install(monkeypatch)
+    legacy_column(x.env, monkeypatch)
     cand = _candidate(x, _requisition(x))
     # a pre-residency row: the value in the clear column, no pointer, no hash
     x.env.cr.execute(
@@ -163,6 +191,7 @@ def test_the_daily_cron_moves_a_row_the_upgrade_could_not(x, monkeypatch):
     cron = x.env.ref("cd_talent.cron_talent_identity_move")
     assert cron.active and cron.model_id.model == "fix.candidate"
     assert cron.code.strip() == "model.cron_identity_move_clear_values()"
+    legacy_column(x.env, monkeypatch)
     cand = _candidate(x, _requisition(x))
     x.env.cr.execute(
         "UPDATE fix_candidate SET nid_number = %s, nid_ref = NULL, nid_hash = NULL, "

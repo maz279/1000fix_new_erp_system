@@ -524,9 +524,14 @@ def test_round_two_rules_acl_and_data_are_deployed(odoo_env):
 
 # ============================================ candidate NID (M21 residency move)
 def _clear_nid(x, cand):
+    """(clear NID column value, NID hash) of the row. A clean install has no
+    pre-residency clear column at all (M58-F4): nothing is held in clear."""
+    from odoo.addons.cd_talent.tests.test_m58_identity_residency import _column
+
     x.env.flush_all()
-    x.env.cr.execute("SELECT nid_number, nid_hash FROM fix_candidate WHERE id = %s", (cand.id,))
-    return x.env.cr.fetchone()
+    clear = _column(x.env, cand, "nid_number")
+    x.env.cr.execute("SELECT nid_hash FROM fix_candidate WHERE id = %s", (cand.id,))
+    return clear, x.env.cr.fetchone()[0]
 
 
 def test_the_hire_leaves_no_clear_candidate_nid_and_duplicates_are_still_found(x, monkeypatch):
@@ -583,8 +588,10 @@ def test_the_migration_drops_a_hired_nid_the_employee_already_holds(x, monkeypat
     clear value would store the same NID twice; the migration keeps the hash
     and drops the value (my earlier wave covered the plain move)."""
     from odoo.addons.cd_talent.models.fix_talent import nid_hash
+    from odoo.addons.cd_talent.tests.test_m58_identity_residency import legacy_column
 
     store = install(monkeypatch)
+    legacy_column(x.env, monkeypatch)
     nid = "1234509876"
     emp = x.env["hr.employee"].create({"name": "A09 migrated hire", "nid_number": nid})
     digest = nid_hash(x.env, nid)
