@@ -8,7 +8,7 @@
 import base64
 import json
 import types
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from odoo import fields
@@ -1028,3 +1028,27 @@ def test_m16_E02_consumers_refresh_the_scorecard_idempotently(c):
     assert Card.consume_supplier_fact(row._relay_event_dict()) is False  # published: frozen
     stranger = c.env["res.partner"].create({"name": "no supplier"})
     assert Card.consume_supplier_fact({"payload": {"vendor_id": stranger.id}}) is False
+
+
+def test_m42_scorecard_months_are_dhaka_business_months(c):
+    """A PO sent at 02:00 on 1 November in Dhaka (20:00 UTC on 31 October)
+    is a November fact: its acknowledgement scores November's card and the
+    consumer refreshes November's card, never October's (regression of
+    1 Dec 2026: UTC month bounds dropped the first six Dhaka hours)."""
+    s = active_supplier(c)
+    po = _issued_po_with_receipt(c, s.partner_id, accepted=8.0)
+    sent = datetime(2026, 10, 31, 20, 0)
+    c.env.flush_all()
+    c.env.cr.execute(
+        "UPDATE fix_purchase_order SET sent_at = %s, acknowledged_at = %s WHERE id = %s",
+        (sent, sent + timedelta(hours=3), po.id),
+    )
+    c.env.invalidate_all()
+    Card = c.env["fix.supplier.performance"].with_user(c.steward)
+    november = Card.create({"supplier_id": s.id, "period": "2026-11"})
+    october = Card.create({"supplier_id": s.id, "period": "2026-10"})
+    assert november._a06_measure()["responsiveness"][0] == pytest.approx(100.0)
+    assert "responsiveness" not in october._a06_measure()
+    event = {"aggregate": "fix.purchase.order", "aggregate_id": po.id, "payload": {"po_id": po.id}}
+    event["payload"]["vendor_id"] = s.partner_id.id
+    assert Card.sudo().consume_supplier_fact(event) == november

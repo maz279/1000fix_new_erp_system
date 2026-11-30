@@ -22,8 +22,9 @@
 #   - a screening hit is cleared only by an approver's clearance action;
 #   - scorecards are computed from M16 purchase-order and receipt facts and
 #     frozen once published; two D grades in a row raise a CAR.
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
+import pytz
 from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 from odoo.addons.cd_entity_config.models.fix_dofa import TIER_GROUP
@@ -58,6 +59,29 @@ PARAM_CAR_DAYS = "cd_vendor_portal.auto_car_due_days"  # default 30
 # Reminder lead time before a document or re-qualification falls due (M42-7).
 PARAM_REMINDER_DAYS = "cd_vendor_portal.expiry_reminder_days"  # default 30
 REMINDER_PREFIX = "M42 reminder: "
+# A scorecard month is a Dhaka business month: a PO sent at 02:00 on the 1st
+# in Dhaka belongs to that month, though it is still the last day in UTC.
+BUSINESS_TZ = "Asia/Dhaka"
+
+
+def _business_window(first, last):
+    """The UTC instants (naive, as stored) at which the Dhaka business days
+    `first` .. `last` begin and end: [start, stop)."""
+    tz = pytz.timezone(BUSINESS_TZ)
+
+    def utc(day):
+        return (
+            tz.localize(datetime.combine(day, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+        )
+
+    return utc(first), utc(last + timedelta(days=1))
+
+
+def _business_day(moment):
+    """The Dhaka business day of a stored (UTC) timestamp."""
+    return pytz.utc.localize(moment).astimezone(pytz.timezone(BUSINESS_TZ)).date()
+
+
 # BRU-SRM2-17 / FR-SRM2-019: screening types a supplier must have cleared before
 # activation. The spec names sanctions, conflict of interest and anti-bribery;
 # it does not require PEP. "none" switches the requirement off.
@@ -1495,8 +1519,7 @@ class FixSupplierScorecard(models.Model):
                 "%d of %d receipts on or before the confirmed date" % (on_time, len(dated)),
             )
         sla = _param(self.env, PARAM_ACK_SLA, 2)
-        start_dt = fields.Datetime.to_datetime(start)
-        end_dt = fields.Datetime.to_datetime(end) + timedelta(days=1)
+        start_dt, end_dt = _business_window(start, end)
         sent = orders.filtered(lambda o: o.sent_at and start_dt <= o.sent_at < end_dt)
         if sent:
             quick = sent.filtered(
@@ -1593,7 +1616,7 @@ class FixSupplierScorecard(models.Model):
             order = self.env["fix.purchase.order"].sudo().browse(event.get("aggregate_id") or 0)
             order = order.exists()
             if order and order.sent_at:
-                day = order.sent_at.date()
+                day = _business_day(order.sent_at)
         day = day or fields.Date.context_today(self)
         period = day.strftime("%Y-%m")
         Card = self.sudo()
