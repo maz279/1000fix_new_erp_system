@@ -485,8 +485,15 @@ class P03ServiceOrderApiController(http.Controller):
             # A failed intake (e.g. the warranty gate) rolls back the partner /
             # brand / device rows it registered on the way.
             with env.cr.savepoint():
-                # 1. Customer (real partner lookup, else create from input)
-                partner = env["res.partner"].search([("phone", "=", customer_phone)], limit=1)
+                # 1. Customer (real partner lookup, else create from input).
+                # The party master stores the BD national form and refuses a
+                # second party on the same number (D1), so the lookup matches
+                # the NUMBER however it was typed (+880 / 880 / spaces /
+                # dashes), never the raw text: a re-typed number reuses the
+                # party instead of being refused as a duplicate.
+                partner = env["res.partner"]._fix_search_by_phone(
+                    customer_phone, [("party_status", "!=", "merged")], limit=1
+                )
                 if not partner:
                     partner = env["res.partner"].create(
                         {

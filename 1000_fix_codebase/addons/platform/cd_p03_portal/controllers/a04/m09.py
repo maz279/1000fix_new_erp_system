@@ -68,7 +68,14 @@ SURFACES = {
     "fix.warranty.transfer": {
         "order": "effective_date desc, id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_effect", "action_void"},
+        # owner decision 4: the approval is requested here and decided from a
+        # Warranty Officer's M63 inbox (cd_warranty_claims routes action_approve)
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_effect",
+            "action_void",
+        },
     },
     "fix.warranty.recall": {
         "order": "launched_on desc, id desc",
@@ -137,7 +144,13 @@ SURFACES = {
     "fix.claim.writeoff": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_refuse"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_refuse",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.defective.return": {
         "order": "id desc",
@@ -726,8 +739,10 @@ def warranty_fraud(env, date_from=None, date_to=None, **params):
     ]
     pclaims = env["fix.protection.claim"].search([("state", "in", ("assessed", "approved"))])
     unreviewed = pclaims.filtered(
-        lambda c: c.fraud_score >= 50
-        and not c.fraud_review_ids.filtered(lambda r: r.finding == "cleared")
+        lambda c: (
+            c.fraud_score >= 50
+            and not c.fraud_review_ids.filtered(lambda r: r.finding == "cleared")
+        )
     )
     confirmed = env["fix.warranty.fraud.review"].search_count([("finding", "=", "confirmed")])
     rows += [
@@ -747,7 +762,7 @@ def warranty_fraud(env, date_from=None, date_to=None, **params):
         ["signal", "count", "detail"],
         {"signal": "Signal", "count": "Open Count", "detail": "Why it matters"},
         rows,
-        ["Signals are computed from live claim records — no opaque risk score is " "claimed."],
+        ["Signals are computed from live claim records — no opaque risk score is claimed."],
     )
 
 

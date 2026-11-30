@@ -326,9 +326,11 @@ def test_template_versions_are_approved_by_another_controller_and_never_edited(w
     assert (v1.state, v1.version) == ("draft", 1)
     with pytest.raises((AccessError, UserError)):
         v1.with_user(w.clerk).action_approve()
-    # owner decision 4: a press of Approve is refused; the version is routed
+    # owner decision 4: a press of Approve is refused; the version is routed.
+    # Integration item 4: the M24 screen no longer offers the direct Approve,
+    # so the endpoint refuses it outright (Request Approval / Recall instead).
     out = act(w, w.controller, "fix.document.template", v1.ids, "action_approve")
-    assert not out.get("success") and "inbox" in out["error"], out
+    assert not out.get("success") and "not available" in out["error"], out
     v1.with_user(w.clerk).action_request_approval()
     assert not _has_task(v1, w.clerk)
     _inbox_decide(v1, w.controller)

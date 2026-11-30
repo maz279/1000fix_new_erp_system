@@ -24,7 +24,14 @@ SURFACES = {
         "limit": 200,
         # capture pass 2: a version is approved by a Document Controller who did
         # not write it, and changed only by a new version (FR-DMS-021)
-        "actions": {"action_approve", "action_new_version", "action_retire"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_new_version",
+            "action_retire",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.retention.class": {"order": "name", "limit": 100, "actions": set()},
     "fix.legal.hold": {"order": "id desc", "limit": 200, "actions": {"action_release"}},
@@ -81,12 +88,14 @@ SURFACES = {
     "fix.disposal.batch": {
         "order": "id desc",
         "limit": 200,
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
         "actions": {
             "action_refresh",
             "action_submit",
-            "action_approve",
             "action_reject",
             "action_execute",
+            "action_recall_approval",
         },
     },
     "fix.retention.violation": {

@@ -1074,7 +1074,9 @@ export const SCREENS = {
     cols: ['customer_id', 'current_limit', 'proposed_limit', 'state', 'requested_by', 'decided_by', 'decided_at'],
     stateField: 'state',
     actions: [
-      { m: 'action_approve', l: 'Approve and Apply (Finance Manager)', ask: 'Note (optional)', kwarg: 'note' },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_request_approval', l: 'Request Approval', ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject', ask: 'Why is it rejected?', kwarg: 'note' },
       { m: 'action_cancel', l: 'Withdraw (requester)' }
     ],

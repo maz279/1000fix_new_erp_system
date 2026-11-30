@@ -189,7 +189,13 @@ SURFACES = {
         "limit": 300,
         "rules": True,
         # A07 ERP audit M17-17: an Operations Director who did not request it
-        "actions": {"action_approve", "action_reject"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.device.estate.node": {
         "order": "estate_id, complete_name, id",
@@ -208,7 +214,13 @@ SURFACES = {
         "limit": 200,
         "rules": True,
         # a Branch Manager who neither raised nor requested it decides it
-        "actions": {"action_request", "action_approve", "action_reject"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_request",
+            "action_reject",
+            "action_recall_approval",
+        },
     },
     "fix.device.quality.issue": {
         "order": "escalated desc, severity_rank, raised_at, id",

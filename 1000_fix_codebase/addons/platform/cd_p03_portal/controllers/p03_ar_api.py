@@ -17,73 +17,77 @@ from datetime import timedelta
 
 from odoo import http
 from odoo.addons.cd_billing_engine.models.fix_ar_engine import (
-    age_slot,
     compute_customer_statement,
     compute_leakage,
     takeon_ar_opening,
-    takeon_label,
 )
 from odoo.exceptions import UserError
 from odoo.http import request
 
 from .p03_service_order_api import _require_internal, _user_error
 
+# ERP readiness D3/D11 (fin): the ageing columns, the take-on bucket last.
+AGE_COLS = ("current", "d1_30", "d31_60", "d61_90", "d90_plus", "takeon")
+# the sub-ledger document behind each ar_open_items kind (take-on is GL only)
+_ITEM_MODEL = {
+    "invoice": "fix.ar.invoice",
+    "credit": "fix.ar.invoice",
+    "unapplied": "fix.ar.receipt",
+}
+
 
 def aging_live_rows(env):
-    """Open receivables by customer and age bucket as of today: issued
-    invoices with a balance, plus each customer's legacy take-on still open
-    on the AR control (the Aging screen and its report pack share this)."""
-    # live current view (as of today) for the grid before any capture
-    today = datetime.date.today()
-    buckets = {}
-    invoices = (
-        env["fix.ar.invoice"]
-        .search([("state", "=", "issued")])
-        .filtered(lambda i: i.amount_residual > 0.005)
+    """Open receivables by customer and age bucket as of today: the whole AR
+    sub-ledger (cd_billing_engine.ar_open_items), so the grid totals to the AR
+    control (fin D3/D11). Open invoices and credit balances, confirmed receipts
+    not yet applied (advances, overpayments: negative) and the legacy take-on,
+    aged from its legacy due date or in the 'takeon' bucket (age unknown) when
+    it was loaded without one. The receivables roles read it; the GL-derived
+    items (unapplied receipts, take-on) only the finance roles that read GL
+    lines. The Aging screen and the M20 report pack share this."""
+    from odoo.addons.cd_billing_engine.models.fix_ar_engine import (
+        ar_item_bucket,
+        ar_open_items,
     )
-    for inv in invoices:
-        days_past = (today - inv.invoice_date).days - inv._payment_terms_days()
-        slot = (
-            "current"
-            if days_past <= 0
-            else "d1_30"
-            if days_past <= 30
-            else "d31_60"
-            if days_past <= 60
-            else "d61_90"
-            if days_past <= 90
-            else "d90_plus"
-        )
-        per = buckets.setdefault(
-            inv.customer_id.name,
-            {"current": 0.0, "d1_30": 0.0, "d31_60": 0.0, "d61_90": 0.0, "d90_plus": 0.0},
-        )
-        per[slot] += inv.amount_residual
-    # each customer's legacy take-on still open on the AR control: its own
-    # line, aged from the take-on date (finance roles: GL lines)
-    if env["account.move.line"].has_access("read"):
-        Partner = env["res.partner"].sudo()
-        for company in env.companies:
-            for partner_id, opening in takeon_ar_opening(env, company, as_of=today).items():
-                if abs(opening["residual"]) <= 0.005:
-                    continue
-                name = Partner.browse(partner_id).name if partner_id else "(no customer)"
-                per = buckets.setdefault(
-                    "%s · %s" % (name, takeon_label(opening["date"])),
-                    {
-                        "current": 0.0,
-                        "d1_30": 0.0,
-                        "d31_60": 0.0,
-                        "d61_90": 0.0,
-                        "d90_plus": 0.0,
-                    },
+
+    if not env["fix.ar.invoice"].has_access("read"):
+        return []
+    today = datetime.date.today()
+    finance = env["account.move.line"].has_access("read")
+    Partner = env["res.partner"].sudo()
+    buckets = {}
+    for company in env.companies:
+        items = ar_open_items(env, company, as_of=today)
+        # ar_open_items reads as the system: keep only the documents the
+        # caller may read (fin D9 read rules: a basic employee sees his own)
+        readable = {}
+        for model in set(_ITEM_MODEL.values()):
+            refs = [i["ref"] for i in items if _ITEM_MODEL.get(i["kind"]) == model]
+            readable[model] = (
+                set(
+                    env[model]
+                    .search([("company_id", "=", company.id), ("name", "in", refs)])
+                    .mapped("name")
                 )
-                per[age_slot((today - opening["date"]).days)] += opening["residual"]
-    live_rows = [
+                if refs
+                else set()
+            )
+        for item in items:
+            if item["kind"] in ("unapplied", "takeon") and not finance:
+                continue
+            model = _ITEM_MODEL.get(item["kind"])
+            if model and item["ref"] not in readable[model]:
+                continue
+            name = (
+                Partner.browse(item["customer_id"]).name if item["customer_id"] else "(no customer)"
+            )
+            per = buckets.setdefault(name, dict.fromkeys(AGE_COLS, 0.0))
+            per[ar_item_bucket(item, today)] += item["amount"]
+    return [
         dict({"customer": name}, **{k: round(v, 2) for k, v in amounts.items()})
         for name, amounts in sorted(buckets.items())
+        if any(abs(v) > 0.005 for v in amounts.values())
     ]
-    return live_rows
 
 
 def _invoice_row(inv):
@@ -771,6 +775,7 @@ class P03ArApiController(http.Controller):
         nid=None,
         branch_id=None,
         payment_method_id=None,
+        bank_journal_id=None,
         **kw,
     ):
         _require_internal(request.env)
@@ -796,6 +801,11 @@ class P03ArApiController(http.Controller):
                         vals["method"] = method
                 else:
                     vals["method"] = method or "cash"
+                if bank_journal_id:
+                    # fin D5: a bank transfer posts to the bank account it
+                    # landed in (the receipt refuses a confirm without one
+                    # when the company keeps several bank journals)
+                    vals["bank_journal_id"] = int(bank_journal_id)
                 receipt = env["fix.ar.receipt"].create(vals)
                 return {"success": True, "receipt_id": receipt.id, "name": receipt.name}
         except UserError as exc:

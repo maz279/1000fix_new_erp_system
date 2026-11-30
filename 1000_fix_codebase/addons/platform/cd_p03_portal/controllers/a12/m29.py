@@ -43,10 +43,11 @@ SURFACES = {
         # owner decision 4: approved from the M63 inbox (fix_rbac_routed_approvals).
         # action_approve stays callable for the M60 exception screen, which still
         # offers the button: the routed model refuses a press with the way to go.
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
         "actions": {
             "action_request_approval",
             "action_recall_approval",
-            "action_approve",
             "action_reject",
             "action_revoke",
         },

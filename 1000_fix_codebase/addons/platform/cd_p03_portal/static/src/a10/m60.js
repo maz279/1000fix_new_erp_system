@@ -172,7 +172,8 @@ export const SCREENS = {
     actions: [{ m: 'action_run', l: 'Run Test' }] },
   'M60-sod-exceptions': { kind: 'model_list', model: 'fix.sod.mitigation', stateField: 'state',
     cols: ['name', 'control_id', 'user_id', 'valid_from', 'valid_until', 'approved_by_id', 'is_live', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve' }, { m: 'action_reject', l: 'Reject' }, { m: 'action_revoke', l: 'Revoke' }] },
+    /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+    actions: [{ m: 'action_request_approval', l: 'Request Approval', ask: 'Justification for the approver (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' }, { m: 'action_reject', l: 'Reject' }, { m: 'action_revoke', l: 'Revoke' }] },
   'M60-occurrences': { kind: 'model_list', model: 'fix.compliance.obligation.occurrence', stateField: 'state',
     cols: ['name', 'obligation_id', 'period', 'due_on', 'owner_id', 'evidence_ref', 'overdue', 'state'],
     actions: [

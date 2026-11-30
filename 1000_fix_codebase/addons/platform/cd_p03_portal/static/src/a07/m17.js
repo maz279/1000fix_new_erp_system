@@ -899,7 +899,9 @@ export const SCREENS = {
     // Director (R05) who did not request it approves it.
     stateField: 'state',
     actions: [
-      { m: 'action_approve', l: 'Approve (Operations Director)' },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_request_approval', l: 'Request Approval', ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject (Operations Director)', ask: 'Why is the change rejected?', kwarg: 'reason' }
     ] },
   'M17-form-population': {
@@ -981,7 +983,8 @@ export const SCREENS = {
     cols: ['name', 'device_id', 'route', 'customer_instruction', 'state', 'requested_by_id', 'decided_by_id', 'decided_at'],
     actions: [
       { m: 'action_request', l: 'Request Approval' },
-      { m: 'action_approve', l: 'Approve Route (Branch Manager)' },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject (Branch Manager)', ask: 'Why is the route rejected?', kwarg: 'reason' }
     ] },
   'M17-form-eol': {
