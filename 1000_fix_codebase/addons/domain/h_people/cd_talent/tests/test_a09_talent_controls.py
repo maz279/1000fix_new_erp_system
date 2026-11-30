@@ -906,7 +906,11 @@ def test_an_offer_without_a_validity_date_cannot_be_issued(x):
                 "joining_date": x.today + timedelta(days=30),
             }
         )
-        assert dated.valid_until == x.today + timedelta(days=10)
+        # the default counts from the creator's business day (Dhaka), which is
+        # a day ahead of the UTC process date from 18:00 UTC
+        today = fields.Date.context_today(dated.with_user(x.hrmgr))
+        assert today == fields.Date.context_today(dated.with_context(tz="Asia/Dhaka"))
+        assert dated.valid_until == today + timedelta(days=10)
     finally:
         Param.set_param("cd_talent.offer_validity_days", "0")
 
