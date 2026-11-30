@@ -1001,9 +1001,42 @@ class FixCampaignResponse(models.Model):
     loyalty_points_awarded = fields.Integer(string="Bonus Points Awarded", default=0)
     responded_at = fields.Datetime(default=fields.Datetime.now, required=True)
 
+    def _fix_check_respondent_consent(self):
+        """ERP readiness D12: a response is personal data processed for
+        marketing. It is attributed to a named party only when that party was
+        one of the campaign's consented recipients, or holds a granted
+        marketing consent for the campaign's channel (or all channels) now.
+        A response from anyone else (a non-recipient with no consent) was
+        accepted and counted in the campaign's cost per response.
+
+        System paths (an offer redeemed on a booking, sudo) are a service
+        transaction, not marketing, and are not checked here."""
+        Consent = self.env["fix.consent"]
+        for rec in self.filtered("partner_id"):
+            campaign = rec.campaign_id.sudo()
+            if rec.partner_id in campaign.recipient_ids:
+                continue
+            channel = CONSENT_CHANNEL_FOR.get(campaign.channel) or "marketing"
+            verdict = Consent.consent_check(
+                rec.partner_id, "marketing", channel, company=campaign.company_id
+            )
+            if not verdict.get("allowed"):
+                raise UserError(
+                    "%s was not a recipient of campaign %s and holds no marketing consent "
+                    "for %s: the response cannot be attributed to them (PDPA). %s"
+                    % (
+                        rec.partner_id.display_name,
+                        campaign.name,
+                        channel,
+                        verdict.get("reason") or "",
+                    )
+                )
+
     @api.model_create_multi
     def create(self, vals_list):
         recs = super().create(vals_list)
+        if not self.env.su:
+            recs._fix_check_respondent_consent()
         for rec in recs:
             publish(
                 self.env,
