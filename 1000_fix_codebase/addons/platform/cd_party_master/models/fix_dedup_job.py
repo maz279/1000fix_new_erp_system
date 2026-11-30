@@ -32,6 +32,8 @@ from odoo.exceptions import UserError
 
 from libs.py.fix_events import publish  # FF-28
 
+from .fix_phone import phone_digits
+
 _logger = logging.getLogger(__name__)
 
 # A sweep over a large party table is O(n^2) if done naively. Candidates are
@@ -49,7 +51,10 @@ def _normalise(value):
 
 
 def _digits(value):
-    return re.sub(r"\D", "", value or "")
+    """A phone's digits in BD national form: +8801711000001 and 01711000001
+    are one number (ERP readiness D1 - the sweep compared raw digits, so the
+    +880 copy of a party was never its duplicate)."""
+    return phone_digits(value)
 
 
 class FixDedupJob(models.Model):
@@ -156,9 +161,12 @@ class FixDedupJob(models.Model):
         return True
 
     def _rules(self):
+        """The rules to run, read as the system: a rule's target model is an
+        ir.model row, which a data steward cannot read (ERP readiness D10:
+        the steward's sweep failed with an AccessError on rule.model_id)."""
         self.ensure_one()
         if self.rule_ids:
-            return self.rule_ids.filtered("active")
+            return self.rule_ids.sudo().filtered("active")
         return self.env["fix.dedup.rule"].sudo().search([("active", "=", True)])
 
     def _sweep(self):

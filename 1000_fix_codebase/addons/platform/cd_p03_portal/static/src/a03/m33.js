@@ -334,6 +334,7 @@ export const SCREENS = {
         { name: 'email', label: 'Official Business Email' },
         { name: 'email_normalized', label: 'Standardized Normalized Email', readonly: true },
         { name: 'website', label: 'Corporate Portal / Website' },
+        { name: 'dedup_override_reason', label: 'Duplicate Override Reason (data steward only: why this is a different party when the duplicate check matched)' },
       ]},
       { tab: 'roles', title: 'Commercial Classification & Assigned Relationship',
         note: 'Unified Party Architecture: A single party record projects multiple functional roles across sales, vendor, counter and corporate tiers.',

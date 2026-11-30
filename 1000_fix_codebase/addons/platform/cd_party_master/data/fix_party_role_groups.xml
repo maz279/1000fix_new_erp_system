@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ERP readiness (30 Nov 2026): the R-39 Data Steward and R-40 Chief Data
+     Officer roles name this module's groups (cd_rbac_ext fix_role_group_map),
+     but cd_rbac_ext loads BEFORE this module, so on a fresh install its
+     ref(..., raise_if_not_found=False) found nothing and the roles came up
+     with the MDM steward group only: an R-39 steward could not execute a
+     party merge. The groups are added here, once they exist. -->
+<odoo>
+    <record id="cd_rbac_ext.role_r39" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('group_party_data_steward')), (4, ref('group_party_registration_admin'))]"/>
+    </record>
+    <record id="cd_rbac_ext.role_r40" model="fix.role">
+        <field name="group_ids" eval="[(4, ref('group_party_dpo'))]"/>
+    </record>
+</odoo>

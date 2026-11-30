@@ -1520,6 +1520,7 @@ WRITABLE = {
             "company_type",
             "country_id",
             "customer_rank",
+            "dedup_override_reason",
             "delegated_contact_limit",
             "email",
             "is_company",
