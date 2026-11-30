@@ -20,7 +20,7 @@ from odoo.addons.cd_storefront.tests.test_a04_c2_c13_storefront import (  # noqa
 )
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .test_storefront_books import PARAM, _lines, sf  # noqa: F401
+from .test_storefront_books import PARAM, _finance_approves, _lines, sf  # noqa: F401
 
 pytestmark = [pytest.mark.financial]
 REFUSED = (UserError, ValidationError, AccessError)
@@ -184,7 +184,7 @@ def test_f3_one_refund_per_return(sf):
                 "source_amount": 2500.0,
             }
         )
-    note.with_user(w.acct).action_approve()
+    _finance_approves(w, note)
     note.with_user(w.acct).action_issue()
     refunds = Exec.search([("partner_id", "=", w.customer.id)]) | Exec.search(
         [("source_model", "=", ret._name), ("source_id", "=", ret.id)]

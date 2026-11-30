@@ -17,6 +17,7 @@ from .test_a04_c2_c13_storefront import (
     _mk,
     _paid,
     _placed,
+    graded_accounts,
     released_card,
     w,  # noqa: F401 - the shared storefront world
 )
@@ -168,12 +169,15 @@ def test_the_workspace_grid_may_repost_the_servers_price(c):
 def test_a_refurbished_unit_needs_the_terms_accepted(c):
     env, w = c.env, c.w
     dev = _device(env, w, "M38C-SN-1")
+    graded_accounts(env)
     item = env["fix.graded.stock"].create(
         {
             "device_id": dev.id,
             "grade_id": env["fix.refurb.grade"].search([], limit=1).id,
             "acquisition_cost": 5000.0,
             "resale_price": 9000.0,
+            # held by an operating unit, where real-time posting (A06 X17) books it
+            "operating_unit_id": w.ou.id,
         }
     )
     cart = env["fix.storefront.cart"].with_user(w.clerk).create({"customer_id": w.customer.id})

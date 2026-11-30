@@ -83,7 +83,8 @@ Real branches BR-0002 Motijheel and BR-0003 Elephant Road, non-admin role users,
   could never be re-wiped) was found by its test and fixed.
 
 ## Open items (business data / follow-up)
-- Name the Corporate Services Head and Rental Fleet Manager holders (D9): fleet retirements wait for them.
+- D9 round 3 (owner, 30 Nov): the 3 Finance Managers also hold the Corporate Services Head and Rental Fleet
+  Manager roles (a retirement still needs a CSH and a CFO who are two different people, not the requester).
 - Treasury authorisers (D16): every payout's release needs a DOFA tier-2 approver; on fix_real only admin.
 - The damage-compensation VAT treatment A05-DAMAGE-COMP awaits the tax adviser and the CFO in M51 (D12);
   damage/loss invoices are refused until then. The tax adviser should also confirm the scrap VAT rate.
@@ -113,3 +114,27 @@ All 44 other failing tests were re-run at the base 7bf8f388 (no A05) against the
 there too (33/33 and 11/11), so none comes from A05: transfer/write-off auto-approval under the template's
 thresholds (A06 tests), marketplace seller API payloads (A04), M41 wave building (A06), and P03 page
 standards for M22/M24/M25/M26/M49 take-on/M57/M63.
+
+## Deployment (30 Nov 2026, owner-approved "after green tests")
+- Backups: `1000 fix\backups\fix_real_pre_a05_20261130_0151.dump`, `fix_dev_pre_a05_20261130_0151.dump`
+  (valid: 2,134 / 2,135 table-data entries).
+- Landed fast-forward on `fix/a03-live-data-and-pending-work` (7bf8f388 -> 946c8744) and pushed; the rebased
+  feature branch is `fix/a05-erp-audit-rebased` (the old remote `fix/a05-erp-audit` is pre-rebase).
+- `-u` from the live-release worktree on fix_real and fix_dev: the 12 A05 modules, then (owner decision)
+  cd_catalogue, whose 22 Nov A04 change had never been upgraded (its numbering model had no table).
+- Deploy data (`tooling/scripts/deploy_a05_erp_data.py`, dry run first, re-run idempotent). Found at deploy:
+  D1's proposed 500910 is fix_real's Impairment Loss on Fixed Assets (A07), so the e-waste recycling cost is
+  the NEW 500911; the script now stops if a NEW account's code belongs to another account. fix_dev's test
+  chart got the D1 accounts with fix_real's codes, names and types.
+- Restart 02:57 local: both servers "Modules loaded.", no errors, `/web/login` 200.
+- Live probe as admin over HTTP: every A05 list surface, report and KPI set (M13 19+13, M14 14+10,
+  M18 23+7, 3 KPI sets) - 89/89 on fix_real and 89/89 on fix_dev; the 9 A05 documents are registered on both.
+  Neither DB holds A05 business records yet, so no live PDF was printed (rendering is covered by the tests
+  and the 176-step walk on a fix_real copy).
+- Post-deploy business walk on a copy of the deployed fix_real (`fix_real_a05v`, dropped after): 180/180 steps
+  OK as non-admin users: rental, trade-in, e-waste and the reports. Postings: the trade-in purchase is Dr 100513
+  20,000 / Cr 200101 18,500 / Cr 200905 1,500 with OU and branch; the e-waste recycler fee is debited to 500911;
+  treasury is refused when it tries to swap the wallet the approver pinned.
+- 03:06 UTC: the readiness-audit session moved 8069/8090 back onto live-release under the live-supervisor
+  scripts (owner-approved); its scan shows 0 missing tables and 0 missing columns on both databases.
+- 43 non-A05 failures went to the readiness-audit session with evidence (above).

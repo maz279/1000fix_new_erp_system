@@ -143,3 +143,47 @@ a non-warranty and a warranty store (fix_real W0003 / WARRANTY-HO, fix_dev HO-NW
 - Live probe on both ports: 196/197 A06 reports and list screens; the one flag is the van-recon blind
   count (expected quantity hidden from a non-controller, by design).
 - Also published with this push (not A06): 4ad0c295 "payables-open KPI counts the take-on lane too" (A08 M52).
+
+## Post-deploy (22-30 Nov 2026)
+
+- Final regression at the deployed code (441a8b0b), every chunk 0 failed: inventory + WMS 590, imports 241,
+  demand plan 150, GL 341, AP 235, requisition + vendor portal 394, A02 core 762, A02 front desk /
+  finance / MSP / warranty / device / consignment / data case / subscription 1,248, A07 197, P03 916.
+  Two date-assert tests failed only when the run crossed Dhaka midnight and passed in daytime; the
+  counter-sale suite needed cd_front_desk_finance installed on the private test DB (it is installed live).
+- Cross-area proof on a fresh clone at shared tip 7bf8f388 (-u all clean): A06 x37 tests ran (not skipped)
+  and pass. A counter sale books its parts cost once at sale time (Dr 600002 / Cr brand stock) and the
+  refund reverses it once. A storefront dispatch books its parts cost once through retries and the hourly
+  job. Neither leaks cost into the revenue entry.
+- A02 counter-sale test made mode-aware (owner decision 30 Nov). The suspense row is `posted` on a
+  real-time company and `pending_gl_cutover` before cut-over. The no-parameter fallback test skips on a
+  chart without the engine's default accounts (fix_real has no 211000), and the fail-closed test covers
+  that path. Verified: real-time on 17/0 (1 skip), off 15/0 (1 skip).
+- Owner decisions carried out 30 Nov:
+  - The 3 seed dynamic price rules (Demand Surge +15%, Off-Peak -10%, Clearance -25%, from
+    `db/seeds/seed.py`) were active on live fix_real and fix_dev, on both channels. They are disabled
+    through `action_disable` with the reason recorded; no dynamic rule is active. fix_real had taken
+    no storefront orders yet.
+  - fix_dev: account 100812 L/C Margin created for 1000Fix Services Limited (fix_real's definition);
+    the LC-margin role already named it.
+  - Zero-cost stock dry run against the legacy `Stock Report.xlsx`, matched by `legacy_reference`:
+    158 of 4,685 lines take the part's quantity-weighted report cost elsewhere (BDT 2,747,419.63; one
+    line's report costs differ by more than 50%). 4,527 lines cost 0 on every row of the legacy report
+    itself, so only Finance can price them. Files: `A06_zero_cost_match_dryrun_2026-11-30.csv` and
+    `A06_zero_cost_unmatched_2026-11-30.csv` in `all_working_folder/working/`.
+  - The 158 were POSTED on fix_real 30 Nov on the owner's OK, after a backup
+    (`_migration/backups/fix_real_pre_a06_zero_cost_158_2026-11-30.dump`) and a rolled-back
+    rehearsal. Path: `action_price_uncosted_stock` (Dr brand stock / Cr 300101). Result: 158
+    revaluation rows posted as 158 journal entries (STJ/2026/11/0029 onward), BDT 2,747,419.64;
+    the stock / GL tie-out holds before and after.
+  - The remaining 4,527 lines (2,263 parts) have no cost anywhere: none on the part master
+    (unit, average or list cost) either. Owner decision: a template and loader for Finance.
+    `A06_zero_cost_pricing_template_2026-11-30.xlsx` (protected sheet; only the yellow Unit Cost and
+    Note columns are editable; positive-cost validation) and `A06_load_zero_cost_prices.py`. The
+    loader dry-runs by default and refuses a line that has moved, gained a cost or has a bad price;
+    COMMIT=1 posts through the same method. Tested on fix_real in dry run: a bad sheet was refused
+    with nothing posted, and a valid 5-line sheet priced BDT 520.00 with the tie-out intact, then
+    rolled back.
+  - Procurement Manager: left unassigned on the owner's decision; high-value purchase approvals
+    wait for an appointment.
+- Clean-up (owner OK 22 Nov): every A06 worktree, branch and private DB removed.

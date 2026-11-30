@@ -223,3 +223,24 @@ Four more streams built what round 1 had deferred, wherever no owner data is nee
 - Nothing is deployed yet: deploying needs the user's approval and one restart coordinated with the A02, A05 and A07 sessions.
 
 **Also fixed on the way (outside A04, found by the A07 session):** the monthly AR ageing cron on fix_real (id 193) called a method that did not exist, so it failed every month. The method is restored, with a test.
+
+## Round 2 is LIVE (30 Nov 2026)
+- **Landed:** shared branch 47a9f519 (22 Nov, pushed). The tests passed on the rebased code:
+  - money suites: 1,839 tests, 0 failed;
+  - affected suites after the M12/M53 hook fix: 943 tests, 0 failed, apart from the M08 period test, which A02 fixed upstream;
+  - module shard: 3,133 tests, 0 failed.
+- **How it went live.** Later waves by other sessions (23-25 Nov) upgraded most round-2 modules. They ran from the main checkout, and they left the following behind the code:
+  - fix_real: cd_catalogue, cd_marketplace;
+  - fix_dev: cd_catalogue, cd_marketplace, cd_storefront, cd_storefront_finance, cd_billing_engine, cd_cash_position, cd_p03_portal.
+
+  The live code errored on the missing columns, for example `fix_catalogue_item.legacy_codes` on fix_real's M37 KPI (26 Nov).
+- **Finishing deploy (user approved, 30 Nov):**
+  - backups `backups/fix_{real,dev}_pre_a04_r2b_2026-11-30.dump`;
+  - `-u` of only those lagging modules from the clean live-release worktree at shared tip 38b89b78: 0 errors on both DBs;
+  - one restart of 8069 and 8090 at 13:23 local.
+- **Live check:**
+  - every A04 module's DB version equals the code on both DBs;
+  - "Modules loaded." with 0 ERROR lines after the restart;
+  - `verify_a04_live.py`: ALL OK on both ports (17 A04 surfaces including the round-2 ones, no dropped columns; the bundle carries every round-1 and round-2 screen);
+  - rolled-back readiness on live fix_real: BDT 1.00 refused against M15 cost, storefront refuses unpriced items, ageing cron resolves, 100/100 A04 report packs run with 0 errors.
+- **Not changed:** the owner items listed above remain open (prices, role holders, account roles, business data).
