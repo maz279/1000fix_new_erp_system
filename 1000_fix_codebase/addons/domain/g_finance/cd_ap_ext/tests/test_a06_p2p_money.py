@@ -38,7 +38,10 @@ def _rate(env, currency, day, bdt_per_unit):
             "currency_id": currency.id,
             "name": day,
             "company_id": env.company.id,
-            "rate": 1.0 / bdt_per_unit,
+            # BDT per unit against the company currency. The raw `rate` is
+            # relative to whichever currency has rate 1: BDT in a clean test
+            # DB, USD in fix_real / fix_dev (Odoo's demo rates, BDT 100.59).
+            "inverse_company_rate": bdt_per_unit,
         }
     )
 
@@ -291,6 +294,41 @@ def test_p01_missing_rate_fails_closed(p2p):
 
     with pytest.raises(UserError, match="No GBP exchange rate"):
         bdt_rate(env, gbp, env.company, p2p["days"]["pay"])
+
+
+def test_p01_stale_rate_fails_closed(p2p):
+    """Owner decision 30 Nov 2026: a rate older than 7 days (the parameter) is
+    refused. fix_real carried only Odoo's 2010 demo rates (USD 100.59 BDT),
+    which the missing-rate check let through. Mutation: drop the age check ->
+    the 10-day-old rate converts."""
+    from odoo.addons.cd_requisition.models.fix_requisition import (
+        FX_RATE_MAX_AGE_PARAM,
+        bdt_rate,
+    )
+
+    env, usd, days = p2p["env"], p2p["usd"], p2p["days"]
+    icp = env["ir.config_parameter"].sudo()
+    icp.set_param(FX_RATE_MAX_AGE_PARAM, False)  # unset: the default 7 days
+    # the newest rate is the 'pay' day's: usable up to 7 days after it
+    assert bdt_rate(env, usd, env.company, days["pay"]) == pytest.approx(125.0)
+    assert bdt_rate(env, usd, env.company, days["pay"] + timedelta(days=7)) == pytest.approx(125.0)
+    with pytest.raises(UserError, match="more than 7 days"):
+        bdt_rate(env, usd, env.company, days["pay"] + timedelta(days=8))
+    # a document dated 'bill' still takes the 'bill' rate (2 days after it)
+    assert bdt_rate(env, usd, env.company, days["bill"]) == pytest.approx(120.0)
+    # rates older than the document day are what counts: the 'po' rate, 10 days
+    # before 'pay', is stale for a document dated 'pay' once the newer rows go
+    env["res.currency.rate"].search(
+        [("currency_id", "=", usd.id), ("name", ">", days["po"])]
+    ).unlink()
+    with pytest.raises(UserError, match="more than 7 days"):
+        bdt_rate(env, usd, env.company, days["pay"])
+    # Finance can widen it; a bad value falls back to 7, never to "any age"
+    icp.set_param(FX_RATE_MAX_AGE_PARAM, "30")
+    assert bdt_rate(env, usd, env.company, days["pay"]) == pytest.approx(110.0)
+    icp.set_param(FX_RATE_MAX_AGE_PARAM, "-1")
+    with pytest.raises(UserError, match="more than 7 days"):
+        bdt_rate(env, usd, env.company, days["pay"])
 
 
 # ------------------------------------------------------------------ P02

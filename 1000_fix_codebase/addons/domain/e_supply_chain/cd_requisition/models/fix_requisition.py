@@ -134,14 +134,17 @@ def bdt_rate(env, currency, company=None, on_date=None):
 
     Fail closed: Odoo's _convert silently uses 1.0 for a currency with no rate
     row, which booked a USD 1,000 order as BDT 1,000. A foreign currency with
-    no rate on or before the day is refused."""
+    no rate on or before the day is refused, and so is one older than
+    FX_RATE_MAX_AGE_PARAM days (default 7; owner decision 30 Nov 2026): the
+    estate carried only Odoo's 2010 demo rates (USD 100.59 BDT), which the
+    first check let through."""
     company = company or env.company
     target = company.currency_id
     if not currency or not target or currency == target:
         return 1.0
     day = fields.Date.to_date(on_date) if on_date else fields.Date.context_today(env.user)
     Rate = env["res.currency.rate"].sudo()
-    known = Rate.search_count(
+    latest = Rate.search(
         [
             ("currency_id", "=", currency.id),
             ("name", "<=", day),
@@ -149,15 +152,41 @@ def bdt_rate(env, currency, company=None, on_date=None):
             ("company_id", "=", False),
             ("company_id", "=", company.id),
         ],
+        order="name desc",
         limit=1,
     )
-    if not known:
+    if not latest:
         raise UserError(
             "No %s exchange rate on or before %s in the rate table of %s: record the rate "
             "first. Nothing is converted at a guessed rate (A06 D5)."
             % (currency.name, day, company.name)
         )
+    max_age = fx_rate_max_age_days(env)
+    if (day - latest.name).days > max_age:
+        raise UserError(
+            "The latest %s exchange rate of %s is of %s, more than %d days before %s: record "
+            "the day's rate first (system parameter %s). Nothing is converted at an old rate "
+            "(A06 D5)."
+            % (currency.name, company.name, latest.name, max_age, day, FX_RATE_MAX_AGE_PARAM)
+        )
     return round(currency._get_conversion_rate(currency, target, company, day), 6)
+
+
+FX_RATE_MAX_AGE_PARAM = "cd_requisition.fx_rate_max_age_days"
+FX_RATE_MAX_AGE_DEFAULT = 7
+
+
+def fx_rate_max_age_days(env) -> int:
+    """How many days a foreign-currency rate stays usable; an unreadable or
+    negative value falls back to the default, never to "any age"."""
+    raw = env["ir.config_parameter"].sudo().get_param(FX_RATE_MAX_AGE_PARAM)
+    if raw in (None, False, ""):  # unset (int(False) would read as 0 days)
+        return FX_RATE_MAX_AGE_DEFAULT
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return FX_RATE_MAX_AGE_DEFAULT
+    return value if value >= 0 else FX_RATE_MAX_AGE_DEFAULT
 
 
 def to_company_currency(record, amount, currency, company, on_date=None):
@@ -1806,7 +1835,8 @@ class FixPurchaseOrder(models.Model):
             order._guarded().write({"ack_chased_at": now})
             order._a06_notify_vendor(
                 "Purchase order %s was sent on %s and is not acknowledged yet: please confirm it "
-                "and its delivery date in the vendor portal." % (order.name, order.sent_at.date())
+                "and its delivery date in the vendor portal."
+                % (order.name, (order.sent_at + timedelta(hours=6)).date())
             )
             buyer = order.buyer_id or order.create_uid
             if buyer:
