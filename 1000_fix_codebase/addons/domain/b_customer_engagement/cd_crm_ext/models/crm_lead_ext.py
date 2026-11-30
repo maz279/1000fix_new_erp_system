@@ -555,6 +555,13 @@ class CrmLeadExt(models.Model):
                     "Cannot convert opportunity: Customer account '%s' is currently on credit hold or blocked (FLAW-07.1)."
                     % lead.partner_id.name
                 )
+            hold = lead._fix_credit_hold_profile()
+            if hold:
+                raise ValidationError(
+                    "Cannot convert opportunity: customer '%s' is on credit hold in M20 "
+                    "(%s). Finance lifts the hold before work is ordered (FLAW-07.1)."
+                    % (lead.partner_id.name, hold.hold_reason or "no reason recorded")
+                )
 
             if not lead.partner_id:
                 raise ValidationError("Cannot convert: No customer linked to this lead.")
@@ -593,6 +600,29 @@ class CrmLeadExt(models.Model):
             if not getattr(lead.stage_id, "is_won", False):
                 lead.action_set_won()
             self._emit_lead_event("lead.converted_to_order", lead, order)
+
+    def _fix_credit_hold_profile(self):
+        """The M20 credit profile holding this lead's customer, if any (ERP
+        readiness D5: the conversion read party_status only, so a customer
+        Finance had put on hold in fix.credit.profile still got an order).
+
+        Read as the system: the seller may not read credit profiles, and is
+        told only that a hold exists and why, never the limit."""
+        self.ensure_one()
+        if not self.partner_id or "fix.credit.profile" not in self.env:
+            return None
+        party = self.partner_id
+        return (
+            self.env["fix.credit.profile"]
+            .sudo()
+            .search(
+                [
+                    ("customer_id", "in", (party | party.commercial_partner_id).ids),
+                    ("credit_hold", "=", True),
+                ],
+                limit=1,
+            )
+        ) or None
 
     def _refuse_deviceless_conversion(self):
         """A03 audit G-M07-9: B2B prospects have no registered device, so the
