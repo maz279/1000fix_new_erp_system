@@ -11,6 +11,7 @@ import datetime
 import logging
 
 from odoo import http
+from odoo.exceptions import AccessError
 from odoo.http import request
 
 from . import a03, a04, a08
@@ -212,6 +213,17 @@ class P03FinanceApiController(http.Controller):
             if hook and module in (None, code):
                 try:
                     out.setdefault(code, {}).update(hook(env) or {})
+                except AccessError as exc:
+                    # ERP readiness 30 Nov 2026: a caller without the module's
+                    # access is refused its tiles - an expected answer, not a
+                    # server fault (it was logged at ERROR with a traceback)
+                    out.setdefault(code, {})
+                    _logger.info(
+                        "p03 finance kpis: %s withheld from uid %s (%s)",
+                        code,
+                        env.uid,
+                        str(exc).splitlines()[0][:200],
+                    )
                 except Exception:
                     _logger.exception("p03 finance kpis hook failed for %s", code)
         return out

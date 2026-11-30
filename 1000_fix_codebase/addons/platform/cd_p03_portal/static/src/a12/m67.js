@@ -422,6 +422,10 @@ Object.assign(SCREENS, {
   }
 });
 
+/* ERP readiness 30 Nov 2026: the registry's 'Project Record' (M67-record, a form) had no
+ * screen, so the nav link opened nothing. It is the project form, back to the register. */
+SCREENS['M67-record'] = { ...SCREENS['M67-form-project'], title: 'Project Record' };
+
 export const REPORT_ROUTES = {
   'M67:Portfolio Health': 'M67-portfolio',
   'M67:Earned Value Analysis': 'M67-evm',
