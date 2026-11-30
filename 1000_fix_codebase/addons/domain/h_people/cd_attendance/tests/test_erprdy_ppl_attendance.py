@@ -112,3 +112,37 @@ def test_a_plain_line_manager_approves_prior_overtime_but_not_retrospective(plai
     assert assignees(x, req) == x.plain_mgr_u
     req.with_user(x.plain_mgr_u).action_inbox_approve()
     assert (req.state, req.decided_by_id) == ("approved", x.plain_mgr_u)
+
+
+def test_retrospective_is_judged_on_the_dhaka_business_day(plain):
+    """BRU-WFM-03 at 19:30 UTC on 30 Nov (01:30 on 1 Dec in Dhaka): work on
+    30 Nov is already yesterday, so a request for it is retrospective and goes
+    to HR, even from a requester with no time zone set (who used to read the
+    UTC date and route it to the line manager as prior approval)."""
+    from freezegun import freeze_time
+
+    x = plain
+    x.rep_u.sudo().tz = False
+    x.e_rep.sudo().overtime_eligible = True
+    OT = x.env["fix.overtime.request"].with_user(x.rep_u)
+    with freeze_time("2026-11-30 19:30:00"):
+        late = OT.create(
+            {
+                "employee_id": x.e_rep.id,
+                "date": date(2026, 11, 30),
+                "hours": 2.0,
+                "reason": "month-end backlog at the depot",
+            }
+        )
+        late.action_submit()
+        prior = OT.create(
+            {
+                "employee_id": x.e_rep.id,
+                "date": date(2026, 12, 1),
+                "hours": 2.0,
+                "reason": "month-end backlog at the depot",
+            }
+        )
+        prior.action_submit()
+    assert late.retrospective and x.plain_mgr_u not in assignees(x, late)
+    assert not prior.retrospective and assignees(x, prior) == x.plain_mgr_u

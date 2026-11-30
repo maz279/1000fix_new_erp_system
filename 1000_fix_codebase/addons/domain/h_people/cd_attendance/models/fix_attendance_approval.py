@@ -17,6 +17,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .fix_attendance import (
     APPROVER_GROUP,
+    DHAKA_TZ,
     SUPERVISOR_GROUP,
     _day_bounds,
     _locked_lock,
@@ -417,7 +418,11 @@ class FixOvertimeRequest(models.Model):
 
     # ---- transitions ----------------------------------------------------------------
     def action_submit(self):
-        today = fields.Date.context_today(self)
+        # BRU-WFM-03: "retrospective" is against the Dhaka business day, never
+        # the requester's own zone or the UTC process clock (a requester with
+        # no zone set read the UTC date, a day behind from 18:00 UTC, and a
+        # request for yesterday's work went to the line manager as "prior")
+        today = fields.Date.context_today(self.with_context(tz=DHAKA_TZ))
         for rec in self:
             if rec.state != "draft":
                 raise UserError("Only a draft overtime request is submitted.")
