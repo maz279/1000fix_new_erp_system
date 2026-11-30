@@ -203,11 +203,14 @@ def test_a_cash_sale_posts_revenue_vat_drawer_and_stock(fin):
     assert m.onhand() == 9.0
     susp = _suspense(env, sale)
     assert len(susp) == 1
+    # A06 D1: a company on real-time stock posting (fix_real since its take-on)
+    # books the parts cost at once; before its cut-over the row waits
+    realtime = env["fix.inventory.valuation.suspense"]._fix_realtime(susp.company_id)
     assert (susp.entry_type, susp.quantity, susp.total_valuation, susp.status) == (
         "counter_sale",
         -1.0,
         -600.0,
-        "pending_gl_cutover",
+        "posted" if realtime else "pending_gl_cutover",
     )
     assert susp._fix_stock_effect_total() == -600.0
 
@@ -538,12 +541,18 @@ def test_without_parameters_the_estate_accounts_are_used(fin):
         PARAM + "parts_revenue",
     ):
         m.params.set_param(key, False)  # unset
-    m.shift()
-    sale = m.confirmed(1150.0, "cash").sudo()
-    assert sale.posting_state == "posted", sale.posting_note
     from odoo.addons.cd_billing_engine.models.fix_ar_engine import _ar_account
 
     company = env.company
+    # the fallback is the engine's default code; a chart without it (fix_real's
+    # legacy chart has no 211000) fails closed instead, which
+    # test_an_unresolved_account_leaves_the_sale_pending_until_configured covers
+    missing = [r for r in ("cash", "revenue", "vat_output") if not _ar_account(env, company, r)]
+    if missing:
+        pytest.skip("this chart has no default account for %s" % ", ".join(missing))
+    m.shift()
+    sale = m.confirmed(1150.0, "cash").sudo()
+    assert sale.posting_state == "posted", sale.posting_note
     lines = _lines(sale.gl_move_id)
     assert lines[_ar_account(env, company, "cash").code] == (1150.0, 0.0)
     assert lines[_ar_account(env, company, "revenue").code] == (0.0, 1000.0)
