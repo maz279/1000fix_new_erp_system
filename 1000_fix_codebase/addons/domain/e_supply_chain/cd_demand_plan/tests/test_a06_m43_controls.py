@@ -572,7 +572,9 @@ def test_m43_31_policy_statistics_from_m15_history(m43):
     )
     with pytest.raises(REFUSED), m43.env.cr.savepoint():
         pol.with_user(m43.planner).write({"demand_stddev": 0, "avg_daily_demand": 40})
-    first = fields.Date.today() - timedelta(days=10)
+    from odoo.addons.cd_demand_plan.models.fix_demand_common import dhaka_today
+
+    first = dhaka_today() - timedelta(days=10)  # the Dhaka day the refresh counts from
     for i in range(0, 10, 2):  # 2 units on 5 of the 10 days
         m43.consume(2, datetime.combine(first + timedelta(days=i), datetime.min.time()))
     pol.with_user(m43.planner).action_refresh_from_history()

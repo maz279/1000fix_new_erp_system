@@ -184,6 +184,10 @@ def test_count_posts_variance_after_recount_and_approval(ctx):
 
 def test_quarantine_scrap_deducts_after_approval(ctx):
     env, part = ctx["env"], ctx["part"]
+    # 2 x BDT 500 is within the D8 write-off limit (BDT 5,000) that a new or
+    # fix_real database carries; this test is about the approval path, so it
+    # sets a limit the write-off exceeds.
+    env["ir.config_parameter"].sudo().set_param("cd_inventory.writeoff_approval_threshold", "500")
     scrap = env["fix.stock.quarantine"].create(
         {
             "part_id": part.id,

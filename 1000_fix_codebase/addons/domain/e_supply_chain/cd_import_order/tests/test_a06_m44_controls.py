@@ -110,6 +110,12 @@ def c(odoo_env):
     tag = uuid.uuid4().hex[:6].upper()
     x = types.SimpleNamespace(env=env, tag=tag)
     x.co = env.company
+    # These tests book the import's stock line to M15's valuation suspense
+    # account (a company on the old cut-over, as fix_dev). A clone of fix_real
+    # posts in real time since its take-on: pin the mode in this rolled-back
+    # transaction. The real-time import path has its own tests
+    # (test_a06_erp_m44, which switch real-time on for their company).
+    x.co.sudo()._fix_set_realtime(False)
     x.today = fields.Date.context_today(env["fix.import.order"])
     x.usd = env.ref("base.USD")
     x.bdt = env.ref("base.BDT")
@@ -572,7 +578,10 @@ def test_m44_s1_groups_shipped_approver_empty(c):
     officer = c.env.ref(OFFICER)
     approver = c.env.ref(APPROVER)
     assert c.env.ref("base.user_admin") in officer.user_ids
-    assert approver.user_ids <= (c.approver | c.approver2)
+    # A live clone holds the approvers the business appointed; the install
+    # grants the role to no one: not the admin, and not through the officer role.
+    assert c.env.ref("base.user_admin") not in approver.user_ids
+    assert not (approver.user_ids & (c.officer | c.officer2 | c.clerk | c.finance))
 
 
 # ================================================================ proforma
@@ -1359,6 +1368,78 @@ def test_m44_c03_finalise_revalues_stock_and_posts(c):
     assert evt
 
 
+def _realtime_on(c):
+    """fix_real's mode (A06 D1): the company posts every stock movement as it
+    happens, on the D2 stock accounts and the stock journal."""
+    Account = c.env["account.account"].sudo().with_company(c.co)
+    for code, kind in (
+        ("100502", "asset_current"),
+        ("600002", "expense_direct_cost"),
+        ("500905", "expense"),
+    ):
+        if not Account.search([("code", "=", code), ("company_ids", "in", c.co.id)], limit=1):
+            Account.create(
+                {
+                    "code": code,
+                    "name": "M44T %s" % code,
+                    "account_type": kind,
+                    "company_ids": [(6, 0, c.co.ids)],
+                }
+            )
+    Journal = c.env["account.journal"].sudo()
+    if not Journal.search(
+        [("company_id", "=", c.co.id), ("code", "=", "STJ"), ("type", "=", "general")], limit=1
+    ):
+        Journal.create({"name": "Stock", "code": "STJ", "type": "general", "company_id": c.co.id})
+    c.co.sudo()._fix_set_realtime(fields.Datetime.now())
+
+
+def test_m44_c03r_realtime_receipt_and_finalise_post_to_the_parts_stock_account(c):
+    """fix_real's path: the receipt and the final landed cost post to each part's
+    own stock account at the receiving branch, never to the valuation suspense
+    account, and M15's rows are linked to the import's entries (never posted
+    a second time)."""
+    _realtime_on(c)
+    Suspense = c.env["fix.inventory.valuation.suspense"].sudo()
+    stock = Suspense.browse()._fix_stock_account(c.part, c.co)
+    for ln in c.order.line_ids:
+        assert Suspense.browse()._fix_stock_account(ln.part_id, c.co) == stock
+    assert stock != c.acc["inventory"]
+    _arr, bill = stage_received(c)
+    goods = c.order.goods_move_id
+    assert goods.state == "posted"
+    assert _net(goods, c.acc["inventory"]) == 0
+    assert _net(goods, stock) == pytest.approx(-_net(goods, c.acc["grni"]))
+    assert _net(goods, stock) > 0
+    linked = Suspense.search([("move_id", "=", goods.id)])
+    assert linked and set(linked.mapped("status")) == {"posted"}
+    assert not Suspense.search(
+        [
+            ("move_id", "!=", goods.id),
+            ("source_ref", "like", c.order.name),
+            ("status", "=", "posted"),
+        ]
+    )
+    sheet = landed(c)
+    cost_before = _bucket(c, c.part).unit_cost
+    sheet.with_user(c.approver).action_finalise()
+    duty = bill.cd_amount + bill.rd_amount + bill.sd_amount
+    total = 45000 + 8000 + 25000 + duty
+    move = sheet.move_id
+    assert sheet.state == "finalised" and move.state == "posted"
+    assert _net(move, c.acc["inventory"]) == 0
+    assert _net(move, stock) == pytest.approx(total)
+    assert _net(move, c.acc["duty_clearing"]) == pytest.approx(-duty)
+    assert _net(move, c.acc["landed_accrual"]) == pytest.approx(-78000)
+    share = sheet.line_ids.filtered(lambda ln: ln.part_id == c.part).amount
+    assert _bucket(c, c.part).unit_cost == pytest.approx(cost_before + share / 10, abs=0.01)
+    revalued = Suspense.search([("move_id", "=", move.id)])
+    assert revalued and set(revalued.mapped("status")) == {"posted"}
+    assert not Suspense.search(
+        [("status", "=", "pending_gl_cutover"), ("source_ref", "like", c.order.name)]
+    )
+
+
 def test_m44_c03b_estimate_at_shipment_true_up_at_final(c):
     """Estimate at shipment -> provisional cost at receipt; final true-up;
     the part already consumed goes to the variance account."""
@@ -1407,7 +1488,11 @@ def test_m44_c03b_estimate_at_shipment_true_up_at_final(c):
 def test_m44_c03c_unconfigured_account_refuses_finalise(c):
     stage_received(c)
     sheet = landed(c)
-    c.env["ir.config_parameter"].sudo().set_param("cd_import_order.account_code.duty_clearing", "")
+    # an account code the chart does not hold. (A blank parameter falls back to
+    # the D6 default 100302, which a live chart has: that is not "unconfigured".)
+    c.env["ir.config_parameter"].sudo().set_param(
+        "cd_import_order.account_code.duty_clearing", "NOACC" + c.tag
+    )
     cost = _bucket(c, c.part).unit_cost
     _refused(
         sheet.with_user(c.approver).action_finalise,

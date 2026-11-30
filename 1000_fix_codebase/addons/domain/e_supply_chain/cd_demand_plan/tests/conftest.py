@@ -23,8 +23,24 @@ class M43:
         self.env = env
         self.tag = uuid.uuid4().hex[:6].upper()
         self.company = env.company
-        self.ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
-        self.this_month = date.today().replace(day=1)
+        # The planned stores hang off the first branch, and the requisition
+        # takes that branch's operating unit: the users work in the same one
+        # (on a fix_real clone the first branch is not in the first OU).
+        branch = env["fix.branch"].search([], limit=1)
+        self.ou = branch.operating_unit_id or env["operating.unit"].search(
+            [("company_id", "=", env.company.id)], limit=1
+        )
+        # The shipped forecast window (3 months, 2 with history) the suites are
+        # written for; fix_real runs the owner's 12/6 (21 Nov), which the
+        # ready-made histories below would not meet. Rolled back with the test.
+        params = env["ir.config_parameter"].sudo()
+        params.set_param("cd_demand_plan.forecast_window_months", "3")
+        params.set_param("cd_demand_plan.forecast_min_history_months", "2")
+        # the Dhaka business month the code plans in (dhaka_today); the
+        # server clock is UTC, a different day 00:00-06:00 Dhaka
+        from odoo.addons.cd_demand_plan.models.fix_demand_common import dhaka_today
+
+        self.this_month = dhaka_today().replace(day=1)
         self.period = "%04d-%02d" % (self.this_month.year, self.this_month.month)
         last = _month(self.this_month, -1)
         self.last_period = "%04d-%02d" % (last.year, last.month)

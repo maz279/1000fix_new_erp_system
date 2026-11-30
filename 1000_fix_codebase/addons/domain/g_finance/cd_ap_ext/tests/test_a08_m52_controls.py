@@ -170,7 +170,11 @@ def c(odoo_env):
         [("company_id", "=", x.company.id), ("type", "=", "bank")], limit=1
     )
     icp.set_param("cd_ap_ext.payment_journal_code", x.bank.code)
-    x.ap = Account.search([("code", "=", "211000"), ("company_ids", "in", x.company.id)], limit=1)
+    # the company's configured AP control account, as the posting code resolves
+    # it (211000 in a clean test DB, 200101 on fix_real)
+    from odoo.addons.cd_ap_ext.models.ap_gl import ap_account
+
+    x.ap = ap_account(env, x.company, "ap")
     x.acc1 = _user(env, "a08b2_acc1", [ACC])
     x.acc2 = _user(env, "a08b2_acc2", [ACC])
     x.acc3 = _user(env, "a08b2_acc3", [ACC])

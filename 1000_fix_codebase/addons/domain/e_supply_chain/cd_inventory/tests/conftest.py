@@ -21,6 +21,28 @@ FIN = "cd_wms_structure.group_inventory_approver_finance"
 
 _SEQ = itertools.count(1)
 
+TRANSFER_THRESHOLD = "cd_inventory.transfer_approval_threshold"
+
+
+def pin_suspense_mode(env, company=None):
+    """These suites test the subledger as fix_dev runs it: suspense rows that
+    the cut-over clears, and a second person approving every transfer. A clone
+    of fix_real has its own settings: real-time posting since the take-on
+    (fix_stock_realtime_from), and the D8 auto-approval of transfers up to BDT
+    50,000. Pin both here, inside the rolled-back transaction, so each test runs
+    in the mode it was written for. Real-time posting has its own suites, which
+    switch it on for their own company (test_a06_erp_ledger*, x37), and the
+    auto-approval limit has its own tests (test_unknown_cost_approvals)."""
+    company = company or env.company
+    company.sudo()._fix_set_realtime(False)
+    env["ir.config_parameter"].sudo().set_param(TRANSFER_THRESHOLD, "0")
+
+
+@pytest.fixture(autouse=True)
+def _pinned_inventory_mode(request):
+    if "odoo_env" in request.fixturenames:
+        pin_suspense_mode(request.getfixturevalue("odoo_env"))
+
 
 def make_service_order(env, branch, tag):
     brand = env["fix.brand"].create({"name": "A06 Inv Brand %s" % tag, "code": "AB%s" % tag})
