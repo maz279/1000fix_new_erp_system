@@ -217,7 +217,39 @@ def _credit(env, user, partner, amount, kind="refund"):
     return txn
 
 
-def test_wallet_credit_needs_a_source_and_cannot_be_overdrawn(env, clerk, make_user):
+class _MemoryResidency:
+    """The repo's residency test double (as in cd_party_master's behaviour
+    suite): the Z4 residency service does not run on a developer machine, and
+    a payout's identity document stores its number there."""
+
+    def __init__(self):
+        self.store = {}
+
+    def put(self, key, value):
+        self.store[key] = value
+        return {"stored": True, "value_kind": "memory", "key": key}
+
+    def get(self, key):
+        return self.store.get(key, "")
+
+    def erase(self, key):
+        self.store.pop(key, None)
+        return {"erased": True, "key": key}
+
+    def health(self):
+        return {"status": "UP", "mode": "memory"}
+
+
+@pytest.fixture
+def z4(monkeypatch):
+    import libs.py.fix_residency as fix_residency
+
+    fake = _MemoryResidency()
+    monkeypatch.setattr(fix_residency, "get_client", lambda: fake)
+    return fake
+
+
+def test_wallet_credit_needs_a_source_and_cannot_be_overdrawn(env, clerk, make_user, z4):
     cust = _partner(env, "Cap2 Wallet A")
     Txn = env["fix.loyalty.wallet.txn"].with_user(clerk)
     bare = Txn.create({"partner_id": cust.id, "entry_type": "refund", "amount": 500})
@@ -256,7 +288,7 @@ def test_points_never_convert_into_wallet_money():
     assert not [k for k in kinds if "point" in k], "BRU-LOY-07 / AC-05"
 
 
-def test_payout_needs_verified_identity_and_separated_approval(env, clerk, make_user):
+def test_payout_needs_verified_identity_and_separated_approval(env, clerk, make_user, z4):
     cust = _partner(env, "Cap2 Wallet B")
     _credit(env, clerk, cust, 20000.0)
     Txn = env["fix.loyalty.wallet.txn"]
@@ -478,7 +510,28 @@ def test_referral_qualifies_only_on_a_completed_service(env, clerk, code):
 # ---------------------------------------------------------------------------
 # Page 8 - liability run
 # ---------------------------------------------------------------------------
+def _loyalty_gl(env):
+    """ERP readiness D3: a run is published only when its liability can reach
+    the GL, so the two loyalty account roles are configured first."""
+    from odoo.addons.cd_loyalty.models.fix_loyalty_gl import account_param
+
+    for role, atype in (("liability", "liability_current"), ("expense", "expense")):
+        code = "M10T%s" % role[:3].upper()
+        Account = env["account.account"].with_company(env.company)
+        if not Account.search([("code", "=", code)], limit=1):
+            Account.create(
+                {
+                    "code": code,
+                    "name": "M10 test %s" % role,
+                    "account_type": atype,
+                    "company_ids": [(6, 0, env.company.ids)],
+                }
+            )
+        env["ir.config_parameter"].sudo().set_param(account_param(role), code)
+
+
 def test_liability_run_reconciles_and_is_published_by_another_finance_user(env, make_user, program):
+    _loyalty_gl(env)
     acct = env["fix.loyalty.account"].create(
         {"partner_id": _partner(env, "Cap2 Points").id, "program_id": program.id}
     )
@@ -515,6 +568,7 @@ def test_liability_run_reconciles_and_is_published_by_another_finance_user(env, 
 
 
 def test_breakage_needs_its_basis_before_publication(env, make_user, program):
+    _loyalty_gl(env)
     program.sudo().write({"expected_breakage_pct": 20.0})
     fin1, fin2 = make_user(FIN), make_user(FIN)
     run = (

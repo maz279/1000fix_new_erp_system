@@ -423,7 +423,10 @@ def test_redemption_without_a_valid_invoice_deducts_nothing(env, program, custom
         (None, "no invoice was given"),
         (999999999, "does not exist"),
         (_invoice(env, stranger).id, "another customer"),
-        (issued.id, "DRAFT invoice only"),
+        # ERP readiness D4: an issued invoice is now SETTLED by the points
+        # (Dr loyalty liability / Cr AR); with the loyalty account roles
+        # unconfigured that refuses before anything is deducted.
+        (issued.id, "no GL account is configured"),
         (used.id, "already carries a loyalty redemption"),
         (_invoice(env, customer, amount=50.0).id, "exceeds invoice"),
     ]

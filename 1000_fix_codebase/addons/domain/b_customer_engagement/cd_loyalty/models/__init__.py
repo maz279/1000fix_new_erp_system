@@ -20,3 +20,7 @@ from . import fix_loyalty_capture  # isort: skip
 
 # A02 ERP pass 2 X5-09: the earn reversal extends the ledger and the account.
 from . import fix_loyalty_reversal  # isort: skip
+
+# ERP readiness D3/D4/D9: the liability posting, bill redemption and the 360
+# links. Extends the liability run (capture) and the AR receipt / invoice.
+from . import fix_loyalty_gl  # isort: skip

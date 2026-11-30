@@ -9,4 +9,12 @@
         <field name="padding">7</field>
         <field name="company_id" eval="False"/>
     </record>
+    <!-- ERP readiness D4: points redeemed against an issued bill. -->
+    <record id="seq_fix_loyalty_bill_redemption" model="ir.sequence">
+        <field name="name">Loyalty Bill Redemption</field>
+        <field name="code">fix.loyalty.bill.redemption</field>
+        <field name="prefix">LRD/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>
