@@ -14,6 +14,7 @@ from odoo import fields
 from odoo.addons.cd_partner.tests.m40_fixtures import (
     configure_payout_accounts,
     guarded_write,
+    inbox_approve,
     make_onboardable,
     paid_invoice,
 )
@@ -48,7 +49,16 @@ def w(odoo_env):
     x.officer2 = _mk(env, "m40c_officer2", pa + "officer")
     x.kyc = _mk(env, "m40c_kyc", pa + "kyc_officer")
     x.manager = _mk(env, "m40c_manager", pa + "manager")
-    x.manager2 = _mk(env, "m40c_manager2", pa + "manager")
+    # ERP readiness (owner decision 4): an MDF claim is a routed DOFA decision,
+    # so the deciding channel manager holds the tiers of the claim amounts.
+    x.manager2 = _mk(
+        env,
+        "m40c_manager2",
+        pa + "manager",
+        "cd_entity_config.group_dofa_tier_2",
+        "cd_entity_config.group_dofa_tier_3",
+        "cd_entity_config.group_dofa_tier_4",
+    )
     x.cco = _mk(env, "m40c_cco", "cd_entity_config.group_dofa_tier_3", pa + "officer")
     x.cco2 = _mk(env, "m40c_cco2", "cd_entity_config.group_dofa_tier_3", pa + "officer")
     x.finance = _mk(env, "m40c_finance", "account.group_account_invoice")
@@ -845,9 +855,9 @@ def test_mdf_claim_needs_evidence_and_an_independent_decider(w):
     claim.with_user(w.officer).action_submit()
     # the fund's allocator may not decide it
     with pytest.raises(UserError, match="Segregation"), w.env.cr.savepoint():
-        claim.with_user(w.manager).action_approve()
+        inbox_approve(claim, w.manager, justification="leaflets distributed")
     configure_payout_accounts(w.env)  # A04 ERP audit M40-F3: fail closed without them
-    claim.with_user(w.manager2).action_approve()
+    inbox_approve(claim, w.manager2, justification="leaflets distributed")
     assert claim.state == "approved" and fund.approved == 4000 and fund.balance == 6000
 
 
@@ -868,7 +878,7 @@ def test_mdf_refusal_and_payment(w):
         a.with_user(w.manager2).action_refuse("")
     a.with_user(w.manager2).action_refuse("no proof of distribution")
     configure_payout_accounts(w.env)
-    b.with_user(w.manager2).action_approve()
+    inbox_approve(b, w.manager2, justification="leaflets distributed")
     with pytest.raises(UserError, match="finance"), w.env.cr.savepoint():
         b.with_user(w.officer).action_record_payment()
     # A04 ERP audit M40-F3: paid on the executed M50 instruction only

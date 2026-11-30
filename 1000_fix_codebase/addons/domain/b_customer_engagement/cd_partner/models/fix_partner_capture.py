@@ -2448,8 +2448,16 @@ class FixMdfClaim(models.Model):
 
     _name = "fix.mdf.claim"
     _description = "MDF Claim"
-    _inherit = ["fix.partner.capture.base"]
+    # ERP readiness (owner decision 4): the decision is a routed M63 request,
+    # tiered by the claim amount on the partner payout ladder (the rebate's
+    # REBATE_DOFA_THRESHOLDS) and decided by a channel manager holding that
+    # tier who neither allocated the fund nor raised / submitted the claim.
+    _inherit = ["fix.partner.capture.base", "fix.dofa.mixin"]
     _order = "id desc"
+
+    _approval_domain = "partner_rebate"
+    _approval_apply_method = "action_approve"
+    _approval_routed = True
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
     fund_id = fields.Many2one(
@@ -2533,6 +2541,37 @@ class FixMdfClaim(models.Model):
             )
         return recs
 
+    # ---- DOFA / M63 routing (ERP readiness, owner decision 4)
+    def _dofa_amount(self) -> float:
+        self.ensure_one()
+        return self.amount or 0.0
+
+    def _dofa_thresholds(self):
+        from .fix_partner_ops import REBATE_DOFA_THRESHOLDS
+
+        return REBATE_DOFA_THRESHOLDS
+
+    def _dofa_amount_label(self) -> str:
+        self.ensure_one()
+        return "MDF claim %s of BDT %.2f" % (self.name, self.amount or 0.0)
+
+    @api.depends("amount")
+    def _compute_dofa_tier_required(self):
+        return super()._compute_dofa_tier_required()
+
+    def _approval_needed(self) -> bool:
+        return self.state == "submitted" and super()._approval_needed()
+
+    def _approval_excluded(self):
+        return (
+            super()._approval_excluded() | self.fund_id.allocated_by_id | self.submitted_by_id
+        ).sudo()
+
+    def _approval_holders(self, group):
+        users = super()._approval_holders(group)
+        managers = self.env.ref(GROUP_MANAGER, raise_if_not_found=False)
+        return users & managers.sudo().all_user_ids if managers else users.browse()
+
     def _assert_within_balance(self):
         fund = self.fund_id.sudo()
         others = fund.claim_ids.filtered(
@@ -2577,10 +2616,13 @@ class FixMdfClaim(models.Model):
         payout accounts are unconfigured (fail closed)."""
         from .fix_partner_ops import assert_payout_accounts
 
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Only a claim under review is approved.")
             rec._assert_decider()
+            # the tier, the approver's authority and SoD, stamped (DOFA)
+            rec.action_dofa_approve()
             rec._assert_within_balance()
             if rec.fund_id.partner_id.state not in EARNING_STATES:
                 raise ValidationError(

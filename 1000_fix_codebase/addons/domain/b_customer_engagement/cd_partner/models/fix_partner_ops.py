@@ -159,8 +159,17 @@ class FixApprovalMatrixPartner(models.Model):
     _inherit = "fix.approval.matrix"
 
     decision_domain = fields.Selection(
-        selection_add=[("partner_rebate", "Partner Rebate / MDF Payout")],
-        ondelete={"partner_rebate": "cascade"},
+        selection_add=[
+            ("partner_rebate", "Partner Rebate / MDF Payout"),
+            # ERP readiness (owner decision 4): every approve goes through M63
+            ("partner_audit", "Partner Technical Audit"),
+            ("partner_deal", "Partner Deal Registration"),
+        ],
+        ondelete={
+            "partner_rebate": "cascade",
+            "partner_audit": "cascade",
+            "partner_deal": "cascade",
+        },
     )
 
 
@@ -173,8 +182,22 @@ class FixPartnerAudit(models.Model):
 
     _name = "fix.partner.audit"
     _description = "Partner Technical Audit"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness (owner decision 4): approval is a routed M63 request,
+    # decided from a channel manager's inbox (no money: the group path).
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "audit_date desc, id desc"
+
+    _approval_domain = "partner_audit"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_MANAGER
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return self.state == "submitted"
+
+    def _approval_excluded(self):
+        # the auditor never approves their own audit
+        return (super()._approval_excluded() | self.auditor_id).sudo()
 
     name = fields.Char(required=True, default="New", copy=False)
     partner_id = fields.Many2one("fix.partner", required=True, ondelete="cascade", index=True)
@@ -259,6 +282,8 @@ class FixPartnerAudit(models.Model):
         return True
 
     def action_approve(self):
+        """From the approver's M63 inbox only (Request Approval routes it)."""
+        self._approval_assert_routed()
         fix_require(self.env, [GROUP_MANAGER], "Approving a technical audit")
         for rec in self:
             if rec.state != "submitted":
@@ -545,8 +570,19 @@ class FixPartnerDeal(models.Model):
 
     _name = "fix.partner.deal"
     _description = "Partner Deal Registration"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness (owner decision 4): approval is a routed M63 request. The
+    # deal value is a forecast, not money at risk, so it takes the group
+    # path (a channel manager who did not register it).
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "registered_on desc, id desc"
+
+    _approval_domain = "partner_deal"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_MANAGER
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return self.state in ("registered", "conflict")
 
     name = fields.Char(required=True)
     partner_id = fields.Many2one("fix.partner", required=True, ondelete="cascade", index=True)
@@ -736,7 +772,9 @@ class FixPartnerDeal(models.Model):
         """Approve and protect the registration: a channel manager who did not
         register it, for an onboarded partner, after the conflict check. A
         clash with another partner's protected deal raises a channel conflict
-        and the deal waits for its Tier 3 ruling."""
+        and the deal waits for its Tier 3 ruling. From the approver's M63 inbox
+        only."""
+        self._approval_assert_routed()
         fix_require(self.env, [GROUP_MANAGER], "Approving a deal registration")
         today = fields.Date.context_today(self)
         result = {}

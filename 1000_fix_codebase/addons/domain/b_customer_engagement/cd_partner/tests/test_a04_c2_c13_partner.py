@@ -24,6 +24,7 @@ from odoo import fields
 from odoo.addons.cd_partner.tests.m40_fixtures import (
     configure_payout_accounts,
     guarded_write,
+    inbox_approve,
     make_onboardable,
     paid_invoice,
 )
@@ -122,7 +123,7 @@ def _audit(w, partner, score=90.0, approve=True, **kw):
     audit.with_user(w.officer).write({"evidence_attachment_id": _doc(w, audit, "audit.pdf").id})
     audit.with_user(w.officer).action_submit()
     if approve:
-        audit.with_user(w.manager).action_approve()
+        inbox_approve(audit, w.manager)
     return audit
 
 
@@ -255,12 +256,13 @@ def test_the_audit_score_comes_from_an_approved_audit(w):
         draft.with_user(w.officer).action_submit()
     audit = _audit(w, p, score=91.0, approve=False)
     assert p.technical_audit_score == 0.0  # submitted is not approved
-    with pytest.raises(UserError, match="auditor"), w.env.cr.savepoint():
+    # ERP readiness (owner decision 4): the auditor is never routed the request
+    with pytest.raises(UserError, match="no inbox task"), w.env.cr.savepoint():
         audit.sudo().write({"auditor_id": w.manager.id})
-        audit.with_user(w.manager).action_approve()
+        inbox_approve(audit, w.manager)
     with pytest.raises(UserError, match="the audit is submitted"), w.env.cr.savepoint():
         audit.with_user(w.officer).write({"score": 100.0})
-    audit.with_user(w.manager).action_approve()
+    inbox_approve(audit, w.manager)
     p.invalidate_recordset()
     assert (p.technical_audit_score, p.technical_audit_id) == (91.0, audit)
     with pytest.raises(ValidationError), w.env.cr.savepoint():
@@ -390,11 +392,11 @@ def test_a_deal_is_approved_by_a_manager_and_protected_for_90_days(w):
         _deal(w, _onboarded(w), state="won")
     prospect = _partner(w, partner_id=w.party_b.id)
     with pytest.raises(ValidationError, match="onboarded"), w.env.cr.savepoint():
-        _deal(w, prospect).with_user(w.manager).action_approve()
+        inbox_approve(_deal(w, prospect), w.manager)
     d = _deal(w, _onboarded(w))
     with pytest.raises(UserError, match="Segregation"), w.env.cr.savepoint():
-        _deal(w, d.partner_id, user=w.manager).with_user(w.manager).action_approve()
-    d.with_user(w.manager).action_approve()
+        inbox_approve(_deal(w, d.partner_id, user=w.manager), w.manager)
+    inbox_approve(d, w.manager)
     assert (d.state, d.protected_until) == ("approved", w.today + timedelta(days=90))
     with pytest.raises(UserError, match="the deal is approved"), w.env.cr.savepoint():
         d.with_user(w.officer).write({"customer_id": w.party.id})
@@ -406,22 +408,22 @@ def test_a_clash_raises_a_conflict_and_the_ruling_decides(w):
     a = _onboarded(w)
     b = _onboarded(w, partner_id=w.party_b.id, name="A4PA Partner B")
     first = _deal(w, a)
-    first.with_user(w.manager).action_approve()
+    inbox_approve(first, w.manager)
     second = _deal(w, b)
-    res = second.with_user(w.manager).action_approve()
+    res = inbox_approve(second, w.manager)
     assert second.state == "conflict" and res["conflict"]
     conflict = second.conflict_id
     assert (conflict.partner_a_id, conflict.partner_b_id) == (a, b)
     with pytest.raises(UserError, match="waits for the Tier 3 ruling"), w.env.cr.savepoint():
-        second.with_user(w.manager).action_approve()
+        inbox_approve(second, w.manager)
     conflict.with_user(w.dir3b).action_rule_partner_b(notes="B registered the opportunity first")
-    second.with_user(w.manager).action_approve()
+    inbox_approve(second, w.manager)
     assert (second.state, first.state) == ("approved", "declined")
 
 
 def test_the_deal_job_warns_then_expires(w):
     d = _deal(w, _onboarded(w))
-    d.with_user(w.manager).action_approve()
+    inbox_approve(d, w.manager)
     d.sudo()._guarded().write({"protected_until": w.today + timedelta(days=10)})
     Deal = w.env["fix.partner.deal"]
     Deal.cron_deal_expiry()

@@ -118,7 +118,8 @@ export const SCREENS = {
     cols: ['name', 'partner_id', 'audit_date', 'score', 'auditor_id', 'approved_by_id', 'valid_until', 'state'],
     actions: [
       { m: 'action_submit', l: 'Submit Audit', states: ['draft'] },
-      { m: 'action_approve', l: 'Approve Audit', states: ['submitted'] },
+      { m: 'action_request_approval', l: 'Request Approval (channel manager inbox)', states: ['submitted'] },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['submitted'] },
       { m: 'action_reject', l: 'Reject Audit', ask: 'Reason for rejecting', kwarg: 'reason', states: ['submitted'] }
     ] },
   'M40-brand': { kind: 'table_report', module: 'M40', report: 'brand_partners', title: 'Brand Partner Relations', period: false },
@@ -134,7 +135,8 @@ export const SCREENS = {
   'M40-dealreg': { kind: 'model_list', model: 'fix.partner.deal', stateField: 'state',
     cols: ['name', 'partner_id', 'customer_id', 'value', 'registered_on', 'protected_until', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve & Protect (conflict check)', states: ['registered', 'conflict'] },
+      { m: 'action_request_approval', l: 'Request Approval & Protection (conflict check on approval)', states: ['registered', 'conflict'] },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['registered', 'conflict'] },
       { m: 'action_decline', l: 'Decline Registration', ask: 'Reason for declining', kwarg: 'reason', states: ['registered', 'conflict'] },
       { m: 'action_mark_won', l: 'Mark Won', states: ['approved'] },
       { m: 'action_mark_lost', l: 'Mark Lost', states: ['registered', 'approved'] }
@@ -647,7 +649,8 @@ export const SCREENS = {
     cols: ['name', 'fund_id', 'partner_id', 'campaign_id', 'amount', 'decided_by_id', 'state'],
     actions: [
       { m: 'action_submit', l: 'Submit Claim', states: ['draft'] },
-      { m: 'action_approve', l: 'Approve & Instruct Payment', states: ['submitted'] },
+      { m: 'action_request_approval', l: 'Request Approval (DOFA tier by amount)', states: ['submitted'], ask: 'Business justification for the approver', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['submitted'] },
       { m: 'action_refuse', l: 'Refuse Claim', ask: 'Reason for refusing', kwarg: 'reason', states: ['submitted'] },
       /* A04 ERP audit M40-F3: paid when its M50 payout is executed */
       { m: 'action_record_payment', l: 'Record Payment (Finance)', states: ['approved'] }

@@ -71,7 +71,14 @@ SURFACES = {
     "fix.partner.deal": {
         "order": "registered_on desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_decline", "action_mark_won", "action_mark_lost"},
+        "actions": {
+            "action_approve",
+            "action_request_approval",
+            "action_recall_approval",
+            "action_decline",
+            "action_mark_won",
+            "action_mark_lost",
+        },
     },
     "fix.partner.rebate": {
         "order": "period desc, id desc",
@@ -105,7 +112,13 @@ SURFACES = {
     "fix.partner.audit": {
         "order": "audit_date desc, id desc",
         "limit": 300,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_request_approval",
+            "action_recall_approval",
+            "action_reject",
+        },
     },  # M40 capture audit (19 Nov 2026): the registers each sub-module page
     # captures (programme, onboarding, brand governance, alliance, referral,
     # precedence, reseller, franchise territory/royalty, MDF).
@@ -197,7 +210,14 @@ SURFACES = {
     "fix.mdf.claim": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_record_payment", "action_refuse", "action_submit"},
+        "actions": {
+            "action_approve",
+            "action_request_approval",
+            "action_recall_approval",
+            "action_record_payment",
+            "action_refuse",
+            "action_submit",
+        },
     },
 }
 

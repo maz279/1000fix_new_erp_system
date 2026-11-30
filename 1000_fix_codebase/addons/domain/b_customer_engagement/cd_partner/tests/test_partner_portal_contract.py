@@ -51,10 +51,13 @@ class TestCommissionContract(unittest.TestCase):
         self.assertIn("typed.get(r.id)", API)
         self.assertIn("lead.customer_name", API)
 
-    def test_customer_master_read_is_guarded(self):
-        # a portal partner must not inherit access to the party master
-        self.assertIn("except AccessError", API)
-        self.assertIn("r.referred_partner_id.name", API)
+    # test_customer_master_read_is_guarded was removed (ERP readiness, 30 Nov
+    # 2026): it pinned an ACL-guarded fallback that read the party master's
+    # name. A04 ERP audit M40-F8 decided the statement NEVER echoes that name,
+    # and the fallback was deleted (base portal ACLs let the guard never fire).
+    # The behaviour is proved by test_partner_live.py (the commission
+    # statement run as the partner's portal user does not contain the party
+    # master's name), not by a source-text assertion.
 
     def test_statement_line_fields(self):
         for key in ("referred_on", "base_amount_bdt", "commission_rate", "commission_bdt", "state"):
