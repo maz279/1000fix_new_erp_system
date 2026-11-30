@@ -112,4 +112,24 @@
         <field name="comment">Sees fields that field rules hide or mask, and classified fields in clear, on the P03 screens. Ships EMPTY: clearance is a business decision.</field>
     </record>
 
+    <!-- ERP readiness 30 Nov 2026 (owner decision 2): the security audit trail and
+         the user / role lists are for administrators and AUDITORS only. Nothing in
+         the estate named an auditor of the access estate, so the role is here. -->
+    <record id="group_security_auditor" model="res.groups">
+        <field name="name">Security Auditor (M29)</field>
+        <field name="privilege_id" ref="privilege_fix_security_authority"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Reads the security audit trail, the users and their roles, the role register, access assignments and the encryption-key register (read only). Ships EMPTY: appointing auditors is a business decision.</field>
+    </record>
+
+    <!-- CX audit D2 (30 Nov 2026): exporting a register of personal data (parties,
+         users, employees) is a permission of its own, and personal columns in any
+         export are masked for everyone else. -->
+    <record id="group_personal_data_export" model="res.groups">
+        <field name="name">Personal Data Export (M29)</field>
+        <field name="privilege_id" ref="privilege_fix_security_authority"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">May export registers of personal data from the P03 workspace and receives personal columns (phone, e-mail, address, national ID, bank account) unmasked. Every export is logged. Ships EMPTY: who may take personal data out of the system is a business decision.</field>
+    </record>
+
 </odoo>
