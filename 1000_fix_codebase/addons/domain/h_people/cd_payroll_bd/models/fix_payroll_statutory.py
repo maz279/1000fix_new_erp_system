@@ -249,6 +249,14 @@ def death_service_years(joining, separation):
     return span.years + extra
 
 
+def _days_label(days) -> str:
+    """A day count as people write it: 40, 12.5 - never Decimal's '4E+1'
+    (ERP readiness D9: Decimal('40').normalize() prints in exponent form)."""
+    value = Decimal(str(days or 0))
+    text = format(value.quantize(Decimal("0.01")), "f").rstrip("0").rstrip(".")
+    return text or "0"
+
+
 def separation_figures(
     basic_monthly,
     joining,
@@ -261,8 +269,14 @@ def separation_figures(
     notice_required_days=None,
     permanent=True,
     shortfall_recovery_days=0,
+    pack_bands=None,
 ):
     """The final-settlement lines for one separation, as [(key, label, amount)].
+
+    `pack_bands` is the in-force statutory pack's separation figures
+    (fix.statutory.pack._engine_separation_kwargs: resignation `bands`, the
+    gratuity `min_years` / `days_upto_12` / `days_above_12`); None keeps the
+    engine's constants (ERP readiness D1).
 
     `exit_type` is the fix.hr.exit exit type. The compensation the engine
     computes from the uncited 2026 bands (gratuity, resignation) is used as it
@@ -277,7 +291,9 @@ def separation_figures(
     years = completed_years(joining, separation)
     daily = basic / Decimal(30)
     served = max(int(notice_served_days or 0), 0)
-    grat = gratuity(basic, joining, separation)
+    bands = dict(pack_bands or {})
+    resignation_bands = bands.pop("bands", None)
+    grat = gratuity(basic, joining, separation, **bands)
     lines = []
 
     def higher_of_service_or_gratuity(service, label):
@@ -322,7 +338,7 @@ def separation_figures(
             lines.append(("gratuity", "Gratuity (engine bands)", q2(grat)))
     elif exit_type == "resignation":
         higher_of_service_or_gratuity(
-            resignation_compensation(basic, joining, separation),
+            resignation_compensation(basic, joining, separation, bands=resignation_bands),
             "Resignation compensation (BLA s.27, engine bands)",
         )
         recovery = int(shortfall_recovery_days or 0)
@@ -372,7 +388,7 @@ def separation_figures(
         lines.append(
             (
                 "leave_encashment",
-                "Unused earned leave, %s day(s) at basic / 30 (BLA s.11)" % unused.normalize(),
+                "Unused earned leave, %s day(s) at basic / 30 (BLA s.11)" % _days_label(unused),
                 q2(daily * unused),
             )
         )
@@ -507,4 +523,22 @@ class ResCompanyPayrollStatutory(models.Model):
     )
     payroll_gratuity_provision_account_id = fields.Many2one(
         "account.account", string="Gratuity Provision Account"
+    )
+    # ERP readiness D9: a final settlement's gratuity and leave encashment
+    # were debited to the salary expense account. Where each one is debited
+    # is FINANCE'S choice (the gratuity provision when it is accrued, or an
+    # expense account), so it is a configured role - never defaulted - and
+    # the payroll readiness check names it while it is empty.
+    payroll_gratuity_settlement_account_id = fields.Many2one(
+        "account.account",
+        string="Gratuity Paid at Separation (Debit)",
+        help="Debited with the gratuity a final settlement pays: the gratuity provision "
+        "account when the provision is accrued monthly, or a gratuity expense account - "
+        "finance's choice.",
+    )
+    payroll_leave_encashment_account_id = fields.Many2one(
+        "account.account",
+        string="Leave Encashment (Debit)",
+        help="Debited with the unused earned leave a final settlement pays (BLA s.11): a "
+        "leave-encashment expense or the leave provision - finance's choice.",
     )

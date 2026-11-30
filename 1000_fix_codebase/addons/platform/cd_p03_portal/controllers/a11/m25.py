@@ -328,7 +328,7 @@ def weekly_exec_review(env, **params):
             # was CREATED (fix.estimate has no approval-date stamp to bucket
             # by) — the note says created, not approved.
             "Estimate value counts APPROVED estimates in the week they were created "
-            "(fix.estimate carries no approval-date stamp); invoiced counts customer "
+            "(an estimate carries no approval-date stamp); invoiced counts customer "
             "invoices issued or paid.",
             "Delivered counts orders by the date they were delivered or closed; a later edit "
             "does not move them.",

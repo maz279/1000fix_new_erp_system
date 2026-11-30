@@ -53,9 +53,11 @@ import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from markupsafe import Markup
 from odoo import Command, api, fields, models
 from odoo.addons.cd_gl_ext.models.fix_gl_ext import post_with_dimensions
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import file_open
 
 from libs.py.fix_events import publish
 from libs.py.payroll_engine import (
@@ -79,6 +81,7 @@ from libs.py.payroll_engine import (
 from .fix_payroll_disbursement import (
     RELEASER,
     check_releaser,
+    employee_partner,
     master_bank_details,
     master_payment_channel,
     payroll_gl_journal,
@@ -95,6 +98,61 @@ from .fix_payroll_statutory import (
     statutory_basis,
 )
 
+# The payroll approvals tiered by amount through a ruled DOFA ladder
+# (owner decision 4); the readiness check names those with none in force.
+TIERED_PAYROLL_APPROVALS = (
+    ("fix.payroll.period", "the payroll release"),
+    ("fix.payroll.bonus.run", "the festival bonus run"),
+    ("fix.payroll.offcycle", "off-cycle and final-settlement payments"),
+)
+# The taxpayer categories in Bengali, for the payslip (ERP readiness D5).
+TAXPAYER_CATEGORY_BN = {
+    "general": "সাধারণ",
+    "female_senior": "নারী / ৬৫ বছরোর্ধ্ব প্রবীণ",
+    "disabled_third_gender": "প্রতিবন্ধী / তৃতীয় লিঙ্গ",
+    "freedom_fighter": "গেজেটভুক্ত মুক্তিযোদ্ধা",
+}
+PAYSLIP_FONT_FILES = (
+    ("normal", "cd_payroll_bd/static/fonts/NotoSansBengali-Regular.ttf"),
+    ("bold", "cd_payroll_bd/static/fonts/NotoSansBengali-Bold.ttf"),
+)
+PAYSLIP_FONT_STACK = (
+    "'FiX Noto Sans Bengali', 'Noto Sans Bengali', 'SolaimanLipi', 'Kalpurush', "
+    "'Nirmala UI', 'Vrinda', sans-serif"
+)
+_PAYSLIP_FONT_CSS = []
+
+
+def payslip_font_css() -> str:
+    """The payslip's @font-face CSS, built once per process from the
+    embedded font files (read-only repo assets)."""
+    if not _PAYSLIP_FONT_CSS:
+        rules = []
+        for weight, rel in PAYSLIP_FONT_FILES:
+            with file_open(rel, "rb") as handle:
+                data = base64.b64encode(handle.read()).decode("ascii")
+            rules.append(
+                "@font-face{font-family:'FiX Noto Sans Bengali';font-style:normal;"
+                "font-weight:%s;src:url(data:font/ttf;base64,%s) format('truetype');}"
+                % (weight, data)
+            )
+        rules.append(
+            ".fix-payslip-bn, .fix-payslip-bn *{font-family:%s !important;}" % PAYSLIP_FONT_STACK
+        )
+        _PAYSLIP_FONT_CSS.append("\n".join(rules))
+    return _PAYSLIP_FONT_CSS[0]
+
+
+# The statutory pack's overtime base components (fix.statutory.pack
+# OT_BASE_CHOICES) as the slip's field names (ERP readiness D1).
+OT_BASE_SLIP_FIELDS = {
+    "basic": "basic",
+    "dearness": "dearness_allowance",
+    "ad_hoc": "adhoc_allowance",
+    "house_rent": "house_rent",
+    "conveyance": "conveyance_allowance",
+    "medical": "medical_allowance",
+}
 # An 11-digit Bangladesh mobile wallet (cd_hr_core's MFS format).
 MFS_WALLET_RE = re.compile(r"^01[3-9]\d{8}$")
 # Committed runs: what a year-to-date projection and a variance compare with.
@@ -534,7 +592,40 @@ class FixPayrollPeriod(models.Model):
         # is refused HERE, with the role named - before approval and payment,
         # not at posting
         issues += self._component_account_issues()
+        # ERP readiness D4: the GL books each slip on its cost unit and branch
+        # and refuses a branch outside the unit. That was found at POSTING,
+        # after the bank file was released; it is refused here, by name.
+        issues += self._gl_dimension_issues()
         return issues
+
+    def _gl_dimension_issues(self) -> list:
+        """The employees whose payslip cost branch does not belong to the
+        operating unit the GL posting would book them on (cd_gl_ext's
+        branch/unit check), as one issue naming every one of them."""
+        self.ensure_one()
+        offenders = []
+        for slip in self.payslip_ids.sudo():
+            branch = slip.cost_branch_id
+            if not branch:
+                continue
+            unit = slip.cost_operating_unit_id or self.operating_unit_id
+            if branch.operating_unit_id != unit:
+                offenders.append(
+                    "%s (branch %s belongs to %s, cost unit %s)"
+                    % (
+                        slip.employee_id.name or "?",
+                        branch.name,
+                        branch.operating_unit_id.name or "no operating unit",
+                        unit.name or "none",
+                    )
+                )
+        if not offenders:
+            return []
+        return [
+            "%d employee(s) have a branch outside their cost operating unit, so the GL "
+            "journal would be refused after payment - correct the employee's branch or "
+            "operating unit and recalculate: %s" % (len(offenders), ", ".join(offenders))
+        ]
 
     def _raise_prevalidation(self):
         for rec in self:
@@ -904,7 +995,7 @@ class FixPayrollPeriod(models.Model):
             )
         )
 
-    def _retro_figures(self, employee, contract, adjustments, divisor):
+    def _retro_figures(self, employee, contract, adjustments, divisor, ot_base=None):
         """(values, notes) of the retro adjustments, paid with the formulas the
         run already uses: overtime at twice the hourly basic (BLA s.108, the
         full month's divisor), an absence day at the daily wage basic / 30
@@ -937,7 +1028,21 @@ class FixPayrollPeriod(models.Model):
                 )
                 continue
             used.append(adj)
-        ot_amount = overtime_amount(basic, ot_h, dearness, adhoc, divisor) if ot_h else Decimal(0)
+        ot_amount = (
+            overtime_amount(
+                basic,
+                ot_h,
+                dearness,
+                adhoc,
+                divisor,
+                house_rent_monthly=Decimal(str(contract.house_rent or 0.0)),
+                conveyance_monthly=Decimal(str(contract.conveyance_allowance or 0.0)),
+                medical_monthly=Decimal(str(contract.medical_allowance or 0.0)),
+                base_components=ot_base,
+            )
+            if ot_h
+            else Decimal(0)
+        )
         absence = q2(basic / Decimal(30) * absent) if absent else Decimal(0)
         total = q2(ot_amount + q2(oncall) - absence)
         values = {
@@ -1213,7 +1318,9 @@ class FixPayrollPeriod(models.Model):
             inc_lines = rec._incentive_lines(emp, released)
             inc_amount = float(sum(inc_lines.mapped("amount"))) if inc_lines else 0.0
             adjustments = rec._attendance_adjustments(emp, released)
-            retro, retro_notes, used = rec._retro_figures(emp, contract, adjustments, divisor)
+            retro, retro_notes, used = rec._retro_figures(
+                emp, contract, adjustments, divisor, ot_base=pack._engine_ot_base()
+            )
             notes += retro_notes
             ytd_income, ytd_tax = rec._ytd_prior(emp) if tds_method == "ytd" else (0.0, 0.0)
             cost_ou = (
@@ -1226,8 +1333,9 @@ class FixPayrollPeriod(models.Model):
             factor = Decimal(eff_days) / Decimal(period_days)
             holiday_h, rest_h = rec._premium_work_hours(emp, until=left)
             callout_h = rec._callout_hours(emp, until=left)
+            # D1: the overtime base is the in-force pack's ruled components
             ot_base = sum(
-                (month_value(f) for f in ("basic", "dearness_allowance", "adhoc_allowance")),
+                (month_value(OT_BASE_SLIP_FIELDS[c]) for c in pack._engine_ot_base()),
                 Decimal("0"),
             )
             divisor_eff = Decimal(str(divisor)) * factor
@@ -1450,6 +1558,9 @@ class FixPayrollPeriod(models.Model):
         ("payroll_recovery_account_id", "Overpayment Recovery"),
         ("payroll_gratuity_expense_account_id", "Gratuity Expense"),
         ("payroll_gratuity_provision_account_id", "Gratuity Provision"),
+        # D9: an owner/finance choice, named while empty
+        ("payroll_gratuity_settlement_account_id", "Gratuity Paid at Separation"),
+        ("payroll_leave_encashment_account_id", "Leave Encashment"),
         ("payroll_wppf_expense_account_id", "WPPF Expense"),
         ("payroll_wppf_payable_account_id", "WPPF Payable"),
         ("payroll_wppf_bank_account_id", "WPPF / BWWF Paying Bank"),
@@ -1524,6 +1635,23 @@ class FixPayrollPeriod(models.Model):
         ]
         settlements = self._settlement_due_notes()
         warnings = []
+        # owner decision 4: payroll release, bonus and off-cycle / settlement
+        # payments are tiered by amount through a ruled DOFA ladder. The bands
+        # are the owner's to rule (none is invented here): until one is in
+        # force the role approver decides every amount, and this says so.
+        Ladder = self.env["fix.dofa.ladder"].sudo()
+        untiered = [
+            label
+            for model, label in TIERED_PAYROLL_APPROVALS
+            if not Ladder.thresholds_for(model, company=company)
+        ]
+        if untiered:
+            warnings.append(
+                "No DOFA ladder is in force for %s: every amount is approved by a Payroll "
+                "Manager with no amount tier. Rule the ladder (bands and tiers are the "
+                "owner's decision) to route large amounts to the DOFA tier holders."
+                % ", ".join(untiered)
+            )
         tax_note = getattr(self.env.get("fix.statutory.pack"), "_fix_tax_table_note", None)
         if callable(tax_note):
             txt = tax_note(company, self.period_start)
@@ -1689,8 +1817,15 @@ class FixPayrollPeriod(models.Model):
         self._approval_assert_routed()
         self._people_assert_not_conflicted()
         decider = self._people_decider()
-        if not (self.env.su or decider.has_group(PAYROLL_MANAGER)):
-            raise AccessError("Only a Payroll Manager can approve a payroll period.")
+        if not (
+            self.env.su
+            or decider.has_group(PAYROLL_MANAGER)
+            or all(rec._people_tier_authorises(decider) for rec in self)
+        ):
+            raise AccessError(
+                "Only a Payroll Manager (or the DOFA tier holder the amount needs) can approve "
+                "a payroll period."
+            )
         for rec in self:
             if rec.state != "calculated":
                 raise UserError("Calculate before approving")
@@ -1737,6 +1872,10 @@ class FixPayrollPeriod(models.Model):
             if rec.state != "approved":
                 raise UserError("Approve before paying")
             rec._check_approved_snapshot()
+            # ERP readiness D4: nothing is released that cannot then be posted
+            # (the branch/unit dimensions, the account roles, the bank details
+            # are checked again at release, not first at posting)
+            rec._raise_prevalidation()
             submitted = datetime.now()
             slips = rec.sudo().payslip_ids
             mfs = slips.filtered(lambda s: s.payment_channel == "mfs" and s.net > 0)
@@ -1994,7 +2133,6 @@ class FixPayrollPeriod(models.Model):
             ("payroll_salary_expense_account_id", "Overtime", sum(slips.mapped("overtime")), 0.0),
             ("payroll_salary_expense_account_id", "Incentive", sum(slips.mapped("incentive")), 0.0),
             ("payroll_pf_expense_account_id", "Employer PF contribution", pf_empr, 0.0),
-            ("payroll_net_payable_account_id", "Net salary payable", 0.0, sum(slips.mapped("net"))),
             (
                 "payroll_tax_payable_account_id",
                 "Income tax withheld (TDS)",
@@ -2032,6 +2170,28 @@ class FixPayrollPeriod(models.Model):
                     % (label, self.name, " (%s)" % group_name if group_name else ""),
                     "debit": debit,
                     "credit": credit,
+                }
+            )
+        # ERP readiness D9: the net salary payable is owed to each EMPLOYEE -
+        # one credit per payslip, on the employee's partner, so the payable
+        # reconciles against the person paid (it was one partnerless line)
+        fname = "payroll_net_payable_account_id"
+        for slip in slips.sorted(lambda s: (s.employee_id.name or "", s.id)):
+            net = currency.round(slip.net or 0.0)
+            if currency.is_zero(net):
+                continue
+            if not company[fname]:
+                raise UserError(
+                    "Configure the payroll accounting of %s before posting %s: %s."
+                    % (company.name, self.name, company._fields[fname].string)
+                )
+            lines.append(
+                {
+                    "account_id": company[fname].id,
+                    "partner_id": employee_partner(slip.employee_id).id or False,
+                    "name": "Net salary payable - %s - %s" % (slip.employee_id.name, self.name),
+                    "debit": -net if net < 0 else 0.0,
+                    "credit": net if net > 0 else 0.0,
                 }
             )
         return lines
@@ -2143,6 +2303,31 @@ class FixPayslip(models.Model):
             "filename": "Payslip_%s_%s.pdf" % (slip.employee_id.name, slip.period_id.name),
             "pdf_base64": base64.b64encode(pdf).decode(),
         }
+
+    # ---- the Bengali payslip's typography and figures (ERP readiness D5) ----
+    def _payslip_font_css(self):
+        """@font-face rules embedding the repo's Noto Sans Bengali (OFL) as
+        data URIs, and the payslip's font stack. Without a declared Bengali
+        font the PDF engine printed boxes for Bengali and for the Taka sign."""
+        return Markup(payslip_font_css())
+
+    def _payslip_category_label(self):
+        """The taxpayer category as words, Bengali and English (it printed the
+        raw key, e.g. female_senior)."""
+        self.ensure_one()
+        key = self.taxpayer_category or "general"
+        english = dict(self._fields["taxpayer_category"].selection).get(key, key)
+        return "%s / %s" % (TAXPAYER_CATEGORY_BN.get(key, english), english)
+
+    def _payslip_amount(self, value):
+        """An amount as the payslip prints it: Taka sign, thousands, 2 decimals
+        (6480.0 printed raw)."""
+        return f"৳ {float(value or 0.0):,.2f}"
+
+    def _payslip_number(self, value):
+        """Hours / percentages: at most 2 decimals, no trailing zeros."""
+        text = f"{float(value or 0.0):,.2f}".rstrip("0").rstrip(".")
+        return text or "0"
 
     def _render_payslip_pdf(self) -> bytes:
         """PDF bytes of the Bengali payslip QWeb report for these slips."""
@@ -2497,6 +2682,8 @@ class FixPayslip(models.Model):
         "ytd_prior_tax",
         "fy_months_remaining",
         "recovery_deduction",
+        # D1: the pinned pack's figures (an approved pack never changes them)
+        "statutory_pack_id",
         # Not company_id.ot_divisor_hours / ita_exemption_ceiling: the slip
         # takes the company configuration when it is calculated and keeps it.
         # As a dependency, an administrator's later change recomputed the net
@@ -2513,6 +2700,12 @@ class FixPayslip(models.Model):
                 rec.company_id, "ita_exemption_ceiling", 0.0
             )
             explicit_ceiling = Decimal(str(ceiling_val)) if ceiling_val > 0 else None
+            # ERP readiness D1: the pinned statutory pack drives the tax table
+            # and the overtime base. A slip without a pack (none pinned before
+            # M56-11) keeps the engine's legacy table, as it was computed.
+            pack = rec.statutory_pack_id.sudo()
+            tax_table = pack._engine_tax_table() if pack else None
+            ot_base = pack._engine_ot_base() if pack else None
             result = compute_payslip(
                 PayslipInput(
                     employee_ref=rec.employee_id.name or "",
@@ -2535,6 +2728,8 @@ class FixPayslip(models.Model):
                     allowable_investment=Decimal(str(rec.investment_allowance or 0.0)),
                     ot_divisor_hours=Decimal(str(divisor_val)),
                     exemption_ceiling=explicit_ceiling,
+                    tax_table=tax_table,
+                    ot_base_components=ot_base,
                 )
             )
 
@@ -2562,6 +2757,7 @@ class FixPayslip(models.Model):
                     disabled_dependents=1 if rec.has_disabled_child else 0,
                     location=rec.minimum_tax_location or "dhaka_chattogram",
                     allowable_investment=Decimal(str(rec.investment_allowance or 0.0)),
+                    tax_table=tax_table,
                 )
                 due = annual_tax - Decimal(str(rec.ytd_prior_tax or 0.0))
                 tax_month = q2(max(due, Decimal(0)) / months)
@@ -2627,6 +2823,13 @@ class FixPayslip(models.Model):
             )
         return day, exit_rec
 
+    def _separation_pack_bands(self, day):
+        """The separation figures of the statutory pack in force on `day`
+        (ERP readiness D1: gratuity and resignation bands come from the pack)."""
+        self.ensure_one()
+        company = self.company_id or self.employee_id.company_id
+        return self.env["fix.statutory.pack"]._pack_for(company, day)._engine_separation_kwargs()
+
     def action_compute_separation(self, separation_date=None):
         """Gratuity + resignation compensation (engine bands, company decision
         flag) and the unused earned leave (I2), recorded on the slip.
@@ -2638,8 +2841,11 @@ class FixPayslip(models.Model):
         day, _exit = self._separation_inputs(separation_date)
         basic, joining = separation_contract(self.env, self.employee_id, day)
         basic = Decimal(str(basic))
-        grat = gratuity(basic, joining, day)
-        comp = resignation_compensation(basic, joining, day)
+        # ERP readiness D1: the bands of the pack in force on the day
+        bands = self._separation_pack_bands(day)
+        resignation_bands = bands.pop("bands", None)
+        grat = gratuity(basic, joining, day, **bands)
+        comp = resignation_compensation(basic, joining, day, bands=resignation_bands)
         self._guarded().write(
             {
                 "completed_years": completed_years(joining, day),
@@ -2681,8 +2887,11 @@ class FixPayslip(models.Model):
         years = completed_years(joining, day)
         daily = basic / Decimal(30)
         notice_pay = q2(daily * max(RETRENCHMENT_NOTICE_DAYS - int(notice_given_days), 0))
+        bands = self._separation_pack_bands(day)
+        bands.pop("bands", None)
         service = max(
-            q2(daily * SERVICE_COMPENSATION_DAYS * years), q2(gratuity(basic, joining, day))
+            q2(daily * SERVICE_COMPENSATION_DAYS * years),
+            q2(gratuity(basic, joining, day, **bands)),
         )
         self._guarded().write(
             {

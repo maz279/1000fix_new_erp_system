@@ -43,6 +43,10 @@ PEOPLE_DECISION_DOMAINS = [
     ("hr_background_check", "HR: Background Check Clearance"),
     ("hr_certification", "HR: Certification Grant / Waiver"),
     ("hr_hse", "HR: HSE Approval (JSA, Incident Closure)"),
+    # ERP readiness (owner decision 4): the approvals routed in this wave
+    ("hr_payroll_register", "HR: Payroll Register (PF Membership, Opening Gratuity)"),
+    ("hr_referral_reward", "HR: Referral Reward"),
+    ("hr_kpi_definition", "HR: KPI Definition"),
 ]
 
 
@@ -65,6 +69,9 @@ class FixPeopleApprovalMixin(models.AbstractModel):
     _approval_routed = True
     # True: the subject employee's line manager decides first.
     _approval_manager_first = False
+    # The tier below comes from the ladder ruled for this model, so a DOFA
+    # ladder may be ruled for it (cd_entity_config _target_is_dofa_governed).
+    _fix_reads_dofa_ladder = True
 
     # ---- who the record is about and who prepared it ------------------------
     def _approval_subject_employees(self):
@@ -111,6 +118,19 @@ class FixPeopleApprovalMixin(models.AbstractModel):
             if managers:
                 return self._approval_substitutes(managers)
         return super()._approval_resolve(rule, tier)
+
+    def _people_tier_authorises(self, user):
+        """True when the routed request carries a DOFA tier (a ruled ladder
+        gave this amount one) and `user` holds that tier's authority group:
+        the tier holder decides an amount above the role approver's limit."""
+        self.ensure_one()
+        tier = self.sudo().approval_request_id.tier
+        if not tier:
+            return False
+        from odoo.addons.cd_entity_config.models.fix_dofa import TIER_GROUP
+
+        xmlid = TIER_GROUP.get(tier)
+        return bool(xmlid and user.has_group(xmlid))
 
     # ---- helpers for the record's own approve method --------------------------
     def _people_decider(self):

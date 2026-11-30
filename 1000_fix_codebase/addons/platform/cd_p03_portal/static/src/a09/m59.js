@@ -232,7 +232,8 @@ export const SCREENS = {
   'M59-emergency-plans': { kind: 'model_list', model: 'fix.hse.emergency.plan', stateField: 'state',
     cols: ['name', 'branch_id', 'version', 'assembly_point', 'fire_extinguishers', 'extinguisher_service_due', 'approved_by_id', 'next_review_date', 'review_due', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Put in Force (another HSE Officer)' },
+      { m: 'action_request_approval', l: 'Request Approval', states: ['draft'] },
+      { m: 'action_approve', l: 'Put in Force (another HSE Officer, from your inbox task)' },
       { m: 'action_review', l: 'Record Review' },
       { m: 'action_revise', l: 'New Version' }
     ] },

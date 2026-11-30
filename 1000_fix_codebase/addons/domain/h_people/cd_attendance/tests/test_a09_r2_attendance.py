@@ -1004,8 +1004,10 @@ def test_festival_holidays_are_calendar_days_leave_skips(x):
     x.env["fix.hr.holiday"].with_user(x.sup_u).create(
         {"name": "R2E Eid-ul-Fitr", "date": date(2031, 3, 20), "holiday_type": "festival"}
     )
-    casual = x.env["fix.leave.type"].search(
-        [("code", "=", "casual"), ("company_id", "=", x.env.company.id)]
+    # A09 M21-F6 (BLR 2015 r.106): casual leave charges a holiday inside it;
+    # a leave type that excludes holidays (annual) skips the festival day.
+    annual = x.env["fix.leave.type"].search(
+        [("code", "=", "annual"), ("company_id", "=", x.env.company.id)]
     )
     lv = (
         x.env["fix.leave.request"]
@@ -1013,7 +1015,7 @@ def test_festival_holidays_are_calendar_days_leave_skips(x):
         .create(
             {
                 "employee_id": x.e_emp.id,
-                "leave_type_id": casual.id,
+                "leave_type_id": annual.id,
                 "date_from": date(2031, 3, 19),
                 "date_to": date(2031, 3, 21),
             }

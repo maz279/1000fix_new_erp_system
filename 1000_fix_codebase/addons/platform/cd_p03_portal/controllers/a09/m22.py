@@ -110,7 +110,7 @@ SURFACES = {
     "fix.ojt.record": {
         "order": "date_from desc, id desc",
         "limit": 300,
-        "actions": {"action_sign_off"},
+        "actions": {"action_request_approval", "action_sign_off"},
     },
     "fix.audit.evidence": {
         "order": "collected_on desc, id desc",
@@ -155,9 +155,23 @@ def _lead_days(env):
         return 30
 
 
+def _day(value):
+    """A period bound as a date. The export path (CSV / Excel / PDF) passes the
+    bounds as ISO strings, the screen as dates: comparing a string with a date
+    raised TypeError on the certification-coverage export."""
+    if not value:
+        return None
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    return datetime.date.fromisoformat(str(value)[:10])
+
+
 def _as_of(date_to, env):
     """An as-at snapshot date: the period end, never a future day."""
     today = _today(env)
+    date_to = _day(date_to)
     return min(date_to, today) if date_to else today
 
 
@@ -165,7 +179,8 @@ def _period(date_from, date_to, env):
     """(from, to) for a flow pack: the offered period, 'to' never future for
     historical facts."""
     today = _today(env)
-    start = date_from or datetime.date(1900, 1, 1)
+    start = _day(date_from) or datetime.date(1900, 1, 1)
+    date_to = _day(date_to)
     end = min(date_to, today) if date_to else today
     return start, end
 
@@ -249,8 +264,8 @@ def expiry_forecast(env, date_from=None, date_to=None, **params):
     is legitimate — the pack's business date is expires_on."""
     certs = env["fix.certification"].search([("expires_on", "!=", False), ("state", "=", "valid")])
     today = _today(env)
-    start = date_from or today
-    end = date_to or today + datetime.timedelta(days=180)
+    start = _day(date_from) or today
+    end = _day(date_to) or today + datetime.timedelta(days=180)
     rows = []
     for cert in certs:
         if start <= cert.expires_on <= end:

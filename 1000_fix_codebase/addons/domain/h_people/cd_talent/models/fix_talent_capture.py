@@ -467,8 +467,23 @@ class FixTalentReferral(models.Model):
 
     _name = "fix.talent.referral"
     _description = "Employee Referral"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.people.approval.mixin", "fix.people.inbox.decide.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): the reward is a routed, amount-tiered
+    # decision of an HR Manager who neither recorded nor made the referral
+    _approval_domain = "hr_referral_reward"
+    _approval_apply_method = "action_approve_reward"
+    _approval_group = HR_MANAGER
+
+    def _approval_amount(self) -> float:
+        return float(self.reward_amount or 0.0)
+
+    def _approval_needed(self) -> bool:
+        return all(rec.reward_state == "open" for rec in self)
+
+    def _approval_subject_employees(self):
+        return self.mapped("referring_employee_id")
 
     name = fields.Char(required=True, default="New", copy=False)
     candidate_id = fields.Many2one("fix.candidate", required=True, index=True, ondelete="cascade")
@@ -577,6 +592,9 @@ class FixTalentReferral(models.Model):
     def action_approve_reward(self):
         """AUT-TAO-17: the reward of a hired referral, approved by an HR
         manager who neither recorded nor made it. Paid by M56 payroll."""
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         self._fix_decider_checks()
         for rec in self:
             if rec.candidate_id.sudo().state != "hired":

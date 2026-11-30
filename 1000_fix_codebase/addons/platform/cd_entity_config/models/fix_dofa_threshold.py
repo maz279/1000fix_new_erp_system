@@ -78,6 +78,13 @@ def _target_is_dofa_governed(env, target) -> bool:
     target = (target or "").strip()
     if not target or target not in env:
         return False
+    # ERP readiness (owner decision 4): a routed approval that derives its
+    # tier from the ruled ladder (`_fix_reads_dofa_ladder`, e.g. the people
+    # approval mixin: payroll release, bonus, off-cycle and settlement) is
+    # governed by a ladder as much as a fix.dofa.mixin model is. Before, no
+    # ladder could ever be ruled for them, so they had no amount tier at all.
+    if getattr(type(env[target]), "_fix_reads_dofa_ladder", False):
+        return True
     return issubclass(type(env[target]), type(env["fix.dofa.mixin"]))
 
 
@@ -271,6 +278,35 @@ class FixDofaLadder(models.Model):
         "'Countersigned At' is stamped only when they countersign themselves.",
     )
     countersigned_at = fields.Datetime(string="Countersigned At", readonly=True, copy=False)
+    # ERP readiness D8: putting a ladder in force as an administrator stamped
+    # the NAMED countersigner as having countersigned, in the same second, on
+    # four live ladders - a countersignature nobody gave. 'Countersigned At'
+    # is now stamped only when that person countersigns in their own session;
+    # an administrator's direct ruling is recorded as what it is.
+    ruling_mode = fields.Selection(
+        [
+            ("countersigned", "Countersigned in the system by the named Tier 5 holder"),
+            (
+                "admin_recorded",
+                "Recorded by an administrator on out-of-band approval - NOT countersigned "
+                "in the system",
+            ),
+        ],
+        string="How It Was Ruled",
+        readonly=True,
+        copy=False,
+        help="Countersigned: the named Tier 5 holder countersigned in their own session. "
+        "Admin-recorded: an administrator put the ladder in force citing the ruling "
+        "reference as evidence of an approval given outside the system; the named "
+        "countersigner did not act here.",
+    )
+    ruling_recorded_by_id = fields.Many2one(
+        "res.users",
+        string="Ruling Recorded By",
+        readonly=True,
+        copy=False,
+        help="The user whose session put the ladder in force.",
+    )
     notice_queued_at = fields.Datetime(
         string="Digest Queued At",
         readonly=True,
@@ -338,6 +374,8 @@ class FixDofaLadder(models.Model):
             "countersigned_at",
             "superseded_at",
             "superseded_by_id",
+            "ruling_mode",
+            "ruling_recorded_by_id",
         }
 
     def _fix_form_locked_fields(self) -> set:
@@ -465,9 +503,9 @@ class FixDofaLadder(models.Model):
                 continue
             if not _target_is_dofa_governed(self.env, target):
                 raise ValidationError(
-                    "'%s' does not carry fix.dofa.mixin, so a DOFA ladder "
-                    "cannot govern it. Ladders rule the models that actually "
-                    "read them." % target
+                    "'%s' does not carry fix.dofa.mixin and does not read the ruled "
+                    "ladder for its approval tier, so a DOFA ladder cannot govern it. "
+                    "Ladders rule the models that actually read them." % target
                 )
 
     def _refuse_ghost_target(self, target):
@@ -966,8 +1004,12 @@ class FixDofaLadder(models.Model):
             # Through action_put_in_force so every override of the ruling
             # (cd_grc's DoA register resync) runs. The token is an object:
             # JSON-RPC cannot supply it, so only this path reaches the ruling.
-            rec._guarded().action_put_in_force(
-                reference=rec.proposed_reference, countersigned_by=acting.id
+            # D8: the named countersigner stays named; whether they ACTED is
+            # what action_put_in_force records (an administrator running this
+            # as superuser is not the countersigner acting)
+            rec.with_context(fix_dofa_countersign_act=True)._guarded().action_put_in_force(
+                reference=rec.proposed_reference,
+                countersigned_by=(rec.countersigned_by or acting).id,
             )
         return True
 
@@ -1057,6 +1099,13 @@ class FixDofaLadder(models.Model):
             # it sent the new ladder's in_force=True first, and the partial
             # unique index raised UniqueViolation on the ordinary supersede.
             siblings.flush_recordset()
+            # D8: a countersignature is the named person's own act in their
+            # own session - never inferred from naming them
+            acted = bool(
+                counter
+                and counter == self.env.user
+                and self.env.context.get("fix_dofa_countersign_act")
+            )
             rec._guarded().write(
                 {
                     "in_force": True,
@@ -1064,7 +1113,9 @@ class FixDofaLadder(models.Model):
                     "ruled_at": fields.Datetime.now(),
                     "ruling_reference": reference.strip(),
                     "countersigned_by": counter.id or False,
-                    "countersigned_at": fields.Datetime.now() if counter else False,
+                    "countersigned_at": fields.Datetime.now() if acted else False,
+                    "ruling_mode": "countersigned" if acted else "admin_recorded",
+                    "ruling_recorded_by_id": self.env.user.id,
                     "proposed_by": False,
                     "proposed_at": False,
                     "proposed_reference": False,
@@ -1077,14 +1128,20 @@ class FixDofaLadder(models.Model):
                 intro_html=(
                     '<p style="margin:0 0 10px">The ladder is <strong>in force</strong> on the '
                     "%s basis for <strong>%s</strong>.</p>"
-                    '<p style="margin:0 0 10px">Proposed by %s · countersigned by %s · '
+                    '<p style="margin:0 0 10px">Proposed by %s · %s · '
                     "authority <strong>%s</strong>.</p>"
                     '<p style="margin:0 0 10px">Superseded: %s.</p>'
                     % (
                         xml_escape(dict(rec._fields["basis"].selection)[rec.basis]),
                         xml_escape(rec._display_target()),
                         xml_escape((proposer or self.env.user).name or "—"),
-                        xml_escape(counter.name or "—"),
+                        xml_escape(
+                            "countersigned by %s" % counter.name
+                            if acted
+                            else "recorded by %s on out-of-band approval (named "
+                            "countersigner: %s - did not countersign in the system)"
+                            % (self.env.user.name, counter.name or "none")
+                        ),
                         xml_escape(rec.ruling_reference or "—"),
                         xml_escape(", ".join(siblings.mapped("name")) or "none"),
                     )

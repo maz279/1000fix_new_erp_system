@@ -25,7 +25,14 @@
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="slip">
                 <div class="article" t-att-data-oe-model="slip._name" t-att-data-oe-id="slip.id">
-                    <div class="page">
+                    <!-- ERP readiness D5 (TR-07): the PDF engine had no Bengali
+                         font and printed boxes for Bengali and the Taka sign. The
+                         repo's Noto Sans Bengali (OFL, static/fonts) is embedded;
+                         the stack falls back to Noto Sans Bengali, SolaimanLipi,
+                         Kalpurush, Nirmala UI and Vrinda where installed. -->
+                    <style t-out="slip._payslip_font_css()"/>
+                    <div class="page fix-payslip-bn">
+                        <p class="text-muted small">১০০০ ফিক্স সার্ভিসেস লিমিটেড / 1000 FiX Services Ltd. · মুদ্রা / Currency: বাংলাদেশি টাকা (৳)</p>
                         <h3>বেতন বিবরণী / Payslip — <span t-field="slip.period_id.name"/></h3>
                         <table class="table table-sm table-bordered">
                             <tbody>
@@ -49,7 +56,7 @@
                                     <td>রাউটিং / Routing</td>
                                     <td><span t-esc="slip.routing_no or ''"/></td>
                                     <td>করদাতা বিভাগ / Taxpayer category</td>
-                                    <td><span t-esc="slip.taxpayer_category or 'general'"/></td>
+                                    <td><span t-esc="slip._payslip_category_label()"/></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -82,8 +89,8 @@
                                 </t>
                                 <tr>
                                     <td>অতিরিক্ত কর্মঘণ্টা / Overtime
-                                        (<span t-esc="slip.ot_hours or 0.0"/> h @ 2x /
-                                        <span t-esc="slip.ot_divisor_hours or 208"/> h)</td>
+                                        (<span t-esc="slip._payslip_number(slip.ot_hours)"/> h @ 2x /
+                                        <span t-esc="slip._payslip_number(slip.ot_divisor_hours or 208)"/> h)</td>
                                     <td class="text-end"><span t-field="slip.overtime"/></td>
                                 </tr>
                                 <t t-if="slip.incentive">
@@ -103,13 +110,13 @@
                             <table class="table table-sm">
                                 <tbody>
                                     <t t-if="slip.retro_overtime_amount">
-                                        <tr><td>রেট্রো অতিরিক্ত কর্মঘণ্টা / Retro overtime (<span t-esc="slip.retro_overtime_hours or 0.0"/> h)</td><td class="text-end"><span t-field="slip.retro_overtime_amount"/></td></tr>
+                                        <tr><td>রেট্রো অতিরিক্ত কর্মঘণ্টা / Retro overtime (<span t-esc="slip._payslip_number(slip.retro_overtime_hours)"/> h)</td><td class="text-end"><span t-field="slip.retro_overtime_amount"/></td></tr>
                                     </t>
                                     <t t-if="slip.retro_oncall_amount">
                                         <tr><td>অন-কল ভাতা / On-call allowance</td><td class="text-end"><span t-field="slip.retro_oncall_amount"/></td></tr>
                                     </t>
                                     <t t-if="slip.retro_absence_deduction">
-                                        <tr><td>রেট্রো অনুপস্থিতি কর্তন / Retro absence (<span t-esc="slip.retro_absence_days or 0.0"/> d)</td><td class="text-end">-<span t-field="slip.retro_absence_deduction"/></td></tr>
+                                        <tr><td>রেট্রো অনুপস্থিতি কর্তন / Retro absence (<span t-esc="slip._payslip_number(slip.retro_absence_days)"/> d)</td><td class="text-end">-<span t-field="slip.retro_absence_deduction"/></td></tr>
                                     </t>
                                     <tr><td>সমন্বয় মোট / Retro adjustment total</td><td class="text-end"><span t-field="slip.retro_adjustment_total"/></td></tr>
                                 </tbody>
@@ -120,7 +127,7 @@
                         <table class="table table-sm">
                             <tbody>
                                 <tr>
-                                    <td>ভবিষ্য তহবিল কর্তন / Provident fund — employee (<span t-esc="slip.pf_employee_pct or 0.0"/>%)</td>
+                                    <td>ভবিষ্য তহবিল কর্তন / Provident fund — employee (<span t-esc="slip._payslip_number(slip.pf_employee_pct)"/>%)</td>
                                     <td class="text-end"><span t-field="slip.pf_employee"/></td>
                                 </tr>
                                 <tr>
@@ -133,11 +140,16 @@
                                 </t>
                                 <tr>
                                     <td><strong>মোট কর্তন / Total deductions</strong></td>
-                                    <td class="text-end"><strong><span t-esc="round((slip.pf_employee or 0.0) + (slip.tax_withheld or 0.0) + (slip.recovery_deduction or 0.0), 2)"/></strong></td>
+                                    <td class="text-end"><strong><span t-esc="slip._payslip_amount((slip.pf_employee or 0.0) + (slip.tax_withheld or 0.0) + (slip.recovery_deduction or 0.0))"/></strong></td>
                                 </tr>
                                 <tr>
-                                    <td><strong>নিট প্রদেয় / Net pay</strong></td>
+                                    <td><strong>নিট প্রদেয় বেতন / Net pay</strong></td>
                                     <td class="text-end"><strong><span t-field="slip.net"/></strong></td>
+                                </tr>
+                                <tr>
+                                    <!-- the employer's wing: paid by the company, not deducted -->
+                                    <td class="text-muted">প্রতিষ্ঠানের প্রভিডেন্ট ফান্ড অবদান / Employer PF contribution (<span t-esc="slip._payslip_number(slip.pf_employer_pct)"/>%, not deducted)</td>
+                                    <td class="text-end text-muted"><span t-field="slip.pf_employer"/></td>
                                 </tr>
                             </tbody>
                         </table>

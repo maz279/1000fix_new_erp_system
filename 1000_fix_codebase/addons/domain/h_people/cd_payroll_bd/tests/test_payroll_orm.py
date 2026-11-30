@@ -555,8 +555,11 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
     assert (move.ref, move.date) == ("Payroll GL Posting - 2026-01", PERIOD_END)
     # Dr basic 30,000 + 60,000; overtime 576.92; employer PF 3,000 + 6,000
     # Cr net 27,576.92 + 53,525; TDS 0 + 475; PF (3,000 + 6,000) x 2
+    # ERP readiness D9: the net payable is one credit per employee (on their
+    # partner): Karim 27,576.92 + Nasrin 53,525
     assert _move_lines(move) == [
-        ("210100", "Net salary payable - 2026-01", 0.0, 81101.92),
+        ("210100", "Net salary payable - Karim Uddin - 2026-01", 0.0, 27576.92),
+        ("210100", "Net salary payable - Nasrin Sultana - 2026-01", 0.0, 53525.0),
         ("210200", "Income tax withheld (TDS) - 2026-01", 0.0, 475.0),
         ("210300", "Provident fund payable - 2026-01", 0.0, 18000.0),
         ("610100", "Basic salary - 2026-01", 90000.0, 0.0),
@@ -566,7 +569,7 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
     assert sum(move.line_ids.mapped("debit")) == sum(move.line_ids.mapped("credit")) == 99576.92
     # every line carries the company operating unit (AS-03 dimension)
     dimensions = env["fix.journal.dimension"].search([("move_line_id", "in", move.line_ids.ids)])
-    assert len(dimensions) == 6
+    assert len(dimensions) == 7
     assert dimensions.operating_unit_id.company_id == payroll_co.company
     # A09 round 2: plus the company, the entry and the per-unit split (M56-5)
     assert _events(env, "payroll.posted", period.id) == [
@@ -766,7 +769,7 @@ def test_post_lines_only_for_components_carried(payroll_co):
     period.action_post()
     # no overtime, incentive or tax this month
     assert _move_lines(period.gl_move_id) == [
-        ("210100", "Net salary payable - 2026-01", 0.0, 27000.0),
+        ("210100", "Net salary payable - Rana Hamid - 2026-01", 0.0, 27000.0),
         ("210300", "Provident fund payable - 2026-01", 0.0, 6000.0),
         ("610100", "Basic salary - 2026-01", 30000.0, 0.0),
         ("610200", "Employer PF contribution - 2026-01", 3000.0, 0.0),
@@ -781,7 +784,7 @@ def test_post_with_incentive_line(payroll_co):
     # < 375,000 -> no tax; net 29,400
     period.action_post()
     assert ("610100", "Incentive - 2026-01", 2400.0, 0.0) in _move_lines(period.gl_move_id)
-    assert ("210100", "Net salary payable - 2026-01", 0.0, 29400.0) in _move_lines(
+    assert ("210100", "Net salary payable - Rana Hamid - 2026-01", 0.0, 29400.0) in _move_lines(
         period.gl_move_id
     )
 

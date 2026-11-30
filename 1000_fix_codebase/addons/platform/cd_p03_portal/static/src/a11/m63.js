@@ -51,7 +51,7 @@ export const MODULE = {
     { en: 'Engine', screens: [
       { id: 'M63-definitions', en: 'Workflow Definitions', bn: 'ওয়ার্কফ্লো সংজ্ঞা', t: 'g' },
       { id: 'M63-monitor', en: 'Instance Monitor', bn: 'ইনস্ট্যান্স মনিটর', t: 'g' },
-      { id: 'M63-jobs', en: 'Scheduled Jobs', bn: 'নির্ধারিত কাজ', t: 'g' },
+      { id: 'M63-jobs', en: 'Scheduled Jobs', bn: 'নির্ধারিত কাজ', t: 'r' },
       { id: 'M63-events', en: 'Event-Triggered Automations', bn: 'ইভেন্ট-চালিত অটোমেশন', t: 'g' }
     ]},
     { en: 'Approvals', screens: [

@@ -96,7 +96,7 @@ SURFACES = {
     "fix.talent.referral": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve_reward", "action_decline_reward"},
+        "actions": {"action_request_approval", "action_approve_reward", "action_decline_reward"},
     },
     "fix.recruitment.channel": {"order": "name", "limit": 200, "actions": set()},
     "fix.recruitment.cost": {"order": "incurred_on desc, id desc", "limit": 400, "actions": set()},

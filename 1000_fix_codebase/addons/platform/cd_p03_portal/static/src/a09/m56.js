@@ -244,13 +244,13 @@ export const SCREENS = {
   'M56-pf-members': {
     kind: 'model_list', model: 'fix.pf.member', stateField: 'state',
     cols: ['name', 'employee_id', 'joined_fund_on', 'employee_rate', 'employer_rate', 'opening_employee_balance', 'opening_employer_balance', 'approved_by_id', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve Membership (Payroll Manager)' }, { m: 'action_leave', l: 'Leave the Fund', ask: 'Why does the employee leave the fund?', kwarg: 'reason' }, { m: 'action_cancel', l: 'Cancel' }]
+    actions: [{ m: 'action_request_approval', l: 'Request Approval', states: ['draft'] }, { m: 'action_approve', l: 'Approve Membership (Payroll Manager, from your inbox task)' }, { m: 'action_leave', l: 'Leave the Fund', ask: 'Why does the employee leave the fund?', kwarg: 'reason' }, { m: 'action_cancel', l: 'Cancel' }]
   },
   /* FR-PAY-022, Q-05: the provision the books already carry, taken on before the first accrual */
   'M56-gratuity-openings': {
     kind: 'model_list', model: 'fix.payroll.gratuity.opening', stateField: 'state',
     cols: ['name', 'employee_id', 'as_of', 'opening_liability', 'legacy_reference', 'approved_by_id', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve (second Payroll Manager)' }, { m: 'action_cancel', l: 'Cancel' }]
+    actions: [{ m: 'action_request_approval', l: 'Request Approval', states: ['draft'] }, { m: 'action_approve', l: 'Approve (second Payroll Manager, from your inbox task)' }, { m: 'action_cancel', l: 'Cancel' }]
   },
 
   'M56-my-payslips': { kind: 'table_report', module: 'M56', report: 'my_payslips', title: 'My Payslips' },

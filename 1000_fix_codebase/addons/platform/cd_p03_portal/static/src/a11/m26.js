@@ -99,7 +99,7 @@ export const MODULE = {
   cross: ['M02 dispatch scoring', 'M43 demand forecasts', 'M48 predictive failure', 'M32 conversational AI'],
   freg: { src: 58, sub: [
     ['1', 'Portfolio & Governance', 10, { model: 'fix.ml.model', cols: ['code', 'name', 'kind', 'consumer_modules', 'risk_class', 'owner_id', 'review_date', 'status'],
-      screens: ['M26-models', 'M26-risks', 'M26-governance'], reports: ['Model Performance Pack'],
+      screens: ['M26-models', 'M26-risks', 'M26-governance'], reports: ['Model Performance Pack', 'Portfolio Summary'],
       forms: ['ML Model', 'AI Risk', 'Guard-Rail Config'], create: 'M26-form-model' }],
     ['2', 'Training Pipelines', 8, { model: 'fix.ml.training.run', cols: ['model_id', 'code_version', 'data_snapshot_ref', 'outcome', 'ended_at', 'trained_by'],
       screens: ['M26-training', 'M26-registry'], reports: ['Model Accuracy & Retraining Log'], forms: ['Training Run', 'Model Version'], create: 'M26-form-training' }],

@@ -49,12 +49,66 @@ def _is_hr(env):
     return env.su or env.user.has_group("cd_hr_core.group_hr_officer")
 
 
+# The roles that decide any employee's attendance correction (besides the
+# subject's own line manager): ERP readiness D3.
+ATTENDANCE_DECIDER_GROUPS = (
+    APPROVER_GROUP,
+    "hr_attendance.group_hr_attendance_manager",
+    "cd_hr_core.group_hr_officer",
+    RETRO_GROUP,
+)
+
+
+class FixAttendanceDecisionAuthority(models.AbstractModel):
+    """ERP readiness D3: a line manager approving a manual attendance entry
+    hit AccessError - the decision wrote the regularisation as the approver,
+    and no line manager holds an attendance group (0 of 38 on the estate), so
+    the month could not lock. The decision is by design the line manager's:
+    the authority is CHECKED (a routed inbox task, not conflicted, and the
+    decider is the subject's line manager or holds an attendance decider
+    role), and only then is the decision written with elevated rights."""
+
+    _name = "fix.attendance.decision.authority"
+    _description = "Attendance Decision Authority"
+
+    def _fix_assert_decider_authority(self):
+        for rec in self:
+            if rec.env.su and not rec._approval_task():
+                continue
+            rec._approval_assert_routed()
+            rec._people_assert_not_conflicted()
+            decider = rec._people_decider()
+            managers = rec._approval_subject_employees().sudo().mapped("parent_id.user_id")
+            if rec._fix_line_manager_decides() and decider in managers:
+                continue
+            if any(decider.has_group(xmlid) for xmlid in rec._fix_decider_groups()):
+                continue
+            raise AccessError(
+                "%s is decided by %s's line manager or an attendance approver; %s is neither."
+                % (
+                    rec.display_name,
+                    ", ".join(rec._approval_subject_employees().sudo().mapped("name")),
+                    decider.name,
+                )
+            )
+
+    def _fix_decider_groups(self):
+        return ATTENDANCE_DECIDER_GROUPS
+
+    def _fix_line_manager_decides(self):
+        return True
+
+
 class FixAttendanceRegularisation(models.Model):
     """One routed decision on one pending attendance record (FR-WFM-013)."""
 
     _name = "fix.attendance.regularisation"
     _description = "Attendance Regularisation"
-    _inherit = ["fix.people.approval.mixin", "fix.people.inbox.decide.mixin"]
+    _inherit = [
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+        "fix.attendance.decision.authority",
+    ]
     _order = "id desc"
     _rec_name = "name"
 
@@ -148,15 +202,16 @@ class FixAttendanceRegularisation(models.Model):
             raise UserError("%s lies in locked period %s." % (att.display_label, lock.name))
 
     def action_approve(self):
-        """Applied by the M63 engine in the approver's environment."""
+        """Applied by the M63 engine in the approver's environment. D3: the
+        authority is checked, then the decision is written as superuser."""
         self._approval_assert_routed()
-        self._people_assert_not_conflicted()
+        self._fix_assert_decider_authority()
         decider = self._people_decider()
         for reg in self:
             if reg.state != "open":
                 raise UserError("%s is %s." % (reg.name, reg.state))
             reg._fix_assert_still_covers()
-            reg._guarded().write(
+            reg.sudo()._guarded().write(
                 {
                     "state": "approved",
                     "decided_by_id": decider.id,
@@ -169,9 +224,10 @@ class FixAttendanceRegularisation(models.Model):
         return True
 
     def _approval_on_rejected(self, comment):
+        self._fix_assert_decider_authority()
         for reg in self.filtered(lambda r: r.state == "open"):
             decider = reg._people_decider()
-            reg._guarded().write(
+            reg.sudo()._guarded().write(
                 {
                     "state": "rejected",
                     "decided_by_id": decider.id,
@@ -196,7 +252,12 @@ class FixOvertimeRequest(models.Model):
 
     _name = "fix.overtime.request"
     _description = "Overtime Request"
-    _inherit = ["mail.thread", "fix.people.approval.mixin", "fix.people.inbox.decide.mixin"]
+    _inherit = [
+        "mail.thread",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+        "fix.attendance.decision.authority",
+    ]
     _order = "date desc, id desc"
 
     _approval_domain = "hr_attendance"
@@ -271,6 +332,15 @@ class FixOvertimeRequest(models.Model):
         if any(self.mapped("retrospective")):
             return RETRO_GROUP
         return super()._approval_group_xmlid()
+
+    def _fix_line_manager_decides(self):
+        # BRU-WFM-03: a retrospective request is HR's, never the line manager's
+        return not any(self.mapped("retrospective"))
+
+    def _fix_decider_groups(self):
+        if any(self.mapped("retrospective")):
+            return (RETRO_GROUP,)
+        return super()._fix_decider_groups()
 
     # ---- rules -------------------------------------------------------------------
     def _fix_cap(self):
@@ -371,13 +441,13 @@ class FixOvertimeRequest(models.Model):
     def action_approve(self):
         """Applied by the M63 engine in the approver's environment."""
         self._approval_assert_routed()
-        self._people_assert_not_conflicted()
+        self._fix_assert_decider_authority()
         decider = self._people_decider()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Only a submitted overtime request is approved.")
             rec._fix_check()
-            rec._guarded().write(
+            rec.sudo()._guarded().write(
                 {
                     "state": "approved",
                     "approved_hours": rec.hours,
@@ -389,8 +459,9 @@ class FixOvertimeRequest(models.Model):
         return True
 
     def _approval_on_rejected(self, comment):
+        self._fix_assert_decider_authority()
         for rec in self:
-            rec._guarded().write(
+            rec.sudo()._guarded().write(
                 {
                     "state": "rejected",
                     "decided_by_id": rec._people_decider().id,

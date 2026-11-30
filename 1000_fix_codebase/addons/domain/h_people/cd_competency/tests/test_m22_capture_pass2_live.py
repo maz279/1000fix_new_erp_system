@@ -170,7 +170,11 @@ def test_plan_needs_costed_needs_inside_budget_and_an_independent_approver(c):
     plan_b = _plan(c, name="Self plan")
     _need(c, employee=c.e_plain, plan_id=plan_b.id, user=both)
     plan_b.with_user(both).action_submit()
-    assert "submitted" in (refused(c.env, lambda: plan_b.with_user(both).action_approve()) or "")
+    # owner decision 4 (ERP readiness): the submitter is excluded from the
+    # routed request, so the approver role does not let them decide it
+    assert "not awaiting your decision" in (
+        refused(c.env, lambda: plan_b.with_user(both).action_approve()) or ""
+    )
     # a need does not join a submitted plan
     assert refused(c.env, lambda: _need(c, employee=c.e_trn, plan_id=plan.id))
     plan.with_user(approver).action_approve()

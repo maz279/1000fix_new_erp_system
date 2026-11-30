@@ -250,8 +250,25 @@ class FixInvestmentDeclaration(models.Model):
 class FixPfMember(models.Model):
     _name = "fix.pf.member"
     _description = "Provident Fund Membership"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.payroll.state.lock"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+        "fix.payroll.state.lock",
+    ]
     _order = "joined_fund_on desc, id desc"
+
+    # ERP readiness (owner decision 4): routed to a second Payroll Manager
+    _approval_domain = "hr_payroll_register"
+    _approval_apply_method = "action_approve"
+    _approval_group = PAYROLL_MANAGER
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_preparers(self):
+        return self.recorded_by_id.sudo()
 
     name = fields.Char(default="New", readonly=True)
     company_id = fields.Many2one(
@@ -372,6 +389,9 @@ class FixPfMember(models.Model):
         return records
 
     def action_approve(self):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         for rec in self:
             _second_person(rec, "approves a provident fund membership", manager=True)
             if rec.state != "draft":
@@ -445,8 +465,38 @@ class FixPfMember(models.Model):
 class FixGratuityOpening(models.Model):
     _name = "fix.payroll.gratuity.opening"
     _description = "Gratuity Opening Provision (take-on)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.payroll.state.lock"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+        "fix.payroll.state.lock",
+    ]
     _order = "as_of desc, id desc"
+
+    # ERP readiness (owner decision 4): routed to a second Payroll Manager,
+    # tiered by the provision taken on once a DOFA ladder is ruled
+    _approval_domain = "hr_payroll_register"
+    _approval_apply_method = "action_approve"
+    _approval_group = PAYROLL_MANAGER
+
+    def _approval_amount(self) -> float:
+        return float(self.opening_liability or 0.0)
+
+    def action_request_approval(self, justification=None):
+        for rec in self:
+            if not rec.evidence_file:
+                raise UserError(
+                    "Attach the legacy provision schedule before requesting approval of %s."
+                    % rec.name
+                )
+        return super().action_request_approval(justification=justification)
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_preparers(self):
+        return self.recorded_by_id.sudo()
 
     name = fields.Char(default="New", readonly=True)
     company_id = fields.Many2one(
@@ -522,6 +572,9 @@ class FixGratuityOpening(models.Model):
         return records
 
     def action_approve(self):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         Accrual = self.env["fix.payroll.gratuity.accrual"].sudo()
         for rec in self:
             _second_person(rec, "approves an opening gratuity provision", manager=True)

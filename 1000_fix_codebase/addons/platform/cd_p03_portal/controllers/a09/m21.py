@@ -186,7 +186,7 @@ SURFACES = {
         "order": "date_from desc, id desc",
         "limit": 400,
         "pickers": {"position_id": [("frozen", "=", False)]},
-        "actions": {"action_approve", "action_end", "action_cancel"},
+        "actions": {"action_request_approval", "action_approve", "action_end", "action_cancel"},
     },
     # the leaver's knowledge handover (FR-HCM-036): only a live exit is offered
     "fix.hr.exit.handover": {

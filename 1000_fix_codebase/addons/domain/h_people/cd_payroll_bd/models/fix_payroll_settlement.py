@@ -119,6 +119,10 @@ class FixHrExitPayrollSettlement(models.Model):
         if self.exit_type == "death":
             min_years, at_work = death_rules(self)
             death = {"death_min_service_years": min_years, "death_at_work": at_work}
+        company = self.company_id or employee.company_id
+        # M56-11: the statutory pack in force on the last day names the rule
+        # set, and (ERP readiness D1) its separation bands are what is paid
+        pack = self.env["fix.statutory.pack"]._pack_for(company, last_day)
         years, lines = separation_figures(
             basic,
             joining,
@@ -128,10 +132,8 @@ class FixHrExitPayrollSettlement(models.Model):
             unused_leave_days=unused_leave_days(employee, last_day),
             **death,
             **self._fix_settlement_notice_terms(),
+            pack_bands=pack._engine_separation_kwargs(),
         )
-        company = self.company_id or employee.company_id
-        # M56-11: the statutory pack in force on the last day names the rule set
-        pack = self.env["fix.statutory.pack"]._pack_for(company, last_day)
         net = float(sum(amount for _key, _label, amount in lines))
         basis = (
             "exit=%s; joined=%s; last_day=%s; completed_years=%d; basic=%.2f; %s; "
@@ -140,6 +142,9 @@ class FixHrExitPayrollSettlement(models.Model):
         )
         return {
             "lines": [(label, float(amount)) for _key, label, amount in lines],
+            # ERP readiness D9: the line kinds, so the posting debits the
+            # gratuity and the leave encashment to their own account roles
+            "keyed": [(key, label, float(amount)) for key, label, amount in lines],
             "net": round(net, 2),
             "basis": basis,
         }

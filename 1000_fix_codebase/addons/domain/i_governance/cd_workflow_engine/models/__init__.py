@@ -7,6 +7,12 @@ from . import fix_workflow_engine, fix_workflow_ops
 from . import fix_approval_engine
 
 # isort: split
+# ERP readiness (owner decision 4): routes the cd_entity_config decisions
+# (organisation change, DR drill sign-off) through the engine; needs the
+# approvable mixin and the matrix above.
+from . import fix_platform_routing
+
+# isort: split
 # The M63 capture audit (2026-11-18) extends fix.automation, fix.approval.matrix
 # and fix.workflow.instance from the three files above, so it loads last.
 from . import fix_m63_capture

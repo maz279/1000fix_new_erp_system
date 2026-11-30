@@ -261,6 +261,23 @@ class FixPeopleInboxDecide(models.AbstractModel):
             rec._fix_my_task().action_approve()
         return True
 
+    def _people_screen_decide(self):
+        """ERP readiness (owner decision 4): an approve button pressed on the
+        record's own screen, outside an inbox task, decides the CALLER'S open
+        task for the record - nothing else. True when it did (the approve
+        method then returns); a record not yet routed, or routed to someone
+        else, is refused. Superuser code (seeds, crons) is not redirected."""
+        if self.env.su or self._approval_task():
+            return False
+        for rec in self:
+            if rec.approval_state != "pending":
+                raise UserError(
+                    "%s is decided from the approver's inbox: use Request Approval first, "
+                    "which routes it to someone who may decide it." % rec.display_name
+                )
+            rec._fix_my_task().action_approve()
+        return True
+
     def action_inbox_reject(self, reason=None):
         for rec in self:
             rec._fix_my_task().action_reject(comment=reason)

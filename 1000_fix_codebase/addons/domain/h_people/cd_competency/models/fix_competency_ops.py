@@ -151,8 +151,46 @@ class FixLearningPath(models.Model):
 class FixOjtRecord(models.Model):
     _name = "fix.ojt.record"
     _description = "OJT / Mentoring Record"
-    _inherit = ["fix.guarded.mixin"]
+    _inherit = ["fix.people.approval.mixin", "fix.people.inbox.decide.mixin"]
     _order = "date_from desc, id desc"
+
+    # ERP readiness (owner decision 4): the sign-off is a routed decision of
+    # the mentor (a Training Manager when the mentor has no user account)
+    _approval_domain = "hr_certification"
+    _approval_apply_method = "action_sign_off"
+    _approval_group = TRAINING
+
+    proposed_outcome = fields.Selection(
+        [("competent", "Competent"), ("extended", "Extended"), ("discontinued", "Discontinued")],
+        string="Outcome to Sign Off",
+        readonly=True,
+        copy=False,
+        help="The outcome the sign-off request asks the mentor to confirm.",
+    )
+
+    def _approval_needed(self) -> bool:
+        return all(not rec.signed_off_by_id for rec in self)
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"proposed_outcome", "hours"}
+
+    def _approval_resolve(self, rule, tier):
+        mentors = self.mentor_id.sudo().user_id.filtered(lambda u: u.active and not u.share)
+        mentors -= self._approval_excluded()
+        if mentors and not tier:
+            return self._approval_substitutes(mentors)
+        return super()._approval_resolve(rule, tier)
+
+    def action_request_approval(self, justification=None, outcome="competent"):
+        """Ask the mentor to sign `outcome` off."""
+        outcome = (outcome or "").strip().lower()
+        if outcome not in ("competent", "extended", "discontinued"):
+            raise UserError("The outcome is one of: competent, discontinued, extended.")
+        for rec in self:
+            if not rec.mentor_id:
+                raise UserError("Name the mentor before asking for the sign-off.")
+            rec.sudo()._guarded().write({"proposed_outcome": outcome})
+        return super().action_request_approval(justification=justification)
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -184,7 +222,12 @@ class FixOjtRecord(models.Model):
 
     def _fix_guarded_fields(self) -> set:
         # FR-LMS-027: the outcome is the mentor's sign-off, not a field to type.
-        return super()._fix_guarded_fields() | {"outcome", "signed_off_by_id", "signed_off_at"}
+        return super()._fix_guarded_fields() | {
+            "outcome",
+            "signed_off_by_id",
+            "signed_off_at",
+            "proposed_outcome",
+        }
 
     def _fix_form_locked_fields(self) -> set:
         locked = super()._fix_form_locked_fields()
@@ -217,9 +260,23 @@ class FixOjtRecord(models.Model):
                 )
         return super().write(vals)
 
-    def action_sign_off(self, outcome="competent"):
-        """The supervising technician (the mentor) signs the outcome off."""
-        outcome = (outcome or "").strip().lower()
+    def action_sign_off(self, outcome=None):
+        """The supervising technician (the mentor) signs the outcome off,
+        from the routed request (the outcome the request named; on the
+        record's screen the mentor's pick replaces it before the decision)."""
+        if not self.env.su and not self._approval_task():
+            for rec in self.filtered(lambda r: r.approval_state == "pending"):
+                if outcome and outcome.strip().lower() != rec.proposed_outcome:
+                    raise UserError(
+                        "%s asks you to sign off '%s'. To sign off another outcome, ask for "
+                        "that outcome's sign-off." % (rec.name, rec.proposed_outcome)
+                    )
+            if self._people_screen_decide():
+                return True
+        self._approval_assert_routed()
+        if self._approval_task():
+            outcome = self.proposed_outcome or outcome
+        outcome = (outcome or "competent").strip().lower()
         valid = {"competent", "extended", "discontinued"}
         if outcome not in valid:
             raise UserError("The outcome is one of: %s." % ", ".join(sorted(valid)))
