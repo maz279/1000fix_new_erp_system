@@ -53,6 +53,24 @@ def _lines(move):
     return out
 
 
+def _finance_approves(w, note):
+    """Finance decides the M20 credit note. Within the direct band a second
+    accountant approves it on the record; above the band the Accounting
+    Administrator decides it from the M63 inbox (a direct press is refused).
+    fix_real's ruled ladder (A10 decision D-A10-8, in force 23 Nov 2026) puts
+    every credit note above the band, so the test takes whichever path the
+    database's ladder demands."""
+    if note.sudo()._dofa_current_tier() == "tier_0":
+        _finance_approves(w, note)
+        return
+    if note.sudo().approval_state != "pending":
+        note.with_user(w.acct).action_request_approval(justification="storefront refund")
+    task = note.sudo().approval_request_id.task_ids.filtered(lambda t: t.state == "pending")[:1]
+    assert task, "credit note %s was routed to nobody" % note.display_name
+    task.with_user(task.assigned_user_id).action_approve()
+    note.invalidate_recordset()
+
+
 def _suspense(env, order):
     return (
         env["fix.inventory.valuation.suspense"]
@@ -373,7 +391,7 @@ def test_a_return_restocks_and_the_refund_is_an_m20_credit_note(sf):
         ret.with_user(w.cashier).action_record_credit_note(credit_note=note)
 
     # finance decides the credit note under M20's own controls
-    note.with_user(w.acct).action_approve()
+    _finance_approves(w, note)
     note.with_user(w.acct).action_issue()
     ret.invalidate_recordset()
     note.invalidate_recordset()
@@ -414,7 +432,7 @@ def test_a_worn_return_goes_to_quarantine_and_credits_the_refund_only(sf):
     w.refund_approved(ret)
     note = ret.sudo().ar_credit_note_id
     assert note.amount == 2000.0
-    note.with_user(w.acct).action_approve()
+    _finance_approves(w, note)
     note.with_user(w.acct).action_issue()
     assert ret.sudo().state == "refunded"
     # 500.00 of the 2,500.00 sale stays earned: 434.78 revenue + 65.22 VAT
@@ -434,7 +452,7 @@ def test_the_rma_model_restocks_and_is_refunded_the_same_way(sf):
     w.refund_approved(rma)
     note = rma.sudo().ar_credit_note_id
     assert note.invoice_id == order.sudo().ar_invoice_id and note.amount == 2500.0
-    note.with_user(w.acct).action_approve()
+    _finance_approves(w, note)
     note.with_user(w.acct).action_issue()
     assert rma.sudo().state == "refunded"
     # one credit note pays one refund

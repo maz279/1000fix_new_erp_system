@@ -434,9 +434,43 @@ def test_cancelling_a_paid_order_sends_finance_the_refund(w):
 
 
 # ============================================================ graded stock and slots
+def graded_accounts(env, company=None):
+    """Give a real-time stock database the graded accounts for this test.
+
+    Under real-time stock posting (A06 D1) a graded unit is valued in the GL,
+    and its accounts (A06 X17) are owner parameters with no default: unset, as
+    on fix_real today, the intake and the sale are refused rather than posted
+    to a guessed account. A database that does not post in real time needs
+    nothing. The accounts and parameters live in the test's transaction only.
+    """
+    company = company or env.company
+    icp = env["ir.config_parameter"].sudo()
+    if not env["fix.inventory.valuation.suspense"].sudo()._fix_realtime(company):
+        return
+    Account = env["account.account"].sudo().with_company(company)
+    for role, code, kind in (
+        ("graded_stock", "A4SFGRD1", "asset_current"),
+        ("graded_intake", "A4SFGRD2", "liability_current"),
+    ):
+        key = "cd_inventory.account_code." + role
+        if icp.get_param(key):
+            continue
+        if not Account.search([("code", "=", code)], limit=1):
+            Account.create(
+                {
+                    "code": code,
+                    "name": "A4 SF %s" % role,
+                    "account_type": kind,
+                    "company_ids": [(6, 0, company.ids)],
+                }
+            )
+        icp.set_param(key, code)
+
+
 @pytest.fixture
 def refurb(w):
     env = w.env
+    graded_accounts(env)
     model = env["fix.device.model"].search([], limit=1)
     if not model:
         brand = env["fix.brand"].create({"name": "A4SF Brand", "code": "A4SB"})
@@ -452,6 +486,9 @@ def refurb(w):
                 "grade_id": env["fix.refurb.grade"].search([], limit=1).id,
                 "acquisition_cost": 5000.0,
                 "resale_price": price,
+                # a refurbished unit is always held by an operating unit; under
+                # real-time stock posting (A06 X17) its value posts there
+                "operating_unit_id": w.ou.id,
             }
         )
 
