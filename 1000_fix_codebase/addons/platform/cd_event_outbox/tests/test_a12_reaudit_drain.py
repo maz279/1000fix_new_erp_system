@@ -63,7 +63,15 @@ def test_relay_health_reports_bus_backlog(env):
     health = env["fix.event.outbox"].relay_health()
     assert health["bus_pending"] >= 1
     assert health["oldest_bus_pending_hours"] >= 0.0
-    row.write({"create_date": fields.Datetime.now() - timedelta(hours=30)})
+    # the ORM drops log-access columns from a write once the registry is ready
+    # (odoo/orm/models.py: bad_names |= LOG_ACCESS_COLUMNS), so this backdating
+    # never happened and the probe measured its own fresh row: set it in SQL
+    env.flush_all()
+    env.cr.execute(
+        "UPDATE fix_event_outbox SET create_date = %s WHERE id = %s",
+        (fields.Datetime.now() - timedelta(hours=30), row.id),
+    )
+    row.invalidate_recordset(["create_date"])
     health = env["fix.event.outbox"].relay_health()
     assert health["oldest_bus_pending_hours"] >= 30.0
 

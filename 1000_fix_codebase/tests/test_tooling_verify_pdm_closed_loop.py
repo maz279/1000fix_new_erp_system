@@ -15,12 +15,25 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "tooling" / "scripts" / "verify_pdm_closed_loop.py"
 
+# 0b2082be (A07 ERP audit, gated predictions) made the work order a two-step
+# trigger: the prediction raises a PREVENTIVE REQUEST action, and approving that
+# action publishes the work-order event. The fixture models both steps.
 PUBLISHER_SRC = """
 class FixPredictiveMaintenance:
     _name = "fix.predictive.maintenance"
 
     def action_create_preventive_wo(self):
-        publish(self.env, "predictive_maintenance.wo_created", "x", 1, {})
+        return self.env["fix.iot.action"].create({"preventive_request": True})
+"""
+
+APPROVAL_SRC = """
+class FixIotAction:
+    _name = "fix.iot.action"
+
+    def action_approve(self):
+        for rec in self:
+            if rec.preventive_request:
+                publish(self.env, "predictive_maintenance.wo_created", "x", rec.id, {})
 """
 
 
@@ -103,7 +116,10 @@ class VerifyPdmClosedLoopTest(unittest.TestCase):
         consumer = self.root / "services" / "wo" / "consumer.py"
         consumer.parent.mkdir(parents=True)
         consumer.write_text('EVENT = "predictive_maintenance.wo_created"\n', encoding="utf-8")
+        approval = self.root / "addons" / "iot_action.py"
+        approval.write_text(APPROVAL_SRC, encoding="utf-8")
         self.m.PDM_MODEL_FILE = publisher
+        self.m.APPROVAL_MODEL_FILE = approval
         self.m.CONSUMER_SCAN_ROOTS = [self.root / "addons", self.root / "services"]
         self.m.REPO_ROOT = self.root
         self.m.ml_gateway = _fake_gateway(self.real_gateway, with_pdm=True)
