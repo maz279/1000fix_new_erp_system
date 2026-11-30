@@ -626,7 +626,11 @@ def test_08_compliance_report_survives_a_rejected_row_and_reads_pending_true(c, 
     cal(c, failed, result="fail", due=c.today + timedelta(days=1))
     c.env["ir.config_parameter"].sudo().set_param(PARAM_DECISION, "True")
     c.env.invalidate_all()
-    out = ui.report(c.clerk, module="M45", report="calibration_compliance")
+    # owner decision 2 (30 Nov 2026): the M45 reports are for the roles that
+    # work M45 (here the quality manager); a plain employee is refused
+    refused_out = ui.report(c.clerk, module="M45", report="calibration_compliance")
+    assert "roles that work M45" in refused_out.get("error", ""), refused_out
+    out = ui.report(c.qm, module="M45", report="calibration_compliance")
     assert "error" not in out, out
     status = {r["code"]: r["status"] for r in out["rows"]}
     assert status[rejected.code] == "rejected at usage decision"
@@ -637,7 +641,7 @@ def test_08_compliance_report_survives_a_rejected_row_and_reads_pending_true(c, 
     # with the switch off a recorded pass does not wait for anyone
     c.env["ir.config_parameter"].sudo().set_param(PARAM_DECISION, False)
     c.env.invalidate_all()
-    out = ui.report(c.clerk, module="M45", report="calibration_compliance")
+    out = ui.report(c.qm, module="M45", report="calibration_compliance")
     assert {r["code"]: r["status"] for r in out["rows"]}[pending.code] == "current"
 
 
@@ -834,20 +838,34 @@ def test_16_kit_status_chip_filters(c, ui, js):
     assert_done(_kit_action(ui, c.keeper, out_kit, "action_issue_kit"))
     cols = ["code", "state"]
     issued = ui.records(
-        c.clerk, model="fix.equipment.kit", cols=cols, state_filter="issued", state_field="state"
+        c.keeper2, model="fix.equipment.kit", cols=cols, state_filter="issued", state_field="state"
     )
     assert "error" not in issued, issued
     assert out_kit.id in {r["id"] for r in issued["rows"]}
     assert home_kit.id not in {r["id"] for r in issued["rows"]}
     available = ui.records(
-        c.clerk, model="fix.equipment.kit", cols=cols, state_filter="available", state_field="state"
+        c.keeper2,
+        model="fix.equipment.kit",
+        cols=cols,
+        state_filter="available",
+        state_field="state",
     )
     assert home_kit.id in {r["id"] for r in available["rows"]}
     assert_done(_kit_action(ui, c.keeper, out_kit, "action_return_kit"))
     available = ui.records(
-        c.clerk, model="fix.equipment.kit", cols=cols, state_filter="available", state_field="state"
+        c.keeper2,
+        model="fix.equipment.kit",
+        cols=cols,
+        state_filter="available",
+        state_field="state",
     )
     assert out_kit.id in {r["id"] for r in available["rows"]}
+    # owner decision 2 (30 Nov 2026): the kit register is read by the role that
+    # works it; a plain employee lists none of the store's kits
+    plain = ui.records(
+        c.clerk, model="fix.equipment.kit", cols=cols, state_filter="available", state_field="state"
+    )
+    assert not {out_kit.id, home_kit.id} & {r["id"] for r in plain.get("rows", [])}
 
 
 # ========================================================== 17. what the switches do
