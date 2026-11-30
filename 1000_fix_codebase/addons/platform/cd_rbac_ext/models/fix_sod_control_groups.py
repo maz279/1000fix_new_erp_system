@@ -164,6 +164,41 @@ class FixSodControlGroups(models.Model):
     # Holdings and conflicts
     # ------------------------------------------------------------------
     @api.model
+    def _fix_bulk_holdings(self, users):
+        """What the detective reports need for MANY users, read set-based
+        (ERP readiness 30 Nov 2026: M29 access review / SoD violations took
+        ~3 s alone and 50 s under load - one search per user for assignments,
+        one for employees, a fresh role map and a group re-read each time).
+
+        {"standing": {uid: set(role ids)}, "employees": {uid: hr.employee}}:
+        the live assignments and the employee master roles of every user in
+        one query each; the users' groups are re-read once for the batch."""
+        users = users.sudo()
+        users.invalidate_recordset(["group_ids", "all_group_ids"])
+        standing = {uid: set() for uid in users.ids}
+        live = self.env["fix.role.assignment"]._fix_live(users)
+        for assignment in live:
+            if assignment.role_id.active:
+                standing.setdefault(assignment.user_id.id, set()).add(assignment.role_id.id)
+        employees = {uid: self.env["hr.employee"].sudo() for uid in users.ids}
+        if "hr.employee" in self.env:
+            staff = (
+                self.env["hr.employee"]
+                .sudo()
+                .with_context(active_test=False)
+                .search([("user_id", "in", users.ids)])
+            )
+            for emp in staff:
+                employees[emp.user_id.id] = employees.get(emp.user_id.id, staff.browse()) | emp
+                roles = set()
+                if "primary_role_id" in emp._fields:
+                    roles |= set(emp.primary_role_id.ids)
+                if "additional_role_ids" in emp._fields:
+                    roles |= set(emp.additional_role_ids.ids)
+                standing.setdefault(emp.user_id.id, set()).update(roles)
+        return {"standing": standing, "employees": employees, "explained": {}}
+
+    @api.model
     def _fix_standing_role_ids(self, user, employees=None) -> set:
         """Roles held by assignment or on the employee master: no inference."""
         role_ids = set()
@@ -187,18 +222,42 @@ class FixSodControlGroups(models.Model):
         return set(roles.mapped("group_ids").sudo().all_implied_ids.ids)
 
     @api.model
-    def _fix_held_roles(self, user=None, employees=None, groups=None, unique=None, role_map=None):
+    def _fix_held_roles(
+        self, user=None, employees=None, groups=None, unique=None, role_map=None, holdings=None
+    ):
         """Roles a person holds: assigned (fix.role.assignment), on the employee
         master, or named by DIRECT group membership the first two do not
         explain. `groups` adds groups being gained; implied groups never name a
-        role, or every HR Manager would also "hold" the role of what it implies."""
+        role, or every HR Manager would also "hold" the role of what it implies.
+        `holdings` (_fix_bulk_holdings) supplies the standing roles read in bulk."""
         Role = self.env["fix.role"].sudo()
-        standing = self._fix_standing_role_ids(user, employees)
+        if holdings is not None and user:
+            standing = holdings["standing"].get(user.id, set())
+        else:
+            standing = self._fix_standing_role_ids(user, employees)
         direct = set(user.sudo().group_ids.ids) if user else set()
         if groups:
             direct |= set(groups.ids)
-        free = direct - self._fix_explained_groups(standing)
+        if holdings is not None:
+            key = frozenset(standing)
+            explained = holdings["explained"].get(key)
+            if explained is None:
+                explained = holdings["explained"][key] = self._fix_explained_groups(standing)
+        else:
+            explained = self._fix_explained_groups(standing)
+        free = direct - explained
         return Role.browse(sorted(standing | self._fix_infer_role_ids(free, role_map)))
+
+    @api.model
+    def user_held_roles_bulk(self, users):
+        """{user id: roles held} for many users, read set-based - the same
+        answer as user_held_roles() per user (the M29 access review)."""
+        holdings = self._fix_bulk_holdings(users)
+        role_map = self._fix_role_map()
+        return {
+            user.id: self._fix_held_roles(user=user, holdings=holdings, role_map=role_map)
+            for user in users.sudo()
+        }
 
     @api.model
     def _fix_user_employees(self, user):
@@ -213,24 +272,39 @@ class FixSodControlGroups(models.Model):
 
     @api.model
     def _fix_conflicts(
-        self, user=None, employees=None, extra_groups=None, extra_roles=None, index=None
+        self,
+        user=None,
+        employees=None,
+        extra_groups=None,
+        extra_roles=None,
+        index=None,
+        holdings=None,
     ):
         """The active controls a person violates (optionally after gaining
         `extra_groups` / `extra_roles`). `user` may be empty for an employee
-        without a login (role pairs only)."""
+        without a login (role pairs only). `holdings` (_fix_bulk_holdings) is
+        the detective reports' set-based read of many users; a grant path
+        never passes it, so a gate always re-reads the person it decides on."""
         if index is None:
             index = self._fix_index()
         groups = self.env["res.groups"].sudo()
         if user:
             user = user.sudo()
-            user.invalidate_recordset(["group_ids", "all_group_ids"])
+            if holdings is None:
+                user.invalidate_recordset(["group_ids", "all_group_ids"])
             groups = user.with_context(active_test=False).all_group_ids
         if extra_groups:
             groups |= extra_groups.sudo().all_implied_ids
-        if employees is None:
+        if holdings is not None and user:
+            employees = holdings["employees"].get(user.id)
+        elif employees is None:
             employees = self._fix_user_employees(user)
         roles = self._fix_held_roles(
-            user=user, employees=employees, groups=extra_groups, role_map=index.get("role_map")
+            user=user,
+            employees=employees,
+            groups=extra_groups,
+            role_map=index.get("role_map"),
+            holdings=holdings,
         )
         if extra_roles:
             roles |= extra_roles.sudo()
@@ -312,8 +386,10 @@ class FixSodControlGroups(models.Model):
         Mitigation = self.env["fix.sod.mitigation"].sudo()
         index = self._fix_index()
         rows = []
-        for user in self.env["res.users"].sudo().search([("active", "=", True)]):
-            for control in self._fix_conflicts(user=user, index=index):
+        users = self.env["res.users"].sudo().search([("active", "=", True)])
+        holdings = self._fix_bulk_holdings(users)
+        for user in users:
+            for control in self._fix_conflicts(user=user, index=index, holdings=holdings):
                 waiver = Mitigation._fix_valid_for(control, user)
                 rows.append(
                     {

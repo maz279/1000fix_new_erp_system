@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.service.model import call_kw
 
@@ -155,7 +156,7 @@ def areq(c, by, role, target, **kw):
 
 def granted(c, role, target):
     r = areq(c, c.p2, role, target)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
     return r
@@ -163,7 +164,7 @@ def granted(c, role, target):
 
 def revoke_via_request(c, role, target):
     r = areq(c, c.p2, role, target, request_type="revoke")
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "revoked"
     return r
@@ -304,7 +305,7 @@ def test_a12f_e1_future_leaving_date_waits_on_the_screen(c):
 )
 def test_a12f_e2_approved_request_is_pinned(c, vals):
     r = areq(c, c.p, "R-08", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     write = {}
     if "role" in vals:
         write["role_id"] = c.role(vals["role"]).id
@@ -318,7 +319,7 @@ def test_a12f_e2_approved_request_is_pinned(c, vals):
 
 def test_a12f_e2_requester_rewrites_refused_and_platform_admin_not_gained(c):
     r = areq(c, c.p, "R-08", c.p2)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     with pytest.raises(REFUSED):
         r.with_user(c.p).write({"role_id": c.role("R-33").id})
     r.invalidate_recordset()
@@ -341,7 +342,7 @@ def test_a12f_e2_requested_by_cannot_be_forged(c):
     )
     assert r.requested_by_id == c.appr
     with pytest.raises(REFUSED):
-        r.with_user(c.appr).action_approve()
+        inbox_approve(r, c.appr)
     with pytest.raises(REFUSED):
         r.with_user(c.appr).write({"requested_by_id": c.p2.id})
 
@@ -354,7 +355,7 @@ def test_a12f_e2_bystander_cannot_edit_a_submitted_request(c):
 
 def test_a12f_e2_elevated_user_cannot_extend_own_window(c):
     r = areq(c, c.p, "R-30", c.tgt, request_type="elevate", valid_until=c.today + timedelta(days=1))
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     with pytest.raises(REFUSED):
         r.with_user(c.tgt).write({"valid_until": str(c.today + timedelta(days=20))})
@@ -492,7 +493,7 @@ def test_a12f_e5_one_granted_role_holds_exactly_that_role(c):
 def test_a12f_e5_no_false_block_from_a_role_never_given(c):
     granted(c, "R-30", c.tgt)
     r = areq(c, c.p, "R-19", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
 
@@ -556,7 +557,11 @@ def test_a12f_e6_migration_cleared_map_and_old_job(c):
     assert not c.env["fix.role"].sudo().search_count([("group_id", "!=", False)])
     assert not c.env.ref("cd_rbac_ext.ir_cron_access_revoke_expired", raise_if_not_found=False)
     anchor = c.env["fix.security.audit.anchor"].sudo().search([], limit=1)
-    assert anchor.legacy_digest
+    # the 19.0.1.3.0 migration seals the history a database already holds; a
+    # clean install (the test database) has no trail to seal and never runs it
+    # (the upgraded real-data copy carries the anchor over its 660 rows)
+    if c.env["fix.security.audit"].sudo().search_count([("hash_version", "=", 0)]):
+        assert anchor.legacy_digest
 
 
 # ================================================================ E7 group_ids everywhere
@@ -596,7 +601,7 @@ def test_a12f_e7_warn_control_needs_a_waiver_at_grant(c):
         user = _user(c.env, "a12f_warn_%d" % control.id)
         granted(c, control.role_a_id.code, user)
         r = areq(c, c.p, control.role_b_id.code, user)
-        r.with_user(c.appr).action_approve()
+        inbox_approve(r, c.appr)
         with pytest.raises(ValidationError, match="waiver"), c.env.cr.savepoint():
             r.with_user(c.appr).action_grant()
 
@@ -606,7 +611,7 @@ def test_a12f_e7_unrelated_grant_passes_a_conflict_already_held(c):
         {"group_ids": [(4, g.id) for g in rg(c, "R-19") | rg(c, "R-26")]}
     )
     r = areq(c, c.p, "R-44", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
 
@@ -632,7 +637,7 @@ def test_a12f_e8_approved_exception_lets_a_block_control_through(c):
     assert controls
     granted(c, "R-19", c.tgt)
     r = areq(c, c.p, "R-26", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     with pytest.raises(ValidationError), c.env.cr.savepoint():
         r.with_user(c.appr).action_grant()
     for control in controls:
@@ -650,7 +655,7 @@ def test_a12f_e8_approved_exception_lets_a_block_control_through(c):
                 }
             )
         )
-        exception.with_user(c.sodx).action_approve()
+        inbox_approve(exception, c.sodx)
     r.with_user(c.appr).action_grant()
     assert r.state == "granted"
     assert all(has(c.tgt, g) for g in rg(c, "R-26"))
@@ -672,7 +677,7 @@ def test_a12f_e8_expired_or_revoked_exception_does_not_count(c):
             }
         )
     )
-    exception.with_user(c.sodx).action_approve()
+    inbox_approve(exception, c.sodx)
     exception.with_user(c.sodx).action_revoke()
     assert not c.env["fix.sod.control"]._fix_excepted(control, c.tgt)
 
@@ -680,7 +685,7 @@ def test_a12f_e8_expired_or_revoked_exception_does_not_count(c):
 # ================================================================ E9 one expiry clock
 def test_a12f_e9_expiry_clock_covers_any_time_boxed_grant_with_audit(c):
     r = areq(c, c.p, "R-30", c.tgt, valid_until=c.today + timedelta(days=1))
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     r.sudo().write({"valid_until": c.today - timedelta(days=1)})
     assert c.env["fix.access.request"].sudo().cron_expire_elevations() >= 1
@@ -690,7 +695,7 @@ def test_a12f_e9_expiry_clock_covers_any_time_boxed_grant_with_audit(c):
 
 def test_a12f_e9_expiry_of_an_elevation_keeps_a_later_permanent_grant(c):
     r = areq(c, c.p, "R-30", c.tgt, request_type="elevate", valid_until=c.today + timedelta(days=1))
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     r.with_user(c.appr).action_grant()
     granted(c, "R-30", c.tgt)
     r.sudo().write({"valid_until": c.today - timedelta(days=1)})
@@ -717,10 +722,15 @@ def test_a12f_e10_walk_through_the_screen(c, p03):
     assert s.state == "requested" and s.user_id == c.p and s.name.startswith("PS/")
     # nobody opens it, or approves it for himself
     assert not p03.action(c.p, model=s._name, ids=[s.id], method="action_open")["success"]
-    assert not p03.action(c.p, model=s._name, ids=[s.id], method="action_approve")["success"]
-    assert not p03.action(c.p2, model=s._name, ids=[s.id], method="action_approve")["success"]
-    ok = p03.action(c.appr, model=s._name, ids=[s.id], method="action_approve")
+    # owner decision 4 (30 Nov 2026): Approve is not a screen button any more -
+    # the holder routes the request, and the approver decides from the M63 inbox
+    assert not p03.action(c.appr, model=s._name, ids=[s.id], method="action_approve")["success"]
+    ok = p03.action(c.p, model=s._name, ids=[s.id], method="action_request_approval")
     assert ok["success"], ok
+    from odoo.addons.cd_p03_portal.tests.routed_approval import task_for
+
+    assert not task_for(s, c.p) and not task_for(s, c.p2)
+    inbox_approve(s, c.appr)
     assert s.state == "approved" and s.approver_id == c.appr
     assert s.expires_at <= fields.Datetime.now() + timedelta(hours=4, minutes=1)
     before = (
@@ -754,7 +764,7 @@ def test_a12f_e10_max_duration_from_parameter_default_four_hours(c):
         Session.create({"reason": "x", "duration_hours": 5})
     c.env["ir.config_parameter"].sudo().set_param("fix_rbac_ext.break_glass_max_hours", "8")
     s = Session.create({"reason": "x", "duration_hours": 5})
-    s.with_user(c.appr).action_approve()
+    inbox_approve(s, c.appr)
     assert s.expires_at <= fields.Datetime.now() + timedelta(hours=5, minutes=1)
 
 
@@ -767,7 +777,7 @@ def test_a12f_e10_reject_needs_a_reason_and_approval_lapses(c, p03):
     )
     assert ok["success"] and s.state == "rejected" and s.decision_note == "no ticket"
     s2 = c.env["fix.privileged.session"].with_user(c.p).create({"reason": "x"})
-    s2.with_user(c.appr).action_approve()
+    inbox_approve(s2, c.appr)
     s2.sudo().write({"expires_at": fields.Datetime.now() - timedelta(minutes=1)})
     with pytest.raises(UserError):
         s2.with_user(c.p).action_open()
@@ -777,7 +787,7 @@ def test_a12f_e10_reject_needs_a_reason_and_approval_lapses(c, p03):
 
 def test_a12f_e10_open_session_closed_at_its_expiry(c):
     s = c.env["fix.privileged.session"].with_user(c.p).create({"reason": "x", "duration_hours": 1})
-    s.with_user(c.appr).action_approve()
+    inbox_approve(s, c.appr)
     s.with_user(c.p).action_open()
     s.sudo().write({"expires_at": fields.Datetime.now() - timedelta(minutes=1)})
     c.env["fix.privileged.session"].sudo().cron_close_stale_sessions()
@@ -1187,7 +1197,9 @@ def test_a12f_e19_ref_hidden_from_plain_and_absent_from_audit(c, p03):
     res = p03.records(
         c.p, model=key._name, cols=["code", "vault_ref"], domain=[("id", "=", key.id)]
     )
-    assert res["rows"] and "vault_ref" not in res["rows"][0]
+    # owner decision 2 (30 Nov 2026): the key register is read by custodians,
+    # officers, auditors and administrators - a plain user lists no key at all
+    assert not res.get("rows")
     res = p03.records(
         c.cust, model=key._name, cols=["code", "vault_ref"], domain=[("id", "=", key.id)]
     )
@@ -1304,7 +1316,7 @@ def test_a12f_e20_each_action_writes_a_row(c, act):
         r = areq(c, c.p, "R-08", c.tgt)
         before = audit_count(c, ref="fix.access.request,%d" % r.id)
         if act == "approve":
-            r.with_user(c.appr).action_approve()
+            inbox_approve(r, c.appr)
         else:
             r.with_user(c.appr).action_reject(reason="not needed")
         assert audit_count(c, ref="fix.access.request,%d" % r.id) == before + 1
@@ -1323,7 +1335,7 @@ def test_a12f_e20_each_action_writes_a_row(c, act):
         assert audit_count(c, "incident", "fix.security.incident,%d" % inc.id) == before + 1
     else:
         s = c.env["fix.privileged.session"].with_user(c.p).create({"reason": "x"})
-        s.with_user(c.appr).action_approve()
+        inbox_approve(s, c.appr)
         s.with_user(c.p).action_open()
         assert audit_count(c, "session_open", "fix.privileged.session,%d" % s.id) == 1
 
@@ -1422,7 +1434,7 @@ def test_a12f_e22_elevation_bounded_by_parameter_default_30(c):
 # ================================================================ E23 who executes
 def test_a12f_e23_grant_authority(c):
     r = areq(c, c.p2, "R-30", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     for user in (c.tgt, c.p2, c.p):
         with pytest.raises(UserError):
             r.with_user(user).action_grant()
@@ -1431,7 +1443,7 @@ def test_a12f_e23_grant_authority(c):
 
 def test_a12f_e23_approver_who_lost_authority(c):
     r = areq(c, c.p, "R-30", c.tgt)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     c.appr.sudo().write({"group_ids": [(3, c.env.ref(APPROVER).id)]})
     other = _user(c.env, "a12f_approver2", [APPROVER])
     with pytest.raises(UserError):
@@ -1552,7 +1564,7 @@ def test_a12f_e25_workspace_groups_refused_on_portal_users(c):
     with pytest.raises(ValidationError), c.env.cr.savepoint():
         group.sudo().write({"user_ids": [(4, portal.id)]})
     r = areq(c, c.p, "R-08", portal)
-    r.with_user(c.appr).action_approve()
+    inbox_approve(r, c.appr)
     with pytest.raises(REFUSED), c.env.cr.savepoint():
         r.with_user(c.appr).action_grant()
     assert group not in portal.sudo().all_group_ids
@@ -1560,12 +1572,16 @@ def test_a12f_e25_workspace_groups_refused_on_portal_users(c):
 
 def test_a12f_e25_colleague_posture_hidden(c, p03):
     cols = ["login", "fix_group_names", "fix_dofa_tier", "fix_role_codes"]
+    # owner decision 2 (30 Nov 2026): the user list is for administrators and
+    # auditors; anyone else - an Access Approver too - lists only their own login
     rows = p03.records(c.p, model="res.users", cols=cols, domain=[("id", "=", c.ua.id)])["rows"]
-    assert rows and not rows[0]["fix_group_names"] and not rows[0]["fix_dofa_tier"]
+    assert not rows
     rows = p03.records(c.p, model="res.users", cols=cols, domain=[("id", "=", c.p.id)])["rows"]
     assert rows[0]["fix_group_names"]
     rows = p03.records(c.appr, model="res.users", cols=cols, domain=[("id", "=", c.ua.id)])["rows"]
-    assert rows[0]["fix_group_names"]
+    assert not rows
+    rows = p03.records(c.ua, model="res.users", cols=cols, domain=[("id", "=", c.tgt.id)])["rows"]
+    assert rows and rows[0]["login"] == c.tgt.login
     from odoo.addons.cd_p03_portal.controllers.a12 import m29
 
     assert [r["login"] for r in m29.access_review(c.env(user=c.p.id))["rows"]] == [c.p.login]
@@ -1682,7 +1698,16 @@ def _rule(c, model, field, permission, roles=None):
     )
 
 
+def _uncleared_reader(c):
+    """Owner decision 2 (30 Nov 2026): the role register is read by administrators
+    and auditors only. The field-rule checks below read it as an auditor holding
+    NO clearance - what the plain user of these tests stood for."""
+    c.p.sudo().write({"group_ids": [(4, c.env.ref("cd_rbac_ext.group_security_auditor").id)]})
+    return c.p
+
+
 def test_a12f_e28_hidden_rule_on_list_and_form_for_a_plain_user(c, p03):
+    _uncleared_reader(c)
     role = c.role("R-30")
     role.sudo().write({"description": "secret text"})
     _rule(c, "fix.role", "description", "hidden")
@@ -1695,8 +1720,9 @@ def test_a12f_e28_hidden_rule_on_list_and_form_for_a_plain_user(c, p03):
     )
     assert "description" not in [f["name"] for f in form["fields"]]
     assert "description" not in form["record"]
-    # cleared: a system admin and a clearance holder
-    cleared = _user(c.env, "a12f_cleared", [CLEARANCE])
+    # cleared: a system admin and a clearance holder (an auditor, who reads the
+    # role register at all - owner decision 2)
+    cleared = _user(c.env, "a12f_cleared", [CLEARANCE, "cd_rbac_ext.group_security_auditor"])
     for who in (c.sys, cleared):
         rows = p03.records(
             who, model="fix.role", cols=["code", "description"], domain=[("id", "=", role.id)]
@@ -1705,6 +1731,7 @@ def test_a12f_e28_hidden_rule_on_list_and_form_for_a_plain_user(c, p03):
 
 
 def test_a12f_e28_masked_rule_and_write_back_cannot_overwrite(c, p03):
+    _uncleared_reader(c)
     role = c.role("R-30")
     role.sudo().write({"description": "secret text"})
     _rule(c, "fix.role", "description", "masked")
@@ -1735,6 +1762,7 @@ def test_a12f_e28_masked_rule_and_write_back_cannot_overwrite(c, p03):
 
 
 def test_a12f_e28_rule_by_role_and_explicit_clearance_by_role(c, p03):
+    _uncleared_reader(c)
     role = c.role("R-30")
     role.sudo().write({"description": "secret text"})
     _rule(c, "fix.role", "description", "masked", roles=c.role("R-08"))
@@ -1759,6 +1787,7 @@ def test_a12f_e28_rule_by_role_and_explicit_clearance_by_role(c, p03):
     [("last4", "***text"), ("full", "***"), ("none", "secret text")],
 )
 def test_a12f_e28_classification_masks_on_the_read_path(c, p03, rule, expected):
+    _uncleared_reader(c)
     role = c.role("R-30")
     role.sudo().write({"description": "secret text"})
     c.env["fix.sensitive.field"].sudo().create(
@@ -1778,6 +1807,7 @@ def test_a12f_e28_classification_masks_on_the_read_path(c, p03, rule, expected):
 
 
 def test_a12f_e28_hash_masking(c, p03):
+    _uncleared_reader(c)
     role = c.role("R-30")
     role.sudo().write({"description": "secret text"})
     c.env["fix.sensitive.field"].sudo().create(

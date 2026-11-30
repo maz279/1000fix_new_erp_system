@@ -703,7 +703,10 @@ def test_a_late_justification_is_escalated_once(c, p03):
 
 def test_break_glass_is_chosen_when_filed(c, p03):
     rec = _session(c, p03, c.plain, break_glass=False)
-    _ok(_act(c, p03, c.appr1, rec, "action_approve"))
+    # owner decision 4 (30 Nov 2026): decided from the approver's M63 inbox
+    from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
+
+    inbox_approve(rec, c.appr1)
     got = p03.write(
         c.plain, model="fix.privileged.session", record_id=rec.id, values={"break_glass": True}
     )

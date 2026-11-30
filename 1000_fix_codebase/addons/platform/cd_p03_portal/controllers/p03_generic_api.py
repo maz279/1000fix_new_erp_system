@@ -20,6 +20,8 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.http import request
 
+from . import p03_export_policy as export_policy
+from . import p03_read_scope as read_scope
 from . import report_bytes, report_delivery
 from .a02 import SURFACES as _A02_SURFACES
 from .a03 import SURFACES as _A03_SURFACES
@@ -420,10 +422,15 @@ class P03GenericApiController(http.Controller):
             lang_code = self._LANGS.get(lang)
             if lang_code and lang_code != env.context.get("lang"):
                 env = env(context={**env.context, "lang": lang_code})
-            # The company-wide read below runs sudo (an accountant sees every
-            # operating unit), so the caller must first hold READ access on the
-            # model itself: finance/payroll ACL groups still decide who sees it.
+            # The caller must hold READ access on the model itself, and then
+            # the read scope decides WHICH rows (owner decision 2, 30 Nov
+            # 2026): the roles that work the register see its records under
+            # their own record rules; anyone else sees their own rows; a
+            # register with named readers is closed to everyone else.
             env[model].check_access("read")
+            scope_domain, refused = read_scope.scope(env, model, conf)
+            if refused:
+                return {"error": refused}
             fields_meta = env[model].fields_get(
                 [c for c in (cols or []) if c not in _BLOCKED_FIELDS],
                 attributes=["string", "type", "selection"],
@@ -432,41 +439,46 @@ class P03GenericApiController(http.Controller):
             cols = [c for c in (cols or []) if c in fields_meta]
             if "id" not in cols:
                 cols = ["id", *cols]
-            search_domain = list(domain or [])
-            # a surface may pin a BASE DOMAIN every read respects (2026-11-09:
-            # the M33 party register is scoped to customer parties — login
-            # and staff partners never mix into the customer grid/export).
-            base_domain = conf.get("base_domain")
-            if base_domain:
-                search_domain = list(base_domain) + search_domain
+            # What the CALLER asks for (the screen's domain, its status pill,
+            # Quick Find) and what the read scope allows them: searched as the
+            # caller, so their record rules decide which rows they reach
+            # (owner decision 2, 30 Nov 2026 - there is no sudo search after
+            # the ACL check any more). A filter on a field they may not read
+            # is refused here, as Odoo refuses it anywhere else.
+            caller_domain = list(domain or [])
             if state_filter:
                 state_field = kw.get("state_field")
                 if state_field and state_filter not in ("__all", "__all__", "all", ""):
-                    search_domain.append((state_field, "=", state_filter))
-            # Finance list screens are COMPANY-wide reads (an accountant sees
-            # every operating unit's bills — the M19 CoA sudo-read pattern).
-            # A surface may opt OUT of the sudo read with "rules": True (the
-            # A09 pattern — people data, M29 res.users / res.device.log;
-            # the A10 pattern — W1, an investigator sees only their assigned
-            # whistle reports, never the whole register the ACL alone would
-            # allow) or "caller_scoped": True (the A11 pattern — M26 X03,
-            # the PdM prediction list): either way its rows are read AS THE
-            # CALLER, so the caller's ACLs and OU record rules apply and one
-            # unit's rows never leak onto another unit's screen. Writes
-            # below keep the calling user's context (SoD/permissions apply).
-            rec_model = (
-                env[model]
-                if (conf.get("rules") or conf.get("caller_scoped"))
-                else env[model].sudo()
-            )
+                    caller_domain.append((state_field, "=", state_filter))
+            caller_domain += scope_domain
+            caller_domain += self._records_search_domain(env[model], cols, search)
+            allowed = env[model]._search(caller_domain)
+            # What the SERVER pins (trusted, never from the browser): a
+            # surface's BASE DOMAIN (2026-11-09: the M33 party register is
+            # scoped to customer parties - login and staff partners never mix
+            # into the customer grid/export), the company fence and the sort
+            # order. These may name fields the caller cannot read (staff
+            # partners are told apart by their employee link), so they are
+            # applied by the server around the caller's own row set.
+            search_domain = list(conf.get("base_domain") or [])
             search_domain += _company_fence(env, model, conf)
-            search_domain += self._records_search_domain(env[model], cols, search)
+            search_domain.append(("id", "in", allowed))
+            rec_model = env[model].sudo()
             offset = max(int(offset or 0), 0)
             effective_limit = min(int(kw.get("limit") or conf["limit"]), _EXPORT_MAX_ROWS)
             records = rec_model.search(
                 search_domain, order=conf["order"], limit=effective_limit, offset=offset
-            )
-            raw = records.read(cols) if records else []
+            ).with_env(env)
+            # The cells of the rows found are read with sudo, so a related
+            # column (a partner's name on a bill) still displays for a reader
+            # who may see the row but not the related record; the columns
+            # were filtered by fields_get as the caller above, and the field
+            # policy masks below.
+            # a "rules" / "caller_scoped" surface (people data, whistle
+            # reports) reads its cells as the caller too, as it always has
+            caller_cells = conf.get("rules") or conf.get("caller_scoped")
+            reader = records if caller_cells else records.sudo()
+            raw = reader.read(cols) if records else []
             rows = []
             for rec in raw:
                 row = {}
@@ -753,17 +765,34 @@ class P03GenericApiController(http.Controller):
             "search": (search or "").strip() or None,
         }
 
-    def _model_list_export_payload(self, model, cols, lang, limit=None, scope=None):
+    def _model_list_export_payload(
+        self, model, cols, lang, limit=None, scope=None, purpose=None, channel=None
+    ):
         """{rows (flattened), labels, title, count} for a served model —
         the /p03/model/records read, reused verbatim with the screen's scope.
         The export passes an explicit limit so the artefact carries the WHOLE
         grid the screen serves (the real item master is 14k+ rows), never one
-        UI page."""
+        UI page.
+
+        CX audit D2 (30 Nov 2026): the export policy applies here, so the
+        download and the e-mail cannot differ - the caller must be allowed to
+        export the register (p03_export_policy.export_refusal), a marketing
+        export keeps only the parties with a marketing consent grant, and
+        personal columns are masked for a caller not entitled to them. The
+        payload says what it did ("policy") for the export log."""
         scope = scope or self._list_scope()
+        env = request.env
+        purpose = purpose if purpose in export_policy.PURPOSES else "operational"
+        refused = export_policy.export_refusal(env, model, SURFACES.get(model))
+        if refused:
+            return None, refused
         col_list = cols if isinstance(cols, list) else [c for c in (cols or "").split(",") if c]
+        read_cols = list(col_list)
+        if purpose == "marketing" and model != "res.partner" and "partner_id" not in read_cols:
+            read_cols.append("partner_id")
         data = self.model_records(
             model=model,
-            cols=col_list or None,
+            cols=read_cols or None,
             domain=scope["domain"],
             state_filter=scope["state_filter"],
             state_field=scope["state_field"],
@@ -773,13 +802,28 @@ class P03GenericApiController(http.Controller):
         )
         if data.get("error"):
             return None, data["error"]
+        raw_rows = data.get("rows") or []
+        read_count = len(raw_rows)
+        if purpose == "marketing":
+            raw_rows, refused = export_policy.consent_filter(env, model, raw_rows, channel)
+            if refused:
+                return None, refused
         cols_out = [c for c in (col_list or list(data["labels"].keys())) if c in data["labels"]]
-        rows = [{c: self._ml_flat_cell(r.get(c)) for c in cols_out} for r in data.get("rows") or []]
+        rows = [{c: self._ml_flat_cell(r.get(c)) for c in cols_out} for r in raw_rows]
+        masked = export_policy.masked_columns(env, model, cols_out)
+        export_policy.apply_mask(rows, masked)
         return {
             "rows": rows,
             "cols": cols_out,
             "labels": data["labels"],
-            "count": data.get("count", len(rows)),
+            "count": len(rows),
+            "policy": {
+                "purpose": purpose,
+                "channel": channel or None,
+                "masked": masked,
+                "read": read_count,
+                "kept": len(rows),
+            },
         }, None
 
     def _list_artifact(self, fmt, payload, model, title=None, module=None, module_label=None):
@@ -842,14 +886,27 @@ class P03GenericApiController(http.Controller):
         _require_internal(request.env)
         if format not in ("xlsx", "pdf", "csv"):
             return request.make_response("format must be xlsx, pdf or csv", status=400)
+        scope = self._list_scope(domain, state_field, state_filter, search)
         refused = _gate(request.env, "print" if format == "pdf" else "export", model=model)
         if refused:
+            export_policy.log(
+                request.env, model, format, "download", 0, dict(scope, refused=refused)
+            )
             return request.make_response(refused, status=403)
-        scope = self._list_scope(domain, state_field, state_filter, search)
-        payload, err = self._model_list_export_payload(model, cols, lang, scope=scope)
+        payload, err = self._model_list_export_payload(
+            model, cols, lang, scope=scope, purpose=kw.get("purpose"), channel=kw.get("channel")
+        )
         if err:
-            return request.make_response(err, status=400)
-        _log_report_export(model or "list", "model_list:%s" % model, format, payload, scope)
+            export_policy.log(request.env, model, format, "download", 0, dict(scope, refused=err))
+            return request.make_response(err, status=403)
+        export_policy.log(
+            request.env,
+            model,
+            format,
+            "download",
+            payload["count"],
+            dict(scope, **payload["policy"]),
+        )
         data, filename, mimetype = self._list_artifact(
             format, payload, model, kw.get("title"), kw.get("module"), kw.get("module_label")
         )
@@ -906,15 +963,19 @@ class P03GenericApiController(http.Controller):
             )
         if format not in report_delivery.MAIL_FORMATS:
             return {"error": "Attachment format must be xlsx or pdf"}
+        scope = self._list_scope(domain, state_field, state_filter, search)
         refused = _gate(env, "email", model=model)
         if refused:
+            export_policy.log(env, model, format, "email", 0, dict(scope, refused=refused))
             return {"error": refused}
         emails, err = report_delivery.parse_recipients(to)
         if err:
             return {"error": err}
-        scope = self._list_scope(domain, state_field, state_filter, search)
-        payload, err = self._model_list_export_payload(model, cols, lang, scope=scope)
+        payload, err = self._model_list_export_payload(
+            model, cols, lang, scope=scope, purpose=kw.get("purpose"), channel=kw.get("channel")
+        )
         if err:
+            export_policy.log(env, model, format, "email", 0, dict(scope, refused=err))
             return {"error": err}
         data, filename, _mimetype = self._list_artifact(
             format, payload, model, title, module, module_label
@@ -930,13 +991,13 @@ class P03GenericApiController(http.Controller):
             body=body,
             scope=module_label or None,
         )
-        report_delivery.log_export(
+        export_policy.log(
             env,
-            "%s:model_list:%s" % (module or "list", model),
-            "email",
+            model,
             format,
+            "email",
             payload["count"],
-            dict(scope, recipients=len(emails)),
+            dict(scope, recipients=len(emails), module=module or "list", **payload["policy"]),
         )
         return result
 
@@ -1006,7 +1067,14 @@ class P03GenericApiController(http.Controller):
             return {"error": refused}
         try:
             env[model].check_access("read")
+            scope_domain, scope_refused = read_scope.scope(env, model, conf)
+            if scope_refused:
+                return {"error": scope_refused}
             rec = None
+            if record_id and not self._in_read_scope(env, model, conf, record_id, scope_domain):
+                # owner decision 2: a record outside the caller's read scope is
+                # not opened by id either (the list hides it; the form did not)
+                return {"error": "This record is not available to you."}
             if record_id:
                 if conf.get("rules") or conf.get("caller_scoped"):
                     # W1-class surfaces: the record rule decides — browsing a
@@ -1069,6 +1137,21 @@ class P03GenericApiController(http.Controller):
         except Exception:
             _logger.exception("p03 model_form failed for %s", model)
             return {"error": "The form data could not be loaded — see the server log."}
+
+    @staticmethod
+    def _in_read_scope(env, model, conf, record_id, scope_domain=None) -> bool:
+        """Is this record one the caller's list would show? Searched as the
+        caller: their record rules, the read scope and the company fence."""
+        try:
+            rid = int(record_id)
+        except (TypeError, ValueError):
+            return False
+        if scope_domain is None:
+            scope_domain, refused = read_scope.scope(env, model, conf)
+            if refused:
+                return False
+        domain = [("id", "=", rid), *scope_domain, *_company_fence(env, model, conf)]
+        return bool(env[model].with_context(active_test=False).search_count(domain, limit=1))
 
     @staticmethod
     def _form_defaults(env, model, out_fields) -> dict:
@@ -1244,6 +1327,8 @@ class P03GenericApiController(http.Controller):
             scoped = conf.get("rules") or conf.get("caller_scoped")
             read_model = env[model] if scoped else env[model].sudo()
             rec = read_model.browse(int(record_id)).exists()
+            if rec and not scoped and not self._in_read_scope(env, model, conf, record_id):
+                rec = read_model.browse()
             if rec:
                 binaries = [m["name"] for m in out_fields if m["type"] == "binary"]
                 plain = (

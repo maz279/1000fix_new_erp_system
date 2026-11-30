@@ -1194,7 +1194,11 @@ def test_a12f_op_platform_admin_reads_inventories_values_stay_masked(c, p03):
 def test_a12f_e13_vault_path_not_readable_by_plain_user(c, p03):
     gw = _gateway(c, tag="d17", credential_ref="vault://fix/payments/secret-path")
     rows = p03(c.clerk).records(model="fix.payment.gateway", cols=["provider", "credential_ref"])
-    row = next(r for r in rows["rows"] if r["id"] == gw.id)
+    # owner decision 2 (30 Nov 2026): a base-only user no longer lists the
+    # gateways at all; a row a reader does get never shows the vault path
+    row = next((r for r in rows.get("rows") or [] if r["id"] == gw.id), None)
+    if row is None:
+        return
     assert "credential_ref" not in row
     assert refused(c.env, lambda: gw.with_user(c.clerk).read(["credential_ref"]))
     out = p03(c.clerk).report(module="M65", report="gateway_readiness")
@@ -1442,7 +1446,10 @@ def test_a12f_e18_expansion_ready_needs_real_pack_and_live_gateway(c, p03):
     )
     gw = _gateway(c, tag="d20", country_code="NP")
     _inbox_approve(gw, c.approver, c.pa)  # active but sandbox
-    out = p03(c.clerk).report(module="M65", report="expansion_assessment")
+    # owner decision 2: the pack is for the roles that work M65 (a base-only
+    # clerk is refused it) - read by the platform administrator
+    assert "error" in p03(c.clerk).report(module="M65", report="expansion_assessment")
+    out = p03(c.pa).report(module="M65", report="expansion_assessment")
     row = next(r for r in out["rows"] if r["country"] == "NP")
     assert row["readiness"] != "Ready" and row["packs"] == 0 and row["gateways"] == 0
 
@@ -1763,7 +1770,7 @@ def test_a12f_e25_screens_state_what_is_not_built(c, p03):
     assert any("not built" in n for n in drift["notes"])
     jobs = p03(c.pa).report(module="M30", report="job_success_rate")
     assert any("not built" in n for n in jobs["notes"])
-    assessment = p03(c.clerk).report(module="M65", report="expansion_assessment")
+    assessment = p03(c.pa).report(module="M65", report="expansion_assessment")
     assert any("not built" in n for n in assessment["notes"])
 
 

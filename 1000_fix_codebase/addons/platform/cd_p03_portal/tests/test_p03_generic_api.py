@@ -167,8 +167,15 @@ def test_list_serves_shared_rows_but_not_another_companys(odoo_env, call):
     env = odoo_env
     tag = "FENCE-%d" % next(_SEQ)
     other = env["res.company"].create({"name": "Fence Other Co %s" % tag})
-    # the superuser that created the company holds it: read as a plain clerk
-    clerk = _user(env, "base.group_user")
+    # the superuser that created the company holds it: read as a clerk who works
+    # the party register (owner decision 2: a base-only user lists only their own)
+    # and may export it (CX D2: a personal-data register needs the permission)
+    clerk = _user(
+        env,
+        "base.group_user",
+        "sales_team.group_sale_salesman",
+        "cd_rbac_ext.group_personal_data_export",
+    )
     assert clerk.company_ids == env.company and other not in clerk.company_ids
     shared = env["res.partner"].create({"name": "%s shared" % tag, "company_id": False})
     mine = env["res.partner"].create({"name": "%s mine" % tag, "company_id": env.company.id})

@@ -15,6 +15,7 @@ import itertools
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_p03_portal.tests.routed_approval import inbox_approve
 from odoo.exceptions import UserError, ValidationError
 
 _SEQ = itertools.count(1)
@@ -167,7 +168,7 @@ def test_warn_conflict_needs_a_real_waiver_to_grant(odoo_env):
             "reason": "Credit desk cover during leave",
         }
     )
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     assert req.approver_id == approver
     with _rejects(env, UserError, match="no expiry"):
         req.action_grant()
@@ -184,7 +185,7 @@ def test_warn_conflict_needs_a_real_waiver_to_grant(odoo_env):
         }
     )
     with _rejects(env, UserError, match="never the requester or the beneficiary"):
-        self_req.with_user(beneficiary).action_approve()
+        inbox_approve(self_req, beneficiary)
     # a real waiver: someone else, an expiry, a reason — and the log records it
     req.write({"valid_until": fields.Date.today() + datetime.timedelta(days=7)})
     req.action_grant()
@@ -217,7 +218,7 @@ def test_block_conflict_is_refused_even_with_a_full_waiver(odoo_env):
             "valid_until": fields.Date.today() + datetime.timedelta(days=3),
         }
     )
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     with _rejects(env, ValidationError, match="SOD-P13b.*only override"):
         req.action_grant()
     assert req.state == "approved"  # nothing was granted
@@ -250,7 +251,7 @@ def test_expired_access_loses_its_group_and_waiver(odoo_env):
             "valid_until": fields.Date.context_today(env["fix.sod.control"]),
         }
     )
-    req.with_user(approver).action_approve()
+    inbox_approve(req, approver)
     req.action_grant()  # the window is open today
     assert role_b.group_ids in beneficiary.group_ids
     # time passes: the window closes and the cron takes the access with it

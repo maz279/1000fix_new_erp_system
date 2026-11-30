@@ -268,17 +268,24 @@ def live_residue(env):
         )
         _sql(env, "UPDATE fix_data_contract SET state = 'active' WHERE id = %s", (contract.id,))
     for code, name, area, grain, definition, role in SEED_METRICS:
-        metric = env["fix.metric.definition"].create(
-            {
-                "code": code,
-                "name": name,
-                "domain_area": area,
-                "grain": grain,
-                "definition": definition,
-                "source_entity_id": hub.id,
-                "owner_role": role,
-            }
-        )
+        vals = {
+            "name": name,
+            "domain_area": area,
+            "grain": grain,
+            "definition": definition,
+            "source_entity_id": hub.id,
+            "owner_role": role,
+        }
+        # Since 26dc1775 the module ships these five codes as governed data
+        # (data/metric_definitions.xml, loaded as draft) and the 19.0.0.4.0
+        # pre-migrate adopts the live rows under those xmlids: the estate holds
+        # ONE row per code. Creating a second one died on the unique
+        # (code, company_id) key. Seed the shipped row, as the live estate has it.
+        metric = env["fix.metric.definition"].search([("code", "=", code)], limit=1)
+        if metric:
+            metric.write(vals)
+        else:
+            metric = env["fix.metric.definition"].create(dict(vals, code=code))
         _sql(
             env, "UPDATE fix_metric_definition SET state = 'published' WHERE id = %s", (metric.id,)
         )

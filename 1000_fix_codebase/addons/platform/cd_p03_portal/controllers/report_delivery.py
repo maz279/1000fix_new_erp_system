@@ -66,6 +66,15 @@ def run_pack(env, module, report, params):
     fn = pack_function(module, report)
     if not fn:
         raise LookupError("Report not available on this surface")
+    # Owner decision 2 (30 Nov 2026): a pack aggregates the module's records
+    # company-wide, so only the roles that work the module run it - on the
+    # screen, in every download and email, and in a subscription. A module
+    # may name packs that read only the caller's own records
+    # (SELF_SERVICE_REPORTS); those stay open to every internal user.
+    from . import p03_read_scope
+
+    if report not in getattr(module_fragment(module), "SELF_SERVICE_REPORTS", ()):
+        p03_read_scope.assert_works_module(env, module)
     out = fn(env, **(params or {})) or {}
     out.setdefault("rows", [])
     out.setdefault("cols", [])

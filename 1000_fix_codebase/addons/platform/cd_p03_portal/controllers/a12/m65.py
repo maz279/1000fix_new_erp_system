@@ -52,7 +52,8 @@ SURFACES = {
     "fix.translation.entry": {
         "order": "create_date desc, id desc",
         "limit": 500,
-        "actions": {"action_approve", "action_reject"},
+        # owner decision 4: the review is decided from the M63 inbox
+        "actions": {"action_request_approval", "action_recall_approval", "action_reject"},
     },
     "fix.rendering.verification": {
         "order": "verified_on desc, id desc",

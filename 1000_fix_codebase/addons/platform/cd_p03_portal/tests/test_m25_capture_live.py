@@ -192,7 +192,13 @@ def test_the_operator_creates_and_runs_a_sync_connection(call, env):
 
 
 def test_the_report_library_lists_the_canonical_packs(call, env):
-    clerk = _user(env)
+    # owner decision 2 (30 Nov 2026): M25 packs run for the roles that work BI;
+    # a base-only clerk is refused
+    plain = _user(env)
+    assert call(plain, "model_report", module="M25", report="report_library", params={}).get(
+        "error"
+    )
+    clerk = _user(env, "cd_bi_reporting.group_bi_author")
     out = call(clerk, "model_report", module="M25", report="report_library", params={})
     assert not out.get("error"), out
     keys = [r["key"] for r in out["rows"]]

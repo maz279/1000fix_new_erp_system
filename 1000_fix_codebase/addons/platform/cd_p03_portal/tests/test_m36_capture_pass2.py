@@ -236,4 +236,10 @@ def test_the_new_model_file_loads_after_the_models_it_extends():
     init = (QUOTATION / "models" / "__init__.py").read_text(encoding="utf-8")
     tree = ast.parse(init)
     order = [a.name for node in tree.body if isinstance(node, ast.ImportFrom) for a in node.names]
-    assert order[-2:] == ["fix_quote_capture2", "fix_quote_capture3"], order
+    # 42608da0 (A10 D-A10-4) appended the M24 e-sign extension after the two
+    # capture passes: what must hold is that both passes load after every file
+    # whose models they extend, not that they are the very last import.
+    second, third = order.index("fix_quote_capture2"), order.index("fix_quote_capture3")
+    assert second < third, order
+    before = set(order[:second])
+    assert {"fix_quotation", "fix_tender", "fix_quote_template", "fix_a04_quote_money"} <= before

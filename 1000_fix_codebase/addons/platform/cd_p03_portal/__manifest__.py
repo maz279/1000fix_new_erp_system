@@ -18,6 +18,8 @@
         "cd_rbac_ext",
         "cd_design_tokens",
         "cd_service_order",
+        # ERP readiness 30 Nov 2026: the M29 approvals are routed (models/fix_rbac_routed_approvals.py)
+        "cd_workflow_engine",
     ],
     "data": [
         "security/ir.model.access.csv",

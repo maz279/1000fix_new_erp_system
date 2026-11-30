@@ -54,6 +54,9 @@ SURFACES = {
         "order": "publish_on desc, id desc",
         "limit": 200,
         "actions": {"action_publish", "action_retire", "action_acknowledge"},
+        # owner decision 2: a published announcement is for every employee to
+        # read and acknowledge (self-service), whatever their role
+        "self_domain": [("state", "=", "published")],
     },
     # DOFA authority ladders as governed data. A12 finish E1: a ruling is two acts
     # by two sessions, so the workspace proposes and countersigns. action_put_in_force

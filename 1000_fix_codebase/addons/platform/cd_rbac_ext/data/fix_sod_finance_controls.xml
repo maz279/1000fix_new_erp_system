@@ -36,4 +36,21 @@
         <field name="rationale">The steward proposes a bank-detail change and the approver confirms it after the call-back; one person holding both can propose and confirm their own redirection on any supplier (A06 S1/S7, A08 S4). The per-record proposer != confirmer check stays in cd_vendor_portal.</field>
     </record>
 
+    <!-- ERP readiness audit 30 Nov 2026 (ppl J8a): SOD-29 "Approve payroll run +
+         release bank file" pairs the ROLES R-30 x R-03, but the release duty is
+         the cd_payroll_bd Disbursement Releaser GROUP, which the reviewed map gives
+         to R-26 (payroll officer R-41, manager R-30, releaser R-26: three people).
+         So giving a Payroll Manager the releaser group directly named R-30 x R-26,
+         a pair no control covers, and passed. This is SOD-29 at the duty level,
+         enforced at every grant path like FSOD-01. -->
+    <record id="fsod_03" model="fix.sod.control">
+        <field name="code">FSOD-03</field>
+        <field name="name">Approve a payroll run + release the payroll bank file (SOD-29 at duty level)</field>
+        <field name="control_type">group</field>
+        <field name="group_a_xmlid">cd_payroll_bd.group_payroll_manager</field>
+        <field name="group_b_xmlid">cd_payroll_bd.group_payroll_release</field>
+        <field name="conflict_action">block</field>
+        <field name="rationale">The Payroll Manager approves the run (the net pay of every employee); the Disbursement Releaser sends the BEFTN / MFS bank file. One person holding both can approve a run and release it to accounts of their choosing with no second pair of eyes - the disbursement diversion SOD-29 exists to prevent (SP-006 SOD-29).</field>
+    </record>
+
 </odoo>
