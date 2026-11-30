@@ -324,7 +324,13 @@ def test_a_completed_campaign_keeps_the_model_then_in_force(w, api):
     v2 = Model.create({"code": code, "name": "Last touch", "method": "last_touch"})
     v2.action_activate()
     assert w.campaign.attribution_model_id == v1  # not restated
+    # owner decision 2 (30 Nov 2026): the M35 packs are for the roles that
+    # work M35; the plain clerk is refused and the marketing manager reads it
     res = api(w.clerk_env, "model_report", module="M35", report="attribution_roi", params={})
+    assert "roles that work M35" in res.get("error", ""), res
+    res = api(
+        w.env(user=w.manager.id), "model_report", module="M35", report="attribution_roi", params={}
+    )
     row = next(r for r in res["rows"] if r["campaign"] == w.campaign.name)
     assert row["model"] == v1.display_label
 
@@ -427,8 +433,18 @@ def test_a_channel_officer_names_the_co_marketing_partners(w, api):
         values={"partner_ids": [partner.id]},
     )
     assert _ok(res), res
+    # owner decision 2 (30 Nov 2026): a plain clerk is refused the M35 pack;
+    # the marketing manager (the role that works M35) reads it
     report = api(
         w.clerk_env, "model_report", module="M35", report="co_marketing_partner", params={}
+    )
+    assert "roles that work M35" in report.get("error", ""), report
+    report = api(
+        w.env(user=w.manager.id),
+        "model_report",
+        module="M35",
+        report="co_marketing_partner",
+        params={},
     )
     row = next(r for r in report["rows"] if r["campaign"] == w.campaign.name)
     assert row["partners"] == "M35 Brand Partner"

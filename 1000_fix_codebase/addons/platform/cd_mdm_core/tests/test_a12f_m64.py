@@ -1494,14 +1494,20 @@ def test_a12f_writable_lists_real_fields_and_no_workflow_field(w):
 
 
 def test_a12f_the_records_endpoint_serves_the_register_and_reports_run(w):
+    from odoo.addons.cd_p03_portal.controllers import report_delivery
     from odoo.addons.cd_p03_portal.controllers.a12 import m64
 
-    res = Api(w.env, w.plain).records(
-        "fix.mdm.governed.attribute", ["model_name", "field_name", "category", "block_direct_edit"]
-    )
+    cols = ["model_name", "field_name", "category", "block_direct_edit"]
+    # owner decision 2 (30 Nov 2026): the register is read by the data
+    # stewards who work M64; a plain employee lists none of it
+    res = Api(w.env, w.steward_a).records("fix.mdm.governed.attribute", cols)
     assert not res.get("error"), res
     assert any(row["field_name"] == "vat" for row in res["rows"])
-    env = w.env(user=w.plain.id)
+    res = Api(w.env, w.plain).records("fix.mdm.governed.attribute", cols)
+    assert not any(row["field_name"] == "vat" for row in res.get("rows", []))
+    env = w.env(user=w.steward_a.id)
     assert m64.kpis(env)["duplicates_pending"] >= 0
-    for report in m64.REPORTS.values():
-        assert "rows" in report(env)
+    for name in m64.REPORTS:
+        assert "rows" in report_delivery.run_pack(env, "M64", name, {})
+        with pytest.raises(AccessError, match="roles that work M64"):
+            report_delivery.run_pack(w.env(user=w.plain.id), "M64", name, {})

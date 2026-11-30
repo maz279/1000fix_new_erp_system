@@ -164,7 +164,10 @@ def test_every_register_capture_opens_blank_for_a_supervisor(c, p03, screen):
     assert not got.get("error"), (screen, got)
 
 
-def test_the_pick_forms_open_their_record_for_an_agent(c, p03):
+def test_the_pick_forms_open_their_record_for_the_role_that_works_them(c, p03):
+    """Owner decision 2 (30 Nov 2026): read scope is role-based. The pick
+    forms open for the contact-centre supervisor (the M32 role); the asker
+    opens their own answer; another plain employee opens neither."""
     ask = _ask(c, c.agent)
     cand = (
         c.env["fix.assistant.intent.candidate"]
@@ -177,7 +180,12 @@ def test_the_pick_forms_open_their_record_for_an_agent(c, p03):
         ("M32-form-candidate-accept", cand),
         ("M32-form-candidate-reject", cand),
     ):
+        got = p03.form(c.sup1, model=rec._name, record_id=rec.id, fields=_form_fields(screen))
+        assert not got.get("error"), (screen, got)
         got = p03.form(c.agent2, model=rec._name, record_id=rec.id, fields=_form_fields(screen))
+        assert got.get("error") and not got.get("record"), (screen, got)
+    for screen in ("M32-form-review-answer", "M32-form-send-answer"):
+        got = p03.form(c.agent, model=ask._name, record_id=ask.id, fields=_form_fields(screen))
         assert not got.get("error"), (screen, got)
 
 
