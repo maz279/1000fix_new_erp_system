@@ -124,7 +124,8 @@ def test_retrospective_is_judged_on_the_dhaka_business_day(plain):
     x = plain
     x.rep_u.sudo().tz = False
     x.e_rep.sudo().overtime_eligible = True
-    OT = x.env["fix.overtime.request"].with_user(x.rep_u)
+    # no zone anywhere: neither on the requester nor in the call's context
+    OT = x.env["fix.overtime.request"].with_user(x.rep_u).with_context(tz=False)
     with freeze_time("2026-11-30 19:30:00"):
         late = OT.create(
             {
