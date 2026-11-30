@@ -13,6 +13,7 @@ M38-F18 the invoice's operating unit is the fulfilling store's
 """
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import approve_routed
 from odoo.addons.cd_storefront.tests.test_a04_c2_c13_storefront import (  # noqa: F401
     _events,
     _mk,
@@ -98,8 +99,14 @@ def test_f2_cancelled_gateway_payment_is_refunded_from_its_receipt(sf):
         w.acc.mfs.code: (2500.0, 0.0),
         w.acc.ar.code: (0.0, 2500.0),
     }
-    # another accountant authorises it: treasury pays it back on the wallet
-    refund.with_user(w.acct).action_authorise()
+    # another accountant authorises it: treasury pays it back on the wallet.
+    # Owner decision 4 (30 Nov 2026): the refund is decided from the
+    # accountant's M63 inbox; pressing Authorise on the record is refused.
+    # Finance raises the request (the storefront operator who cancelled holds
+    # no finance role), another accountant decides it.
+    with pytest.raises(UserError, match="approver's inbox"), env.cr.savepoint():
+        refund.with_user(w.acct).action_authorise()
+    approve_routed(refund, w.acct, requester=w.acct2, justification="cancelled before invoice")
     pay = (
         env["fix.payment.execution"]
         .sudo()
