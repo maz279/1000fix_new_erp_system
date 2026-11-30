@@ -10,6 +10,7 @@ from datetime import timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_loyalty.models.fix_loyalty_capture import _local_today
 from odoo.addons.cd_p03_portal.controllers.a03 import m10 as m10_api
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -549,7 +550,9 @@ def test_liability_run_reconciles_and_is_published_by_another_finance_user(env, 
     run = (
         env["fix.loyalty.liability.run"]
         .with_user(analyst)
-        .create({"program_id": program.id, "period_end": fields.Date.today()})
+        # the Dhaka business day: a run ends at the end of a Dhaka day, so the
+        # UTC date (a day behind from 18:00 UTC) would end before the accrual
+        .create({"program_id": program.id, "period_end": _local_today(env)})
     )
     assert run.name.startswith("LIAB/")
     with pytest.raises(UserError):

@@ -13,7 +13,6 @@
 from datetime import timedelta
 
 import pytest
-from odoo import fields
 from odoo.addons.cd_billing_engine.tests.test_a08_m20_controls import (  # noqa: F401
     as_,
     c,
@@ -21,6 +20,7 @@ from odoo.addons.cd_billing_engine.tests.test_a08_m20_controls import (  # noqa:
     inv,
     lines,
 )
+from odoo.addons.cd_loyalty.models.fix_loyalty_capture import _local_today
 from odoo.addons.cd_loyalty.models.fix_loyalty_gl import account_param, readiness_warnings
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -91,6 +91,13 @@ def _configure(c):
     params.set_param(account_param("expense"), c.expense.code)
 
 
+def _today(c):
+    """The Dhaka business day the run counts to (the run ends a period at the
+    end of a Dhaka day). The UTC date lags it from 18:00 UTC, and a run to the
+    UTC date then ends before the points earned "now" were created."""
+    return _local_today(c.env)
+
+
 def _run(c, period_end):
     run = as_(c, c.mgr)["fix.loyalty.liability.run"].create(
         {"program_id": c.program.id, "period_end": period_end, "company_id": c.company.id}
@@ -103,7 +110,7 @@ def _run(c, period_end):
 def test_d3_unconfigured_liability_is_not_published_and_readiness_says_why(loy):
     c = loy
     assert len(readiness_warnings(c.env, c.company)) == 2
-    run = _run(c, fields.Date.today())
+    run = _run(c, _today(c))
     with pytest.raises(UserError, match="would not reach the general ledger"):
         run.with_user(c.mgr2).action_publish()
     assert run.state == "calculated"
@@ -113,7 +120,7 @@ def test_d3_published_liability_posts_to_the_gl(loy):
     c = loy
     _configure(c)
     assert readiness_warnings(c.env, c.company) == []
-    run = _run(c, fields.Date.today())
+    run = _run(c, _today(c))
     assert run.net_liability == 500.0  # 1,000 points x BDT 0.50
     run.with_user(c.mgr2).action_publish()
     _relay(c.env)
@@ -135,13 +142,13 @@ def test_d3_and_d4_a_redemption_is_not_counted_twice(loy):
     (-100) instead would have taken the liability to 300."""
     c = loy
     _configure(c)
-    run1 = _run(c, fields.Date.today())
+    run1 = _run(c, _today(c))
     assert run1.net_liability == 500.0
     run1.with_user(c.mgr2).action_publish()
     _relay(c.env)
     invoice = inv(c)
     as_(c, c.billing)["fix.ar.invoice"].browse(invoice.id).action_redeem_loyalty_points(200)
-    run2 = _run(c, fields.Date.today() + timedelta(days=1))
+    run2 = _run(c, _today(c) + timedelta(days=1))
     assert run2.net_liability == 400.0 and run2.movement == -100.0
     run2.with_user(c.mgr2).action_publish()
     _relay(c.env)
