@@ -368,6 +368,8 @@ def test_warranty_job_raises_its_claim_before_it_closes(w):
     to_estimating(o)
     o.with_user(w.clerk).action_send_estimate()
     o.with_user(w.clerk).action_await_approval()
+    # owner decision 4: verified cover is the routed decision behind free work
+    o.device_id.warranty_id._guarded().write({"verified_at": fields.Datetime.now()})
     o.with_user(w.clerk).action_approve()
     o.action_start_repair()
     o.action_submit_qc()

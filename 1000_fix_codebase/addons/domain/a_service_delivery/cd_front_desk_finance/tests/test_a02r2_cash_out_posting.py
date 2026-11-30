@@ -20,6 +20,7 @@ from odoo.addons.cd_front_desk_finance.tests.test_counter_sale_posting import ( 
     _lines,
     fin,
 )
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 pytestmark = [pytest.mark.financial]
@@ -73,7 +74,8 @@ def co(fin):
             )
         )
         if approve:
-            mv.with_user(m.manager).action_approve()
+            # owner decision 4 (30 Nov 2026): decided from the manager's M63 inbox
+            approve_via_inbox(mv, m.manager, requester=m.cashier)
         mv.with_user(m.cashier).action_post()
         mv.invalidate_recordset()
         return mv

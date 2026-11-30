@@ -11,6 +11,7 @@ import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as g
 from odoo.addons.cd_p03_portal.controllers.a10 import m23 as m23_ctl
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import UserError, ValidationError
 
 QM = "cd_qms_process.group_qms_quality_manager"
@@ -558,15 +559,19 @@ def test_audit_programme_is_approved_by_the_quality_manager(w):
         .with_user(w.clerk)
         .create({"name": "IA 2026", "year": "2026"})
     )
-    with pytest.raises(UserError, match="Only the Quality Manager"), w.env.cr.savepoint():
-        prog.with_user(w.clerk).action_approve()
-    with pytest.raises(UserError, match="covers nothing"), w.env.cr.savepoint():
+    # owner decision 4 (30 Nov 2026): approved from a Quality Manager's M63
+    # inbox, never by pressing Approve (not even a Quality Manager)
+    with pytest.raises(UserError, match="approver's inbox"), w.env.cr.savepoint():
         prog.with_user(w.qm).action_approve()
+    prog.with_user(w.clerk).action_request_approval()
+    assert w.clerk not in assigned(prog) and w.qm in assigned(prog)
+    with pytest.raises(UserError, match="covers nothing"), w.env.cr.savepoint():
+        approve_via_inbox(prog, w.qm)
     prog.with_user(w.clerk).write({"process_ids": [(6, 0, [w.process.id])]})
     assert prog.uncovered_processes == 1
     _audit(w, programme_id=prog.id, process_ids=[(6, 0, [w.process.id])])
     assert (prog.planned_count, prog.uncovered_processes) == (1, 0)
-    prog.with_user(w.qm).action_approve()
+    approve_via_inbox(prog, w.qm)
     assert prog.state == "approved" and prog.approved_by_id == w.qm_emp
 
 
@@ -584,14 +589,17 @@ def test_evidence_is_released_only_on_another_quality_managers_approval(w):
     )
     with pytest.raises(UserError, match="released only after approval"), w.env.cr.savepoint():
         rel.with_user(w.qm).action_release()
+    # owner decision 4 (30 Nov 2026): approved from another Quality Manager's
+    # M63 inbox; the recorder is never handed it, and nobody presses Approve
+    rel.with_user(w.qm).action_request_approval()
+    assert w.qm not in assigned(rel) and w.qm2 in assigned(rel)
     with pytest.raises(UserError, match="Attach the evidence"), w.env.cr.savepoint():
-        rel.with_user(w.qm2).action_approve()
+        approve_via_inbox(rel, w.qm2)
     rel.with_user(w.qm).write({"attachment_id": att.id})
-    with pytest.raises(UserError, match="another Quality Manager"), w.env.cr.savepoint():
-        rel.with_user(w.qm).action_approve()
-    with pytest.raises(UserError, match="Only the Quality Manager"), w.env.cr.savepoint():
-        rel.with_user(w.clerk).action_approve()
-    rel.with_user(w.qm2).action_approve()
+    for presser in (w.qm, w.qm2, w.clerk):
+        with pytest.raises(UserError, match="approver's inbox"), w.env.cr.savepoint():
+            rel.with_user(presser).action_approve()
+    approve_via_inbox(rel, w.qm2)
     with pytest.raises(UserError, match="what was approved"), w.env.cr.savepoint():
         rel.with_user(w.qm).write({"request_note": "everything"})
     rel.with_user(w.clerk).action_release()

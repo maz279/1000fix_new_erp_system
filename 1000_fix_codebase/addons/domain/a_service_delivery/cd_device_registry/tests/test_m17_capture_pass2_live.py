@@ -276,12 +276,14 @@ def test_population_changes_only_by_a_reason_coded_change(c, ui):  # noqa: F811
     vals = {"device_id": d.id, "to_population": "rental_pool", "reason_code": "rental_onboarding"}
     # the clerk lacks the Device Registry Agent role
     assert "error" in ui.write(c.clerk, model="fix.device.population.change", values=dict(vals))
+    # owner decision 4 (30 Nov 2026): the change is routed to the directors'
+    # M63 inbox as it is made, and decided there
+    director = _user(c.env, "m17p2_opsdir", c.ou, [POP_APPROVER])
     change = c.env["fix.device.population.change"].browse(
         saved(ui.write(c.agent, model="fix.device.population.change", values=dict(vals)))
     )
     assert change.state == "requested" and d.population == "customer_owned"
-    director = _user(c.env, "m17p2_opsdir", c.ou, [POP_APPROVER])
-    # owner decision 4 (30 Nov 2026): decided from the director's M63 inbox
+    assert change.approval_state == "pending" and c.agent not in assigned(change)
     approve_via_inbox(change, director, requester=c.agent)
     d.invalidate_recordset()
     assert d.population == "rental_pool" and change.from_population == "customer_owned"

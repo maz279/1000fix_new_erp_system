@@ -204,15 +204,6 @@ class FixNcr(models.Model):
         for rec in self:
             if rec.state == "closed":
                 raise UserError("%s is already closed." % rec.name)
-            # ERP readiness QMS-D6: an NCR does not close under a CAPA still
-            # being worked (open, implemented or awaiting closure).
-            live = rec.capa_id.filtered(lambda c: c.state != "closed")
-            if live:
-                raise UserError(
-                    "%s has a corrective action still %s: verify and close it (or record "
-                    "it not effective and rework it) before closing the NCR."
-                    % (rec.name, live[:1].state)
-                )
             if rec.disposition == "pending":
                 raise UserError(
                     "Record the disposition of %s before closing it (ISO 9001 8.7.1)." % rec.name
@@ -237,6 +228,15 @@ class FixNcr(models.Model):
                         "A %s NCR closes only through a VERIFIED-EFFECTIVE, CLOSED CAPA (ISO 9001 10.2.1 d — CON-11 discipline)."
                         % rec.severity.upper()
                     )
+            # ERP readiness QMS-D6: an NCR does not close while its corrective
+            # action has not even been implemented (a MINOR one may close on an
+            # implemented CAPA; a MAJOR/CRITICAL one needs it verified effective
+            # and closed, above).
+            if rec.capa_id.filtered(lambda c: c.state == "open"):
+                raise UserError(
+                    "%s has a corrective action still open: implement it (or close the "
+                    "NCR once it is) before closing the NCR." % rec.name
+                )
             rec._guarded().write({"state": "closed"})
             publish(self.env, "ncr.closed", "fix.ncr", rec.id, {"ncr": rec.name})
 

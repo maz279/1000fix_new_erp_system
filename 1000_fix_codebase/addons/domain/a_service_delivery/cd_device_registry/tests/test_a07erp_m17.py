@@ -225,8 +225,11 @@ def test_m17_19_the_creator_of_a_device_does_not_approve_its_merge(c):  # noqa: 
 # ------------------------------------------------------- M17-04 / M17-23
 def test_m17_04_trade_in_moves_owner_and_population_and_ends_portal_control(c):  # noqa: F811
     d = dev(c)
+    # M14-23 (A05 ERP): a trade-in is taken in at an operating unit
     tradein = (
-        c.env["fix.tradein.request"].sudo().create({"customer_id": c.owner.id, "device_id": d.id})
+        c.env["fix.tradein.request"]
+        .sudo()
+        .create({"customer_id": c.owner.id, "device_id": d.id, "operating_unit_id": c.ou.id})
     )
     Device = c.env["fix.device"].sudo()
     Device.consume_tradein_collected(_event(tradein, "tradein.collected"))
@@ -680,7 +683,9 @@ def test_m17_05_resale_cover_is_active_from_the_sale(c):  # noqa: F811
     if not grade:
         pytest.skip("no refurbishment grade on this database")
     tradein = (
-        env["fix.tradein.request"].sudo().create({"customer_id": c.owner.id, "device_id": d.id})
+        env["fix.tradein.request"]
+        .sudo()
+        .create({"customer_id": c.owner.id, "device_id": d.id, "operating_unit_id": c.ou.id})
     )
     _to_population(c, d, "refurbishment_stock")
     stock = (
