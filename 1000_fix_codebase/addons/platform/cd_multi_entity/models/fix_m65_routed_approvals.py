@@ -43,9 +43,13 @@ class FixTranslationEntryRouted(models.Model):
         return users
 
     def _approval_apply(self):
-        """The inbox decision carries no free-text note to this method, so the
-        review note records that the reviewer approved it in the inbox, with
-        the request's justification (what the translator asked them to check)."""
+        """The review note is the reviewer's own inbox comment (the engine
+        hands it over: _approval_decision_comment). Without one, it records
+        that the reviewer approved it in the inbox, with the request's
+        justification (what the translator asked them to check)."""
+        comment = self._approval_decision_comment()
+        if comment:
+            return self.action_approve(note=comment[:250])
         req = self.sudo().approval_request_id
         note = "Native-speaker review approved by %s in the approval inbox (%s)%s" % (
             self.env.user.name,
