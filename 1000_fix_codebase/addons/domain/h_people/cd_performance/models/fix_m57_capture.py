@@ -91,8 +91,19 @@ ROLE_PROFILES = [
 class FixKpiDefinition(models.Model):
     _name = "fix.kpi.definition"
     _description = "Employee KPI Definition"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.people.approval.mixin", "fix.people.inbox.decide.mixin"]
     _order = "role_profile, code, date_from desc, version_no desc"
+
+    # ERP readiness (owner decision 4): submitted -> routed to an HR Manager
+    _approval_domain = "hr_kpi_definition"
+    _approval_apply_method = "action_approve"
+    _approval_group = HR_MANAGER
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "submitted" for rec in self)
+
+    def _approval_preparers(self):
+        return self.submitted_by_id.sudo()
 
     name = fields.Char(required=True)
     code = fields.Char(required=True, index=True)
@@ -256,6 +267,8 @@ class FixKpiDefinition(models.Model):
                     "rejection_reason": False,
                 }
             )
+        # routed to an HR Manager through the M63 engine
+        self.action_request_approval()
         return True
 
     def _fix_assert_approver(self):
@@ -287,6 +300,9 @@ class FixKpiDefinition(models.Model):
     def action_approve(self):
         """T-01: approving a new version closes the one in force the day before
         it takes effect; a past version is never changed retrospectively."""
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         self._fix_assert_approver()
         today = fields.Date.context_today(self)
         for rec in self:
