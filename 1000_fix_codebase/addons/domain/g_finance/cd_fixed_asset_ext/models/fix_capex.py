@@ -31,8 +31,15 @@ COMMITTED_STATES = ("approved", "cwip", "capitalised")
 class FixCapexBudget(models.Model):
     _name = "fix.capex.budget"
     _description = "Capital Budget"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "date_from desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_capex_budget"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "amount"
+    _fin_await_states = ("draft",)
+    _fin_maker_fields = ("prepared_by_id",)
 
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
@@ -119,6 +126,7 @@ class FixCapexBudget(models.Model):
                 )
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         require_group(self.env, MANAGER_GROUP, "Approving a capital budget")
         for rec in self:
             if rec.state != "draft":

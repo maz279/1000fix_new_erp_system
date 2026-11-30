@@ -43,8 +43,15 @@ class FixCapitalProject(models.Model):
 
     _name = "fix.capital.project"
     _description = "Capital Project"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "start_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_capital_project"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "total_budget"
+    _fin_await_states = ("draft",)
+    _fin_maker_fields = ("owner_id",)
 
     reference = fields.Char(string="Reference", readonly=True, copy=False, default="/")
     name = fields.Char(string="Project", required=True, tracking=True)
@@ -251,6 +258,7 @@ class FixCapitalProject(models.Model):
     # ---- workflow --------------------------------------------------------
     def action_approve(self):
         """Approve the project (an accounting manager who did not raise it)."""
+        self._fin_check_routed_decision()
         require_group(self.env, MANAGER_GROUP, "Approving a capital project")
         for rec in self:
             if rec.state != "draft":
@@ -640,8 +648,13 @@ class FixAssetDepreciationChange(models.Model):
 
     _name = "fix.asset.depreciation.change"
     _description = "Depreciation Change"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_depreciation_change"
+    _approval_apply_method = "action_approve"
+    _fin_maker_fields = ("requested_by_id",)
 
     name = fields.Char(string="Reference", readonly=True, copy=False, default="/")
     asset_id = fields.Many2one(
@@ -823,6 +836,7 @@ class FixAssetDepreciationChange(models.Model):
 
     def action_approve(self):
         """Approve and apply: an accounting manager who did not request it."""
+        self._fin_check_routed_decision()
         require_group(self.env, MANAGER_GROUP, "Approving a depreciation change")
         for rec in self:
             if rec.state != "submitted":
@@ -1176,8 +1190,18 @@ class FixAssetVerificationVariance(models.Model):
 
     _name = "fix.asset.verification.variance"
     _description = "Verification Variance"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_verification_variance"
+    _approval_apply_method = "action_approve"
+    _fin_await_states = ("proposed",)
+    _fin_maker_fields = ("proposed_by_id",)
+
+    def _fin_maker_users(self):
+        # BRU-FXA-15: the counter of the campaign does not decide its variances
+        return self.sudo().campaign_id.responsible_id
 
     name = fields.Char(string="Reference", readonly=True, copy=False, default="/")
     line_id = fields.Many2one(
@@ -1355,6 +1379,7 @@ class FixAssetVerificationVariance(models.Model):
             check_sod(self.env, rec.proposed_by_id, rec.name, rec)
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         require_group(self.env, MANAGER_GROUP, "Approving a variance correction")
         for rec in self:
             if rec.state != "proposed":

@@ -30,7 +30,12 @@ SURFACES = {
     "fix.capex.budget": {
         "order": "date_from desc, id desc",
         "limit": 100,
-        "actions": {"action_approve", "action_close"},
+        "actions": {
+            "action_approve",
+            "action_close",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.fixed.asset": {
         "order": "purchase_date desc, id desc",
@@ -98,6 +103,9 @@ SURFACES = {
             "action_complete",
             "action_record_review",
             "action_cancel",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.cwip.component": {
@@ -109,7 +117,14 @@ SURFACES = {
     "fix.asset.depreciation.change": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_reject", "action_cancel"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_cancel",
+            "action_request_approval",
+            "action_recall_approval",
+        },
         "pickers": {"asset_id": [("state", "=", "active")]},
     },
     "fix.asset.impairment.assessment": {
@@ -121,7 +136,13 @@ SURFACES = {
     "fix.asset.verification.variance": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_propose", "action_approve", "action_reject"},
+        "actions": {
+            "action_propose",
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
         "pickers": {"line_id": [("result", "in", ["missing", "misplaced", "unregistered"])]},
     },
     # the two gaps left by the capture audit (models/fix_asset_gaps.py)

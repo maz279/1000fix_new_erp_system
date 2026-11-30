@@ -177,11 +177,16 @@ class FixFixedAsset(models.Model):
         tracking=True,
     )
     disposal_date = fields.Date(string="Disposal Date", readonly=True, copy=False)
+    # ERP readiness D10: the register's column is the charge the depreciation
+    # run will make for the next month, by the method it actually uses (book:
+    # straight line of the carrying amount over the REMAINING life, so posted
+    # months, impairments and revaluations re-spread it), not gross / life.
     monthly_depreciation = fields.Monetary(
         string="Monthly Depreciation",
         currency_field="currency_id",
         compute="_compute_depreciation",
-        store=True,
+        help="The book depreciation the next run charges: the carrying amount less salvage "
+        "over the remaining months (a draft asset: cost less salvage over its life).",
     )
     budget_reference = fields.Char(
         string="Budget Reference (Advisory)",
@@ -299,19 +304,57 @@ class FixFixedAsset(models.Model):
             elif not rec.depreciation_start:
                 rec.depreciation_start = False
 
-    @api.depends("gross", "salvage", "life_months")
-    def _compute_depreciation(self):
+    @api.constrains("gross", "salvage", "life_months")
+    def _check_depreciable(self):
         for rec in self:
             if rec.life_months > 0:
                 try:
-                    monthly = straight_line_monthly(
+                    straight_line_monthly(
                         Decimal(str(rec.gross)), Decimal(str(rec.salvage or 0)), rec.life_months
                     )
                 except ValueError as e:  # a user-facing refusal, not a server error
                     raise ValidationError("Asset %s: %s" % (rec.name, e)) from e
-                rec.monthly_depreciation = float(monthly)
-            else:
+
+    def _next_book_period(self):
+        """The month the next depreciation run charges: the month after the
+        last posted book month, else the depreciation start."""
+        self.ensure_one()
+        posted = self._posted_lines("book")
+        if posted:
+            return add_months(month_start(max(posted.mapped("period_start"))), 1)
+        return month_start(self.depreciation_start or self.purchase_date)
+
+    @api.depends(
+        "gross",
+        "salvage",
+        "life_months",
+        "state",
+        "depreciation_start",
+        "depreciation_line_ids.amount",
+        "depreciation_line_ids.state",
+        "revaluation_ids.state",
+    )
+    def _compute_depreciation(self):
+        for rec in self:
+            suspended = "depreciation_suspended" in rec._fields and rec.depreciation_suspended
+            if (
+                suspended
+                or rec.life_months <= 0
+                or not (rec.purchase_date or rec.depreciation_start)
+            ):
                 rec.monthly_depreciation = 0.0
+            elif rec.state in ACTIVE_STATES and rec.id:
+                rec.monthly_depreciation = rec._book_amount(rec._next_book_period())
+            elif rec.state in ACTIVE_STATES:
+                rec.monthly_depreciation = 0.0
+            else:
+                try:
+                    monthly = straight_line_monthly(
+                        Decimal(str(rec.gross)), Decimal(str(rec.salvage or 0)), rec.life_months
+                    )
+                except ValueError:
+                    monthly = Decimal("0")
+                rec.monthly_depreciation = float(monthly)
 
     @api.depends(
         "gross",

@@ -26,6 +26,11 @@ from odoo.addons.cd_fixed_asset_ext.tests.test_a08_m49_controls import (
     request,
     seam_asset,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 
 pytestmark = [pytest.mark.financial]
 
@@ -52,11 +57,11 @@ def test_capital_project_budget_completion_and_review(c, p03):  # noqa: F811
     pj = c.env["fix.capital.project"].search([("name", "=", "Sylhet branch opening")])
     assert pj.reference.startswith("CPJ/") and pj.review_required
     # the owner and raiser does not approve it; a typed state is refused
-    _refused(pj.with_user(c.mgr).action_approve, match="segregation")
+    assert_maker_refused(pj, c.mgr)
     p03.write(c.mgr, model="fix.capital.project", record_id=pj.id, values={"state": "active"})
     pj.invalidate_recordset()
     assert pj.state == "draft"
-    pj.with_user(c.mgr2).action_approve()
+    approve_routed(pj, c.mgr2)
     assert pj.state == "active" and pj.approved_by_id == c.mgr2
     # approved: the budget is fixed
     _refused(pj.with_user(c.mgr).write, {"total_budget": 900000.0})
@@ -150,12 +155,17 @@ def test_life_change_is_approved_by_another_and_prospective(c, p03):  # noqa: F8
     ch = c.env["fix.asset.depreciation.change"].search([("asset_id", "=", a.id)], limit=1)
     assert ch.new_salvage == a.salvage  # untouched residual carried over
     ch.with_user(c.acc1).action_submit()
-    _refused(ch.with_user(c.acc2).action_approve, match="manager")
+    assert_not_routed_to(ch, c.acc2)
     # a manager who raised a change does not approve it
     own = _change(c, a, by=c.mgr, new_life_months=30)
     own.with_user(c.mgr).action_submit()
-    _refused(own.with_user(c.mgr).action_approve, match="segregation")
-    p03.action(c.mgr, model="fix.asset.depreciation.change", ids=[ch.id], method="action_approve")
+    assert_maker_refused(own, c.mgr)
+    # ERP readiness (owner decision 4): the workspace requests, the manager
+    # decides in the M63 inbox
+    p03.action(
+        c.acc1, model="fix.asset.depreciation.change", ids=[ch.id], method="action_request_approval"
+    )
+    approve_routed(ch, c.mgr)
     ch.invalidate_recordset()
     assert ch.state == "approved" and ch.approved_by_id == c.mgr
     assert ch.applied_from == date(2026, 3, 1) and ch.previous_life_months == 12
@@ -174,7 +184,7 @@ def test_suspension_stops_the_book_charge_not_the_tax_book(c):  # noqa: F811
     dep_run(c, a, 1)
     s = _change(c, a, kind="suspend", reason="Bench idle: branch closed for refit")
     s.with_user(c.acc1).action_submit()
-    s.with_user(c.mgr).action_approve()
+    approve_routed(s, c.mgr)
     assert a.depreciation_suspended
     run = dep_run(c, a, 2, post=False)
     assert not run.line_ids
@@ -186,7 +196,7 @@ def test_suspension_stops_the_book_charge_not_the_tax_book(c):  # noqa: F811
     _refused(_change(c, a, kind="suspend").with_user(c.acc1).action_submit, match="already")
     back = _change(c, a, kind="reinstate", reason="Branch reopened")
     back.with_user(c.acc1).action_submit()
-    back.with_user(c.mgr2).action_approve()
+    approve_routed(back, c.mgr2)
     assert not a.depreciation_suspended
     run = dep_run(c, a, 2, post=False)
     assert run.line_ids.amount == 10000.0  # 110,000 over the 11 months left
@@ -297,8 +307,8 @@ def test_variance_write_off_is_decided_by_neither_counter_nor_proposer(c, p03): 
         c.as_(c.acc2)["fix.asset.verification.variance"].create,
         {"line_id": missing.id, "explanation": "x", "proposed_action": "explained"},
     )
-    _refused(v.with_user(c.mgr).action_approve, match="counter")
-    v.with_user(c.mgr2).action_approve()
+    assert_maker_refused(v, c.mgr)
+    approve_routed(v, c.mgr2)
     d = v.disposal_id
     assert v.state == "approved" and d.kind == "write_off" and d.state == "draft"
     assert d.incident_ref == "GD-1123/26" and d.asset_id == a2
@@ -311,7 +321,7 @@ def test_variance_transfer_and_located_corrections(c):  # noqa: F811
     _refused(wrong.with_user(c.acc1).action_propose, match="corrected by")
     wrong.with_user(c.acc1).write({"proposed_action": "transfer", "explanation": "Moved in July"})
     wrong.with_user(c.acc1).action_propose()
-    wrong.with_user(c.mgr2).action_approve()
+    approve_routed(wrong, c.mgr2)
     t = wrong.transfer_id
     assert t.asset_id == a1 and t.operating_unit_id == c.ou2 and t.state == "draft"
     # located: the result is corrected by the approver, never the counter
@@ -321,8 +331,8 @@ def test_variance_transfer_and_located_corrections(c):  # noqa: F811
     found.with_user(c.acc1).action_propose()
     # the proposer does not approve
     mine = c.as_(c.mgr2)["fix.asset.verification.variance"]
-    _refused(found.with_user(c.acc1).action_approve, match="manager")
-    found.with_user(c.mgr2).action_approve()
+    assert_not_routed_to(found, c.acc1)
+    approve_routed(found, c.mgr2)
     assert missing.result == "found" and missing.corrected_by_id == c.mgr2
     # a found result is not a variance
     _refused(mine.create, {"line_id": missing.id, "explanation": "x"})
@@ -330,4 +340,4 @@ def test_variance_transfer_and_located_corrections(c):  # noqa: F811
     _a, _b, _m, other = _counted(c)
     own = mine.create({"line_id": other.id, "explanation": "Sold", "proposed_action": "explained"})
     own.with_user(c.mgr2).action_propose()
-    _refused(own.with_user(c.mgr2).action_approve, match="segregation")
+    assert_maker_refused(own, c.mgr2)
