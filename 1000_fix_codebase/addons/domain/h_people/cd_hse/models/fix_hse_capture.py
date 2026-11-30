@@ -68,8 +68,24 @@ class FixHseProcedure(models.Model):
 
     _name = "fix.hse.procedure"
     _description = "Safe Work Procedure"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+    ]
     _order = "code, version desc, id desc"
+
+    # ERP readiness (owner decision 4): submitted -> routed to another HSE Officer
+    _approval_domain = "hr_hse"
+    _approval_apply_method = "action_approve"
+    _approval_group = HSE_GROUP
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "submitted" for rec in self)
+
+    def _approval_preparers(self):
+        return (self.prepared_by_id | self.submitted_by_id).sudo()
 
     _CONTENT = (
         "code",
@@ -196,6 +212,8 @@ class FixHseProcedure(models.Model):
                     "rejection_reason": False,
                 }
             )
+        # routed to another HSE Officer through the M63 engine
+        self.action_request_approval()
         return True
 
     def _fix_assert_other_officer(self, what):
@@ -206,6 +224,9 @@ class FixHseProcedure(models.Model):
                 )
 
     def action_approve(self):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         _require_hse(self.env, "approve a safe work procedure")
         self._fix_assert_other_officer("approves")
         days = _int_param(self.env, "cd_hse.procedure_review_days", 365)
@@ -293,8 +314,27 @@ class FixHsePermit(models.Model):
 
     _name = "fix.hse.permit"
     _description = "Permit to Work"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+    ]
     _order = "valid_from desc, id desc"
+
+    # ERP readiness (owner decision 4): requested -> routed to another HSE Officer
+    _approval_domain = "hr_hse"
+    _approval_apply_method = "action_authorise"
+    _approval_group = HSE_GROUP
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "requested" for rec in self)
+
+    def _approval_subject_employees(self):
+        return self.mapped("performer_id")
+
+    def _approval_preparers(self):
+        return self.requested_by_id.sudo()
 
     _TERMS = (
         "permit_type",
@@ -459,9 +499,14 @@ class FixHsePermit(models.Model):
                 "Permit to authorise: %s" % rec.name,
                 "%s at %s." % (dict(PERMIT_TYPES)[rec.permit_type], rec.location),
             )
+        # routed to another HSE Officer through the M63 engine
+        self.action_request_approval()
         return True
 
     def action_authorise(self, note=None):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         _require_hse(self.env, "authorise a permit to work")
         for rec in self:
             if rec.state != "requested":
@@ -982,8 +1027,24 @@ class FixHseEmergencyPlan(models.Model):
 
     _name = "fix.hse.emergency.plan"
     _description = "Site Emergency Plan"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+    ]
     _order = "branch_id, version desc, id desc"
+
+    # ERP readiness (owner decision 4): a draft plan is routed to another HSE Officer
+    _approval_domain = "hr_hse"
+    _approval_apply_method = "action_approve"
+    _approval_group = HSE_GROUP
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_preparers(self):
+        return self.prepared_by_id.sudo()
 
     _CONTENT = (
         "name",
@@ -1105,6 +1166,9 @@ class FixHseEmergencyPlan(models.Model):
         return fields.Date.context_today(self) + timedelta(days=days) if days else False
 
     def action_approve(self):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         _require_hse(self.env, "put an emergency plan in force")
         for rec in self:
             if rec.state != "draft":
