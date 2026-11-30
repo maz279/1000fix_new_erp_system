@@ -405,24 +405,44 @@ def test_seller_stock_applies_the_company_fence(market):
     assert not [r for r in m12.seller_stock(env)["rows"] if r["sku"] == "GF-%s" % TAG]
 
 
-def test_seller_stock_runs_for_a_plain_internal_reader(market):
-    env = market.env
-    _position(env, market.l1, "GR-%s" % TAG, 4, 1)
-    reader = (
+def _gap_stock_reader(env, login, groups):
+    return (
         env["res.users"]
         .with_context(no_reset_password=True)
         .create(
             {
-                "name": "Gap stock reader %s" % TAG,
-                "login": "gap_stock_reader_%s@example.test" % TAG,
-                "group_ids": [Command.set([env.ref("base.group_user").id])],
+                "name": "Gap stock %s %s" % (login, TAG),
+                "login": "gap_stock_%s_%s@example.test" % (login, TAG),
+                "group_ids": [Command.set([env.ref(g).id for g in groups])],
                 "tz": "Asia/Dhaka",
             }
         )
     )
+
+
+def test_seller_stock_runs_for_the_marketplace_operator_only(market):
+    """Owner decision 2 (30 Nov 2026): read scope is role-based. The seller
+    stock pack aggregates every seller's stock, so it runs for the role that
+    works the marketplace (the operator) and a plain employee is refused, on
+    the report path and at the model."""
+    from odoo.addons.cd_p03_portal.controllers import report_delivery
+    from odoo.exceptions import AccessError
+
+    env = market.env
+    _position(env, market.l1, "GR-%s" % TAG, 4, 1)
+    plain = _gap_stock_reader(env, "plain", ["base.group_user"])
+    operator = _gap_stock_reader(
+        env, "operator", ["base.group_user", "cd_marketplace.group_marketplace_operator"]
+    )
     env.flush_all()
-    pack = m12.seller_stock(env(user=reader.id))
+    pack = m12.seller_stock(env(user=operator.id))
     assert _sku_row(pack, "GR-%s" % TAG)["available"] == 3.0
+    out = report_delivery.run_pack(env(user=operator.id), "M12", "seller_stock", {})
+    assert _sku_row(out, "GR-%s" % TAG)["available"] == 3.0
+    with pytest.raises(AccessError, match="roles that work M12"):
+        report_delivery.run_pack(env(user=plain.id), "M12", "seller_stock", {})
+    with pytest.raises(AccessError):
+        m12.seller_stock(env(user=plain.id))
 
 
 def _dhaka_today(env):
