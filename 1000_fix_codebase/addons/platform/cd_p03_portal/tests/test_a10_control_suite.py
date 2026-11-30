@@ -298,8 +298,13 @@ def test_m23_kpis_measure_the_records_that_own_them(odoo_env):
     assert after["audit_findings"] == before["audit_findings"] + 1  # findings, not audits
     # first-pass = passed / (passed + failed); the pending check is outside
     assert after["first_pass_qc"] == round((passed_before + 1) / (completed_before + 2) * 100.0, 1)
-    # capa on-time: the late verdict weighs against the on-time one
-    assert after["capa_on_time"] <= before["capa_on_time"] or before["capa_on_time"] == 0.0
+    # capa on-time: the late verdict weighs against the on-time one. Since
+    # the A10 deep audit (22 Nov, A1-F10) an estate with no dated verdict
+    # reads '-' (None), never 0%: from there the two dated verdicts read 50%
+    if before["capa_on_time"] is None:
+        assert after["capa_on_time"] == 50.0
+    else:
+        assert after["capa_on_time"] <= before["capa_on_time"]
 
 
 def test_m23_capa_on_time_counts_only_verdicts_that_beat_their_due_date(odoo_env):
@@ -309,8 +314,9 @@ def test_m23_capa_on_time_counts_only_verdicts_that_beat_their_due_date(odoo_env
     )
     capa_owner = env["hr.employee"].create({"name": "On-Time CAPA Owner"})
     before = m23.kpis(env)
-    # a CAPA with NO due date and a verdict counts as on time (nothing to
-    # beat): adding one on-time verdict can only keep or raise the ratio
+    # a CAPA with NO due date and a verdict is unmeasurable (A10 deep audit
+    # 22 Nov, A1-F10: 'on time' is measured only over dated verdicts, and an
+    # estate without one reads None): adding it leaves the figure as it was
     env["fix.capa"].create(
         {
             "ncr_id": host.id,
@@ -324,7 +330,7 @@ def test_m23_capa_on_time_counts_only_verdicts_that_beat_their_due_date(odoo_env
         }
     )
     on_time = m23.kpis(env)
-    assert on_time["capa_on_time"] >= before["capa_on_time"]
+    assert on_time["capa_on_time"] == before["capa_on_time"]
     # a pending CAPA measures nothing — even one verified LATE past its due
     # date: until the verdict lands it is outside the figure
     env["fix.capa"].create(
