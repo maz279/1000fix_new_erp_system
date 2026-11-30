@@ -448,10 +448,14 @@ def test_5_the_migration_records_what_the_device_row_says_once(c, ui):  # noqa: 
     ok(press(ui, c.bm, imei, "action_neir_registered", reference="BTRC-1"))
     d.invalidate_recordset()
     assert imei.neir_status == "registered" and d.neir_status == "registered"
-    listed = ui.records(c.clerk, model="fix.device.identifier", cols=["value"], search=IMEI_A)[
+    # owner decision 2 (30 Nov): the registry role reads the backfilled rows;
+    # a plain employee who captured nothing of it does not
+    listed = ui.records(c.agent, model="fix.device.identifier", cols=["value"], search=IMEI_A)[
         "rows"
     ]
     assert imei.id in {r["id"] for r in listed}
+    plain = ui.records(c.clerk2, model="fix.device.identifier", cols=["value"], search=IMEI_A)
+    assert imei.id not in {r["id"] for r in plain.get("rows", [])}
 
 
 def test_5_the_migration_leaves_a_current_row_alone(c):  # noqa: F811
@@ -545,7 +549,15 @@ def scope(c):  # noqa: F811
     rows["fix.device.ownership"] = env["fix.device.ownership"].search([("device_id", "=", d.id)])
     rows["fix.device"] = d
     assert all(rows[m] for m in (*SATELLITES, "fix.device"))
-    return types.SimpleNamespace(rows=rows, device=d, outsider=outsider)
+    # Owner decision 2 (30 Nov 2026): read scope is role-based, so the unit
+    # boundary is proven on people who hold the registry role; a plain employee
+    # of either unit sees only what they captured themselves.
+    agent_b = _user(env, "m17_scope_agent_b", c.ou2, [AGENT])
+    # a plain employee of the same unit who captured and was asked to act on none of it
+    plain = _user(env, "m17_scope_plain", c.ou)
+    return types.SimpleNamespace(
+        rows=rows, device=d, outsider=outsider, agent_b=agent_b, plain=plain
+    )
 
 
 def _listed(ui, user, record):
@@ -562,11 +574,18 @@ def test_8_another_company_lists_nothing_of_a_devices_records(c, ui, scope):  # 
 def test_8_another_unit_lists_nothing_of_a_devices_records(c, ui, scope):  # noqa: F811
     for model, record in scope.rows.items():
         assert not _listed(ui, c.clerk_b, record), model
+        assert not _listed(ui, scope.agent_b, record), model
 
 
 def test_8_a_same_unit_user_lists_all_of_it(c, ui, scope):  # noqa: F811
     for model, record in scope.rows.items():
-        assert _listed(ui, c.clerk2, record) == set(record.ids), model
+        assert _listed(ui, c.agent, record) == set(record.ids), model
+
+
+def test_8_a_plain_same_unit_employee_lists_none_of_anothers_records(c, ui, scope):  # noqa: F811
+    # owner decision 2: no registry role, so only the rows they captured
+    for model, record in scope.rows.items():
+        assert not _listed(ui, scope.plain, record), model
 
 
 def test_8_a_record_of_another_unit_does_not_open_by_id(c, ui, scope):  # noqa: F811
@@ -582,15 +601,24 @@ def test_8_a_record_of_another_unit_does_not_open_by_id(c, ui, scope):  # noqa: 
         record_id=row.id,
     )
     assert "error" in out and not out.get("record")
-    assert ui.form(c.clerk2, model="fix.device", fields=fields_, record_id=d.id)["record"]
+    out = ui.form(scope.agent_b, model="fix.device", fields=fields_, record_id=d.id)
+    assert "error" in out and not out.get("record")
+    assert ui.form(c.agent, model="fix.device", fields=fields_, record_id=d.id)["record"]
+    # owner decision 2: a plain same-unit employee does not open another's device
+    out = ui.form(scope.plain, model="fix.device", fields=fields_, record_id=d.id)
+    assert "error" in out and not out.get("record")
 
 
 def test_8_reports_and_kpis_follow_the_same_scope(c, ui, scope):  # noqa: F811
     d = scope.device
-    for user, seen in ((scope.outsider, False), (c.clerk_b, False), (c.clerk2, True)):
+    # owner decision 2: the M17 reports are for the roles that work M17
+    for user in (scope.outsider, c.clerk_b, scope.plain):
+        out = ui.report(user, module="M17", report="identifiers", params={})
+        assert "roles that work M17" in out.get("error", ""), out
+    for user, seen in ((scope.agent_b, False), (c.agent, True)):
         out = ui.report(user, module="M17", report="identifiers", params={})
         assert (IMEI_A in {r["imei_1"] for r in out["rows"]}) is seen
-    assert a07.kpis(c.env(user=c.clerk2.id), "M17")["M17"]["devices_active"] >= 1
+    assert a07.kpis(c.env(user=c.agent.id), "M17")["M17"]["devices_active"] >= 1
     assert d.id  # the scoped device still exists after the outsiders' reads
 
 
@@ -655,14 +683,14 @@ def test_12_the_kpi_the_report_and_the_chain_follow_a_registry_flag(c, ui):  # n
     chain = c.env["fix.device.custody"].search([("device_id", "=", d.id)])
     assert chain.mapped("event") == ["lost"] and "GD-1" in chain.notes
     assert _open_lost(c, c.clerk) == base + 1
-    rows = _exceptions(ui, c.clerk, d)
+    rows = _exceptions(ui, c.agent, d)
     assert len(rows) == 1 and rows[0]["note"] == "open: flagged lost"
     ok(press(ui, c.bm, d, "action_clear_lost", reason="found at the police station"))
     assert _open_lost(c, c.clerk) == base
     chain = c.env["fix.device.custody"].search([("device_id", "=", d.id)], order="id")
     assert chain.mapped("event") == ["lost", "found"]
     assert "police station" in chain[1].notes
-    rows = {r["event"]: r["note"] for r in _exceptions(ui, c.clerk, d)}
+    rows = {r["event"]: r["note"] for r in _exceptions(ui, c.agent, d)}
     assert rows["Reported Lost"] == "flag cleared" and rows["Recovered"] == "flag cleared"
 
 
@@ -673,7 +701,7 @@ def test_12_a_found_event_with_the_flag_still_on_stays_open(c, ui):  # noqa: F81
     Custody.create({"device_id": d.id, "event": "lost", "notes": "reported"})
     Custody.create({"device_id": d.id, "event": "found", "notes": "brought in"})
     assert d.state == "lost" and _open_lost(c, c.clerk) == base + 1
-    notes = {r["event"]: r["note"] for r in _exceptions(ui, c.clerk, d)}
+    notes = {r["event"]: r["note"] for r in _exceptions(ui, c.agent, d)}
     assert notes["Recovered"] == "recovered: flag not yet cleared"
 
 
@@ -683,7 +711,7 @@ def test_12_a_device_flagged_before_the_chain_was_written_still_shows(c, ui):  #
     c.env.flush_all()
     c.env.cr.execute("DELETE FROM fix_device_custody WHERE device_id = %s", (d.id,))
     c.env.invalidate_all()
-    rows = _exceptions(ui, c.clerk, d)
+    rows = _exceptions(ui, c.agent, d)
     assert len(rows) == 1 and rows[0]["note"] == "open: flagged lost"
 
 
@@ -898,7 +926,7 @@ def test_23_the_labels_say_what_the_system_does(c, ui, js):  # noqa: F811
     # nothing in the code sets these; offering them promised a lifecycle that does not run
     assert not {"in_service", "repaired", "returned"} & states
     dev(c, user=c.clerk)
-    out = ui.report(c.clerk, module="M17", report="asset_360", params={})
+    out = ui.report(c.agent, module="M17", report="asset_360", params={})
     assert "newest last" not in " ".join(out["notes"])
     names = [r["device"] for r in out["rows"]]
     assert names == sorted(names, reverse=True)
@@ -1044,7 +1072,7 @@ def test_data_quality_does_not_mark_an_individual_down_for_having_no_estate(c, u
     firm = c.env["res.partner"].create({"name": "M17 Firm Ltd", "is_company": True})
     staff = c.env["res.partner"].create({"name": "M17 Staffer", "parent_id": firm.id})
     corporate = dev(c, user=c.clerk, owner_id=staff.id)
-    out = ui.report(c.clerk, module="M17", report="data_quality", params={})
+    out = ui.report(c.agent, module="M17", report="data_quality", params={})
     rows = {r["device"]: r for r in out["rows"]}
     assert "no estate" not in rows[person.name]["problems"]
     assert "no estate" in rows[corporate.name]["problems"]
