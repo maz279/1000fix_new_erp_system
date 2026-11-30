@@ -378,7 +378,16 @@ def test_signed_approval_needs_the_pdf_and_another_person(w):
 def test_approved_estimate_lines_are_frozen(w):
     o = order(w)
     est = approved(w, o, 4000)
-    line = {"line_type": "part", "description": "board", "quantity": 1, "unit_price": 50000}
+    # A02-AUD1 M01-N7: a part line names its item (a stocked product with no
+    # spare-part record: no floor, no M15 issue)
+    board = w.env["product.product"].create({"name": "AUD1 board"})
+    line = {
+        "line_type": "part",
+        "product_id": board.id,
+        "description": "board",
+        "quantity": 1,
+        "unit_price": 50000,
+    }
     assert "frozen" in attempt(
         w, lambda: est.with_user(w.clerk).write({"line_ids": [Command.create(line)]})
     )
@@ -402,11 +411,20 @@ def test_manager_key_is_voided_when_the_total_rises(w):
     est.with_user(w.clerk).action_request_manager_key("34.5k board repair")
     approve_via_inbox(so_request(w, "manager_key", est), w.bm, requester=w.clerk)
     assert est.manager_approval_uid == w.bm
+    # A02-AUD1 M01-N7: a part line names its item (a stocked product with no
+    # spare-part record: no floor, no M15 issue)
+    board = w.env["product.product"].create({"name": "AUD1 board"})
     est.with_user(w.clerk).write(
         {
             "line_ids": [
                 Command.create(
-                    {"line_type": "part", "description": "x", "quantity": 1, "unit_price": 170000}
+                    {
+                        "line_type": "part",
+                        "product_id": board.id,
+                        "description": "x",
+                        "quantity": 1,
+                        "unit_price": 170000,
+                    }
                 )
             ]
         }

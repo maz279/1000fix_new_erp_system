@@ -38,6 +38,9 @@ class FakeRequest:
 @pytest.fixture
 def m5(odoo_env):
     env = odoo_env
+    # A02 independent audit M05-N1: this fixture bills no M39 subscription;
+    # the subscription gate is exercised on its own (test_a02_independent_s4_m05)
+    env["ir.config_parameter"].sudo().set_param("cd_msp_contract.subscription_required", "0")
     ou = env["operating.unit"].search([], limit=1)
     n = next(_SEQ)
 
@@ -64,6 +67,8 @@ def m5(odoo_env):
     cab_eng = user("cabeng", CAB, ENG)
     cm = user("cm", CM)
     fin = user("fin", FIN)
+    # A02 independent audit M05-N7: the applier of a credit is not its approver
+    fin2 = user("fin2", FIN)
     fin_eng = user("fineng", FIN, ENG)
     cfo = user("cfo", TIER4)
     plain = user("plain")
@@ -127,6 +132,7 @@ def m5(odoo_env):
         cab_eng=cab_eng,
         cm=cm,
         fin=fin,
+        fin2=fin2,
         fin_eng=fin_eng,
         cfo=cfo,
         plain=plain,
@@ -525,12 +531,15 @@ def test_a_computed_credit_is_approved_by_finance_and_applied(m5):
         _as(cr, m5.fin).action_apply()
     _as(cr, m5.eng).action_request_approval()
     # a computed credit goes to the credit approvers, never to a DOFA tier
-    assert assigned(cr) == m5.fin | m5.fin_eng
+    assert assigned(cr) == m5.fin | m5.fin2 | m5.fin_eng
     _approve(cr, m5.fin)
     assert cr.approved_by_id == m5.fin and cr.approved_amount == 4500.0
     with pytest.raises(UserError, match="SLA Credit Approver"):
         _as(cr, m5.eng).action_apply()
-    _as(cr, m5.fin).action_apply()
+    # M05-N7: the approver does not apply it; another credit approver does
+    with pytest.raises(UserError, match="Segregation of duties"):
+        _as(cr, m5.fin).action_apply()
+    _as(cr, m5.fin2).action_apply()
     event = m5.env["fix.event.outbox"].search(
         [("event_type", "=", "msp.sla_credit_applied"), ("aggregate_id", "=", cr.id)]
     )
@@ -566,7 +575,7 @@ def test_S2_apply_rechecks_the_pinned_amount(m5):
     cr.invalidate_recordset()
     assert cr.credit_amount == 9500.0
     with pytest.raises(UserError, match="approved again"):
-        _as(cr, m5.fin).action_apply()
+        _as(cr, m5.fin2).action_apply()
 
 
 def test_S3_credit_state_cannot_be_forged(m5, call):
@@ -678,7 +687,8 @@ def test_R1_the_client_consent_code_opens_the_session(m5, call):
     with pytest.raises(UserError, match="recording reference"):
         _as(s, m5.eng).action_end()
     _as(s, m5.eng).action_end(recording_url="mesh://rec/a02-1")
-    assert s.ended_at and s.recording_url == "mesh://rec/a02-1"
+    # M05-N4: the link is system-only; read it as the system here
+    assert s.ended_at and s.sudo().recording_url == "mesh://rec/a02-1"
 
 
 def test_wrong_codes_void_the_consent_code(m5):
@@ -738,7 +748,8 @@ def test_R3_started_and_ended_cannot_be_forged(m5):
         _as(s, m5.eng).write({"started": True})
     with pytest.raises(UserError, match=GUARD):
         _as(s, m5.eng).write({"ended_at": fields.Datetime.now()})
-    with pytest.raises(UserError, match=GUARD):
+    # M05-N4: the link is system-only, so the access layer refuses it first
+    with pytest.raises((UserError, AccessError)):
         _as(s, m5.eng).write({"recording_url": "forged"})
 
 
@@ -751,7 +762,7 @@ def test_the_recording_switch_can_be_turned_off(m5):
     _as(s, m5.eng).action_verify_consent(code=sent["code"])
     _as(s, m5.eng).action_start()
     _as(s, m5.eng).action_end()
-    assert s.ended_at and not s.recording_url
+    assert s.ended_at and not s.sudo().recording_url
 
 
 # ================================================ M05-5 maintenance windows

@@ -36,6 +36,13 @@ class FixCourierPartner(models.Model):
     per_kg_rate = fields.Monetary(string="Per-kg rate", currency_field="currency_id")
     cod_supported = fields.Boolean(default=True)
     cod_cycle_days = fields.Integer(string="COD settlement cycle (days)", default=3)
+    # A02 independent audit M03-N4 (D22): the supplier record the courier's
+    # freight is billed to in AP (master data: finance links each courier)
+    vendor_id = fields.Many2one(
+        "res.partner",
+        string="Supplier (AP)",
+        help="The supplier record this courier's freight bills are raised to (M52 AP).",
+    )
     api_ref = fields.Char(
         string="API credential reference",
         help="Vault reference for the partner API key (vault://...). Keys are never stored here.",
@@ -91,6 +98,8 @@ class FixCourierBooking(models.Model):
         store=True,
     )
     charged_amount = fields.Monetary(currency_field="currency_id")
+    # A02 independent audit M03-N4: the AP bill the freight went on
+    freight_bill_ref = fields.Char(string="Freight Billed On (AP)", readonly=True, copy=False)
     cod_amount = fields.Monetary(currency_field="currency_id")
     currency_id = fields.Many2one(
         "res.currency", required=True, default=lambda self: self.env.ref("base.BDT")
@@ -138,6 +147,7 @@ class FixCourierBooking(models.Model):
             "pod_recorded_by_id",
             "volumetric_weight_kg",
             "chargeable_weight_kg",
+            "freight_bill_ref",
         }
 
     @api.depends("weight_kg", "length_cm", "width_cm", "height_cm", "partner_id.volumetric_divisor")

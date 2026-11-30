@@ -161,7 +161,7 @@ export const SCREENS = {
     actions: [
       { m: 'action_receive_service_order', l: 'Receive Device from M01', ask: 'Service order reference (e.g. SO/2026/00123)', kwarg: 'order_ref' }
     ] },
-  'M31-levels': { kind: 'table_report', module: 'M31', report: 'cycle_time', period: false },
+  'M31-levels': { kind: 'table_report', module: 'M31', report: 'cycle_time', period: true },
   'M31-diag': { kind: 'model_list', model: 'fix.workshop.job', create: false,
     cols: ['name', 'order_reference', 'device_serial', 'repair_level', 'priority', 'state', 'technician_id', 'bench_id'],
     domain: [['state', 'in', ['intake', 'diagnostic']]],
@@ -190,6 +190,9 @@ export const SCREENS = {
     cols: ['name', 'order_reference', 'repair_level', 'state', 'burn_in_started_at', 'burn_in_completed_at', 'burn_in_passed', 'qc_passed', 'qc_inspector_id'],
     domain: [['state', 'in', ['burn_in', 'qc_pending', 'qc_failed']]],
     stateField: 'state',
+    /* A02-AUD1 M31-N1: the bench QC completes the order's QC checklist, which
+     * runs the QC gate's M23 template. */
+    note: 'Before Pass QC, tick the items of the order\'s QC checklist (Service Orders > QC Checkpoints): it runs the QC gate\'s template, and the bench results are added to it when you pass.',
     actions: [
       { m: 'action_log_thermal_crash', l: 'Log Thermal Crash', ask: 'What happened (crash, throttle, reboot)?', kwarg: 'note' },
       { m: 'action_pass_burn_in', l: 'Pass Burn-In' },
@@ -198,7 +201,7 @@ export const SCREENS = {
       { m: 'action_fail_qc', l: 'Fail QC (NCR + Rework)', ask: 'Why did the job fail QC?', kwarg: 'reason' },
       { m: 'action_start_repair', l: 'Back on Bench (Rework)' }
     ] },
-  'M31-costing': { kind: 'table_report', module: 'M31', report: 'cost_per_repair', period: false },
+  'M31-costing': { kind: 'table_report', module: 'M31', report: 'cost_per_repair', period: true },
   /* 2026-11-14: the recorded test results and the protocol library */
   'M31-testresults': { kind: 'model_list', model: 'fix.workshop.test.result', title: 'Test Results',
     cols: ['job_id', 'protocol_id', 'step_id', 'measured_value', 'unit', 'lower_limit', 'upper_limit', 'passed', 'equipment_id', 'tested_by_id', 'tested_at'] },
@@ -206,12 +209,12 @@ export const SCREENS = {
     cols: ['code', 'name', 'device_type', 'repair_level', 'fault_type', 'burn_in_minutes', 'step_count', 'active'] },
   /* M31 sweep audit 2026-11-06 (D17): the genealogy and burn-in packs get
    * their own screens - their tiles previously opened the nearest grids. */
-  'M31-rpt-genealogy': { kind: 'table_report', module: 'M31', report: 'parts_genealogy', title: 'Parts Genealogy Trace', period: false },
-  'M31-rpt-burnin': { kind: 'table_report', module: 'M31', report: 'burn_in', title: 'Burn-In Failure Report', period: false },
-  'M31-throughput': { kind: 'table_report', module: 'M31', report: 'cycle_time', period: false },
-  'M31-methods': { kind: 'table_report', module: 'M31', report: 'rework_loops', period: false },
+  'M31-rpt-genealogy': { kind: 'table_report', module: 'M31', report: 'parts_genealogy', title: 'Parts Genealogy Trace', period: true },
+  'M31-rpt-burnin': { kind: 'table_report', module: 'M31', report: 'burn_in', title: 'Burn-In Failure Report', period: true },
+  'M31-throughput': { kind: 'table_report', module: 'M31', report: 'cycle_time', period: true },
+  'M31-methods': { kind: 'table_report', module: 'M31', report: 'rework_loops', period: true },
   /* A02 pass 2 M31-07 (D14): cost against the estimated cost */
-  'M31-rpt-costvar': { kind: 'table_report', module: 'M31', report: 'cost_variance', title: 'Repair Cost Variance', period: false },
+  'M31-rpt-costvar': { kind: 'table_report', module: 'M31', report: 'cost_variance', title: 'Repair Cost Variance', period: true },
 
   /* ===== service data-entry forms (registry names) ===== */
   'M31-form-job': {

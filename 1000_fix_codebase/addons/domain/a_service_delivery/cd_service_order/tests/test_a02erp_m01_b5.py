@@ -25,6 +25,7 @@ from odoo.addons.cd_service_order.tests.test_a02_p0_m01 import (  # noqa: F401 (
     to_estimating,
     to_ready,
     w,
+    warranty_photos,
 )
 from odoo.addons.cd_service_order.tests.test_a02_p1p2_cd_service_order import supervisor
 from odoo.addons.cd_service_order.tests.test_technician_api_behaviour import (  # noqa: F401
@@ -67,6 +68,8 @@ def _delivered_warranty_order(w, dev, **kw):
     w.env["ir.config_parameter"].set_param(so_mod.WARRANTY_VERIFIED_PARAM, "0")
     o = to_ready(w, order(w, dev=dev, order_category="warranty", **kw))
     handover_evidence(w, o)
+    # A02-AUD1 M01-N3: a warranty order is handed over with its photos
+    warranty_photos(w, o)
     o.with_user(w.clerk).action_deliver()
     assert o.state == "delivered"
     return o

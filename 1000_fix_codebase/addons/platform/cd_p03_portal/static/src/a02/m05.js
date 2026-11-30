@@ -261,7 +261,7 @@ export const SCREENS = {
     ] },
 
   /* --- Client Reporting --- */
-  'M05-sla': { kind: 'table_report', module: 'M05', report: 'sla_by_client', title: 'MSP SLA Attainment by Client', period: false },
+  'M05-sla': { kind: 'table_report', module: 'M05', report: 'sla_by_client', title: 'MSP SLA Attainment by Client', period: true },
   /* A02 ERP pass 2 (M05-S06, D8): the MSP terms are the price master */
   'M05-billing-recon': { kind: 'table_report', module: 'M05', report: 'msp_billing_reconciliation', title: 'MSP Fee vs M39 Billing Reconciliation', period: false },
   /* A02 ERP pass 2 (M05-S13): what was in force on any day; written by Amend Terms only */
@@ -379,14 +379,14 @@ export const SCREENS = {
    * windows), so the chip and the heading disagreed and the "report" was a
    * worklist rather than the computed report. */
   'M05-rpt-resolution': { kind: 'table_report', module: 'M05', report: 'remote_resolution', title: 'Remote Resolution Rate', period: true },
-  'M05-rpt-patch': { kind: 'table_report', module: 'M05', report: 'patch_compliance', title: 'Patch Compliance Report', period: false },
+  'M05-rpt-patch': { kind: 'table_report', module: 'M05', report: 'patch_compliance', title: 'Patch Compliance Report', period: true },
   'M05-rpt-alertconv': { kind: 'table_report', module: 'M05', report: 'alert_conversion', title: 'Alert-to-Ticket Conversion', period: true },
   'M05-rpt-backup': { kind: 'table_report', module: 'M05', report: 'backup_log', title: 'Backup & Restore Test Log', period: true },
   'M05-rpt-credits': { kind: 'table_report', module: 'M05', report: 'sla_credit_register', title: 'SLA Credit Register', period: true },
   /* FR-RMS-041 / 052 / 044 */
   'M05-rpt-cloud-cost': { kind: 'table_report', module: 'M05', report: 'cloud_cost', title: 'Cloud Cost & Optimisation', period: false },
   'M05-rpt-licences': { kind: 'table_report', module: 'M05', report: 'licence_compliance', title: 'Licence Compliance', period: false },
-  'M05-rpt-security': { kind: 'table_report', module: 'M05', report: 'security_posture', title: 'Security Posture', period: false },
+  'M05-rpt-security': { kind: 'table_report', module: 'M05', report: 'security_posture', title: 'Security Posture', period: true },
 
   /* ============ THE FOUR REGISTRY FORMS as D365 model_forms (v2) ==========
    * The chips previously opened stock Odoo dialogs. */
@@ -419,7 +419,7 @@ export const SCREENS = {
           { name: 'consent_captured_at', label: 'Consent Captured At', readonly: true },
           { name: 'started_at', label: 'Session Started At', readonly: true },
           { name: 'ended_at', label: 'Session Ended At', readonly: true },
-          { name: 'recording_url', label: 'Session Recording Reference', readonly: true },
+          /* A02 independent M05-N4: the recording link is system-only; it is opened through the logged action, never shown on the form */
           { name: 'recording_access_count', label: 'Recording Opened (times, each logged)', readonly: true },
           { name: 'recording_purged_at', label: 'Recording Purged At (retention)', readonly: true },
           { name: 'session_summary', label: 'Session Actions / Troubleshooting Summary', type: 'text' }

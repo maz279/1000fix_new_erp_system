@@ -182,6 +182,10 @@ def test_every_m04_model_is_served_to_the_workspace(screens):
     assert not served - set(api.SURFACES), served - set(api.SURFACES)
     for sid, cfg in screens.items():
         for act in cfg.get("actions") or []:
+            if act.get("print"):
+                # a client action: /p03/doc/print_url maps the record to its
+                # report and checks read access; no server method is called
+                continue
             assert act["m"] in api.SURFACES[cfg["model"]]["actions"], (sid, act["m"])
 
 

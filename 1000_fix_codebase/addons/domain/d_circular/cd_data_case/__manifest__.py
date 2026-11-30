@@ -9,7 +9,7 @@ Built on the existing estate (the layered model: compose, never
 duplicate). AS-02 chatter + AS-03 company/OU on every transactional
 model; AS-10 Monetary on every money field; events registered (AS-08).
 """,
-    "version": "19.0.2.1.2",
+    "version": "19.0.2.1.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Data Services & Secure Data Handling",
@@ -26,6 +26,8 @@ model; AS-10 Monetary on every money field; events registered (AS-08).
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
         "security/fix_data_case_a02r2_rules.xml",
+        # A02 independent audit (30 Nov 2026) M06-N1: the D18 reduced-fee decision
+        "security/fix_data_case_a02_independent_rules.xml",
         "data/ir_sequence_data.xml",
         "data/ir_cron.xml",
         "data/fix_data_case_a02r2_data.xml",

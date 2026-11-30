@@ -108,7 +108,12 @@ def _prerequisites(m5):
                 "operating_unit_id": ou.id,
                 "customer_id": m5.msp.contract_id.customer_id.id,
                 "contract_id": m5.msp.contract_id.id,
-                "recurring_amount": 1000.0,
+                # A02 independent audit M05-N2: it bills the contract's MSP fee
+                "recurring_amount": sum(
+                    m5.env["fix.msp.contract"]
+                    .search([("contract_id", "=", m5.msp.contract_id.id)])
+                    .mapped("monthly_value")
+                ),
             }
         )
 

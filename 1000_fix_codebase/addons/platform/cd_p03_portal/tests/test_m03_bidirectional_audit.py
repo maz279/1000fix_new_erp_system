@@ -230,6 +230,8 @@ def test_bru_log_12_a_leg_needs_a_declared_value_to_dispatch(lg):
 def test_a_damage_claim_saves_from_the_workspace_form(lg, call):
     env, ou, leg = lg
     rec = leg()
+    # A02 independent M03-N5: a claim needs a leg whose custody has started.
+    rec.write({"state": "in_transit"})
     res = call(
         env,
         "model_write",
@@ -391,6 +393,8 @@ def test_the_custody_register_lists_a_tamper_hold_once(lg):
 def test_the_claims_report_lists_the_claims(lg):
     env, _ou, leg = lg
     rec = leg()
+    # A02 independent M03-N5: a claim needs a leg whose custody has started.
+    rec.write({"state": "in_transit"})
     claim = env["fix.damage.claim"].create(
         {
             "consignment_id": rec.id,

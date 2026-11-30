@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A02 independent audit AUD1 (30 Nov 2026), M31. -->
+<odoo>
+    <data noupdate="1">
+
+        <!-- M02-N8: a failed field visit that sends the device to the workshop
+             opens the order's workshop job (M31). -->
+        <record id="consumer_field_workshop_transfer_requested" model="fix.event.consumer">
+            <field name="name">M31: a field workshop-transfer request opens the order's workshop job</field>
+            <field name="event_type">field.workshop_transfer_requested</field>
+            <field name="model">fix.workshop.job</field>
+            <field name="method">consume_field_workshop_transfer</field>
+            <field name="module">cd_workshop</field>
+        </record>
+
+        <!-- M31-N3 / AUT-WSR-07 (T-03): the scheduled burn-in evaluator. -->
+        <record id="ir_cron_workshop_burn_in_evaluator" model="ir.cron">
+            <field name="name">M31: burn-in elapsed - prompt the post-burn verification</field>
+            <field name="model_id" ref="model_fix_workshop_job"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_burn_in_evaluator()</field>
+            <field name="interval_number">15</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+
+        <!-- M31-N3 / AUT-WSR-10: a device left in outgoing staging. -->
+        <record id="ir_cron_workshop_outgoing_staging_alert" model="ir.cron">
+            <field name="name">M31: alert devices uncollected from outgoing staging</field>
+            <field name="model_id" ref="model_fix_workshop_job"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_outgoing_staging_alert()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
+
+        <!-- M31-N3 / AUT-WSR-12: secure-storage prompt before the shift close. -->
+        <record id="ir_cron_workshop_shift_storage_prompt" model="ir.cron">
+            <field name="name">M31: prompt secure storage of high-value devices before shift close</field>
+            <field name="model_id" ref="model_fix_workshop_job"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_shift_close_storage_prompt()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
+
+        <!-- OWNER-adjustable thresholds (safe defaults: prompts only). -->
+        <record id="param_burn_in_escalate_minutes" model="ir.config_parameter">
+            <field name="key">cd_workshop.burn_in_escalate_minutes</field>
+            <field name="value">60</field>
+        </record>
+        <record id="param_outgoing_staging_alert_hours" model="ir.config_parameter">
+            <field name="key">cd_workshop.outgoing_staging_alert_hours</field>
+            <field name="value">24</field>
+        </record>
+
+    </data>
+</odoo>

@@ -513,6 +513,66 @@ class FixConsignmentRelease(models.Model):
                     user_id=user.id,
                 )
             alerted += 1
+        return alerted + self._cron_alert_overdue_courier_cod(users)
+
+    @api.model
+    def _m03_overdue_courier_legs(self):
+        """A02 independent audit M03-N9: cash on delivery a third-party
+        courier collected and has not remitted within its COD settlement
+        cycle (fix.courier.partner.cod_cycle_days, calendar days from the
+        collection), not yet in a live courier remittance."""
+        now = fields.Datetime.now()
+        legs = self.sudo().search(
+            [
+                ("courier_partner_id", "!=", False),
+                ("cod_collected_at", "!=", False),
+                ("cod_remitted_at", "=", False),
+            ]
+        )
+        late = legs.filtered(
+            lambda c: c.cod_collected_at
+            < now - timedelta(days=max(c.courier_partner_id.cod_cycle_days or 0, 0))
+        )
+        Remittance = self.env.get("fix.courier.remittance")
+        if late and Remittance is not None and "consignment_ids" in Remittance._fields:
+            late -= (
+                Remittance.sudo()
+                .search([("state", "!=", "disputed"), ("consignment_ids", "in", late.ids)])
+                .mapped("consignment_ids")
+            )
+        return late
+
+    @api.model
+    def _cron_alert_overdue_courier_cod(self, users=None):
+        """M03-N9: the logistics manager and finance hear, once per leg, of
+        courier COD past the courier's settlement cycle (it was not
+        monitored: the rider check skipped every courier leg)."""
+        if users is None:
+            users = self.env["res.users"]
+            for xmlid in (GROUP_MANAGER, "account.group_account_manager"):
+                group = self.env.ref(xmlid, raise_if_not_found=False)
+                if group:
+                    users |= group.sudo().all_user_ids.filtered(lambda u: u.active and not u.share)
+        alerted = 0
+        for leg in self._m03_overdue_courier_legs():
+            summary = "Courier COD overdue: %s" % leg.name
+            if leg.activity_ids.filtered(lambda a, s=summary: a.summary == s):
+                continue
+            for user in users:
+                leg.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    summary=summary,
+                    note="%s collected BDT %.2f on %s and has not remitted it within its %d-day "
+                    "COD cycle (M03-N9)."
+                    % (
+                        leg.courier_partner_id.name,
+                        leg.cod_amount,
+                        leg.cod_collected_at,
+                        leg.courier_partner_id.cod_cycle_days or 0,
+                    ),
+                    user_id=user.id,
+                )
+            alerted += 1
         return alerted
 
     # ------------------------------------------------- pickup proof (M03-04)

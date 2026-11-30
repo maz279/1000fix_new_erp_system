@@ -4,12 +4,11 @@
 # built-in reports (/p03/model/report). Same contract as a02/m01..m31.
 import logging
 
-import pytz
-from odoo import fields, http
+from odoo import http
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
-from .m05 import _period_domain, _period_note
+from ._scope import dhaka_day, dhaka_today, period_note, scope_domain, scoped
 
 _logger = logging.getLogger(__name__)
 
@@ -50,7 +49,12 @@ SURFACES = {
         "limit": 300,
         "actions": set(),
     },
-    "fix.courier.partner": {"order": "name", "limit": 100, "actions": set()},
+    "fix.courier.partner": {
+        "order": "name",
+        "limit": 100,
+        # A02 independent M03-N4: unpaid courier freight to an AP bill.
+        "actions": {"action_bill_freight"},
+    },
     "fix.courier.booking": {
         "order": "booked_on desc, id desc",
         "limit": 400,
@@ -78,6 +82,10 @@ SURFACES = {
             "action_recall_approval",
             "action_reject",
             "action_settle",
+            # A02 independent M03-N5/N6: the Tier 4 cap override and the
+            # deferred rider recovery posting.
+            "action_override_ceiling",
+            "action_book_rider_recovery",
         },
     },
     # BRU-LOG-05: who may carry restricted items (recorded by a logistics manager)
@@ -96,42 +104,46 @@ SURFACES = {
 
 def _dhaka_day(stamp):
     """The Asia/Dhaka calendar day of a naive-UTC datetime."""
-    if not stamp:
-        return None
-    if not hasattr(stamp, "hour"):
-        return stamp
-    return pytz.utc.localize(stamp).astimezone(pytz.timezone("Asia/Dhaka")).date()
+    return dhaka_day(stamp)
 
 
 def _cons(env):
     return env["fix.consignment"].sudo().with_context(lang="en_US")
 
 
-def _scope(env, date_from=None, date_to=None, field="create_date"):
-    """A02 ERP audit M03-F21: a report reads as the system, so it is held to
-    the caller's companies and to the period asked (reader's calendar days)."""
-    return [
-        ("company_id", "in", env.companies.ids),
-        *_period_domain(env, field, date_from, date_to),
-    ]
+# A02 independent audit X-N2 / M03-N8: every pack is a HISTORY pack (it
+# honours date_from / date_to on the business date named here) unless listed
+# in SNAPSHOT_REPORTS. tests/test_a02_report_scope.py enforces both tables.
+HISTORY_REPORTS = {
+    "cycle_time": ("fix.consignment", "create_date"),
+    "custody_exceptions": ("fix.consignment", "create_date"),
+    "courier_performance": ("fix.courier.booking", "booked_on"),
+    "cod_settlement": ("fix.cod.settlement", "settlement_date"),
+    "reverse_volume": ("fix.consignment", "create_date"),
+    "damage_claims": ("fix.damage.claim", "claimed_on"),
+    "zone_charges": ("fix.consignment", "create_date"),
+    "manifest_register": ("fix.consignment", "create_date"),
+    "rider_day": ("fix.consignment", "scheduled_date"),
+    "route_manifest": ("fix.consignment", "scheduled_date"),
+}
+SNAPSHOT_REPORTS = {}
+NO_RECORD_REPORTS = set()
 
 
 def kpis(env):
-    """The M03 module-tile KPI row (registry-canonical metrics)."""
+    """The M03 module-tile KPI row (registry-canonical metrics), through the
+    shared A02 scope (caller's companies, Dhaka business day)."""
     Cons = _cons(env)
-    domain = [("company_id", "in", env.companies.ids)]
-    # the business day in the user's time zone (Asia/Dhaka), not the server's UTC date
-    today = fields.Date.context_today(env.user)
+    domain = scope_domain(env, "fix.consignment")
+    today = dhaka_today()
 
     in_transit = Cons.search_count([*domain, ("state", "=", "in_transit")])
 
-    # A02 ERP audit pass 2 X5-17: every delivered leg (the first 500 rows in
-    # the default order stood in for "delivered" before)
+    # A02 ERP audit pass 2 X5-17: every delivered leg
     delivered = Cons.search([*domain, ("state", "=", "delivered")])
-    # A02 ERP audit M03-F20: the scheduled date is the planned dispatch
-    # (stamped at creation), so "delivered by the scheduled date" was ~0%.
-    # On-time = delivered by the promise: dispatch + the courier's SLA, or the
-    # own-fleet SLA setting. A leg with no promise is not judged.
+    # A02 ERP audit M03-F20: on-time = delivered by the promise: dispatch + the
+    # courier's SLA, or the own-fleet SLA setting. A leg with no promise is
+    # not judged.
     judged = on_time = 0
     for c in delivered:
         due = c._m03_due_at()
@@ -142,8 +154,7 @@ def kpis(env):
         on_time += 1 if closed <= due else 0
     on_time_pct = round(100.0 * on_time / judged, 1) if judged else None
 
-    # M03 audit 2026-11-13: a lost leg with a broken chain was counted twice,
-    # and a seal or weight tamper hold (the headline custody exception) not at all
+    # M03 audit 2026-11-13: one count per leg, seal/weight tamper holds included
     custody_exceptions = Cons.search_count(
         [
             *domain,
@@ -155,21 +166,34 @@ def kpis(env):
         ]
     )
 
-    # COD Today is money (BDT), not a count of settlement sheets: the cash
-    # riders handed over today, in the caller's companies
+    # COD Today is money (BDT): the cash on delivery handed in today, by the
+    # riders (their settlements, submitted or settled - never a draft) AND by
+    # the couriers (their remittances, by the COD they cover). A02 independent
+    # audit M03-N8: the courier remittances were left out.
     cod_today = None
     if "fix.cod.settlement" in env:
-        Settlement = env["fix.cod.settlement"].sudo()
-        todays = Settlement.search(
-            [
-                ("company_id", "in", env.companies.ids),
-                ("settlement_date", "=", today),
-                # A02 ERP audit M03-F20: handed over = submitted or settled,
-                # never a draft sheet still being prepared
-                ("state", "in", ("submitted", "settled")),
-            ]
+        cod_today = sum(
+            scoped(
+                env,
+                "fix.cod.settlement",
+                [("state", "in", ("submitted", "settled"))],
+                "settlement_date",
+                today,
+                today,
+            ).mapped("remitted_amount")
         )
-        cod_today = round(sum(todays.mapped("remitted_amount")), 2)
+        if "fix.courier.remittance" in env:
+            cod_today += sum(
+                scoped(
+                    env,
+                    "fix.courier.remittance",
+                    [("state", "in", ("submitted", "settled"))],
+                    "remittance_date",
+                    today,
+                    today,
+                ).mapped("gross_amount")
+            )
+        cod_today = round(cod_today, 2)
 
     round_trips = [
         ((c.delivered_at or c.write_date) - c.create_date).total_seconds() / 86400.0
@@ -179,7 +203,6 @@ def kpis(env):
     avg_round_trip = round(sum(round_trips) / len(round_trips), 1) if round_trips else None
 
     # rider shifts: no rider-shift model exists (P09 app scope) — honest null
-    # (the tile is marked src:false — no data source — in static/src/a02/m03.js)
     return {
         "in_transit": in_transit,
         "on_time_delivery": on_time_pct,
@@ -208,19 +231,19 @@ def _closed_at(consignment):
     return max(returned.mapped("scanned_at")) if returned else None
 
 
+def _legs(env, extra=None, date_from=None, date_to=None, field="create_date", order=None):
+    """The caller's consignments of the period (A02 ERP audit M03-F21), on the
+    shared A02 scope: Dhaka days, no cap."""
+    return scoped(
+        env, "fix.consignment", list(extra or []), field, date_from, date_to, order=order
+    ).with_context(lang="en_US")
+
+
 def _cycle_time_report(env, date_from=None, date_to=None, **params):
-    Cons = _cons(env)
-    scope = _scope(env, date_from, date_to)
+    legs = _legs(env, [("state", "in", ("delivered", "returned"))], date_from, date_to)
     rows = []
     for ctype in ("pickup", "delivery", "branch_transfer", "return_to_vendor"):
-        done = Cons.search(
-            [
-                *scope,
-                ("consignment_type", "=", ctype),
-                ("state", "in", ("delivered", "returned")),
-            ],
-            limit=300,
-        )
+        done = legs.filtered(lambda c, t=ctype: c.consignment_type == t)
         spans = [
             (_closed_at(c) - c.create_date).total_seconds() / 86400.0
             for c in done
@@ -248,24 +271,21 @@ def _cycle_time_report(env, date_from=None, date_to=None, **params):
             "Creation → close, delivered/returned consignments only. Close is the "
             "delivery stamp or the returned custody scan; legs closed before those "
             "stamps existed are left out.",
-            _period_note(date_from, date_to),
+            period_note(date_from, date_to, "date the leg was booked"),
         ],
     }
 
 
 def _custody_exception_report(env, date_from=None, date_to=None, **params):
     """Custody Exception Register (spec §14: seal breaks, discrepancies,
-    unexplained gaps). M03 audit 2026-11-13: it listed broken chains and lost
-    legs only - a seal or weight tamper hold, the headline exception, was
-    missing (the Sealing & Tamper Log showed none) - and a lost leg with a
-    broken chain appeared twice. One row per consignment, every issue named."""
+    unexplained gaps). One row per consignment, every issue named."""
     Cons = _cons(env)
     types = _labels(Cons, "consignment_type")
     states = _labels(Cons, "state")
     seals = _labels(Cons, "seal_status")
-    found = Cons.search(
+    found = _legs(
+        env,
         [
-            *_scope(env, date_from, date_to),
             "|",
             "|",
             "|",
@@ -274,8 +294,9 @@ def _custody_exception_report(env, date_from=None, date_to=None, **params):
             ("seal_status", "=", "tampered_mismatch"),
             ("custody_ids.exception_reason", "!=", False),
         ],
+        date_from,
+        date_to,
         order="scheduled_date desc, id desc",
-        limit=500,
     )
     rows = []
     for c in found:
@@ -327,38 +348,18 @@ def _custody_exception_report(env, date_from=None, date_to=None, **params):
         "notes": [
             "Seal or weight mismatches at hub intake (the leg is held until a logistics "
             "manager releases it), broken custody chains, lost consignments and scans "
-            "recorded with an exception. One row per consignment."
+            "recorded with an exception. One row per consignment.",
+            period_note(date_from, date_to, "date the leg was booked"),
         ],
         "empty": "No custody exception recorded.",
     }
 
 
-def _date_scope(field, date_from=None, date_to=None):
-    """A period on a Date field (the business day itself, no zone shift)."""
-    domain = []
-    if date_from:
-        domain.append((field, ">=", str(date_from)[:10]))
-    if date_to:
-        domain.append((field, "<=", str(date_to)[:10]))
-    return domain
-
-
 def _courier_performance_report(env, date_from=None, date_to=None, **params):
-    """Courier performance from the real booking records. M03 audit
-    2026-11-13: on-time used a fixed 3 days although each partner carries its
-    contractual SLA, and 'COD not settled' summed cash on returned and
-    cancelled bookings, which the courier never collected."""
-    bookings = (
-        env["fix.courier.booking"]
-        .sudo()
-        .search(
-            [
-                ("company_id", "in", env.companies.ids),
-                *_date_scope("booked_on", date_from, date_to),
-            ]
-        )
-    )
-    partners = env["fix.courier.partner"].sudo().search([("company_id", "in", env.companies.ids)])
+    """Courier performance from the real booking records, on each partner's
+    contractual SLA; COD held is cash on delivered bookings not yet paid over."""
+    bookings = scoped(env, "fix.courier.booking", [], "booked_on", date_from, date_to)
+    partners = scoped(env, "fix.courier.partner")
     rows = []
     for partner in partners:
         mine = bookings.filtered(lambda b, p=partner: b.partner_id.id == p.id)
@@ -414,89 +415,181 @@ def _courier_performance_report(env, date_from=None, date_to=None, **params):
         "notes": [
             "On-time = delivered within the courier's contractual SLA (booking date to "
             "delivery date, whole days). COD held is cash on delivered bookings the "
-            "courier has not yet paid over (Treasury M50 courier remittance)."
+            "courier has not yet paid over (Treasury M50 courier remittance).",
+            period_note(date_from, date_to, "booking date"),
         ],
         "empty": "No courier bookings yet.",
     }
 
 
+def _live_cod_legs(env):
+    """COD legs already counted by a live (not disputed) rider settlement or
+    courier remittance of the caller's companies."""
+    legs = env["fix.consignment"].sudo()
+    for model in ("fix.cod.settlement", "fix.courier.remittance"):
+        if model in env and "consignment_ids" in env[model]._fields:
+            legs |= scoped(env, model, [("state", "!=", "disputed")]).mapped("consignment_ids")
+    return legs
+
+
+def _outstanding_cod_rows(env):
+    """Cash on delivery collected and not yet handed in, NOW: delivered
+    service-order COD legs not remitted and in no live settlement or
+    remittance, per holder (the rider, else the courier)."""
+    if "cod_amount" not in env["fix.consignment"]._fields:
+        return []
+    legs = _legs(env, [("state", "=", "delivered"), ("cod_amount", ">", 0.005)])
+    if "cod_remitted_at" in legs._fields:
+        legs = legs.filtered(lambda c: not c.cod_remitted_at)
+    legs -= _live_cod_legs(env)
+    by_holder = {}
+    for leg in legs:
+        if leg.rider_id:
+            key = ("Rider", leg.rider_id.name or "")
+        elif "courier_partner_id" in leg._fields and leg.courier_partner_id:
+            key = ("Courier", leg.courier_partner_id.name or "")
+        else:
+            key = ("Unassigned", "")
+        entry = by_holder.setdefault(key, {"orders": 0, "amount": 0.0, "oldest": None})
+        entry["orders"] += 1
+        entry["amount"] += leg.cod_amount or 0.0
+        day = dhaka_day(leg.delivered_at or leg.write_date)
+        if day and (entry["oldest"] is None or day < entry["oldest"]):
+            entry["oldest"] = day
+    return [
+        {
+            "kind": "Outstanding COD (%s)" % kind,
+            "settlement": "-",
+            "date": "since %s" % v["oldest"] if v["oldest"] else "now",
+            "holder": holder,
+            "orders": v["orders"],
+            "expected": round(v["amount"], 2),
+            "remitted": None,
+            "charges": None,
+            "variance": None,
+            "state": "Not handed in",
+        }
+        for (kind, holder), v in sorted(by_holder.items(), key=lambda kv: -kv[1]["amount"])
+    ]
+
+
 def _cod_settlement_report(env, date_from=None, date_to=None, **params):
-    """Rider cash hand-overs (M50 settlements). M03 audit 2026-11-13: it had
-    no rider column although BRU-LOG-06 reconciles per rider, and showed raw
-    state keys."""
+    """Cash on delivery, end to end (A02 independent audit M03-N8): the rider
+    hand-overs (M50 settlements) and the courier remittances of the period,
+    then the COD still outstanding now with whoever holds it. It listed the
+    rider settlements only (capped at 200), so courier cash and cash never
+    handed in were invisible."""
     rows = []
     if "fix.cod.settlement" in env:
         Settlement = env["fix.cod.settlement"].sudo()
         states = _labels(Settlement, "state")
-        for s in Settlement.search(
-            [
-                ("company_id", "in", env.companies.ids),
-                *_date_scope("settlement_date", date_from, date_to),
-            ],
+        for s in scoped(
+            env,
+            "fix.cod.settlement",
+            [],
+            "settlement_date",
+            date_from,
+            date_to,
             order="settlement_date desc, id desc",
-            limit=200,
         ):
             rows.append(
                 {
+                    "kind": "Rider hand-over",
                     "settlement": s.name or str(s.id),
                     "date": str(s.settlement_date or "")[:10],
-                    "rider": s.rider_id.name or "",
+                    "holder": s.rider_id.name or "",
                     "orders": s.order_count,
                     "expected": s.expected_amount,
                     "remitted": s.remitted_amount,
+                    "charges": None,
                     "variance": s.variance,
                     "state": states.get(s.state, s.state or ""),
                 }
             )
+    if "fix.courier.remittance" in env:
+        Remittance = env["fix.courier.remittance"].sudo()
+        rstates = _labels(Remittance, "state")
+        for r in scoped(
+            env,
+            "fix.courier.remittance",
+            [],
+            "remittance_date",
+            date_from,
+            date_to,
+            order="remittance_date desc, id desc",
+        ):
+            rows.append(
+                {
+                    "kind": "Courier remittance",
+                    "settlement": r.name or r.batch_ref or str(r.id),
+                    "date": str(r.remittance_date or "")[:10],
+                    "holder": r.courier_id.display_name or "",
+                    "orders": r.order_count,
+                    "expected": r.gross_amount,
+                    "remitted": r.net_amount,
+                    "charges": r.total_charges,
+                    "variance": r.difference,
+                    "state": rstates.get(r.state, r.state or ""),
+                }
+            )
+    rows += _outstanding_cod_rows(env)
     return {
         "title": "COD Settlement Report",
         "cols": [
+            "kind",
             "settlement",
             "date",
-            "rider",
+            "holder",
             "orders",
             "expected",
             "remitted",
+            "charges",
             "variance",
             "state",
         ],
         "labels": {
-            "settlement": "Settlement",
+            "kind": "What",
+            "settlement": "Settlement / Remittance",
             "date": "Date",
-            "rider": "Rider",
+            "holder": "Rider / Courier",
             "orders": "COD Orders",
-            "expected": "Expected (৳)",
-            "remitted": "Remitted (৳)",
+            "expected": "COD Expected (৳)",
+            "remitted": "Received (৳)",
+            "charges": "Courier Charges (৳)",
             "variance": "Variance (৳)",
             "state": "State",
         },
         "rows": rows,
         "notes": [
-            "Each rider's cash hand-over, reconciled against the delivered cash-on-delivery "
-            "orders (BRU-LOG-06: zero tolerance for an unexplained variance; a shortage "
-            "needs an approval and is recovered through HR). Prepared and settled in "
-            "Treasury (M50)."
+            "Rider hand-overs are reconciled against the delivered cash-on-delivery orders "
+            "(BRU-LOG-06: zero tolerance for an unexplained variance; a shortage needs an "
+            "approval and is recovered through HR). A courier remittance is the COD it covers "
+            "less the charges it deducted against what the bank received. Prepared and "
+            "settled in Treasury (M50).",
+            "Outstanding COD is the cash on delivery collected and not yet handed in or "
+            "remitted, as of now, with whoever holds it.",
+            period_note(date_from, date_to, "settlement / remittance date"),
         ],
-        "empty": "No rider cash hand-over recorded yet.",
+        "empty": "No cash on delivery recorded yet.",
     }
 
 
 def _reverse_volume_report(env, date_from=None, date_to=None, **params):
     """Reverse logistics: returns to vendor (FR-LOG-024) and legs returned to
-    origin (FR-LOG-026). M03 audit 2026-11-13: it counted returned-to-origin
-    legs only - every return to vendor was missing."""
+    origin (FR-LOG-026), booked in the period."""
     Cons = _cons(env)
     types = _labels(Cons, "consignment_type")
     states = _labels(Cons, "state")
-    found = Cons.search(
+    found = _legs(
+        env,
         [
-            *_scope(env, date_from, date_to),
             "|",
             ("state", "in", ("returning", "returned")),
             ("consignment_type", "=", "return_to_vendor"),
         ],
+        date_from,
+        date_to,
         order="scheduled_date desc, id desc",
-        limit=300,
     )
     rows = [
         {
@@ -527,26 +620,29 @@ def _reverse_volume_report(env, date_from=None, date_to=None, **params):
         "rows": rows,
         "notes": [
             "Returns to vendor (any state) and legs returned (or returning) to origin.",
-            _period_note(date_from, date_to),
+            period_note(date_from, date_to, "date the leg was booked"),
         ],
         "empty": "No reverse logistics movement yet.",
     }
 
 
-def _damage_claims_report(env, **params):
-    """Damage & Insurance Claims (spec §14 loss and damage register). M03
-    audit 2026-11-13: it listed lost consignments only, ignored the claim
-    records (fix.damage.claim, with its M63 DOFA approval) and said the claims
-    engine was 'a later phase'. Claims first, then lost legs with no claim."""
+def _damage_claims_report(env, date_from=None, date_to=None, **params):
+    """Damage & Insurance Claims (spec §14 loss and damage register): the
+    claims raised in the period, then the legs booked in the period and lost
+    with no claim. A02 independent audit M03-N8: the pack ignored the period
+    (and read 300 claims and 200 lost legs at most)."""
     Claim = env["fix.damage.claim"].sudo()
-    Cons = _cons(env)
     kinds = _labels(Claim, "damage_kind")
     states = _labels(Claim, "state")
     liability = _labels(Claim, "liability")
-    claims = Claim.search(
-        [("company_id", "in", env.companies.ids)] if "company_id" in Claim._fields else [],
+    claims = scoped(
+        env,
+        "fix.damage.claim",
+        [],
+        "claimed_on",
+        date_from,
+        date_to,
         order="claimed_on desc, id desc",
-        limit=300,
     )
     rows = [
         {
@@ -561,10 +657,8 @@ def _damage_claims_report(env, **params):
         }
         for c in claims
     ]
-    claimed = set(claims.mapped("consignment_id").ids)
-    for c in Cons.search(
-        [("company_id", "in", env.companies.ids), ("state", "=", "lost")], limit=200
-    ):
+    claimed = set(scoped(env, "fix.damage.claim").mapped("consignment_id").ids)
+    for c in _legs(env, [("state", "=", "lost")], date_from, date_to):
         if c.id in claimed:
             continue
         rows.append(
@@ -605,7 +699,8 @@ def _damage_claims_report(env, **params):
         "notes": [
             "Claims raised on consignments, with the payout approved in the M63 approval "
             "inbox (DOFA tier; never by the person who raised it; capped at the claim and "
-            "the declared value). Lost consignments without a claim follow as candidates."
+            "the declared value). Lost consignments without a claim follow as candidates.",
+            period_note(date_from, date_to, "claim date (lost legs: booking date)"),
         ],
         "empty": "No damage claim and no lost consignment.",
     }
@@ -613,12 +708,10 @@ def _damage_claims_report(env, **params):
 
 def _zone_charges_report(env, date_from=None, date_to=None, **params):
     """Distance & Zone Charging: the freight leg's own charging basis —
-    origin branch → destination branch with weight and the money columns
-    (M03 sweep audit 2026-11-06: the screen previously borrowed the courier
-    report; this is the consignment's own charge register)."""
-    Cons = _cons(env)
+    origin branch → destination branch with weight and the money columns,
+    every leg booked in the period (it read 400 at most)."""
     groups = {}
-    for c in Cons.search(_scope(env, date_from, date_to), limit=400):
+    for c in _legs(env, [], date_from, date_to):
         key = (
             c.origin_branch_id.name or "—",
             c.dest_branch_id.name or "—",
@@ -677,23 +770,22 @@ def _zone_charges_report(env, date_from=None, date_to=None, **params):
         "notes": [
             "Every leg, priced from its courier's tariff (base + per-kg) or, for an own-fleet "
             "leg, the default BDT 80 + 40/kg until a zone tariff is set; insurance is 1% of "
-            "the declared value. Computed per leg - no logistics invoice is raised yet (M20)."
+            "the declared value. Computed per leg - no logistics invoice is raised yet (M20).",
+            period_note(date_from, date_to, "date the leg was booked"),
         ],
     }
 
 
 def _manifest_register_report(env, date_from=None, date_to=None, **params):
     """Item Manifests: the dispatch manifest per consignment — packaging,
-    security bag, seals, weights and declared value (M03 sweep audit
-    2026-11-06: the screen previously borrowed the cycle-time report)."""
+    security bag, seals, weights and declared value; every leg of the period
+    (it read 200 at most)."""
     Cons = _cons(env)
     type_labels = dict(Cons._fields["consignment_type"].selection)
     state_labels = dict(Cons._fields["state"].selection)
     pkg_labels = dict(Cons._fields["packaging_type"].selection)
     rows = []
-    for c in Cons.search(
-        _scope(env, date_from, date_to), order="scheduled_date desc, id desc", limit=200
-    ):
+    for c in _legs(env, [], date_from, date_to, order="scheduled_date desc, id desc"):
         rows.append(
             {
                 "name": c.name,
@@ -722,24 +814,21 @@ def _manifest_register_report(env, date_from=None, date_to=None, **params):
         "rows": rows,
         "notes": [
             "The physical dispatch manifest fields each consignment carries; "
-            "weights reconcile at hub intake (variance is flagged on the leg)."
+            "weights reconcile at hub intake (variance is flagged on the leg).",
+            period_note(date_from, date_to, "date the leg was booked"),
         ],
     }
 
 
 def _rider_day_report(env, date_from=None, date_to=None, **params):
-    """The rider's day: assigned legs per rider per run date with the live
-    state mix and carried weight. Serves Route Manifests and the Rider App
-    (P09) preview (route_manifest / rider_day below)."""
-    Cons = _cons(env)
+    """The rider's day: assigned legs per rider per run date (Dhaka) with the
+    live state mix and carried weight. Serves Route Manifests and the Rider
+    App (P09) preview (route_manifest / rider_day below)."""
     groups = {}
-    for c in Cons.search(
-        [*_scope(env, date_from, date_to, "scheduled_date"), ("rider_id", "!=", False)]
-    ):
+    for c in _legs(env, [("rider_id", "!=", False)], date_from, date_to, "scheduled_date"):
         stamp = c.scheduled_date or c.create_date
-        # A02 ERP audit pass 2 X5-23: the run date is the Dhaka day (a 00:00-06:00
-        # run was filed under the previous UTC day)
-        day = _dhaka_day(stamp)
+        # A02 ERP audit pass 2 X5-23: the run date is the Dhaka day
+        day = dhaka_day(stamp)
         key = (c.rider_id.name, day)
         row = groups.setdefault(
             key, {"jobs": 0, "open": 0, "transit": 0, "delivered": 0, "kg": 0.0, "value": 0.0}
@@ -792,7 +881,8 @@ def _rider_day_report(env, date_from=None, date_to=None, **params):
         "notes": [
             params.get("_note")
             or "What P09 shows the rider at day start: assigned legs by run date with "
-            "the live state mix, carried weight and value."
+            "the live state mix, carried weight and value.",
+            period_note(date_from, date_to, "run date"),
         ],
         "empty": "No consignment has a rider assigned.",
     }

@@ -41,7 +41,10 @@ class FixCashShiftFieldCashReceipt(models.Model):
                 % (amount or 0.0, reference or "no reference")
             )
         result = super()._post_field_cash(amount, reference=reference, order=order)
-        order.sudo()._fdf_book_field_cash(amount, reference)
+        # the cashier counting the cash in is the acting user (whose name the
+        # verification of the field part carries), whatever env the caller's
+        # order record came with
+        order.with_env(self.env).sudo()._fdf_book_field_cash(amount, reference)
         return result
 
     def _fdf_field_cash_order(self, reference):
@@ -66,6 +69,18 @@ class FixServiceOrderFieldCashReceipt(models.Model):
         amount = round(amount or 0.0, 2)
         if amount <= 0:
             return self.env["fix.ar.receipt"]
+        unverified = round((self.amount_settled_bdt or 0.0) - (self.amount_verified_bdt or 0.0), 2)
+        # A02 independent audit M04-N1 (P0): the part paid on site, then the
+        # balance taken at the counter before the field cash was counted in.
+        # The counter's money is verified and booked; the field part is still
+        # recorded, unverified and not in the books. Booked as an advance, it
+        # was counted twice (and the order, never verified, stayed held).
+        counter_balance = (
+            self.payment_settlement_state == "settled"
+            and self.settlement_source == "counter"
+            and unverified > 0.005
+            and (self.settlement_tender or "cash") == "cash"
+        )
         recorded = self.payment_settlement_state in ("settled", "partial") and (
             # a full settlement or (interface contract, D3) a part payment
             (
@@ -77,6 +92,7 @@ class FixServiceOrderFieldCashReceipt(models.Model):
             # the order still holds the field part, recorded and not yet in
             # the books. Booked as an advance, it was counted twice.
             or self.settlement_source == "cod"
+            or counter_balance
         )
         if not recorded:
             return self._fdf_raise_field_advance(amount, reference)
@@ -84,7 +100,19 @@ class FixServiceOrderFieldCashReceipt(models.Model):
         take = round(min(amount, max(missing, 0.0)), 2)
         receipt = self.env["fix.ar.receipt"]
         if take > 0.005:
-            receipt = self._fdf_raise_settlement_receipt(take, tender="cash")
+            receipt = self._fdf_raise_settlement_receipt(
+                take, tender="cash", reference=reference if counter_balance else None
+            )
+            if counter_balance:
+                # the cash is counted into the drawer now: the field part is
+                # verified for what was counted (the counter part already is).
+                # The field order's acceptance verifies only orders whose last
+                # payment was the field collection.
+                self._fix_verify_amount(min(take, unverified))
+                self.message_post(
+                    body="Field part of BDT %.2f counted into the drawer by %s and verified."
+                    % (min(take, unverified), self.env.user.name)
+                )
         # A02 pass 2 review (D20): the technician handed in more than the
         # order still takes (it was paid or its price fell meanwhile). The
         # drawer has the cash: the rest is the customer's credit on the order

@@ -395,11 +395,40 @@ class FixSlaKpiInstance(models.Model):
     # Lifecycle
     # ------------------------------------------------------------------
     @api.model
-    def _effective_calendar(self, policy, item):
-        """Item calendar, else policy calendar, else none (24/7)."""
+    def _effective_calendar(self, policy, item, record=None):
+        """Item calendar, else policy calendar, else the working calendar of
+        the record's branch, else none (24/7).
+
+        A02 independent audit M01-N6: the default policy has no calendar, so
+        every service order's clock ran 24/7 - nights, Fridays and holidays
+        counted against the branch. The branch's own calendar (fix.branch.
+        calendar_id) is now used before 24/7. It is used only when it has
+        working hours, its own or its template's: a calendar with no working
+        line has no working time at all and would stop every clock. Creating
+        the calendars and holidays is the owner's data, not code."""
         if item and item.calendar_id:
             return item.calendar_id
-        return policy.calendar_id if policy else None
+        if policy and policy.calendar_id:
+            return policy.calendar_id
+        return self._fix_branch_calendar(record) or None
+
+    @api.model
+    def _fix_branch_calendar(self, record):
+        """The usable working calendar of ``record``'s branch (fix.branch), or
+        an empty recordset."""
+        Calendar = self.env["fix.working.calendar"]
+        field = record._fields.get("branch_id") if record is not None else None
+        if not record or not field or field.comodel_name != "fix.branch":
+            return Calendar
+        calendar = record.sudo().branch_id.calendar_id
+        if not calendar or not calendar.active:
+            return Calendar
+        if calendar.line_ids:
+            return calendar
+        template = calendar.template_id
+        if template and template.active and template.line_ids:
+            return template
+        return Calendar
 
     @api.model
     def start_for(self, record, policy, kpi_code, item=None, partner=None, started_at=None):
@@ -442,7 +471,7 @@ class FixSlaKpiInstance(models.Model):
                 else policy_rec.resolution_hours
             )
         )
-        calendar = self._effective_calendar(policy_rec, item_rec)
+        calendar = self._effective_calendar(policy_rec, item_rec, record)
         start = started_at or fields.Datetime.now()
         target = self.add_business_hours(start, hours, calendar)
         warn_pct = item_rec.warn_at_pct if item_rec else 80.0

@@ -136,17 +136,23 @@ def test_b2_a_serialized_part_needs_its_serial(w):
     assert fitted.m15_consumption_id.lot_id == lot and lot.status == "issued"
 
 
-def test_b2_an_unmapped_product_is_unchanged_unless_the_param_is_on(w):
+def test_b2_an_unmapped_product_is_refused_unless_the_param_is_off(w):
+    """A02 independent audit M02-N13: an unset parameter used to fit an
+    unmapped product with no stock move; it fails closed now."""
     product = w.env["product.product"].create({"name": "A06F unmapped"})
     _approved_for(w, product)
     rec = w.fo("in_progress", w.ea)
-    line = _line(w, rec, product)
-    line.with_user(w.ua).action_consume()
-    assert line.state == "consumed" and not line.m15_consumption_id
-    w.env["ir.config_parameter"].sudo().set_param("cd_field_service.m15_issue_required", "1")
+    params = w.env["ir.config_parameter"].sudo()
+    for value in ("", "1"):
+        params.set_param("cd_field_service.m15_issue_required", value)
+        line = _line(w, rec, product)
+        exc = refused(w.env, lambda line=line: line.with_user(w.ua).action_consume())
+        assert exc and "m15_issue_required" in str(exc)
+        assert line.state == "planned"
+    params.set_param("cd_field_service.m15_issue_required", "0")
     second = _line(w, rec, product)
-    exc = refused(w.env, lambda: second.with_user(w.ua).action_consume())
-    assert exc and "m15_issue_required" in str(exc)
+    second.with_user(w.ua).action_consume()
+    assert second.state == "consumed" and not second.m15_consumption_id
 
 
 def test_b2_the_issue_link_cannot_be_forged(w):

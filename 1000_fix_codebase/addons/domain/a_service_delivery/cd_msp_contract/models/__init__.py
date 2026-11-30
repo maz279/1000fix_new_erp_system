@@ -23,4 +23,7 @@ from . import (
     # A02 ERP pass 2 (2026-11-20, stream S4): terms history, alert SLA stamps
     # and pauses, metering, the client report; extends everything above.
     fix_msp_a02r2,
+    # A02 independent audit (2026-11-30, stream S4): M39 billing basis and gate,
+    # the go-live fee check, the M22 certification gate; extends everything above.
+    fix_msp_a02_independent,
 )

@@ -474,6 +474,46 @@ class FixArInvoice(models.Model):
             return self.revenue_account_id
         return _ar_account(self.env, self.company_id, self._revenue_role())
 
+    def _revenue_split(self, revenue, amount):
+        """[(account, label, amount)]: how the issue credits ``amount`` of
+        revenue (A02 independent audit M01-N8 / M04-N12). The stock lines
+        (part / accessory / goods) of an invoice crediting revenue go to the
+        parts revenue role, pro rata to their taxable value (an invoice-level
+        discount or loyalty reduces both the same way); the rest, and every
+        invoice with an explicit or deferred revenue account, stays on
+        ``revenue``. One line when nothing is split."""
+        from .fix_ar_engine import PARTS_LINE_TYPES, _ar_account
+
+        self.ensure_one()
+        label = (
+            "Contract liability (deferred revenue)"
+            if self._revenue_role() == "deferred_revenue"
+            else "Service revenue"
+        )
+        whole = [(revenue, label, amount)]
+        if self.revenue_account_id or self._revenue_role() != "revenue" or amount <= 0.005:
+            return whole
+        parts = _ar_account(self.env, self.company_id, "parts_revenue")
+        if not parts or parts == revenue:
+            return whole
+        lines = self.line_ids
+        total = sum(lines.mapped("taxable_amount"))
+        stock = sum(
+            lines.filtered(lambda line: line.line_type in PARTS_LINE_TYPES).mapped("taxable_amount")
+        )
+        if total <= 0.005 or stock <= 0.005:
+            return whole
+        parts_amount = round(amount * min(stock / total, 1.0), 2)
+        service_amount = round(amount - parts_amount, 2)
+        return [
+            (account, text, value)
+            for account, text, value in (
+                (revenue, label, service_amount),
+                (parts, "Parts revenue", parts_amount),
+            )
+            if value > 0.005
+        ]
+
     # ------------------------------------------------------------------
     # M20 engine depth: terms, credit holds, GL posting, lifecycle actions
     # ------------------------------------------------------------------
@@ -712,38 +752,36 @@ class FixArInvoice(models.Model):
                 vat_credit = inv.total_payable
                 revenue_credit = 0.0
             _dims = inv._ar_posting_dims(inv.branch_id.id)
-            dims = dict.fromkeys(range(3), _dims)
+            # M01-N8 / M04-N12: stock lines credit the parts revenue account
+            revenue_lines = [
+                (account.id, text, 0.0, value, False)
+                for account, text, value in inv._revenue_split(revenue, revenue_credit)
+            ]
+            gl_lines = [
+                (
+                    ar.id,
+                    "AR %s" % inv.customer_id.name,
+                    inv.total_payable,
+                    0.0,
+                    inv.customer_id.id,
+                ),
+                *revenue_lines,
+                (
+                    vat.id,
+                    "VAT output 15%% (Mushak %s)" % (inv.mushak_id.mushak_no or "—"),
+                    0.0,
+                    vat_credit,
+                    False,
+                ),
+            ]
+            dims = dict.fromkeys(range(len(gl_lines)), _dims)
             move, note = _post_ar_move(
                 inv.env,
                 company,
                 inv.invoice_date,
                 "INV %s — %s (Mushak %s)"
                 % (inv.name, inv.customer_id.name, inv.mushak_id.mushak_no or "—"),
-                [
-                    (
-                        ar.id,
-                        "AR %s" % inv.customer_id.name,
-                        inv.total_payable,
-                        0.0,
-                        inv.customer_id.id,
-                    ),
-                    (
-                        revenue.id,
-                        "Contract liability (deferred revenue)"
-                        if inv._revenue_role() == "deferred_revenue"
-                        else "Service revenue",
-                        0.0,
-                        revenue_credit,
-                        False,
-                    ),
-                    (
-                        vat.id,
-                        "VAT output 15%% (Mushak %s)" % (inv.mushak_id.mushak_no or "—"),
-                        0.0,
-                        vat_credit,
-                        False,
-                    ),
-                ],
+                gl_lines,
                 dims,
                 source="ar",
                 # C11: the Sales journal, not the first general journal
@@ -841,10 +879,19 @@ class FixArInvoice(models.Model):
                 vat = _ar_account(inv.env, inv.company_id, "vat_output")
                 vat_credit = min(inv.vat_amount, inv.total_payable)
                 revenue_credit = inv.total_payable - vat_credit
+                # the mirror of the issue: the same revenue split (M01-N8)
+                revenue_debits = (
+                    [
+                        (inv._revenue_role(), account, value, False)
+                        for account, _text, value in inv._revenue_split(revenue, revenue_credit)
+                    ]
+                    if revenue
+                    else [(inv._revenue_role(), revenue, revenue_credit, False)]
+                )
                 inv._post_reversal_gl(
                     "CANCEL INV %s — %s" % (inv.name, reason),
                     [
-                        (inv._revenue_role(), revenue, revenue_credit, False),
+                        *revenue_debits,
                         ("vat_output", vat, vat_credit, False),
                     ],
                     [("ar", ar, inv.total_payable, inv.customer_id.id)],
@@ -1626,13 +1673,18 @@ class FixArInvoice(models.Model):
 
         started = time.monotonic()
         order.ensure_one()
-        if order.state != "cancelled" or order.cancel_reason_code not in (
-            "customer_declined",
-            "estimate_declined",
-        ):
+        declined = order.cancel_reason_code in ("customer_declined", "estimate_declined")
+        # A02 independent audit M04-N11: a cancel whose reason policy says the
+        # diagnosis was supplied invoices the fee the same way
+        policy = (
+            order._fix_cancel_advance_policy(order.cancel_reason_code)
+            if hasattr(order, "_fix_cancel_advance_policy")
+            else ("invoice" if declined else "refund")
+        )
+        if order.state != "cancelled" or policy != "invoice":
             raise UserError(
-                "%s: only a declined repair is invoiced its diagnostic fee (FR-SRM-029)."
-                % order.name
+                "%s: only a declined repair (or a cancel whose policy invoices the fee) is "
+                "invoiced its diagnostic fee (FR-SRM-029)." % order.name
             )
         existing = self.search(
             [("source_model", "=", "fix.service.order"), ("source_id", "=", order.id)]
@@ -1688,7 +1740,14 @@ class FixArInvoice(models.Model):
             {
                 "line_type": "diagnostic",
                 "product_id": product.id,
-                "description": "%s — %s (repair declined)" % (product.name, order.name),
+                "description": "%s — %s (%s)"
+                % (
+                    product.name,
+                    order.name,
+                    "repair declined"
+                    if declined
+                    else "order cancelled: %s" % order.cancel_reason_code,
+                ),
                 "uom_id": product.uom_id.id or False,
                 "serial_ref": False,
                 "quantity": 1.0,
@@ -2959,8 +3018,11 @@ class FixCreditNote(models.Model):
         self.ensure_one()
         invoice = self.invoice_id
         ratio = (invoice.vat_amount / invoice.total_payable) if invoice.total_payable else 0.0
-        vat_part = self.amount * ratio
-        return self.amount - vat_part, vat_part
+        # A04 round 3 (R3-2): round the VAT once and take revenue as the rest,
+        # so the two parts always sum to the note (rounding each part up on
+        # its own posted Dr 2,500.01 / Cr 2,500 for half of a 5,000 invoice).
+        vat_part = round(self.amount * ratio, 2)
+        return round(self.amount - vat_part, 2), vat_part
 
     def _register_mushak_note(self, on_date=None):
         """The Mushak 6.7 against the invoice's 6.3 (M51's correction service)."""
@@ -3007,14 +3069,19 @@ class FixCreditNote(models.Model):
                 continue
             revenue_part, vat_part = note._vat_split()
             _dims = invoice._ar_posting_dims(invoice.branch_id.id)
-            dims = dict.fromkeys(range(3), _dims)
+            # M01-N8: a credit note reverses revenue in the invoice's own split
+            revenue_debits = [
+                (account.id, "Credit — %s" % text.lower(), value, 0.0, False)
+                for account, text, value in invoice._revenue_split(revenue, revenue_part)
+            ]
+            dims = dict.fromkeys(range(len(revenue_debits) + 2), _dims)
             move, gl_note = _post_ar_move(
                 note.env,
                 company,
                 on_date,
                 "CREDIT NOTE INV %s — %s (%s)" % (invoice.name, note.amount, note.reason_code),
                 [
-                    (revenue.id, "Credit — service revenue", revenue_part, 0.0, False),
+                    *revenue_debits,
                     (vat.id, "Credit — VAT output reversal", vat_part, 0.0, False),
                     (
                         ar.id,

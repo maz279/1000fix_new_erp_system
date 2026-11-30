@@ -365,13 +365,132 @@ class FixServiceOrderSettlementReceipts(models.Model):
     # ------------------------------------------------- declined repair (FR-SRM-029)
     _DECLINE_REASONS = ("customer_declined", "estimate_declined")
 
+    # A02 independent audit M04-N11: an advance (the walk-in diagnostic fee)
+    # was stranded when an order was cancelled for any reason but "declined":
+    # unapplied, never refunded, never invoiced. Every cancel now settles the
+    # advance by a reason policy: "invoice" (the diagnosis was supplied: the
+    # fee becomes its price, as for a declined repair) or "refund" (handed
+    # back through an M20 refund request, by the tender it was paid in).
+    # A business decision: the parameter (a JSON object reason -> invoice |
+    # refund) overrides the defaults below, and a reason it does not name is
+    # refunded. Declined repairs are always invoiced (FR-SRM-029).
+    CANCEL_ADVANCE_POLICY_PARAM = "cd_billing_engine.cancel_advance_policy"
+    CANCEL_ADVANCE_POLICY_DEFAULT = {
+        "duplicate": "refund",
+        "unrepairable": "invoice",
+        "customer_unreachable": "invoice",
+        "abandoned": "invoice",
+        "other": "refund",
+    }
+
+    @api.model
+    def _fix_cancel_advance_policy(self, reason_code) -> str:
+        if reason_code in self._DECLINE_REASONS:
+            return "invoice"
+        import json
+
+        policy = dict(self.CANCEL_ADVANCE_POLICY_DEFAULT)
+        raw = self.env["ir.config_parameter"].sudo().get_param(self.CANCEL_ADVANCE_POLICY_PARAM)
+        if raw:
+            try:
+                given = json.loads(raw)
+            except ValueError:
+                given = None
+            if isinstance(given, dict):
+                policy.update({str(k): str(v).strip().lower() for k, v in given.items()})
+        value = policy.get(reason_code or "", "refund")
+        return value if value in ("invoice", "refund") else "refund"
+
+    def _fix_unapplied_advances(self):
+        """The order's confirmed advance receipts still holding money."""
+        self.ensure_one()
+        receipts = (
+            self.env["fix.ar.receipt"]
+            .sudo()
+            .search(
+                [
+                    ("source_order_id", "=", self.id),
+                    ("state", "=", "confirmed"),
+                    ("is_order_advance", "=", True),
+                ],
+                order="id",
+            )
+        )
+        return receipts.filtered(lambda r: r.unapplied_amount > 0.005)
+
     def action_cancel(self, reason_code=None, note=None, reason=None):
         result = super().action_cancel(reason_code=reason_code, note=note, reason=reason)
-        for order in self.filtered(
-            lambda o: o.state == "cancelled" and o.cancel_reason_code in self._DECLINE_REASONS
-        ):
-            order._fix_invoice_declined_fee()
+        for order in self.filtered(lambda o: o.state == "cancelled"):
+            if order.cancel_reason_code in self._DECLINE_REASONS:
+                order._fix_invoice_declined_fee()
+                continue
+            if not order._fix_unapplied_advances():
+                continue
+            if order._fix_cancel_advance_policy(order.cancel_reason_code) == "invoice":
+                order._fix_invoice_declined_fee()
+            else:
+                order._fix_refund_advances()
         return result
+
+    def _fix_refund_advances(self):
+        """M04-N11: hand the order's unapplied advances back as M20 refund
+        requests (by the receipt's tender; a cash refund above the cash cap
+        goes to an account, BRU-ARB-11). Finance authorises them as any other
+        refund. Idempotent; a refusal never undoes the cancellation."""
+        self.ensure_one()
+        Refund = self.env["fix.ar.refund"].sudo()
+        advances = self._fix_unapplied_advances()
+        tag = "Cancelled service order %s: advance handed back" % self.name
+        done = Refund.search(
+            [
+                ("receipt_id", "in", advances.ids),
+                ("reason", "=like", tag + "%"),
+                ("state", "!=", "rejected"),
+            ]
+        )
+        if done or not advances:
+            return done
+        cash_max = float(
+            self.env["ir.config_parameter"].sudo().get_param("cd_billing_engine.refund_cash_max")
+            or 10000.0
+        )
+        refunds = Refund
+        try:
+            with self.env.cr.savepoint():
+                for receipt in advances:
+                    take = round(receipt.unapplied_amount, 2)
+                    method = {"cash": "cash", "bkash": "bkash", "nagad": "nagad"}.get(
+                        receipt.method, "bank_transfer"
+                    )
+                    if method == "cash" and take > cash_max + 0.005:
+                        method = "bank_transfer"
+                    refunds |= Refund.create(
+                        {
+                            "receipt_id": receipt.id,
+                            "amount": take,
+                            "method": method,
+                            "reason": ("%s (%s)" % (tag, self.cancel_reason_code or "cancelled"))[
+                                :250
+                            ],
+                        }
+                    )
+        except UserError as exc:
+            _logger.info("advance refund deferred for %s: %s", self.name, exc)
+            self.message_post(
+                body="Advance not handed back automatically (%s): finance refunds it from the "
+                "receipt." % (exc.args[0] if exc.args else exc)
+            )
+            return Refund
+        self.message_post(
+            body="Order cancelled (%s): the advance is handed back - refund request %s "
+            "(BDT %.2f) awaits finance's authorisation."
+            % (
+                self.cancel_reason_code,
+                ", ".join(refunds.mapped("name")),
+                sum(refunds.mapped("amount")),
+            )
+        )
+        return refunds
 
     def _fix_invoice_declined_fee(self):
         """Charge the declined repair its diagnostic fee (SP-013 step 19): the
@@ -415,7 +534,11 @@ class FixServiceOrderSettlementReceipts(models.Model):
         if not self.env.user.has_group("account.group_account_manager"):
             raise AccessError("Only a finance manager invoices a declined repair's fee.")
         for order in self:
-            if order.state != "cancelled" or order.cancel_reason_code not in self._DECLINE_REASONS:
+            # M04-N11: a cancel whose policy invoices the advance is retried too
+            if (
+                order.state != "cancelled"
+                or order._fix_cancel_advance_policy(order.cancel_reason_code) != "invoice"
+            ):
                 raise UserError("%s is not a declined repair." % order.name)
             invoice = (
                 self.env["fix.ar.invoice"]

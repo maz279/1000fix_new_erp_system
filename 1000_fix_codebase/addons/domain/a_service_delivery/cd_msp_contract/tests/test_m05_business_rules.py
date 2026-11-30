@@ -213,7 +213,8 @@ def test_a_plain_user_cannot_offboard(m5):
 
 
 def _ended_session(m5, days_ago):
-    session = _session(m5)
+    # M05-N4: the recording link is system-only; the setup writes it as the system
+    session = _session(m5).sudo()
     session._guarded().write(
         {
             "started": True,

@@ -284,7 +284,9 @@ def test_every_m01_report_and_form_is_on_a_submodule(m01):
     on_pages_r = {r for s in m01["subs"] for r in s["map"].get("reports", [])}
     on_pages_f = {f for s in m01["subs"] for f in s["map"].get("forms", [])}
     # M01 capture audit 2026-11-17: + 5 own forms and 4 owners' forms
-    assert len(m01["reports"]) == 8 and len(m01["forms"]) == 14
+    # A02 independent M01-N10 (S5): + Service Order Cost & Margin and
+    # Fault Pattern by Brand & Model
+    assert len(m01["reports"]) == 10 and len(m01["forms"]) == 14
     assert "SLA KPI Instance" not in m01["forms"]
     assert set(m01["reports"]) == on_pages_r
     assert set(m01["forms"]) == on_pages_f

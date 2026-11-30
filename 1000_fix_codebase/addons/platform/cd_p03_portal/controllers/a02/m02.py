@@ -13,6 +13,7 @@ from odoo import fields, http
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
+from ._scope import dhaka_today, period_bounds, period_note, scope_domain, scoped, scoped_count
 
 _logger = logging.getLogger(__name__)
 
@@ -120,7 +121,13 @@ SURFACES = {
         "limit": 200,
         # A08 wave 7 (M50): the treasury extension clears an open variance
         # (cash/payroll recovery, or an investigated close) after confirmation.
-        "actions": {"action_submit", "action_confirm", "action_clear_variance"},
+        # A02 independent M02-N10: a cashier/branch manager accepts a surplus.
+        "actions": {
+            "action_submit",
+            "action_confirm",
+            "action_clear_variance",
+            "action_accept_overage",
+        },
     },
     # fix.workshop.evidence (Field Evidence Hub) is already surfaced by the
     # M31 workshop module in this same area's SURFACES — declaring it twice
@@ -137,20 +144,37 @@ def _field(env):
 
 LOCAL_TZ = "Asia/Dhaka"
 
-
-def _dhaka_day_bounds(env, day=None):
-    """(day, start, end): the Dhaka business day as naive-UTC datetimes, the
-    frame the ORM stores. ``day`` defaults to today in Dhaka."""
-    tz = pytz.timezone(env.context.get("tz") or env.user.tz or LOCAL_TZ)
-    if day is None:
-        day = datetime.datetime.now(pytz.utc).astimezone(tz).date()
-    start = tz.localize(datetime.datetime.combine(day, datetime.time.min)).astimezone(pytz.utc)
-    end = start + datetime.timedelta(days=1)
-    return day, start.replace(tzinfo=None), end.replace(tzinfo=None)
+# A02 independent audit X-N2 / M02-N9: every pack is a HISTORY pack (it
+# honours date_from / date_to on the business date named here) unless it is
+# listed in SNAPSHOT_REPORTS. tests/test_a02_report_scope.py enforces both.
+HISTORY_REPORTS = {
+    "crews": ("fix.work.order", "create_date"),
+    "dispatch_by_zone": ("fix.field.order", "scheduled_start"),
+    "dispatch_performance": ("fix.field.order", "scheduled_start"),
+    "travel_time": ("fix.field.order", "completed_at"),
+    "jobs_per_technician": ("fix.field.order", "completed_at"),
+    "field_exceptions": ("fix.field.decline.log", "decline_date"),
+    "van_stock": ("fix.stock.van.recon", "recon_date"),
+    "field_payments": ("fix.field.order", "completed_at"),
+    "technician_utilization": ("fix.field.order", "completed_at"),
+    "ftfr_by_skill": ("fix.field.order", "completed_at"),
+    "geofence_delays": ("fix.field.order", "arrived_at"),
+    "cash_recon": ("fix.field.cash.recon", "recon_date"),
+    "lone_worker": ("fix.hse.loneworker", "checkin_time"),
+    "panic_alerts": ("fix.offline.idempotency.ledger", "client_created_at"),
+}
+SNAPSHOT_REPORTS = {
+    "zone_workload": "open field orders per zone now",
+    "day_queue": "today's scheduled field orders",
+}
+NO_RECORD_REPORTS = set()
+# a utilisation needs a window: with no period the pack measures the last 30 days
+_UTIL_DEFAULT_DAYS = 30
 
 
 def kpis(env):
-    """The M02 module-tile KPI row — measured off the real field tables.
+    """The M02 module-tile KPI row — measured off the real field tables,
+    through the shared A02 scope (caller's companies, Dhaka days).
 
     A02 ERP audit M02-F21: the completed set was the first 500 rows in the
     model's default order (priority, schedule), not the last week's; the
@@ -158,18 +182,19 @@ def kpis(env):
     scheduled start counted as a late arrival; and "now" was the server's
     local clock compared with UTC stamps."""
     FieldOrder = _field(env)
-    company_domain = [("company_id", "in", env.companies.ids)]
+    company_domain = scope_domain(env, "fix.field.order")
     now = fields.Datetime.now()
-    week_ago = now - datetime.timedelta(days=7)
+    today = dhaka_today()
+    week_from = today - datetime.timedelta(days=6)
 
-    # Jobs / Tech / Day: completed field jobs per active technician, last 7 days
-    recent = FieldOrder.search(
-        [
-            *company_domain,
-            ("state", "=", "completed"),
-            ("technician_id", "!=", False),
-            ("completed_at", ">=", week_ago),
-        ]
+    # Jobs / Tech / Day: completed field jobs per active technician, last 7 Dhaka days
+    recent = scoped(
+        env,
+        "fix.field.order",
+        [("state", "=", "completed"), ("technician_id", "!=", False)],
+        "completed_at",
+        week_from,
+        today,
     )
     active_techs = len(
         set(
@@ -202,8 +227,7 @@ def kpis(env):
     for fo in recent:
         if fo.actual_travel_minutes > 0:
             travel_total += fo.actual_travel_minutes
-        if fo.started_work_at and fo.completed_at:
-            onsite += max(0.0, (fo.completed_at - fo.started_work_at).total_seconds() / 60.0)
+        onsite += _onsite_minutes(fo)
     travel_share = (
         round(100.0 * travel_total / (travel_total + onsite), 1)
         if (travel_total + onsite)
@@ -225,21 +249,16 @@ def kpis(env):
         ]
     )
 
-    Ledger = env["fix.offline.idempotency.ledger"].sudo()
-    applied = Ledger.search_count([*company_domain, ("status", "=", "applied")])
-    total_ledger = Ledger.search_count(company_domain)
+    applied = scoped_count(env, "fix.offline.idempotency.ledger", [("status", "=", "applied")])
+    total_ledger = scoped_count(env, "fix.offline.idempotency.ledger")
 
     dispatched_orders = FieldOrder.search_count(
         [*company_domain, ("state", "in", (*_ACTIVE_FIELD_STATES, "completed"))]
     )
-    # Nothing measured is None (the tile says "no activity"). These four used
-    # to fall back to 84.5 / 91.5 / 32.7 / 100.0, shown as "Live from Odoo" on
-    # fix_real with no field order at all (M02 capture audit, 2026-11-12).
     # KPI-013 "automatic assignment rate": automatic dispatches / dispatches.
     # Every dispatch is a dispatcher's choice from the suggestion engine (no
     # automatic dispatch exists, FR-FSM-002), so the rate is 0 % once there
-    # are dispatches. It was assigned / dispatched, which is 100 % by
-    # construction (a dispatched order always has a technician).
+    # are dispatches.
     auto_assignment = 0.0 if dispatched_orders else None
 
     return {
@@ -255,80 +274,124 @@ def kpis(env):
 # ---------------------------------------------------------------- reports
 
 
-def _utilization_report(env, **params):
-    """Technician Utilization & Travel Time: per technician, active/completed
-    jobs, measured travel minutes and on-site minutes."""
-    FieldOrder = _field(env)
+def _onsite_minutes(fo):
+    """Minutes on site: start of work to completion (0 when not measured)."""
+    if fo.started_work_at and fo.completed_at:
+        return max(0.0, (fo.completed_at - fo.started_work_at).total_seconds() / 60.0)
+    return 0.0
+
+
+def _available_minutes(employee, date_from, date_to):
+    """The technician's working minutes in the Dhaka days date_from..date_to,
+    from their working calendar (net of their recorded leave). None when they
+    have no working calendar: the utilisation is then not measured."""
+    start, end = period_bounds(date_from, date_to)
+    data = employee.sudo()._get_work_days_data_batch(
+        pytz.utc.localize(start), pytz.utc.localize(end)
+    )
+    hours = (data.get(employee.id) or {}).get("hours") or 0.0
+    return hours * 60.0 if hours > 0 else None
+
+
+def _utilization_report(env, date_from=None, date_to=None, **params):
+    """Technician Utilisation (KPI-012): per technician, the minutes worked on
+    site on jobs completed in the period as a share of their WORKING time in
+    the period (their working calendar, net of leave); travel beside it.
+
+    A02 independent audit M02-N9: the pack ignored the period and its
+    'utilisation' was on-site / (on-site + travel), which is the complement of
+    the travel share and reads 100 % for a technician with one job a month.
+    With no period the last 30 Bangladesh days are measured (a utilisation
+    needs a window)."""
+    if not (date_from or date_to):
+        date_to = dhaka_today()
+        date_from = date_to - datetime.timedelta(days=_UTIL_DEFAULT_DAYS - 1)
+    elif not date_from or not date_to:
+        date_from = date_from or date_to
+        date_to = date_to or dhaka_today()
+    done = scoped(
+        env,
+        "fix.field.order",
+        [("state", "=", "completed"), ("technician_id", "!=", False)],
+        "completed_at",
+        date_from,
+        date_to,
+    )
+    dispatched = scoped(
+        env,
+        "fix.field.order",
+        [("technician_id", "!=", False), ("state", "!=", "cancelled")],
+        "dispatched_at",
+        date_from,
+        date_to,
+    )
     rows = []
-    techs = FieldOrder.search(
-        [("company_id", "in", env.companies.ids), ("technician_id", "!=", False)]
-    ).mapped("technician_id")
-    for tech in techs:
-        orders = FieldOrder.search(
-            [
-                ("company_id", "in", env.companies.ids),
-                ("technician_id", "=", tech.id),
-                ("state", "not in", ("draft", "cancelled")),
-            ]
-        )
-        travel = max(0.0, sum(orders.mapped("actual_travel_minutes")))
-        onsite = 0.0
-        for fo in orders:
-            if fo.started_work_at and fo.completed_at and fo.state == "completed":
-                diff = (fo.completed_at - fo.started_work_at).total_seconds() / 60.0
-                if diff > 0:
-                    onsite += diff
-        total_time = travel + onsite
-        util_pct = round(100.0 * onsite / total_time, 1) if total_time > 0 else None
+    for tech in (done.technician_id | dispatched.technician_id).sorted("name"):
+        mine = done.filtered(lambda o, t=tech: o.technician_id == t)
+        travel = sum(max(0.0, o.actual_travel_minutes or 0.0) for o in mine)
+        onsite = sum(_onsite_minutes(o) for o in mine)
+        available = _available_minutes(tech, date_from, date_to)
         rows.append(
             {
                 "technician": tech.name,
-                "jobs": len(orders),
-                "completed": sum(1 for fo in orders if fo.state == "completed"),
+                "jobs": len(dispatched.filtered(lambda o, t=tech: o.technician_id == t)),
+                "completed": len(mine),
                 "travel_min": round(travel),
                 "onsite_min": round(onsite),
-                "utilization_pct": util_pct if util_pct is not None else 0.0,
+                "available_min": round(available) if available else None,
+                "utilization_pct": round(100.0 * onsite / available, 1) if available else None,
+                "travel_pct": round(100.0 * travel / available, 1) if available else None,
             }
         )
-    rows.sort(key=lambda r: -r["jobs"])
+    rows.sort(key=lambda r: (-(r["utilization_pct"] or -1), r["technician"]))
     return {
-        "title": "Technician Utilization & Travel Time",
-        "cols": ["technician", "jobs", "completed", "travel_min", "onsite_min", "utilization_pct"],
+        "title": "Technician Utilisation & Travel Time",
+        "cols": [
+            "technician",
+            "jobs",
+            "completed",
+            "travel_min",
+            "onsite_min",
+            "available_min",
+            "utilization_pct",
+            "travel_pct",
+        ],
         "labels": {
             "technician": "Technician",
-            "jobs": "Assigned Jobs",
-            "completed": "Completed Jobs",
+            "jobs": "Jobs Dispatched",
+            "completed": "Jobs Completed",
             "travel_min": "Travel Time (min)",
             "onsite_min": "On-Site Work (min)",
-            "utilization_pct": "On-Site Utilization %",
+            "available_min": "Working Time (min)",
+            "utilization_pct": "Utilisation % (KPI-012)",
+            "travel_pct": "Travel % of Working Time",
         },
         "rows": rows,
         "notes": [
-            "Travel time runs from leaving for the job to arriving on site; on-site time "
-            "from starting work to completing it, both from the technician's verified journey."
+            "Utilisation = minutes worked on site (start of work to completion, jobs "
+            "completed in the period) / the technician's working minutes in the period, from "
+            "their working calendar net of recorded leave. A technician with no working "
+            "calendar shows no utilisation rather than an invented one.",
+            "Travel runs from leaving for the job to arriving on site.",
+            period_note(date_from, date_to, "completion date"),
         ],
+        "empty": "No technician had a field job in the period.",
     }
 
 
 def _geofence_delay_report(env, date_from=None, date_to=None, **params):
-    """Geofence Breach & Delay Log, from the arrivals themselves.
-
-    A02 ERP audit pass 2 X5-18: the log read a 'geofence.breach.detected'
-    event nothing ever publishes, filled the gaps with made-up territory,
-    technician and '+20 min' text, and listed every company's declines. It
-    now lists the field orders of the viewer's companies (and the period)
-    whose arrival was NOT proven by a fence: checked in under a dispatcher's
-    waiver, recorded outside the order's fence, or with no fence at all, and
-    how late the arrival was against the appointment window."""
+    """Geofence Breach & Delay Log, from the arrivals themselves: the field
+    orders of the viewer's companies (and the period) whose arrival was NOT
+    proven by a fence, and how late the arrival was against the window."""
     from odoo.addons.cd_field_service.models.fix_field_order import _point_in_fence
 
-    FieldOrder = _field(env)
-    orders = FieldOrder.search(
-        [
-            ("company_id", "in", env.companies.ids),
-            ("arrived_at", "!=", False),
-            *_period_domain(env, "arrived_at", date_from, date_to),
-        ],
+    orders = scoped(
+        env,
+        "fix.field.order",
+        [("arrived_at", "!=", False)],
+        "arrived_at",
+        date_from,
+        date_to,
         order="arrived_at desc, id desc",
     )
     rows = []
@@ -363,7 +426,7 @@ def _geofence_delay_report(env, date_from=None, date_to=None, **params):
                 "technician": fo.technician_id.name or "",
                 "detail": detail,
                 "delay": ("+%d min" % late) if late and late > 0 else ("on time" if due else ""),
-                "at": str(fo.arrived_at)[:16],
+                "at": _dhaka_stamp(fo.arrived_at),
             }
         )
     return {
@@ -376,30 +439,48 @@ def _geofence_delay_report(env, date_from=None, date_to=None, **params):
             "technician": "Technician",
             "detail": "Detail",
             "delay": "Late Against Window",
-            "at": "Arrived At (UTC)",
+            "at": "Arrived At (Dhaka)",
         },
         "rows": rows,
         "notes": [
             "Arrivals a geofence did not prove: under a dispatcher's waiver, outside the "
             "order's fence, or where no fence was drawn. Lateness is against the end of the "
-            "appointment window."
+            "appointment window.",
+            period_note(date_from, date_to, "arrival time"),
         ],
         "empty": "Every arrival in the period was inside its geofence.",
     }
 
 
-def _dispatch_performance_report(env, **params):
-    """Dispatch Performance by Zone: what the dispatch desk actually achieved per
-    zone, measured from the field order's own timestamps — dispatched, accepted,
-    mean acceptance time, on-time arrival, actual travel minutes and declines.
-    A zone with no dispatched job shows no mean, never a zero."""
-    FieldOrder = _field(env)
-    zones = env["fix.zone"].sudo().search([])
+def _dhaka_stamp(stamp):
+    if not stamp:
+        return ""
+    return pytz.utc.localize(stamp).astimezone(pytz.timezone(LOCAL_TZ)).strftime("%Y-%m-%d %H:%M")
+
+
+def _zones(env):
+    """The dispatch zones (shared master data, no company)."""
+    return env["fix.zone"].sudo().search([])
+
+
+def _dispatch_performance_report(env, date_from=None, date_to=None, **params):
+    """Dispatch Performance by Zone: the field orders booked for the period
+    (their appointment), per zone: dispatched, accepted, mean acceptance time,
+    on-time arrival, actual travel minutes, and the declines LOGGED in the
+    period. A zone with no dispatched job shows no mean, never a zero.
+
+    A02 independent audit M02-N9: the pack ignored the period and counted an
+    order's LAST decline reason, so a job declined three times counted once
+    and a reassigned one not at all; the decline log is the record."""
+    orders = scoped(env, "fix.field.order", [], "scheduled_start", date_from, date_to)
+    declines = scoped(env, "fix.field.decline.log", [], "decline_date", date_from, date_to)
+    declines_by_zone = {}
+    for log in declines:
+        zone_id = log.field_order_id.zone_id.id
+        declines_by_zone[zone_id] = declines_by_zone.get(zone_id, 0) + 1
     rows = []
-    for zone in zones:
-        mine = FieldOrder.search(
-            [("company_id", "in", env.companies.ids), ("zone_id", "=", zone.id)]
-        )
+    for zone in _zones(env):
+        mine = orders.filtered(lambda o, z=zone: o.zone_id == z)
         dispatched = mine.filtered(lambda o: o.dispatched_at)
         accepted = [o for o in dispatched if o.accepted_at]
         waits = [
@@ -420,10 +501,10 @@ def _dispatch_performance_report(env, **params):
                 "completed": len(completed),
                 "on_time_pct": round(100.0 * on_time / len(completed), 1) if completed else None,
                 "avg_travel_min": round(sum(travels) / len(travels), 1) if travels else None,
-                "declines": len(mine.filtered(lambda o: o.decline_reason)),
+                "declines": declines_by_zone.get(zone.id, 0),
             }
         )
-    rows.sort(key=lambda r: -r["jobs"])
+    rows.sort(key=lambda r: (-r["jobs"], r["zone"]))
     total_jobs = sum(r["jobs"] for r in rows)
     return {
         "title": "Dispatch Performance by Zone - %d job(s) across %d zone(s)"
@@ -441,41 +522,39 @@ def _dispatch_performance_report(env, **params):
         ],
         "labels": {
             "zone": "Zone",
-            "jobs": "Jobs",
+            "jobs": "Jobs Booked",
             "dispatched": "Dispatched",
             "accepted": "Accepted",
             "avg_accept_min": "Mean accept (min)",
             "completed": "Completed",
             "on_time_pct": "On-time %",
             "avg_travel_min": "Mean travel (min)",
-            "declines": "Declines",
+            "declines": "Declines Logged",
         },
         "rows": rows,
         "notes": [
-            "Acceptance time is the time from dispatch until the technician accepted the "
-            "job. On-time % covers completed jobs only; a zone with no completed job shows "
-            "no percentage rather than 100%."
+            "Jobs are the field orders booked for the period (their appointment). Acceptance "
+            "time is the time from dispatch until the technician accepted. On-time % covers "
+            "completed jobs only. Declines are every decline recorded in the period (the "
+            "decline log), by the zone of the job.",
+            period_note(date_from, date_to, "appointment date"),
         ],
         "empty": "No field orders in any zone yet.",
     }
 
 
 def _zone_workload_report(env, **params):
-    """Territory Workload Balance: open field orders per dispatch zone."""
+    """Territory Workload Balance: open field orders per dispatch zone, now."""
     FieldOrder = _field(env)
-    zones = env["fix.zone"].sudo().search([])
+    company = scope_domain(env, "fix.field.order")
     rows = []
-    for zone in zones:
+    for zone in _zones(env):
         open_jobs = FieldOrder.search_count(
-            [
-                ("company_id", "in", env.companies.ids),
-                ("zone_id", "=", zone.id),
-                ("state", "in", _OPEN_FIELD_STATES),
-            ]
+            [*company, ("zone_id", "=", zone.id), ("state", "in", _OPEN_FIELD_STATES)]
         )
         unassigned = FieldOrder.search_count(
             [
-                ("company_id", "in", env.companies.ids),
+                *company,
                 ("zone_id", "=", zone.id),
                 ("state", "in", ("draft", "pending_dispatch", "declined")),
             ]
@@ -489,18 +568,6 @@ def _zone_workload_report(env, **params):
         "rows": rows,
         "notes": ["Open (non-cancelled) field orders per dispatch zone, live counts."],
     }
-
-
-def _period_domain(env, field, date_from=None, date_to=None):
-    """``field`` within the Dhaka days date_from..date_to (both optional)."""
-    domain = []
-    if date_from:
-        day = fields.Date.to_date(date_from)
-        domain.append((field, ">=", _dhaka_day_bounds(env, day)[1]))
-    if date_to:
-        day = fields.Date.to_date(date_to)
-        domain.append((field, "<", _dhaka_day_bounds(env, day)[2]))
-    return domain
 
 
 _PAY_STATUS = {
@@ -527,21 +594,17 @@ def _field_pay_status(fo):
 def _field_pay_report(env, date_from=None, date_to=None, **params):
     """On-Site Payment Reconciliation, from each completed field order's OWN
     collection: what was collected, how, its TrxID or drawer, and where the
-    money stands.
-
-    A02 ERP audit M02-F14: the report took the customer's last five AR
-    receipts of ANY order and called the field order "Reconciled" when they
-    added up to its estimate, so a customer's earlier payments reconciled a
-    job whose cash never left the technician."""
+    money stands. A02 independent audit: every order of the period (it read
+    the newest 500)."""
     FieldOrder = _field(env)
-    completed = FieldOrder.search(
-        [
-            ("company_id", "in", env.companies.ids),
-            ("state", "=", "completed"),
-            *_period_domain(env, "completed_at", date_from, date_to),
-        ],
+    completed = scoped(
+        env,
+        "fix.field.order",
+        [("state", "=", "completed")],
+        "completed_at",
+        date_from,
+        date_to,
         order="completed_at desc, id desc",
-        limit=500,
     )
     methods = dict(FieldOrder._fields["onsite_payment_method"].selection)
     rows = []
@@ -562,7 +625,7 @@ def _field_pay_report(env, date_from=None, date_to=None, **params):
                 "method": methods.get(fo.onsite_payment_method, fo.onsite_payment_method or "-"),
                 "receipt": reference,
                 "status": _field_pay_status(fo),
-                "completed_at": str(fo.completed_at or "")[:16],
+                "completed_at": _dhaka_stamp(fo.completed_at),
             }
         )
     open_cash = round(
@@ -594,7 +657,7 @@ def _field_pay_report(env, date_from=None, date_to=None, **params):
             "method": "Channel",
             "receipt": "TrxID / Drawer",
             "status": "Reconciliation",
-            "completed_at": "Completed At",
+            "completed_at": "Completed At (Dhaka)",
         },
         "rows": rows,
         "notes": [
@@ -602,34 +665,29 @@ def _field_pay_report(env, date_from=None, date_to=None, **params):
             "of the service order's branch has accepted it into that branch's drawer and the "
             "service order's settlement is verified; an MFS collection when its TrxID is "
             "verified on the service order.",
+            period_note(date_from, date_to, "completion date"),
         ],
         "empty": "No completed field orders in scope.",
     }
 
 
-def _travel_time_report(env, **params):
+def _travel_time_report(env, date_from=None, date_to=None, **params):
     """Travel-Time Analysis: per technician, measured travel minutes against
-    on-site minutes from the real dispatch timestamps (no estimates)."""
-    FieldOrder = _field(env)
-    techs = FieldOrder.search(
-        [("company_id", "in", env.companies.ids), ("technician_id", "!=", False)]
-    ).mapped("technician_id")
+    on-site minutes on the jobs completed in the period (no estimates).
+    A02 independent audit M02-N9: the pack ignored the period."""
+    done = scoped(
+        env,
+        "fix.field.order",
+        [("state", "=", "completed"), ("technician_id", "!=", False)],
+        "completed_at",
+        date_from,
+        date_to,
+    )
     rows = []
-    for tech in techs:
-        jobs = FieldOrder.search(
-            [
-                ("company_id", "in", env.companies.ids),
-                ("technician_id", "=", tech.id),
-                ("state", "=", "completed"),
-            ]
-        )
-        if not jobs:
-            continue
-        travel = sum(jobs.mapped("actual_travel_minutes") or [0.0])
-        onsite = 0.0
-        for fo in jobs:
-            if fo.started_work_at and fo.completed_at:
-                onsite += max(0.0, (fo.completed_at - fo.started_work_at).total_seconds() / 60.0)
+    for tech in done.technician_id:
+        jobs = done.filtered(lambda o, t=tech: o.technician_id == t)
+        travel = sum(max(0.0, o.actual_travel_minutes or 0.0) for o in jobs)
+        onsite = sum(_onsite_minutes(o) for o in jobs)
         total = travel + onsite
         rows.append(
             {
@@ -637,7 +695,7 @@ def _travel_time_report(env, **params):
                 "jobs": len(jobs),
                 "travel_min": round(travel, 1),
                 "onsite_min": round(onsite, 1),
-                "travel_share": round(100.0 * travel / total, 1) if total else 0.0,
+                "travel_share": round(100.0 * travel / total, 1) if total else None,
             }
         )
     rows.sort(key=lambda r: -r["travel_min"])
@@ -654,50 +712,72 @@ def _travel_time_report(env, **params):
         "rows": rows,
         "notes": [
             "Travel minutes are the actual travel time recorded on each dispatch; on-site "
-            "minutes run from the start of work to completion. Nothing is estimated."
+            "minutes run from the start of work to completion. Nothing is estimated.",
+            period_note(date_from, date_to, "completion date"),
         ],
-        "empty": "No completed field jobs yet.",
+        "empty": "No completed field jobs in the period.",
     }
 
 
-def _jobs_per_technician_report(env, **params):
-    """Jobs per Technician — completed vs open field jobs per technician."""
-    FieldOrder = _field(env)
-    techs = FieldOrder.search(
-        [("company_id", "in", env.companies.ids), ("technician_id", "!=", False)]
-    ).mapped("technician_id")
+def _jobs_per_technician_report(env, date_from=None, date_to=None, **params):
+    """Jobs per Technician: jobs completed in the period, arrivals in the
+    period and how many were on time, and the jobs each still has open now.
+    A02 independent audit M02-N9: the pack ignored the period."""
+    done = scoped(
+        env,
+        "fix.field.order",
+        [("state", "=", "completed"), ("technician_id", "!=", False)],
+        "completed_at",
+        date_from,
+        date_to,
+    )
+    arrived = scoped(
+        env,
+        "fix.field.order",
+        [("technician_id", "!=", False), ("scheduled_start", "!=", False)],
+        "arrived_at",
+        date_from,
+        date_to,
+    )
+    open_now = scoped(
+        env,
+        "fix.field.order",
+        [("technician_id", "!=", False), ("state", "in", _OPEN_FIELD_STATES)],
+    )
     rows = []
-    for tech in techs:
-        base = [("company_id", "in", env.companies.ids), ("technician_id", "=", tech.id)]
-        done = FieldOrder.search_count([*base, ("state", "=", "completed")])
-        open_jobs = FieldOrder.search_count([*base, ("state", "in", _OPEN_FIELD_STATES)])
-        if not (done or open_jobs):
-            continue
-        on_time = FieldOrder.search_count([*base, ("on_time_arrival", "=", True)])
+    for tech in (done.technician_id | open_now.technician_id | arrived.technician_id).sorted(
+        "name"
+    ):
+        completed = len(done.filtered(lambda o, t=tech: o.technician_id == t))
+        open_jobs = len(open_now.filtered(lambda o, t=tech: o.technician_id == t))
+        mine_arrived = arrived.filtered(lambda o, t=tech: o.technician_id == t and o.arrived_at)
         rows.append(
             {
                 "technician": tech.name,
                 "open": open_jobs,
-                "completed": done,
-                "total": open_jobs + done,
-                "on_time": on_time,
+                "completed": completed,
+                "total": open_jobs + completed,
+                "arrivals": len(mine_arrived),
+                "on_time": len(mine_arrived.filtered("on_time_arrival")),
             }
         )
     rows.sort(key=lambda r: -r["total"])
     return {
         "title": "Jobs per Technician",
-        "cols": ["technician", "open", "completed", "total", "on_time"],
+        "cols": ["technician", "open", "completed", "total", "arrivals", "on_time"],
         "labels": {
             "technician": "Technician",
-            "open": "Open Jobs",
+            "open": "Open Jobs (now)",
             "completed": "Completed",
             "total": "Total",
+            "arrivals": "Arrivals",
             "on_time": "On-Time Arrivals",
         },
         "rows": rows,
         "notes": [
-            "Live counts of field jobs; a job is on time when the technician arrived within "
-            "the promised window."
+            "Completed jobs and arrivals are those of the period; open jobs are counted as of "
+            "now. A job is on time when the technician arrived within the promised window.",
+            period_note(date_from, date_to, "completion / arrival time"),
         ],
         "empty": "No technician-assigned field jobs.",
     }
@@ -705,15 +785,11 @@ def _jobs_per_technician_report(env, **params):
 
 def _field_exceptions_report(env, date_from=None, date_to=None, **params):
     """Field Exception Summary — declined dispatches, failed visits (by type,
-    zone and technician, with the wasted-visit fee) and cancellations.
-
-    A02 ERP audit pass 2 M02-12: failed visits (the customer absent, no
-    access, cannot complete) were not in the report at all."""
-    FieldOrder = _field(env)
-    company = [("company_id", "in", env.companies.ids)]
-    Decline = env["fix.field.decline.log"].sudo()
+    zone and technician, with the wasted-visit fee) and cancellations, in the
+    period. A02 independent audit: declines are dated by their decline time
+    (they were filtered on the log row's creation)."""
     declining = {}
-    for log in Decline.search([*company, *_period_domain(env, "create_date", date_from, date_to)]):
+    for log in scoped(env, "fix.field.decline.log", [], "decline_date", date_from, date_to):
         reason = dict(log._fields["reason"].selection).get(log.reason, log.reason or "other")
         declining[reason] = declining.get(reason, 0) + 1
     rows = [
@@ -723,7 +799,7 @@ def _field_exceptions_report(env, date_from=None, date_to=None, **params):
     Visit = env["fix.field.visit.exception"].sudo()
     labels = dict(Visit._fields["exception_type"].selection)
     failed = {}
-    for v in Visit.search([*company, *_period_domain(env, "recorded_at", date_from, date_to)]):
+    for v in scoped(env, "fix.field.visit.exception", [], "recorded_at", date_from, date_to):
         key = (
             labels.get(v.exception_type, v.exception_type),
             v.zone_id.name or "",
@@ -746,12 +822,9 @@ def _field_exceptions_report(env, date_from=None, date_to=None, **params):
                 "waived": round(v["waived"], 2) or None,
             }
         )
-    cancelled = FieldOrder.search_count(
-        [
-            *company,
-            ("state", "=", "cancelled"),
-            *_period_domain(env, "write_date", date_from, date_to),
-        ]
+    # a field order carries no cancellation stamp: its last change dates it
+    cancelled = scoped_count(
+        env, "fix.field.order", [("state", "=", "cancelled")], "write_date", date_from, date_to
     )
     rows.append(
         {"exception": "Cancelled field orders", "zone": "", "technician": "", "count": cancelled}
@@ -771,36 +844,37 @@ def _field_exceptions_report(env, date_from=None, date_to=None, **params):
         "notes": [
             "Declines are the jobs technicians turned down, with their recorded reason; failed "
             "visits are grouped by what happened, zone and technician, with the wasted-visit "
-            "fee charged or waived (D21); cancellations are field jobs that were cancelled."
+            "fee charged or waived (D21); cancellations are field jobs that were cancelled.",
+            period_note(date_from, date_to),
         ],
         "empty": "No field exceptions recorded.",
     }
 
 
-def _van_stock_report(env, **params):
-    """Van Stock Variance — the technician's van count against what the ledger
-    expected (fix.stock.van.recon: expected vs counted, variance computed by the
-    model), with the parts consumed on that van's field jobs beside it.
-
-    A report called *Variance* must show a variance: the recon record supplies
-    it. Where no count has been taken yet the pack says so instead of presenting
-    consumption as if it were a variance."""
-    Recon = env["fix.stock.van.recon"].sudo()
-    # A02 ERP audit M02-F14: the parts used on VAN jobs are the field order's
-    # own fitted lines (fix.field.order.part), counted against the van they
-    # were issued from. It read the bench's fix.work.order.part, which never
-    # leaves a van.
-    Part = env["fix.field.order.part"].sudo()
-    company = [("company_id", "in", env.companies.ids)]
+def _van_stock_report(env, date_from=None, date_to=None, **params):
+    """Van Stock Variance — the van counts taken in the period against what the
+    ledger expected (fix.stock.van.recon), with the parts fitted from that van
+    on field jobs in the same period beside it. Every count (it read the
+    newest 300)."""
     cons = {}
-    for line in Part.search([*company, ("state", "=", "consumed")]):
+    for line in scoped(
+        env, "fix.field.order.part", [("state", "=", "consumed")], "consumed_at", date_from, date_to
+    ):
         van = line.van_location_id or line.field_order_id.van_location_id
         key = van.id if van else 0
         row = cons.setdefault(key, {"qty": 0.0, "value": 0.0})
         row["qty"] += line.quantity or 0.0
         row["value"] += line.subtotal or 0.0
     rows = []
-    for rec in Recon.search(company, order="recon_date desc, id desc", limit=300):
+    for rec in scoped(
+        env,
+        "fix.stock.van.recon",
+        [],
+        "recon_date",
+        date_from,
+        date_to,
+        order="recon_date desc, id desc",
+    ):
         used = cons.get(rec.location_id.id, {"qty": 0.0, "value": 0.0})
         rows.append(
             {
@@ -829,8 +903,9 @@ def _van_stock_report(env, **params):
             },
             "rows": [],
             "notes": [
-                "No van stock count has been taken yet. Parts used alone are not a "
-                "variance, so none is shown until a count is taken."
+                "No van stock count has been taken in the period. Parts used alone are not a "
+                "variance, so none is shown until a count is taken.",
+                period_note(date_from, date_to, "count date"),
             ],
             "empty": "No van stock count recorded.",
         }
@@ -864,23 +939,22 @@ def _van_stock_report(env, **params):
         "notes": [
             "Variance is the counted quantity less the expected quantity on each van count. "
             "Parts used are the parts fitted on field jobs from the same van (the field "
-            "order's own part lines); they show use, not loss."
+            "order's own part lines) in the period; they show use, not loss.",
+            period_note(date_from, date_to, "count date"),
         ],
         "empty": "No van stock count recorded.",
     }
 
 
-def _crews_report(env, **params):
-    """Crews & Multi-Tech Jobs: service orders that carry more than one work-order
-    technician (the only crew evidence the data model holds). One row per service
-    order, with the distinct technicians and their work orders."""
-    WO = (
-        env["fix.work.order"]
-        .sudo()
-        .search([("company_id", "in", env.companies.ids), ("technician_id", "!=", False)])
+def _crews_report(env, date_from=None, date_to=None, **params):
+    """Crews & Multi-Tech Jobs: service orders that carry work orders for more
+    than one technician (the only crew evidence the data model holds), over
+    the work orders opened in the period."""
+    work_orders = scoped(
+        env, "fix.work.order", [("technician_id", "!=", False)], "create_date", date_from, date_to
     )
     grouped = {}
-    for wo in WO:
+    for wo in work_orders:
         order = wo.order_id
         if not order:
             continue
@@ -923,28 +997,27 @@ def _crews_report(env, **params):
         "notes": [
             "A crew is measured, not declared: a service order counts as a multi-tech "
             "job when it carries work orders for two or more distinct technicians. "
-            "Single-technician orders are not listed."
+            "Single-technician orders are not listed.",
+            period_note(date_from, date_to, "work-order date"),
         ],
         "empty": "No service order currently carries more than one technician.",
     }
 
 
 def _day_queue_report(env, **_params):
-    """Day / Job Queue Preview — today's field orders by technician, in
-    scheduled order (the P02 app's day view, server-side)."""
-    FieldOrder = _field(env)
-    # A02 ERP audit M02-F21: the server's date and naive midnights, not the
-    # Dhaka day (a 05:00 Dhaka visit fell on the previous UTC day)
-    today, start, end = _dhaka_day_bounds(env)
-    tz = pytz.timezone(env.context.get("tz") or env.user.tz or LOCAL_TZ)
-    orders = FieldOrder.search(
-        [
-            ("company_id", "in", env.companies.ids),
-            ("scheduled_start", ">=", start),
-            ("scheduled_start", "<", end),
-        ],
+    """Day / Job Queue Preview — today's (Dhaka) field orders by technician, in
+    scheduled order (the P02 app's day view, server-side). A snapshot of today."""
+    today = dhaka_today()
+    orders = scoped(
+        env,
+        "fix.field.order",
+        [],
+        "scheduled_start",
+        today,
+        today,
         order="technician_id, scheduled_start, id",
     )
+    tz = pytz.timezone(LOCAL_TZ)
     rows = [
         {
             "scheduled": pytz.utc.localize(o.scheduled_start).astimezone(tz).strftime("%H:%M"),
@@ -987,18 +1060,21 @@ def _day_queue_report(env, **_params):
 
 
 def _cash_recon_report(env, date_from=None, date_to=None, **_params):
-    """Daily Cash Reconciliation — per TECHNICIAN (FR-FSM-056, BRU-FSM-07).
+    """Daily Cash Reconciliation — per TECHNICIAN (FR-FSM-056, BRU-FSM-07):
+    each technician's reconciled days of the period and, for every technician
+    who still holds field cash now, what is outstanding and whether it is past
+    the hand-in deadline (D20).
 
-    A02 ERP audit pass 2 M02-11: the screen listed the branch cash shifts,
-    so no technician's field cash was ever reconciled on it. It now lists
-    each technician's reconciled days (fix.field.cash.recon) and, for every
-    technician who still holds field cash, a row of what is outstanding and
-    whether it is past the hand-in deadline (D20)."""
-    company = [("company_id", "in", env.companies.ids)]
-    Recon = env["fix.field.cash.recon"].sudo()
+    A02 independent audit M02-N9: the reconciled days were filtered on the
+    record's creation, not on the day reconciled (recon_date)."""
     rows = []
-    for r in Recon.search(
-        [*company, *_period_domain(env, "create_date", date_from, date_to)],
+    for r in scoped(
+        env,
+        "fix.field.cash.recon",
+        [],
+        "recon_date",
+        date_from,
+        date_to,
         order="recon_date desc, id desc",
     ):
         rows.append(
@@ -1016,14 +1092,15 @@ def _cash_recon_report(env, date_from=None, date_to=None, **_params):
             }
         )
     FieldOrder = _field(env)
-    held = FieldOrder.search(
+    held = scoped(
+        env,
+        "fix.field.order",
         [
-            *company,
             ("onsite_payment_method", "=", "cash"),
             ("onsite_collection_amount", ">", 0),
             ("cash_handed_over_at", "=", False),
             ("state", "in", ("completed", "cancelled")),
-        ]
+        ],
     )
     cutoff = FieldOrder._fix_cash_handin_cutoff()
     by_tech = {}
@@ -1075,49 +1152,52 @@ def _cash_recon_report(env, date_from=None, date_to=None, **_params):
         },
         "rows": rows,
         "notes": [
-            "Each technician's reconciled days, then what every technician still holds now. "
-            "Cash not handed to a branch cashier by the end of the next business day blocks "
-            "new dispatch (D20); a confirmed shortage is recovered like a rider COD shortage."
+            "Each technician's reconciled days of the period, then what every technician "
+            "still holds now. Cash not handed to a branch cashier by the end of the next "
+            "business day blocks new dispatch (D20); a confirmed shortage is recovered like a "
+            "rider COD shortage.",
+            period_note(date_from, date_to, "day reconciled"),
         ],
         "empty": "No field cash recorded.",
     }
 
 
-def _safety_events_report(env, kind="lone_worker", **_params):
-    """Field Safety: lone-worker sessions (M59 fix.hse.loneworker) or panic
-    alerts (the technician app's panic_sos commands in the offline journal),
-    counted by state.
-
-    It used to report a fixed zero and say no safety store existed, after M59
-    had built one (bidirectional audit 2026-11-13).
-    """
-    FieldOrder = _field(env)
-    company_domain = [("company_id", "in", env.companies.ids)]
-    in_field = FieldOrder.search_count([*company_domain, ("state", "in", _ACTIVE_FIELD_STATES)])
+def _safety_events_report(env, kind="lone_worker", date_from=None, date_to=None, **_params):
+    """Field Safety: lone-worker sessions opened in the period (M59
+    fix.hse.loneworker) by state, or panic alerts sent in the period (the
+    technician app's panic_sos commands in the offline journal); and the
+    technicians in the field now. A02 independent audit X-N2: all-time before."""
+    in_field = scoped_count(env, "fix.field.order", [("state", "in", _ACTIVE_FIELD_STATES)])
     rows = []
     if kind == "lone_worker":
         title = "Lone-Worker Check-Ins"
         if "fix.hse.loneworker" in env:
             Session = env["fix.hse.loneworker"].sudo()
             labels = dict(Session._fields["state"].selection)
+            counts = {}
+            for session in scoped(
+                env, "fix.hse.loneworker", [], "checkin_time", date_from, date_to
+            ):
+                counts[session.state] = counts.get(session.state, 0) + 1
             for state, label in labels.items():
-                rows.append(
-                    {
-                        "event": "Sessions: %s" % label,
-                        "count": Session.search_count([*company_domain, ("state", "=", state)]),
-                    }
-                )
+                rows.append({"event": "Sessions: %s" % label, "count": counts.get(state, 0)})
         note = (
             "Lone-worker sessions are opened on the Lone-Worker Check-In screen (M59). A "
             "session past its expected end escalates to the emergency contact and HSE."
         )
     else:
         title = "Panic Alerts"
-        Ledger = env["fix.offline.idempotency.ledger"].sudo()
         rows.append(
             {
                 "event": "Panic alerts received",
-                "count": Ledger.search_count([*company_domain, ("operation", "=", "panic_sos")]),
+                "count": scoped_count(
+                    env,
+                    "fix.offline.idempotency.ledger",
+                    [("operation", "=", "panic_sos")],
+                    "client_created_at",
+                    date_from,
+                    date_to,
+                ),
             }
         )
         note = (
@@ -1130,28 +1210,23 @@ def _safety_events_report(env, kind="lone_worker", **_params):
         "cols": ["event", "count"],
         "labels": {"event": "Event", "count": "Count"},
         "rows": rows,
-        "notes": [note],
+        "notes": [note, period_note(date_from, date_to)],
         "empty": "No safety events recorded.",
     }
 
 
 def _ftfr_by_skill_report(env, date_from=None, date_to=None, **params):
-    """First-Time Fix Rate by Skill, from real completions only.
-
-    A02 ERP audit pass 2 M02-10: a skill with no jobs showed a fabricated
-    92.5 % from invented counts (4 jobs and 3.7 fixes per technician). A first-
-    time fix is a field job completed on its first visit (no failed visit on
-    it) whose service order did not come back as a rework within its
-    warranty. Grouped by the technician's job title; skills with no
-    completed job in the period are not listed."""
-    FieldOrder = _field(env)
-    done = FieldOrder.search(
-        [
-            ("company_id", "in", env.companies.ids),
-            ("state", "=", "completed"),
-            ("technician_id", "!=", False),
-            *_period_domain(env, "completed_at", date_from, date_to),
-        ]
+    """First-Time Fix Rate by Skill, from real completions only: a field job
+    completed on its first visit (no failed visit on it) whose service order
+    did not come back as a rework. Grouped by the technician's job title;
+    skills with no completed job in the period are not listed."""
+    done = scoped(
+        env,
+        "fix.field.order",
+        [("state", "=", "completed"), ("technician_id", "!=", False)],
+        "completed_at",
+        date_from,
+        date_to,
     )
     reworked = set()
     if done:
@@ -1207,7 +1282,8 @@ def _ftfr_by_skill_report(env, date_from=None, date_to=None, **params):
         "rows": rows,
         "notes": [
             "A first-time fix is a completed field job with no failed visit whose service "
-            "order did not come back as a rework. Only completed jobs count."
+            "order did not come back as a rework. Only completed jobs count.",
+            period_note(date_from, date_to, "completion date"),
         ],
         "empty": "No completed field job in the period.",
     }

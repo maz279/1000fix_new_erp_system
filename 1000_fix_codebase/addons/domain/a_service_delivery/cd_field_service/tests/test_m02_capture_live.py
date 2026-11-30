@@ -285,7 +285,19 @@ def test_a_technicians_cash_day_is_measured_counted_and_confirmed_by_another(w):
     )  # fmt: skip
     assert refused(w.env, lambda: rec.with_user(w.ua).write({"cash_outstanding": 800}))
     msg = refused(w.env, lambda: rec.with_user(w.ua).action_submit())
-    assert msg and "BRU-FSM-07" in msg
+    # A02 independent audit M02-N2: the 600 marked accepted has no receipt,
+    # so the FR-TRE-017 tie-out (counted + receipts vs collected) asks first
+    assert msg and ("BRU-FSM-07" in msg or "FR-TRE-017" in msg)
+    # M02-N1: the confirmed 100 short is booked on the job (the test's books)
+    params = w.env["ir.config_parameter"].sudo()
+    for key, code, kind in (
+        ("cd_billing_engine.account_code.ar", "CLM02AR", "asset_receivable"),
+        ("cd_cash_position.account_code.branch_cash", "CLM02CIH", "asset_cash"),
+        ("cd_cash_position.account_code.rider_shortage", "CLM02STF", "asset_current"),
+    ):
+        w.env["account.account"].create({"code": code, "name": code, "account_type": kind})
+        params.set_param(key, code)
+    params.set_param("cd_billing_engine.nid_cash_threshold", "50000")
     rec.with_user(w.ua).write({"variance_reason": "paid the van fuel, receipt attached"})
     rec.with_user(w.ua).action_submit()
     assert rec.state == "submitted" and rec.variance == -100
@@ -293,7 +305,7 @@ def test_a_technicians_cash_day_is_measured_counted_and_confirmed_by_another(w):
     assert refused(w.env, lambda: rec.with_user(w.ua).action_confirm())
     assert refused(w.env, lambda: rec.with_user(w.ub).action_confirm())  # not a dispatcher
     rec.with_user(w.ud).action_confirm()
-    assert rec.state == "confirmed" and rec.confirmed_by_id == w.ud
+    assert rec.state == "confirmed" and rec.confirmed_by_id == w.ud and rec.shortage_booked
     assert refused(w.env, lambda: Recon.with_user(w.ua).create({"employee_id": w.ea.id}))
 
 

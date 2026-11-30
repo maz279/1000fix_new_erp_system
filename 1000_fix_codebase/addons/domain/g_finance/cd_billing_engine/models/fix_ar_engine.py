@@ -69,13 +69,23 @@ AR_ACCOUNTS = {
     # (cd_cash_position.account_code.cod_clearing), read when this role's own
     # parameter is unset, so both sides of the clearing are one account.
     "cod_clearing": (None, "COD Clearing (courier cash awaiting the M50 settlement)"),
+    # A02 independent audit M01-N8 / M04-N12: parts, accessories and goods on a
+    # service invoice are parts sales, as the same part sold at the counter is
+    # (cd_front_desk_finance.account_code.parts_revenue: 400102 "Parts Sales
+    # Income" on fix_real). No default code of its own: unset, they stay on
+    # the service revenue account (the behaviour before this role).
+    "parts_revenue": (None, "Parts Sales Income (stock lines of an invoice)"),
 }
 
 # Roles that fall back to another module's parameter for the SAME account
 # (no module dependency: a parameter is read, never a model).
 AR_ROLE_FALLBACK_PARAMS = {
     "cod_clearing": "cd_cash_position.account_code.cod_clearing",
+    "parts_revenue": "cd_front_desk_finance.account_code.parts_revenue",
 }
+
+# Invoice line types that are stock sold (the parts revenue role).
+PARTS_LINE_TYPES = ("part", "accessory", "goods")
 
 # The eight capture tenders (FR-ARB-019) and the GL role each clears into.
 # Two-stage model: MFS/card money lands in a CHANNEL CLEARING account and is

@@ -312,8 +312,11 @@ def test_f20_first_pass_yield_counts_burn_in_failures(m31):
         "UPDATE fix_workshop_job SET company_id = %s WHERE state = 'delivered'", (elsewhere.id,)
     )
     m31.env.invalidate_all()
-    clean = _closed(m31)
-    burnt = _closed(m31)
+    # M31-N5 (A02 independent): the tile reads jobs COMPLETED in the last 30
+    # Bangladesh days, so the jobs carry a completion stamp
+    now = fields.Datetime.now()
+    clean = _closed(m31, completed_at=now)
+    burnt = _closed(m31, completed_at=now)
     m31.env["fix.workshop.rework"].sudo().create(
         {"job_id": burnt.id, "iteration": 1, "failed_at_state": "burn_in", "reason": "crash"}
     )

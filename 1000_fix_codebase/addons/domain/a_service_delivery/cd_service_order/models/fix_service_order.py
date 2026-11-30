@@ -1879,7 +1879,7 @@ class FixServiceOrder(models.Model):
                     )
                 )
                 warn_pct = (item.warn_at_pct if item else 0.0) or 80.0
-                calendar = Instance._effective_calendar(policy, item or None)
+                calendar = Instance._effective_calendar(policy, item or None, order)
                 old_calendar = inst.calendar_id or None
                 now = fields.Datetime.now()
                 upto = inst.paused_at if inst.state == "paused" else now

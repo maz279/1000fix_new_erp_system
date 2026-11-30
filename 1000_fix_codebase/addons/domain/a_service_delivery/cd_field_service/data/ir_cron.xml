@@ -29,5 +29,18 @@
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
+        <!-- A02 independent audit M02-N7 (D20, AUT-FSM-10) / M02-N10
+             (BRU-FSM-07): field cash held past the hand-in deadline, days
+             with cash jobs not reconciled, and surpluses not handed in, told
+             to the technician and the dispatchers once each. -->
+        <record id="ir_cron_field_cash_overdue_alert" model="ir.cron">
+            <field name="name">M02: alert field cash overdue for hand-in and unreconciled days</field>
+            <field name="model_id" ref="model_fix_field_order"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_alert_overdue_field_cash()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
     </data>
 </odoo>

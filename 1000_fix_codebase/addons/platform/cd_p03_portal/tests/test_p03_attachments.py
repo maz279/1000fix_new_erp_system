@@ -47,7 +47,8 @@ def ws(odoo_env):
             }
         )
 
-    clerk = user("clerk")
+    # A02 independent M06-N5: backup plans are written by data recovery operators
+    clerk = user("clerk", "cd_data_case.group_data_recovery_operator")
     customer = env["res.partner"].create({"name": "P03 Docs Customer", "is_company": True})
     plan = env["fix.data.backup.plan"].create({"name": "Docs NAS plan", "customer_id": customer.id})
     ctrl = pa.P03AttachmentsController()
@@ -184,7 +185,10 @@ def test_unserved_models_and_unknown_records_are_refused(ws):
 def test_no_access_to_the_record_means_no_documents(ws):
     """A recovery case is for the data-recovery role: a basic user can
     neither list nor add its documents."""
-    env, clerk, _plan, call, user, customer = ws
+    env, _clerk, _plan, call, user, customer = ws
+    # the shared clerk now writes backup plans (a data recovery operator);
+    # this test needs a user with no data-recovery role at all
+    clerk = user("basic")
     tech = user("tech", "cd_data_case.group_data_recovery_operator")
     case = (
         env["fix.data.recovery.case"]

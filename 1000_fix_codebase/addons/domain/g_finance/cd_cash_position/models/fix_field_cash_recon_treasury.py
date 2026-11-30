@@ -10,20 +10,28 @@
 # conflicting blocks. This module therefore EXTENDS that register with the
 # treasury control FR-TRE-017:
 #
-#   * receipts_amount — the day's CONFIRMED cash M20 receipts for this
-#     technician's field collections, plus the receipts / paper refs the
-#     technician quotes. fix.ar.receipt has no technician field; the field
-#     link is source_order_id -> fix.service.order.technician_id with
-#     settlement_source = "field_collection" and method = "cash".
-#   * receipts_variance = counted_amount - receipts_amount, evaluated at
-#     Submit / Confirm against cd_cash_position.field_cash_tolerance (default
-#     0). Above it the existing variance_reason is mandatory.
-#   * Above cd_cash_position.field_cash_escalate_above a negative variance
-#     books the shortfall receivable through the rider-COD settlement's
-#     ledger pattern (fix.cod.settlement._fix_book_staff_cash_shortage:
-#     Dr rider_shortage / Cr branch_cash) and variance_state becomes open;
-#     action_clear_variance recovers it (cash / payroll) or closes an
-#     investigated variance, setting variance_state = recovered.
+#   * receipts_amount — the CONFIRMED drawer cash M20 receipts of the day's
+#     field cash, plus the receipts / paper refs the technician quotes. A
+#     receipt is found through the FIELD ORDER (A02 independent audit M02-N2):
+#     its service order and the reference the hand-over recorded
+#     (cash_settlement_ref) or the drawer's acceptance reference. It used to go
+#     through fix.service.order.technician_id, which field dispatch never sets,
+#     so the tie-out never ran.
+#   * receipts_variance = counted cash + receipts_amount - the cash the day
+#     accounts for (collected and still held, or accepted into a drawer during
+#     the day; M02's _fix_cash_due). M02-N2: it compared the cash still held
+#     with the receipts already in the drawer, so an honest technician who
+#     had handed everything in showed a shortfall of the whole day. Evaluated
+#     at Submit / Confirm against cd_cash_position.field_cash_tolerance
+#     (default 0); above it the variance_reason is mandatory.
+#   * The money: M02 books the technician's shortage ONCE, on the jobs whose
+#     cash is missing (receipts Dr staff receivable / Cr the customer's AR,
+#     M02-N1). This extension no longer posts its own Dr rider_shortage /
+#     Cr branch_cash (it credited a drawer that never held the cash). Above
+#     cd_cash_position.field_cash_escalate_above the variance is escalated to
+#     finance; a booked shortage leaves variance_state open until the cash is
+#     handed in or action_clear_variance recovers it (cash repayment / payroll
+#     deduction: Dr bank or payroll / Cr staff receivable), recovered.
 #   * BRU-TRE-04 parity: submitting a new day refuses while a prior-day row
 #     of the same technician has variance_state = open.
 #
@@ -181,30 +189,39 @@ class FixFieldCashReconTreasury(models.Model):
 
     # ------------------------------------------------------------ evidence
     def _fix_field_receipts(self):
-        """The day's confirmed cash M20 receipts for this technician's field
-        collections. fix.ar.receipt has no technician field; the field link is
-        its source_order_id -> fix.service.order.technician_id with
-        settlement_source = field_collection. Wallet / card field payments are
-        not cash in the technician's hands and are not counted."""
+        """The confirmed drawer cash M20 receipts of the day's field cash,
+        found through the field order: the receipt's service order is the
+        job's, and its reference is the settlement the hand-over recorded
+        (cash_settlement_ref) or the drawer's acceptance reference (an advance
+        receipt for cash the order did not take). A receipt of a technician's
+        shortage (debited to the staff receivable, M02-N1) is not drawer cash
+        and is not counted. Wallet / card payments are not cash in hand."""
         self.ensure_one()
+        Receipt = self.env["fix.ar.receipt"].sudo()
         if not self.employee_id or not self.recon_date:
-            return self.env["fix.ar.receipt"]
-        return (
-            self.env["fix.ar.receipt"]
-            .sudo()
-            .search(
-                [
-                    ("state", "=", "confirmed"),
-                    ("method", "=", "cash"),
-                    ("company_id", "=", self.company_id.id),
-                    ("receipt_date", "=", self.recon_date),
-                    ("source_order_id", "!=", False),
-                    ("source_order_id.company_id", "=", self.company_id.id),
-                    ("source_order_id.technician_id", "=", self.employee_id.id),
-                    ("source_order_id.settlement_source", "=", "field_collection"),
-                ]
-            )
+            return Receipt
+        orders = self._fix_day_orders()
+        if not orders:
+            return Receipt
+        refs = set()
+        for order in orders:
+            if order.cash_settlement_ref:
+                refs.add(order.cash_settlement_ref)
+            refs.add("Field cash %s / %s" % (order.name, order.order_id.name))
+        receipts = Receipt.search(
+            [
+                ("state", "=", "confirmed"),
+                ("method", "=", "cash"),
+                ("company_id", "=", self.company_id.id),
+                ("receipt_date", "=", self.recon_date),
+                ("source_order_id", "in", orders.order_id.ids),
+                ("reference", "in", sorted(refs)),
+            ]
         )
+        staff = treasury_account(self.env, self.company_id, "rider_shortage", required=False)
+        if staff:
+            receipts = receipts.filtered(lambda r: r.account_id != staff)
+        return receipts
 
     @api.constrains("quoted_receipt_ids")
     def _check_quoted_receipts(self):
@@ -225,18 +242,23 @@ class FixFieldCashReconTreasury(models.Model):
         receipts = self._fix_field_receipts() | self.sudo().quoted_receipt_ids
         return round(sum(receipts.mapped("amount")) + (self.quoted_receipt_amount or 0.0), 2)
 
+    def _fix_receipts_variance(self, receipts=None):
+        """FR-TRE-017 (M02-N2): counted + accepted (receipts) - collected."""
+        self.ensure_one()
+        if receipts is None:
+            receipts = self._fix_receipts_total()
+        return round((self.counted_amount or 0.0) + receipts - self._fix_cash_due(), 2)
+
     def _fix_treasury_values(self, evaluated=False):
         """The receipts total and variance, fresh from the receipts, and the
-        state they put the row in. The receipts tie-out engages when the day
-        has receipts or quoted refs; with none, M02's job variance governs
-        (there is nothing to reconcile the cash against). Create shows the
-        figure but stays clear; Submit and Confirm evaluate it."""
+        state they put the row in. Create shows the figures but stays clear;
+        Submit and Confirm evaluate them."""
         self.ensure_one()
         receipts = self._fix_receipts_total()
         tolerance = max(round(float_param(self.env, PARAM_TOLERANCE, 0.0), 2), 0.0)
-        variance = round((self.counted_amount or 0.0) - receipts, 2)
+        variance = self._fix_receipts_variance(receipts)
         state = "clear"
-        if receipts > EPS and evaluated and abs(variance) > tolerance + EPS:
+        if evaluated and abs(variance) > tolerance + EPS:
             state = "open"
         return {
             "receipts_amount": receipts,
@@ -333,17 +355,20 @@ class FixFieldCashReconTreasury(models.Model):
                     )
                 )
             tolerance = max(round(float_param(self.env, PARAM_TOLERANCE, 0.0), 2), 0.0)
-            receipts = rec._fix_receipts_total()
-            variance = round((rec.counted_amount or 0.0) - receipts, 2)
+            variance = rec._fix_receipts_variance()
+            job_variance = round(
+                (rec.counted_amount or 0.0) - rec._fix_measure()["cash_outstanding"], 2
+            )
             if (
-                receipts > EPS
-                and abs(variance) > tolerance + EPS
+                abs(variance) > tolerance + EPS
+                and abs(variance - job_variance) > EPS
                 and not (rec.variance_reason or "").strip()
             ):
                 raise UserError(
-                    "FR-TRE-017: the counted cash differs from the day's field receipts by "
-                    "BDT %.2f (tolerance BDT %.2f, set by %s). Record the variance reason "
-                    "before submitting." % (variance, tolerance, PARAM_TOLERANCE)
+                    "FR-TRE-017: the counted cash and the day's field receipts differ from the "
+                    "cash the jobs collected by BDT %.2f (tolerance BDT %.2f, set by %s). Record "
+                    "the variance reason before submitting."
+                    % (variance, tolerance, PARAM_TOLERANCE)
                 )
         result = super().action_submit()
         for rec in self:
@@ -351,11 +376,12 @@ class FixFieldCashReconTreasury(models.Model):
         return result
 
     def _fix_book_shortage(self):
-        """M02 calls this on Confirm. Evaluate the receipts variance; above the
-        escalation threshold a negative variance is booked through the
-        rider-COD shortage receivable. Booking here (and setting
-        shortage_booked) replaces M02's own shortage booking for the same cash
-        so the missing money is posted once."""
+        """M02 calls this on Confirm. Evaluate the FR-TRE-017 tie-out
+        (counted + accepted vs collected), escalate it above the threshold,
+        and let M02 book the technician's shortage once, on the jobs whose
+        cash is missing (M02-N1: Dr staff receivable / Cr the customer's AR).
+        A booked shortage keeps the variance open until the cash is handed in
+        or finance recovers it."""
         self.ensure_one()
         if self.shortage_booked:
             return False
@@ -363,72 +389,62 @@ class FixFieldCashReconTreasury(models.Model):
         escalation = max(round(float_param(self.env, PARAM_ESCALATE, 0.0), 2), tolerance)
         values = self._fix_treasury_values(evaluated=True)
         self.sudo().write(values)
-        if values["receipts_amount"] <= EPS:
-            # No receipts to tie the count to: M02's job variance remains the
-            # control, exactly as before the treasury extension.
-            self.sudo().write({"variance_state": "clear"})
-            return super()._fix_book_shortage()
         variance = values["receipts_variance"]
         if abs(variance) > escalation + EPS:
+            gap = round(variance - (self.variance or 0.0), 2)
             note = (
-                "%s's field cash for %s is BDT %.2f counted against BDT %.2f receipts "
-                "(receipts variance BDT %.2f, above %s = BDT %.2f). %s"
+                "%s's field cash for %s: BDT %.2f counted + BDT %.2f receipts against BDT %.2f "
+                "collected (receipts variance BDT %.2f, above %s = BDT %.2f).%s %s"
                 % (
                     self.employee_id.name,
                     self.recon_date,
                     self.counted_amount,
-                    self.receipts_amount,
+                    values["receipts_amount"],
+                    self._fix_cash_due(),
                     variance,
                     PARAM_ESCALATE,
                     escalation,
+                    (
+                        " BDT %.2f of it is cash accepted into a drawer without its receipt "
+                        "(or a receipt with no cash): finance checks the drawer." % gap
+                    )
+                    if abs(gap) > EPS
+                    else "",
                     self.variance_reason or "",
                 )
             )
-            if variance < -EPS:
-                self._fix_book_treasury_shortfall(-variance)
-                self.sudo().write({"variance_state": "open"})
-                treasury_alert(self, "Field cash receipts variance escalated", note)
-                return True  # the shortfall is booked once; skip M02's booking
-            self.sudo().write({"variance_state": "open"})
             treasury_alert(self, "Field cash receipts variance escalated", note)
-            return super()._fix_book_shortage()
-        if abs(variance) > tolerance + EPS:
-            self.sudo().write({"variance_state": "open"})
-        else:
-            self.sudo().write({"variance_state": "clear"})
-        return super()._fix_book_shortage()
-
-    def _fix_book_treasury_shortfall(self, amount):
-        self.ensure_one()
-        amount = round(amount or 0.0, 2)
-        if amount <= EPS:
-            return self.env["account.move"]
-        shortage_account = treasury_account(self.env, self.company_id, "rider_shortage")
-        cash_account = treasury_account(self.env, self.company_id, "branch_cash")
-        move = (
-            self.env["fix.cod.settlement"]
-            .sudo()
-            ._fix_book_staff_cash_shortage(
-                self.employee_id,
-                amount,
-                self.company_id,
-                self.recon_date,
-                self.name,
-                shortage_account,
-                cash_account,
-                branch=self._fix_branch(),
+        receipts = super()._fix_book_shortage()
+        if receipts:
+            staff = treasury_account(self.env, self.company_id, "rider_shortage", required=False)
+            self.sudo().write(
+                {
+                    "shortfall_amount": round(sum(receipts.mapped("amount")), 2),
+                    "shortfall_move_id": receipts[:1].posted_move_id.id or False,
+                    "shortfall_account_id": staff.id or receipts[:1].account_id.id or False,
+                    "variance_state": "open",
+                }
             )
-        )
-        self.sudo().write(
-            {
-                "shortfall_amount": amount,
-                "shortfall_move_id": move.id,
-                "shortfall_account_id": shortage_account.id,
-                "variance_state": "open",
-                "shortage_booked": True,
-            }
-        )
-        return move
+        return receipts
+
+    def _fix_after_short_recovered(self):
+        """The technician handed in all the shortage this count booked: the
+        variance it held open is recovered (by cash, into a drawer)."""
+        done = super()._fix_after_short_recovered()
+        if done and self.variance_state == "open" and self.shortfall_amount > EPS:
+            self.sudo().write(
+                {
+                    "variance_state": "recovered",
+                    "recovery_method": "cash",
+                    "recovery_ref": "Handed in to a branch drawer",
+                    "recovered_by_id": self.env.uid,
+                    "recovered_at": fields.Datetime.now(),
+                }
+            )
+            self.message_post(
+                body="The shortage booked on %s was handed in to a drawer." % self.name
+            )
+        return done
 
     def action_clear_variance(self, reference=None, method=None, journal_id=None):
         """Clear an open receipts variance. A booked shortfall is recovered by
@@ -463,7 +479,7 @@ class FixFieldCashReconTreasury(models.Model):
                     "Clear the receipts variance by cash repayment, payroll deduction, or as "
                     "investigated with no recovery."
                 )
-            booked = bool(rec.shortfall_move_id) and rec.shortfall_amount > EPS
+            booked = rec.shortfall_amount > EPS and rec._fix_short_open() > EPS
             if not booked:
                 # No receivable was booked (below the escalation threshold, or
                 # an overage): this is an investigation closure, never a
@@ -472,7 +488,7 @@ class FixFieldCashReconTreasury(models.Model):
             elif how == "none":
                 raise UserError(
                     "A booked shortfall of BDT %.2f is recovered by cash or payroll."
-                    % rec.shortfall_amount
+                    % rec._fix_short_open()
                 )
             vals = {
                 "variance_state": "recovered",
@@ -482,7 +498,9 @@ class FixFieldCashReconTreasury(models.Model):
                 "recovered_at": fields.Datetime.now(),
             }
             if booked:
-                amount = round(rec.shortfall_amount, 2)
+                # what the technician still owes: a part handed in to a drawer
+                # already cleared the receivable (M02-N1)
+                amount = rec._fix_short_open()
                 if how == "cash":
                     journal = self.env["account.journal"].browse(int(journal_id or 0)).exists()
                     if not journal:
@@ -525,6 +543,7 @@ class FixFieldCashReconTreasury(models.Model):
                     )
                 )
                 vals["recovery_move_id"] = move.id
+                rec._fix_mark_short_recovered(how)
             rec.sudo().write(vals)
             rec.message_post(body="Field cash receipts variance cleared (%s): %s." % (how, ref))
         return True

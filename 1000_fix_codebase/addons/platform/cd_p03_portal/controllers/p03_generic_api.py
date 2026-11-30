@@ -277,6 +277,23 @@ def _gate(env, need, model=None, module=None):
     return env["fix.module.permission"]._fix_refusal(env.user, module, need)
 
 
+# A02 independent audit M05-N4: the M29 gate above returns None for a user
+# with no narrowed row for a module, and the M05 / M06 packs read through
+# sudo(). Those two modules name the roles their packs are for
+# (``pack_refusal`` in controllers/a02/m05.py and m06.py); the download and
+# the email of a pack ask them too, before anything is built or sent.
+_ROLE_GATED_PACK_MODULES = ("M05", "M06")
+
+
+def _pack_role_refusal(env, module):
+    """None when the caller may download / email ``module``'s packs, else
+    the refusal text."""
+    if env.su or module not in _ROLE_GATED_PACK_MODULES:
+        return None
+    hook = getattr(report_delivery.module_fragment(module), "pack_refusal", None)
+    return hook(env) if hook else None
+
+
 # A08 (finance) + A02 (service operations) + A03 (customer experience) + A11
 # (insights) surfaces, merged: the generic endpoints serve exactly what the
 # per-module files declare.
@@ -622,7 +639,9 @@ class P03GenericApiController(http.Controller):
             return self._plain(400, "format must be csv, xlsx or pdf")
         if not report_delivery.pack_function(module, report):
             return self._plain(404, "Report not available on this surface")
-        refused = _gate(request.env, "print" if format == "pdf" else "export", module=module)
+        refused = _gate(
+            request.env, "print" if format == "pdf" else "export", module=module
+        ) or _pack_role_refusal(request.env, module)
         if refused:
             return self._plain(403, refused)
         pack_params, doc = report_delivery.split_params(params)
@@ -664,7 +683,7 @@ class P03GenericApiController(http.Controller):
         document the download buttons give for the same period and filters."""
         _require_internal(request.env)
         env = request.env
-        refused = _gate(env, "email", module=module)
+        refused = _gate(env, "email", module=module) or _pack_role_refusal(env, module)
         if refused:
             return {"error": refused}
         if format not in report_delivery.MAIL_FORMATS:

@@ -532,15 +532,26 @@ def test_m02_11_overdue_field_cash_blocks_dispatch(w):
 
 
 def test_m02_11_a_confirmed_shortage_is_put_to_finance(w):
-    _completed_with(w, w.so(), "cash 900")
+    # A02 independent audit M02-N1: booked on the job, Dr staff receivable /
+    # Cr AR (the accounts are the test's: no chart in the test database)
+    params = w.env["ir.config_parameter"].sudo()
+    for key, code, kind in (
+        ("cd_billing_engine.account_code.ar", "R2M02AR", "asset_receivable"),
+        ("cd_cash_position.account_code.branch_cash", "R2M02CIH", "asset_cash"),
+        ("cd_cash_position.account_code.rider_shortage", "R2M02STF", "asset_current"),
+    ):
+        w.env["account.account"].create({"code": code, "name": code, "account_type": kind})
+        params.set_param(key, code)
+    params.set_param("cd_billing_engine.nid_cash_threshold", "50000")
+    job = _completed_with(w, w.so(), "cash 900")
     recon = w.env["fix.field.cash.recon"].with_user(w.ua).create({"employee_id": w.ea.id})
     recon.with_user(w.ua).write({"counted_amount": 600.0, "variance_reason": "lost on the bus"})
     recon.with_user(w.ua).action_submit()
     assert recon.variance == -300.0
     finance = _user(w, "r2_m02_fin", "account.group_account_manager")
     recon.with_user(finance).action_confirm()
-    todo = recon.activity_ids.filtered(lambda a: "shortage" in (a.summary or "").lower())
-    assert todo or recon.shortage_booked
+    assert recon.shortage_booked
+    assert job.cash_short_amount == 300.0 and job._fix_cash_to_hand_in() == 600.0
 
 
 # ===================================================== M02-12 / D21 wasted visit

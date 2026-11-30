@@ -39,6 +39,10 @@ SERVICE_ORDER_DOCUMENTS = {
     "gatepass": "cd_doc_suite.report_delivery_challan",
     "service_report": "cd_doc_suite.report_service_report",
 }
+# A02 independent M04-N10: the order's billing documents (the M20 tax
+# invoice, A4 or 80 mm, and its money receipts). The order itself resolves
+# which report and which records (``_fd_print_document``).
+SERVICE_ORDER_BILLING_VARIANTS = ("invoice", "invoice_80", "money_receipt")
 
 
 def _money(value):
@@ -313,6 +317,20 @@ class P03CommercialDocs(http.Controller):
             "fix.counter.sale": "cd_p03_portal.report_a02_counter_receipt_80",
         }
         name = (receipts if variant == "receipt" else reports).get(model or "")
+        if model == "fix.service.order" and variant in SERVICE_ORDER_BILLING_VARIANTS:
+            # A02 independent M04-N10: the order's M20 tax invoice (A4 or
+            # 80 mm) and money receipt(s), resolved by the order itself.
+            order = request.env[model].browse(int(record_id or 0)).exists()
+            if not order or not hasattr(order, "_fd_print_document"):
+                return {"url": ""}
+            order.check_access("read")
+            try:
+                doc_name, docs = order._fd_print_document(variant)
+            except UserError as exc:
+                return {"url": "", "error": exc.args[0]}
+            if not doc_name or not docs:
+                return {"url": ""}
+            return {"url": "/report/pdf/%s/%s" % (doc_name, ",".join(map(str, docs.ids)))}
         if model == "fix.service.order":
             # A02 pass 2 (M01-01/M01-11): the order's server documents. The
             # job card is cd_service_order's (no VAT, no Mushak wording: the

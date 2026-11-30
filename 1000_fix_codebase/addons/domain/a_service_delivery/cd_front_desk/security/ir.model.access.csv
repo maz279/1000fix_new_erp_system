@@ -34,3 +34,6 @@ access_fix_shift_handover_manager,fix.shift.handover manager,model_fix_shift_han
 access_fix_cash_id_check,fix.cash.id.check,model_fix_cash_id_check,base.group_user,1,0,0,0
 access_fix_cash_id_check_cashier,fix.cash.id.check cashier,model_fix_cash_id_check,group_fd_cashier,1,0,1,0
 access_fix_cash_id_check_manager,fix.cash.id.check manager,model_fix_cash_id_check,group_fd_branch_manager,1,0,1,0
+access_fix_cash_shift_so_cashier,fix.cash.shift service order cashier,model_fix_cash_shift,cd_service_order.group_so_cashier,1,1,1,0
+access_fix_branch_so_cashier,fix.branch service order cashier,cd_entity_config.model_fix_branch,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_cash_movement_so_cashier,fix.cash.movement service order cashier,model_fix_cash_movement,cd_service_order.group_so_cashier,1,1,1,0

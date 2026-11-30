@@ -194,7 +194,8 @@ def test_suggestions_rank_rostered_certified_zone_technician_first(fx):
     # a technician with everything: rostered today in the order's zone branch,
     # plus an active certification in a dispatch-gating competency
     star = env["hr.employee"].create({"name": "FX Star Tech"})
-    idle = env["hr.employee"].create({"name": "FX Idle Tech"})
+    # M02-N5: only a technician who serves the order's branch/zone is offered
+    idle = env["hr.employee"].create({"name": "FX Idle Tech", "branch_id": fx.branch.id})
     _certify(env, star)
     _certify(env, idle)  # both ride work orders as technician references
     env["fix.roster.slot"].create(
@@ -226,7 +227,9 @@ def test_suggestions_rank_rostered_certified_zone_technician_first(fx):
 
 def test_suggestions_penalise_active_load(fx):
     env = fx.env
-    busy = env["hr.employee"].create({"name": "FX Busy Tech"})
+    # M02-N5: only a technician who serves the order's branch/zone is offered
+    busy = env["hr.employee"].create({"name": "FX Busy Tech", "branch_id": fx.branch.id})
+    fx.tech.branch_id = fx.branch
     _certify(env, busy)
     _certify(env, fx.tech)
     env["fix.work.order"].create({"order_id": fx.order.id, "technician_id": busy.id})

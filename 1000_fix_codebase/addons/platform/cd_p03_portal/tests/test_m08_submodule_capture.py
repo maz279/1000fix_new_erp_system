@@ -328,6 +328,8 @@ def test_the_signature_capture_records_stamp_duty_on_a_draft(c, p03):  # noqa: F
 
 def test_the_sla_credit_reports_name_the_amc_behind_each_credit(c):  # noqa: F811 - the imported fixture
     k = _active(c, value=240000.0, name="M08 capture AMC %s" % c.customer.id)
+    # A02 independent M05-N1: an MSP layer sits only on a contract M39 bills
+    k.sudo().write({"billing_engine": "subscription"})
     msp = c.env["fix.msp.contract"].create(
         {
             "name": "M08 capture MSP",

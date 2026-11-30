@@ -577,8 +577,11 @@ def estimate_of(env, customer):
                             0,
                             0,
                             {
-                                "description": "Part",
-                                "line_type": "part",
+                                # A02 independent M01-N7: a part line must name its
+                                # item (price floor); the discount under test sits
+                                # on a labour charge instead
+                                "description": "Labour",
+                                "line_type": "labour",
                                 "quantity": 1.0,
                                 "unit_price": 1000.0,
                             },

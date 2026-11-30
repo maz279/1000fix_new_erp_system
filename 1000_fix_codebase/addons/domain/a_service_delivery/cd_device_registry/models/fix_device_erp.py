@@ -699,7 +699,7 @@ class FixDeviceErp(models.Model):
     # M17-15: what each activity event writes on the timeline, and the custody
     # state it moves the device to (None: unchanged).
     _ACTIVITY_EVENTS = {
-        "field_order.completed": (
+        "field.order.completed": (
             "fix.field.order",
             "service_order",
             "Field visit %s completed",

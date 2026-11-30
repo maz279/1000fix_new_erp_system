@@ -14,14 +14,13 @@
 # routed re-quote price change (Request / Recall Approval; the lab manager
 # decides in the M63 inbox).
 import logging
-from datetime import datetime, time
 
-import pytz
 from odoo import fields, http
 from odoo.exceptions import AccessError
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
+from ._scope import dhaka_day_start_utc, dhaka_today, period_note, scope_domain, scoped
 
 _logger = logging.getLogger(__name__)
 
@@ -62,6 +61,19 @@ SURFACES = {
             "action_confirm_custody",
             # A02 pass 2 review: the requester withdraws an unconfirmed hand-off
             "action_withdraw_handoff",
+            # A02 independent M06-N1 (D18): the customer confirms the target data
+            "action_confirm_target_data",
+        },
+    },
+    # A02 independent M06-N1 (D18): the reduced fee of a partial recovery,
+    # routed by M63 to a lab manager who enters the figure.
+    "fix.data.fee.reduction": {
+        "order": "id desc",
+        "limit": 200,
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_set_reduced_fee",
         },
     },
     "fix.data.wipe.certificate": {
@@ -184,13 +196,30 @@ SURFACES = {
 }
 
 
+# A02 independent audit X-N2 / M06-N6: every pack is a HISTORY pack (it
+# honours date_from / date_to on the business date named here) unless listed
+# in SNAPSHOT_REPORTS. tests/test_a02_report_scope.py enforces both tables.
+HISTORY_REPORTS = {
+    "recovery_success_by_specialism": ("fix.data.recovery.case", "received_at"),
+    "case_cycle_time": ("fix.data.recovery.case", "received_at"),
+    "data_service_revenue": ("fix.data.quote", "accepted_at"),
+    "destruction_purge_audit": ("fix.data.wipe.certificate", "verified_at"),
+}
+SNAPSHOT_REPORTS = {
+    "backup_restore_compliance": "each backup plan's restore-test standing now",
+    "recovered_inventory": "what is stored against each active case now",
+}
+NO_RECORD_REPORTS = set()
+
+
 def kpis(env):
-    """The M06 module-tile KPI row (registry-canonical metrics), all live."""
+    """The M06 module-tile KPI row (registry-canonical metrics), all live,
+    through the shared A02 scope (caller's companies)."""
     Case = env["fix.data.recovery.case"].sudo()
     Cert = env["fix.data.wipe.certificate"].sudo()
     Slot = env["fix.data.cleanroom.slot"].sudo()
     Eval = env["fix.data.evaluation"].sudo()
-    domain = [("company_id", "in", env.companies.ids)]
+    domain = scope_domain(env, "fix.data.recovery.case")
 
     active_cases = Case.search_count(
         [*domain, ("state", "not in", ("purged", "closed", "unrecoverable"))]
@@ -205,7 +234,11 @@ def kpis(env):
     recovery_success = round(100.0 * recovered / decided, 1) if decided else None
 
     cleanroom_slots = Slot.search_count(
-        [*domain, ("state", "=", "planned"), ("start_at", ">=", fields.Datetime.now())]
+        [
+            *scope_domain(env, "fix.data.cleanroom.slot"),
+            ("state", "=", "planned"),
+            ("start_at", ">=", fields.Datetime.now()),
+        ]
     )
 
     # M06-F20: verified certificates of this Dhaka month, this company's only
@@ -213,14 +246,14 @@ def kpis(env):
     # local midnight)
     destruction_certs_mtd = Cert.search_count(
         [
-            *domain,
+            *scope_domain(env, "fix.data.wipe.certificate"),
             ("sanitization_status", "=", "verified"),
             ("verified_at", ">=", _dhaka_month_start(env)),
         ]
     )
 
     # eval turnaround: average hours media-received → verdict
-    evals = Eval.search([*domain, ("evaluated_at", "!=", False)])
+    evals = Eval.search([*scope_domain(env, "fix.data.evaluation"), ("evaluated_at", "!=", False)])
     eval_turnaround = round(sum(e.eval_hours for e in evals) / len(evals), 1) if evals else None
 
     purge_verifications = Case.search_count([*domain, ("state", "=", "purged")])
@@ -265,22 +298,7 @@ def _outcomes(cases):
 
 def _dhaka_month_start(env):
     """The first instant of the current Dhaka calendar month, in UTC."""
-    tz = pytz.timezone(env.context.get("tz") or env.user.tz or "Asia/Dhaka")
-    first = datetime.now(tz).date().replace(day=1)
-    return tz.localize(datetime.combine(first, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
-
-
-def _day_bounds(env, date_from=None, date_to=None):
-    """The report period as UTC datetimes of the reader's (Dhaka) days."""
-    tz = pytz.timezone(env.context.get("tz") or env.user.tz or "Asia/Dhaka")
-
-    def _utc(day, end):
-        if not day:
-            return None
-        local = datetime.combine(fields.Date.to_date(day), time.max if end else time.min)
-        return tz.localize(local).astimezone(pytz.utc).replace(tzinfo=None)
-
-    return _utc(date_from, False), _utc(date_to, True)
+    return dhaka_day_start_utc(dhaka_today().replace(day=1))
 
 
 # ---------------------------------------------------------------- reports
@@ -290,11 +308,24 @@ def _require_data_operator(env, title):
     """A02 audit M06-3 (Z2, Z4): the reports read cases through sudo, so
     they listed customers (and recovered file names) to any internal user.
     A report that lists cases or customers is for the data-recovery role."""
+    refusal = pack_refusal(env)
+    if refusal:
+        raise AccessError(
+            "%s lists data-recovery cases and customers: it is open to the "
+            "Data Recovery Operator role only." % title
+        )
+
+
+def pack_refusal(env):
+    """None when the caller may run (view, download, email) the M06 packs,
+    else the refusal. A02 independent audit M05-N4: the M29 gate returns None
+    for a user with no narrowed M06 row, so the download and email routes ask
+    the module (p03_generic_api) as well as the pack itself."""
     if env.su or env.user.has_group("cd_data_case.group_data_recovery_operator"):
-        return
-    raise AccessError(
-        "%s lists data-recovery cases and customers: it is open to the "
-        "Data Recovery Operator role only." % title
+        return None
+    return (
+        "The Data Services (M06) reports list data-recovery cases and customers: they are "
+        "open to the Data Recovery Operator role only."
     )
 
 
@@ -308,9 +339,20 @@ def _caller_cases(env, domain, channel):
     return cases.sudo()
 
 
-def _success_by_specialism(env, **params):
+def _success_by_specialism(env, date_from=None, date_to=None, **params):
+    """Recovery success per specialism over the cases RECEIVED in the period,
+    by their outcome. A02 independent audit M06-N6: the pack ignored the
+    period; M05-N4: it is for the data-lab role, like the other M06 packs."""
+    _require_data_operator(env, "Recovery Success by Specialism")
     Case = env["fix.data.recovery.case"].sudo().with_context(lang="en_US")
-    cases = Case.search([("company_id", "in", env.companies.ids), ("state", "in", DECIDED_STATES)])
+    cases = scoped(
+        env,
+        "fix.data.recovery.case",
+        [("state", "in", DECIDED_STATES)],
+        "received_at",
+        date_from,
+        date_to,
+    ).with_context(lang="en_US")
     buckets = {}
     labels = dict(type(Case).specialism.selection)
     for case in cases:
@@ -343,20 +385,25 @@ def _success_by_specialism(env, **params):
             "success_pct": "Success %",
         },
         "rows": rows,
-        "notes": ["Decided cases (recovered + unrecoverable) only, live."],
+        "notes": [
+            "Decided cases (recovered + unrecoverable) only, by their outcome.",
+            period_note(date_from, date_to, "date the media was received"),
+        ],
     }
 
 
-def _case_cycle_time(env, **params):
+def _case_cycle_time(env, date_from=None, date_to=None, **params):
     # A02 pass 2 M06-08 / X5-07: the caller's companies, the data-lab role,
-    # every case (no cap), and the clock stops at the hand-over to the customer
+    # every case (no cap), and the clock stops at the hand-over to the customer.
+    # A02 independent audit M06-N6: the cases received in the period.
     _require_data_operator(env, "Case Cycle Time")
-    Case = env["fix.data.recovery.case"].sudo()
-    cases = Case.search(
-        [
-            ("company_id", "in", env.companies.ids),
-            ("state", "in", ("purged", "closed", "unrecoverable")),
-        ]
+    cases = scoped(
+        env,
+        "fix.data.recovery.case",
+        [("state", "in", ("purged", "closed", "unrecoverable"))],
+        "received_at",
+        date_from,
+        date_to,
     )
     rows = []
     closed_total = purged_total = unrecoverable_total = 0
@@ -401,7 +448,8 @@ def _case_cycle_time(env, **params):
         "rows": rows,
         "notes": [
             "Media received → hand-over to the customer (the last change for a case never "
-            "handed over), per terminal state; this company's cases."
+            "handed over), per terminal state; this company's cases.",
+            period_note(date_from, date_to, "date the media was received"),
         ],
     }
 
@@ -416,13 +464,11 @@ def _service_revenue(env, date_from=None, date_to=None, **params):
     _require_data_operator(env, "Data Service Revenue")
     # N4: the caller's quotations (they follow his cases)
     Quote = env["fix.data.quote"]
-    start, end = _day_bounds(env, date_from, date_to)
-    domain = [("state", "=", "accepted"), ("company_id", "in", env.companies.ids)]
-    if start:
-        domain.append(("accepted_at", ">=", start))
-    if end:
-        domain.append(("accepted_at", "<=", end))
-    quotes = Quote.search(domain)
+    quotes = Quote.search(
+        scope_domain(
+            env, "fix.data.quote", [("state", "=", "accepted")], "accepted_at", date_from, date_to
+        )
+    )
     if not quotes:
         return {
             "title": "Data Service Revenue",
@@ -472,15 +518,21 @@ def _service_revenue(env, date_from=None, date_to=None, **params):
             "donor fee when unrecoverable; nothing until the outcome. Total BDT %.2f before VAT."
             % billed_total,
             "Quotations accepted in the period, this company's cases.",
+            period_note(date_from, date_to, "date accepted"),
         ],
     }
 
 
-def _destruction_audit(env, **params):
+def _destruction_audit(env, date_from=None, date_to=None, **params):
+    """Purged cases whose destruction certificate was verified in the period
+    (A02 independent audit M06-N6: the pack ignored the period)."""
     _require_data_operator(env, "Destruction & Purge Audit")
     Cert = env["fix.data.wipe.certificate"]
-    fence = [("company_id", "in", env.companies.ids)]
-    purged = _caller_cases(env, [*fence, ("state", "=", "purged")], "report")
+    domain = scope_domain(env, "fix.data.recovery.case", [("state", "=", "purged")])
+    if date_from or date_to:
+        certs = scoped(env, "fix.data.wipe.certificate", [], "verified_at", date_from, date_to)
+        domain.append(("purge_certificate_id", "in", certs.ids))
+    purged = _caller_cases(env, domain, "report")
     rows = [
         {
             "case": c.name,
@@ -492,7 +544,13 @@ def _destruction_audit(env, **params):
         }
         for c in purged
     ]
-    pending = Cert.search([*fence, ("sanitization_status", "=", "pending_verification")])
+    pending = Cert.search(
+        scope_domain(
+            env,
+            "fix.data.wipe.certificate",
+            [("sanitization_status", "=", "pending_verification")],
+        )
+    )
     return {
         "title": "Destruction & Purge Audit",
         "cols": ["case", "customer", "certificate", "method", "verification", "verified_at"],
@@ -506,16 +564,16 @@ def _destruction_audit(env, **params):
         },
         "rows": rows,
         "notes": [
-            "Purged cases with their verified certificates; %s certificate(s) await verification."
-            % len(pending)
+            "Purged cases with their verified certificates; %s certificate(s) await "
+            "verification now." % len(pending),
+            period_note(date_from, date_to, "date the certificate was verified"),
         ],
     }
 
 
 def _backup_compliance(env, **params):
     _require_data_operator(env, "Backup Compliance")
-    Plan = env["fix.data.backup.plan"].sudo()
-    plans = Plan.search([("company_id", "in", env.companies.ids)])
+    plans = scoped(env, "fix.data.backup.plan")
     if not plans:
         return {
             "title": "Backup Restore-Test Compliance",
@@ -578,10 +636,11 @@ def _recovered_inventory(env, **params):
     types = dict(env["fix.data.recovered.inventory"]._fields["file_type"].selection)
     cases = _caller_cases(
         Case.env,
-        [
-            ("company_id", "in", env.companies.ids),
-            ("state", "in", ("recovering", "recovered", "handover")),
-        ],
+        scope_domain(
+            env,
+            "fix.data.recovery.case",
+            [("state", "in", ("recovering", "recovered", "handover"))],
+        ),
         "report",
     )
     rows = []

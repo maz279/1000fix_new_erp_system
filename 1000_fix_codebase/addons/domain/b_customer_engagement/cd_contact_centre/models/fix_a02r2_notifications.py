@@ -59,11 +59,16 @@ _CUSTOMER = {
         "bn": "1000FiX: আপনার ডেটা রিকভারি কেস {case}-এর মূল্যায়ন সম্পন্ন হয়েছে। "
         "কোটেশন পাঠানো হবে; এই কেস নম্বরসহ 16743-এ কল করুন।",
     },
+    # A02 independent audit M06-N7: the SMS quoted the recovery fee alone; the
+    # customer is told the non-refundable donor fee and the VAT too, and the
+    # total they will pay.
     "quote": {
-        "en": "1000FiX: quotation {quote} for data recovery case {case} is BDT {amount}. "
-        "Visit the branch or call 16743 to accept it.",
-        "bn": "1000FiX: ডেটা রিকভারি কেস {case}-এর কোটেশন {quote}: {amount} টাকা। "
-        "গ্রহণ করতে শাখায় আসুন অথবা 16743-এ কল করুন।",
+        "en": "1000FiX: quotation {quote} for data recovery case {case}: recovery fee BDT "
+        "{amount}{donor}, VAT BDT {vat}, total BDT {total}. Visit the branch or call 16743 "
+        "to accept it.",
+        "bn": "1000FiX: ডেটা রিকভারি কেস {case}-এর কোটেশন {quote}: রিকভারি ফি {amount} টাকা"
+        "{donor_bn}, ভ্যাট {vat} টাকা, মোট {total} টাকা। গ্রহণ করতে শাখায় আসুন অথবা 16743-এ "
+        "কল করুন।",
     },
 }
 
@@ -196,11 +201,19 @@ class FixNotifDeliveryA02r2(models.Model):
     # ------------------------------------------------------------------ M05
     @api.model
     def consume_msp_service_report_published(self, event: dict) -> dict:
-        """AUT-RMS-10: the client contacts are told the report is out."""
+        """AUT-RMS-10: the client contacts are told the report is out.
+
+        A02 independent audit M05-N6: M05's own consumer of the same event
+        (fix.msp.service.report.consume_service_report_published) e-mails the
+        contract's REPORTING CONTACTS through this module's one exit, so the
+        client received two e-mails per report. M05 sends it; this consumer
+        stands down whenever M05 can, and sends only without it."""
         self._m01_assert_relay()
         report = self._a02r2_record("fix.msp.service.report", event.get("aggregate_id"))
         if not report:
             return {"queued": False, "reason": "no service report"}
+        if hasattr(report, "consume_service_report_published"):
+            return {"queued": False, "reason": "M05 e-mails the client's reporting contacts"}
         msp = report.msp_contract_id
         partner = msp.contract_id.customer_id if msp.contract_id else None
         language = self._preferred_language(partner) if partner else "en"
@@ -237,5 +250,44 @@ class FixNotifDeliveryA02r2(models.Model):
         if not quote or quote.state == "draft" or not quote.case_id:
             return {"queued": False, "reason": "no sent quotation"}
         case = quote.case_id
-        values = {"quote": quote.name, "case": case.name, "amount": "%.2f" % (quote.amount or 0.0)}
+        fee = round(quote.amount or 0.0, 2)
+        donor = round(quote.donor_fee_bdt or 0.0, 2) if "donor_fee_bdt" in quote._fields else 0.0
+        vat = self._a02r2_quote_vat(quote, [fee, donor])
+        values = {
+            "quote": quote.name,
+            "case": case.name,
+            "amount": "%.2f" % fee,
+            "donor": " + non-refundable donor fee BDT %.2f" % donor if donor else "",
+            "donor_bn": " + অফেরতযোগ্য ডোনার ফি %.2f টাকা" % donor if donor else "",
+            "vat": "%.2f" % vat,
+            "total": "%.2f" % round(fee + donor + vat, 2),
+        }
         return self._a02r2_customer(event, "quote", case.customer_id, "sms", values, case)
+
+    @api.model
+    def _a02r2_quote_vat(self, quote, amounts):
+        """The VAT the M20 invoice will charge on these amounts: M51's
+        determination for a service line (the line the M06 invoice raises),
+        at the rate in force today. Never a typed rate: without M51 the
+        message cannot state it and is refused (the relay retries)."""
+        Treatment = self.env.get("fix.vat.treatment")
+        if Treatment is None or not hasattr(Treatment, "_fix_determine_tax"):
+            raise ValidationError("The quotation SMS states the VAT, and M51 is not installed.")
+        from decimal import ROUND_HALF_UP, Decimal
+
+        from odoo.addons.cd_tax_engine_bd.models import tax_logic
+
+        lines = [
+            tax_logic.TaxLine(
+                product_code="SVC",
+                qty=Decimal("1"),
+                unit_price=Decimal(str(amount)).quantize(Decimal("0.01"), ROUND_HALF_UP),
+            )
+            for amount in amounts
+            if amount > 0.005
+        ]
+        if not lines:
+            return 0.0
+        company = quote.company_id if "company_id" in quote._fields else self.env.company
+        det = Treatment.sudo()._fix_determine_tax(lines, company=company)
+        return round(sum(float(line.vat_amount) for line in det.lines), 2)

@@ -96,7 +96,7 @@
         </record>
         <record id="consumer_field_order_completed_device" model="fix.event.consumer">
             <field name="name">M17: a completed field visit on the device timeline</field>
-            <field name="event_type">field_order.completed</field>
+            <field name="event_type">field.order.completed</field>
             <field name="model">fix.device</field>
             <field name="method">consume_device_activity</field>
             <field name="module">cd_device_registry</field>

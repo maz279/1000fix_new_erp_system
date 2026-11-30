@@ -109,27 +109,22 @@ def test_the_gate_blocks_ready_without_its_template_passed(odoo_env, so):
     template = _template(env, name="DA Gate Template")
     _gate(env, template)
     _to_qc(env, so)
-    # the gate's template checklist, created but never completed (FIRST, so
-    # the stage-based one below is the newest M01's baseline reads)…
-    env["fix.qc.checklist"].create({"order_id": so.id})
+    # A02-AUD1 M01-N1: entering QC Pending opened the gate's template
+    # checklist, never completed (FIRST, so the one below is the newest M01's
+    # baseline reads)…
     template_based = env["fix.qc.checklist"].search(
         [("order_id", "=", so.id), ("template_id", "=", template.id)]
     )
     assert len(template_based) == 1 and template_based.state == "pending"
-    # …and a stage-based checklist that passes (M01's own baseline is
-    # satisfied by the NEWEST checklist)
-    stage_based = env["fix.qc.checklist"].create(
-        {
-            "order_id": so.id,
-            "visual_inspection_passed": True,
-            "functional_test_passed": True,
-            "safety_electrical_passed": True,
-            "cleaning_sanitization_passed": True,
-        }
+    # …and a checklist trusted code wrote with its own items, no template,
+    # that passes (M01's own baseline is satisfied by the NEWEST checklist)
+    other = env["fix.qc.checklist"].create(
+        {"order_id": so.id, "item_ids": [Command.create({"name": "power on", "passed": True})]}
     )
-    # M01's hard gate is satisfied by the completed stage-based checklist —
-    # the REGISTER now refuses with its own named reason
-    stage_based.action_complete()
+    assert not other.template_id
+    # M01's hard gate is satisfied by the completed checklist — the REGISTER
+    # refuses with its own named reason
+    other.action_complete()
     with pytest.raises(UserError, match="DA Gate qc_pass.*DA Gate Template"):
         so.action_ready()
     # complete the template checklist and the same order goes Ready
@@ -161,9 +156,7 @@ def test_a_failed_completion_raises_its_major_ncr(odoo_env, so):
     # idempotence guard inside action_fail_with_ncr keeps the same NCR
     with pytest.raises(UserError, match="already failed"):
         checklist.action_complete()
-    assert env["fix.ncr"].search_count(
-        [("order_id", "=", so.id), ("source", "=", "qc")]
-    ) == 1
+    assert env["fix.ncr"].search_count([("order_id", "=", so.id), ("source", "=", "qc")]) == 1
 
 
 # --------------------------------------------- A1-F03: the certification clock
@@ -189,7 +182,9 @@ def test_the_certification_surveillance_clock_notifies_once_per_band(odoo_env):
     env["fix.qms.certification"].cron_certification_surveillance()
     cert.invalidate_recordset()
     assert cert.surveillance_band_notified == "30"
-    told_again = len(cert.message_ids.filtered(lambda m: "30-day surveillance window" in (m.body or "")))
+    told_again = len(
+        cert.message_ids.filtered(lambda m: "30-day surveillance window" in (m.body or ""))
+    )
     assert told_again == 1
     # a lapsed certificate graduates to the overdue band — told again
     cert._guarded().write({"valid_until": today - timedelta(days=1)})

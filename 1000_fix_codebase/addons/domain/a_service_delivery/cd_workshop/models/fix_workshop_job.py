@@ -13,6 +13,7 @@ import logging
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +156,9 @@ BURN_IN_MIN_MINUTES_DEFAULT = 240.0
 # instruments have never been calibrated, so enforcing it on deploy would stop
 # every QC pass: it is a business switch, off by default ("1"/"true" = on).
 QC_REQUIRES_INSTRUMENT_PARAM = "cd_workshop.qc_requires_instrument"
+# M22-F2 / A02-AUD1 M31-N2: the bench certification gate refuses a job whose
+# device has no dispatch-gating competency once the owner turns this on.
+WORKSHOP_GATE_FAIL_CLOSED_PARAM = "cd_competency.workshop_gate_fail_closed"
 
 # BER / scrap write-off ladder, from the tier labels already on the job
 # (Tier 2 ≤ 10,000 BDT, Tier 3 ≤ 50,000 BDT, Tier 4 above).
@@ -1216,12 +1220,26 @@ class FixWorkshopJob(models.Model):
         if not technician or not technician.active:
             raise UserError("Repair technician is invalid or inactive.")
 
-        # L2 and L3 chip-level / soldering repairs require M22 certification
+        # A02-AUD1 M31-N2 / BRU-WSR-02 (H): EVERY repair level is allocated
+        # only to a technician certified for it - L1 jobs were never gated.
+        # An L1 job whose device has no dispatch-gating competency configured
+        # (a configuration gap, not a competency gap) stays advisory until the
+        # owner turns the bench gate fail-closed; L2/L3 are gated as before.
         if (
-            repair_level in ("l2", "l3")
+            repair_level not in ("l2", "l3")
             and "fix.certification" in self.env
             and not self._m31_waiver_covers(technician)
+            and not self._m31_certification_fail_closed()
+            and not self._m31_gating_competency_in_scope()
         ):
+            logger.info(
+                "BRU-WSR-02: no dispatch-gating competency covers %s job %s; L1 allocation "
+                "is advisory while %s is off.",
+                self.device_id.device_type or "this device",
+                self.name,
+                WORKSHOP_GATE_FAIL_CLOSED_PARAM,
+            )
+        elif "fix.certification" in self.env and not self._m31_waiver_covers(technician):
             device_type = self.device_id.device_type or None
             # M22 (RAP-M22-01/02): an L2/L3 bench job is gated on the OEM brand
             # and the repair tier, not on the device type alone — a generic
@@ -1240,6 +1258,8 @@ class FixWorkshopJob(models.Model):
                 device_type=device_type,
                 brand_id=self.device_id.brand_id.id or None,
                 repair_tier=repair_level,
+                # A02-AUD1 M31-N2: the owner's switch (M22-F2), read here
+                fail_closed_param=WORKSHOP_GATE_FAIL_CLOSED_PARAM,
             )
             if not eligible:
                 raise UserError(
@@ -1253,6 +1273,33 @@ class FixWorkshopJob(models.Model):
             repair_level,
         )
         return True
+
+    def _m31_certification_fail_closed(self) -> bool:
+        raw = self.env["ir.config_parameter"].sudo().get_param(WORKSHOP_GATE_FAIL_CLOSED_PARAM)
+        return str(raw or "").strip().lower() in ("1", "true", "yes")
+
+    def _m31_gating_competency_in_scope(self) -> bool:
+        """A dispatch-gating M22 competency covers this job's device type or
+        brand (read through the registry: M31 does not depend on M22)."""
+        self.ensure_one()
+        Competency = self.env.get("fix.competency")
+        if Competency is None or "required_for_dispatch" not in Competency._fields:
+            return False
+        device = self.sudo().device_id
+        scope = []
+        if device.device_type:
+            scope.append([("device_type", "ilike", device.device_type)])
+            if "device_category_id" in Competency._fields:
+                scope.append([("device_category_id.code", "=", device.device_type)])
+        if device.brand_id and "brand_id" in Competency._fields:
+            scope.append([("brand_id", "=", device.brand_id.id)])
+        if not scope:
+            return False
+        return bool(
+            Competency.sudo().search_count(
+                Domain.AND([[("required_for_dispatch", "=", True)], Domain.OR(scope)])
+            )
+        )
 
     def _m31_qc_requires_instrument(self) -> bool:
         raw = self.env["ir.config_parameter"].sudo().get_param(QC_REQUIRES_INSTRUMENT_PARAM)
@@ -1357,11 +1404,46 @@ class FixWorkshopJob(models.Model):
             latest[res.step_id.id or res.id] = res
         for res in latest.values():
             label = res.test_name or "Bench test"
-            items.append((0, 0, {"name": label[:120], "passed": bool(res.passed)}))
-        items.append((0, 0, {"name": "Workshop QC of %s" % self.name, "passed": bool(passed)}))
-        checklist = Checklist.create(
-            {"order_id": order.id, "notes": notes or False, "item_ids": items}
+            items.append({"name": label[:120], "passed": bool(res.passed)})
+        items.append({"name": "Workshop QC of %s" % self.name, "passed": bool(passed)})
+        # A02-AUD1 M31-N1: the bench's checklist runs the QC gate's M23
+        # template. It wrote a template-less checklist, so QG-02 refused every
+        # depot repair at Ready. The order's open inspection of this round (the
+        # one M01 opens at QC Pending with the template's items, or one the
+        # inspector started) is completed with the bench results; with none
+        # open, one is opened here and the create hook stamps the template.
+        checklist = order.qc_checklist_ids.filtered(
+            lambda c: c.state in ("pending", "in_progress")
+        ).sorted("id")[-1:]
+        if checklist:
+            if notes:
+                checklist.write({"notes": "\n".join(n for n in (checklist.notes, notes) if n)})
+        else:
+            checklist = Checklist.create({"order_id": order.id, "notes": notes or False})
+        checklist = checklist.sudo()
+        unticked = checklist.item_ids.filtered(lambda i: i.template_item_id and not i.passed)
+        if passed and unticked:
+            raise UserError(
+                "Order %s's QC gate runs the checklist '%s': tick the item(s) you inspected "
+                "(%s) on the order's QC checklist (Service Orders > QC Checkpoints) before "
+                "passing job %s."
+                % (
+                    order.name,
+                    checklist.template_id.name,
+                    ", ".join("'%s'" % name for name in unticked.mapped("name")),
+                    self.name,
+                )
+            )
+        # the four inspection stages, when the inspector ticked them there
+        checklist._fix_items_from_stages()
+        self.env["fix.qc.item"].sudo().create(
+            [
+                dict(vals, checklist_id=checklist.id, sequence=1000 + pos)
+                for pos, vals in enumerate(items, start=1)
+            ]
         )
+        checklist.invalidate_recordset(["item_ids", "all_passed"])
+        passed = bool(passed) and checklist.all_passed
         checklist._guarded().write(
             {
                 "state": "passed" if passed else "failed",

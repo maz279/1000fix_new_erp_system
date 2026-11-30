@@ -43,9 +43,19 @@ TENDER_RECEIPT_METHOD = {
 }
 # money that is counted, not matched by a transaction ID (M04-02)
 COUNTED_METHODS = ("cash", "cod")
+# counter sale payment_method -> M20 receipt method (M04-N2: one TrxID family)
+COUNTER_SALE_METHOD = {
+    "bkash": "bkash",
+    "nagad": "nagad",
+    "rocket": "mobile_wallet",
+    "upay": "mobile_wallet",
+    "card": "card",
+}
 
 
-def fdf_check_reference_unused(env, company, method, reference, what, allow_receipt=None):
+def fdf_check_reference_unused(
+    env, company, method, reference, what, allow_receipt=None, exclude_sales=None
+):
     """M04-02 (A02 pass 2): a wallet / card transaction ID pays once. Refuse
     ``reference`` when a confirmed M20 receipt of the same method in the
     company already carries it (as its number or its reference), unless that
@@ -76,6 +86,33 @@ def fdf_check_reference_unused(env, company, method, reference, what, allow_rece
             "A wallet or card transaction pays once; ask for the customer's own TrxID."
             % (what, ref, dup[0].name, dup[0].customer_id.display_name or "-", dup[0].amount)
         )
+    # A02 independent audit M04-N2: a counter sale is paid by the same TrxID
+    # rule, but it books no M20 receipt (it posts straight to the books), so
+    # one bKash TrxID paid two counter sales and then a service order. The
+    # counter sales of the company are searched too: the sales of one basket
+    # share its one payment, and a sale is not its own duplicate.
+    families = [k for k, m in COUNTER_SALE_METHOD.items() if m == method]
+    if families and "fix.counter.sale" in env:
+        domain = [
+            ("company_id", "=", company.id),
+            ("state", "in", ("confirmed", "refunded")),
+            ("payment_method", "in", families),
+            ("transaction_ref", "=ilike", ref),
+        ]
+        if exclude_sales:
+            domain.append(("id", "not in", exclude_sales.ids))
+            baskets = (
+                exclude_sales.mapped("basket_id") if "basket_id" in exclude_sales._fields else None
+            )
+            if baskets:
+                domain += ["|", ("basket_id", "=", False), ("basket_id", "not in", baskets.ids)]
+        sale = env["fix.counter.sale"].sudo().search(domain, limit=1)
+        if sale:
+            raise UserError(
+                "%s refused: transaction %s already paid counter sale %s (BDT %.2f). A wallet "
+                "or card transaction pays once; ask for the customer's own TrxID."
+                % (what, ref, sale.name, sale.total)
+            )
 
 
 class FixServiceOrderSettlementReceipt(models.Model):
@@ -103,10 +140,13 @@ class FixServiceOrderSettlementReceipt(models.Model):
             for order in self:
                 order._fdf_check_trxid(tender, reference, source)
         if source == "counter" and fd_tender(self.env) == "cash":
-            # BRU-FRD-04: high-value cash needs the customer's NID first
+            # BRU-FRD-04: high-value cash needs the customer's NID first. M04-N8
+            # (A02 independent audit): the threshold is the ORDER's cash, not
+            # this payment's: 40,000 on site and 40,000 at the counter is
+            # 80,000 in cash from one customer for one job.
             Check = self.env["fix.cash.id.check"]
             for order in self:
-                Check._hv_require(order, float(amount_bdt or 0.0), True)
+                Check._hv_require(order, order._fdf_order_cash_total(amount_bdt), True)
         self.ensure_one()
         # A top-up adds to a verified settlement. The receipt books exactly the
         # money THIS call took, by THIS call's tender and reference: the order's
@@ -114,11 +154,7 @@ class FixServiceOrderSettlementReceipt(models.Model):
         # payment (a bKash settlement topped up in cash booked the cash to the
         # bKash clearing, and a top-up on an order first settled from an M20
         # receipt booked nothing at all; A02 ERP review, 20 Nov 2026).
-        before = (
-            self.amount_settled_bdt or 0.0
-            if self.payment_settlement_state in ("settled", "partial") and self.settlement_verified
-            else 0.0
-        )
+        before = 0.0
         if source == "cod":
             # interface contract: the COD receipt counts what was recorded
             # before (verified or not), so only this call's money is booked.
@@ -131,8 +167,14 @@ class FixServiceOrderSettlementReceipt(models.Model):
                 else 0.0
             )
         result = super()._fix_record_settlement(amount_bdt, reference, source)
-        if source == "counter" and self.settlement_verified:
-            taken = round((self.amount_settled_bdt or 0.0) - before, 2)
+        if source == "counter":
+            # A02 independent audit M04-N1 (P0): counter money is verified when
+            # it is taken (only a Service Order Cashier takes it), so its
+            # receipt is raised now, for exactly this call's amount, even when
+            # an earlier field part of the order is still unverified. The
+            # receipt waited for the WHOLE order to be verified: the balance of
+            # an order part-paid on site reached no ledger at all.
+            taken = round(float(amount_bdt or 0.0), 2)
             if taken > 0.005:
                 self._fdf_raise_settlement_receipt(
                     taken, tender=fd_tender(self.env), reference=reference
@@ -147,6 +189,26 @@ class FixServiceOrderSettlementReceipt(models.Model):
             if taken > 0.005:
                 self._fdf_raise_settlement_receipt(taken, tender="cod", reference=reference)
         return result
+
+    def _fdf_order_cash_total(self, extra=0.0) -> float:
+        """M04-N8: the cash this customer has paid for the order, plus
+        ``extra`` now: every confirmed cash receipt on the order (settlements
+        and advances such as a cash diagnostic fee) and the money recorded on
+        the order and not yet booked when its first payment was cash (a field
+        part payment still with the technician)."""
+        self.ensure_one()
+        Receipt = self.env["fix.ar.receipt"].sudo()
+        receipts = Receipt.search([("source_order_id", "=", self.id), ("state", "=", "confirmed")])
+        booked_cash = sum(receipts.filtered(lambda r: r.method == "cash").mapped("amount"))
+        settled_in_books = sum(receipts.filtered(lambda r: not r.is_order_advance).mapped("amount"))
+        unbooked = max(round(self._fix_recorded_so_far() - settled_in_books, 2), 0.0)
+        if (self.settlement_tender or "cash") != "cash":
+            unbooked = 0.0
+        try:
+            extra = float(extra or 0.0)
+        except (TypeError, ValueError):
+            extra = 0.0
+        return round(booked_cash + unbooked + extra, 2)
 
     def _fdf_check_trxid(self, tender, reference, source):
         """M04-02: refuse a wallet / card reference another receipt or another
@@ -192,10 +254,13 @@ class FixServiceOrderSettlementReceipt(models.Model):
         for order in self:
             # interface contract (D3): a verified PART payment is booked too,
             # for the part paid
+            # M04-N1: or the counter took the balance of an order whose field
+            # part was still unverified (the source is then "counter"; the
+            # counter's own money is booked already, the field part is not)
             if not (
                 order.payment_settlement_state in ("settled", "partial")
                 and order.settlement_verified
-                and order.settlement_source == "field_collection"
+                and order.settlement_source in ("field_collection", "counter")
             ):
                 continue
             if order._fdf_existing_m20_receipt():
@@ -253,6 +318,70 @@ class FixServiceOrderSettlementReceipt(models.Model):
             )
             .filtered(lambda r: r.customer_id.commercial_partner_id == partner)[:1]
         )
+
+    # ------------------------------------------------------------ printing
+    # A02 independent audit M04-N10: no A02 screen printed the repair's tax
+    # invoice or the customer's money receipt. The order's print menu asks for
+    # these variants; the documents themselves are M20's (cd_doc_suite).
+    ORDER_PRINT_REPORTS = {
+        "invoice": ("fix.ar.invoice", "cd_doc_suite.report_invoice"),
+        "invoice_80": ("fix.ar.invoice", "cd_doc_suite.report_invoice_receipt"),
+        "money_receipt": ("fix.ar.receipt", "cd_doc_suite.report_money_receipt"),
+    }
+
+    def _fd_print_document(self, variant):
+        """(report name, records) of the order's M20 document for ``variant``:
+        its issued tax invoice (A4 or 80 mm), or every confirmed money
+        receipt of the order (advances such as the diagnostic fee and the
+        settlement). Refused, with the reason, when there is none yet."""
+        self.ensure_one()
+        self.check_access("read")
+        if variant not in self.ORDER_PRINT_REPORTS:
+            raise UserError("Unknown document '%s'." % variant)
+        model, report = self.ORDER_PRINT_REPORTS[variant]
+        if model == "fix.ar.invoice":
+            docs = (
+                self.env["fix.ar.invoice"]
+                .sudo()
+                .search(
+                    [
+                        ("source_model", "=", self._name),
+                        ("source_id", "=", self.id),
+                        ("state", "not in", ("draft", "cancelled")),
+                    ],
+                    order="id desc",
+                    limit=1,
+                )
+            )
+            if not docs:
+                raise UserError(
+                    "Order %s has no issued tax invoice yet: M20 issues it when the device is "
+                    "delivered." % self.name
+                )
+        else:
+            docs = (
+                self.env["fix.ar.receipt"]
+                .sudo()
+                .search(
+                    [("source_order_id", "=", self.id), ("state", "=", "confirmed")],
+                    order="id",
+                )
+            )
+            if not docs:
+                raise UserError("Order %s has no money receipt: nothing was paid yet." % self.name)
+        if not self.env["ir.actions.report"].sudo()._get_report_from_name(report):
+            raise UserError("The %s print is not installed on this server." % variant)
+        return report, docs
+
+    def action_print_invoice(self, thermal=False):
+        """The URL of the order's tax invoice PDF (A4, or 80 mm)."""
+        report, docs = self._fd_print_document("invoice_80" if thermal else "invoice")
+        return {"print_url": "/report/pdf/%s/%s" % (report, ",".join(map(str, docs.ids)))}
+
+    def action_print_money_receipt(self):
+        """The URL of the order's money receipt(s) PDF."""
+        report, docs = self._fd_print_document("money_receipt")
+        return {"print_url": "/report/pdf/%s/%s" % (report, ",".join(map(str, docs.ids)))}
 
     # ------------------------------------------------------------ the receipt
     def _fdf_raise_settlement_receipt(self, amount, tender=None, reference=None):
@@ -391,7 +520,9 @@ class FixCashIdCheckServiceOrder(models.Model):
 
     @api.model
     def _hv_order_target(self, order):
-        amount = round(order._fix_amount_due(), 2)
+        # M04-N8: the order's whole cash (what is due, or more when part of it
+        # was already paid in cash), so one check covers every cash leg
+        amount = round(max(order._fix_amount_due(), order._fdf_order_cash_total()), 2)
         return order, amount, True
 
     @api.model
@@ -406,10 +537,14 @@ class FixCashIdCheckServiceOrder(models.Model):
     @api.model
     def _hv_is_open(self, record):
         if record._name == "fix.service.order":
-            return record.payment_settlement_state == "unpaid" and record.state not in (
-                "closed",
-                "cancelled",
-            )
+            # M04-N8: a part-paid order (or one settled with a field claim not
+            # yet verified) still takes cash at the counter: its check may be
+            # recorded, or the balance above the threshold was a dead end
+            if record.state in ("closed", "cancelled"):
+                return False
+            if record.payment_settlement_state in ("unpaid", "partial"):
+                return True
+            return record.payment_settlement_state == "settled" and not record.settlement_verified
         return super()._hv_is_open(record)
 
     @api.model

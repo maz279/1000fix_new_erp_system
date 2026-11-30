@@ -395,7 +395,33 @@ class FixWorkshopJobA02R2(models.Model):
             job.action_deliver()
             job.message_post(body="Closed: M01 handed the device to the customer.")
             closed.append(job.id)
-        return {"closed": closed}
+        # A02-AUD1 M01-N2: a job still on the bench when its order was handed
+        # over (a legacy order, or one delivered by trusted code) is not
+        # closed silently and left holding its bench: the workshop is told.
+        stranded = self.sudo().search(
+            [
+                ("order_id", "=", int(order_id or 0)),
+                (
+                    "state",
+                    "not in",
+                    ("ready", "released", "delivered", "cancelled", "unrepairable"),
+                ),
+            ]
+        )
+        for job in stranded:
+            job.message_post(
+                body="M01 handed the device of order %s to the customer while this job is "
+                "%s: the workshop QC and release were skipped. Cancel the job (releasing its "
+                "bench and parts) or record why it continues." % (job.order_id.name, job.state)
+            )
+            user = job.workshop_id.sudo().manager_id.user_id
+            if user:
+                job.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    user_id=user.id,
+                    summary="Order delivered while job %s is %s" % (job.name, job.state),
+                )
+        return {"closed": closed, "stranded": stranded.ids}
 
     # ------------------------------------------------------------ M31-04
     def _m31_burn_in_required(self) -> bool:

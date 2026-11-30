@@ -44,7 +44,9 @@ def test_m01_11_every_order_document_is_a_server_report(odoo_env):
         assert report and report.model == "fix.service.order", variant
     prints = set(re.findall(r"print: '(\w+)'", _js()))
     assert {"jobsheet", "jobcard", "challan", "service_report"} <= prints
-    assert prints <= set(docs.SERVICE_ORDER_DOCUMENTS)
+    # the billing prints (M04-N10) are resolved by the order, not the map
+    assert prints <= set(docs.SERVICE_ORDER_DOCUMENTS) | set(docs.SERVICE_ORDER_BILLING_VARIANTS)
+    assert set(docs.SERVICE_ORDER_BILLING_VARIANTS) <= prints
 
 
 def test_m01_11_the_job_card_and_service_report_carry_no_vat(odoo_env):

@@ -16,8 +16,10 @@ PART_STATES = [
     ("consumed", "Fitted on Site"),
     ("returned", "Returned to Van Stock"),
 ]
+# A02 independent audit M02-N13: the cost is the part's stock cost (M15's
+# issue cost once fitted), never typed: a technician could price a part.
 GUARDED_PART_FIELDS = frozenset(
-    {"state", "consumed_at", "consumed_by_id", "returned_reason", "source_ref"}
+    {"state", "consumed_at", "consumed_by_id", "returned_reason", "source_ref", "unit_cost"}
 )
 # what a fitted line, or any line of a closed field order, records
 PART_FROZEN_FIELDS = frozenset(
@@ -95,6 +97,8 @@ class FixFieldOrderPart(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        trusted = self._fix_guard_open()
+        costs = []
         for vals in vals_list:
             order = self.env["fix.field.order"].sudo().browse(vals.get("field_order_id"))
             if order.exists() and order.state in ORDER_CLOSED_STATES and not self.env.su:
@@ -105,10 +109,30 @@ class FixFieldOrderPart(models.Model):
                 raise UserError("A part line needs a quantity above zero.")
             if order.exists() and not vals.get("van_location_id") and order.van_location_id:
                 vals["van_location_id"] = order.van_location_id.id
-            if "unit_cost" not in vals and vals.get("product_id"):
-                product = self.env["product.product"].sudo().browse(vals["product_id"])
-                vals["unit_cost"] = product.standard_price
-        return super().create(vals_list)
+            product = (
+                self.env["product.product"].sudo().browse(vals["product_id"])
+                if vals.get("product_id")
+                else self.env["product.product"]
+            )
+            stock_cost = product.standard_price if product else 0.0
+            if trusted:
+                costs.append(None)
+                if "unit_cost" not in vals and product:
+                    vals["unit_cost"] = stock_cost
+                continue
+            typed = vals.pop("unit_cost", None)
+            if typed not in (None, False) and abs(float(typed or 0.0) - stock_cost) > 1e-6:
+                raise UserError(
+                    "The unit cost of %s is its stock cost (BDT %.2f), not typed: M15 sets the "
+                    "cost it issues the part at when it is fitted."
+                    % (product.display_name or "the part", stock_cost)
+                )
+            costs.append(stock_cost)
+        records = super().create(vals_list)
+        for rec, cost in zip(records, costs, strict=True):
+            if cost is not None:
+                rec._guarded().write({"unit_cost": cost})
+        return records
 
     def write(self, vals):
         touched = PART_FROZEN_FIELDS & set(vals)

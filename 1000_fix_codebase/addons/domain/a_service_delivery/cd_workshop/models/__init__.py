@@ -20,4 +20,7 @@ from . import (
     fix_workshop_capture2,
     # A02 pass 2 (20 Nov 2026): extends the job, time log and workshop above
     fix_workshop_a02r2,
+    # A02 independent audit AUD1 (30 Nov 2026): cost roll-up, crons, OU and the
+    # field workshop-transfer consumer; extends the job above, so it is last
+    fix_workshop_aud1,
 )

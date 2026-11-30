@@ -11,7 +11,7 @@ CD-M03-01/02: the logistics core.
   raises an incident event
 - Events: consignment.lost (+ custody scan events via chatter)
 """,
-    "version": "19.0.2.2.1",
+    "version": "19.0.2.2.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Inventory/Logistics",

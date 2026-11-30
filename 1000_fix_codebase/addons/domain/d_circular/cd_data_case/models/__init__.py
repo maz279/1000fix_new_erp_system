@@ -9,3 +9,8 @@ from . import fix_data_capture
 # A02 ERP audit pass 2 (2026-11-20): extends every model above
 # isort: split
 from . import fix_data_case_a02r2
+
+# A02 independent audit (2026-11-30, stream S4): D18 partial recovery, the
+# intake branch, frozen wipe evidence; extends every model above
+# isort: split
+from . import fix_data_case_a02_independent

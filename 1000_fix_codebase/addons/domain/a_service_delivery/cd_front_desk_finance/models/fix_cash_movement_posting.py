@@ -293,109 +293,325 @@ class FixCashShiftMovementPosting(models.Model):
 
     # ------------------------------------------------ D20: field cash shortage
     def _fix_book_field_cash_shortage(self, employee, amount, reference=None):
-        """D20 (A02 pass 2): book a technician's field cash shortage for
-        payroll recovery, like the rider COD shortage.
+        """D20 (A02 pass 2): a technician handed in less field cash than this
+        shift's drawer took on his declaration: the shortfall leaves the
+        drawer (a field_shortage movement) and posts Dr payroll recovery
+        (employee) / Cr drawer cash.
 
-        On a shift (``shift._fix_book_field_cash_shortage(employee, amount,
-        reference)``): the drawer took the declared field cash and less was
-        handed in: the shortfall leaves the drawer (a field_shortage movement)
-        and posts Dr payroll recovery (employee) / Cr drawer cash.
-
-        On the model (``env["fix.cash.shift"]._fix_book_field_cash_shortage(
-        recon, amount)``, a field cash reconciliation counting cash still with
-        the technician): no drawer ever held the missing cash, so the entry is
-        Dr payroll recovery (employee) / Cr cash shortage (the treasury's
-        cash shortage / over account) — the loss is recognised and recovered
-        from pay at once. ``employee`` may be the reconciliation record (its
-        employee_id, name, company and operating unit are used).
-        Idempotent on the reference. Returns the movement or the move."""
+        A02 independent audit M02-N1 (P0): called on the MODEL with a field
+        cash reconciliation (cash still with the technician, no drawer ever
+        held it), this posted Dr payroll payable / Cr cash shortage: an expense
+        account credited, the customer's AR untouched, and a later hand-in
+        raised a second receipt while the payroll deduction stood. A counted
+        shortage is now booked on the ORDERS whose cash is missing (receipts
+        Dr staff receivable / Cr AR, fix.service.order._fdf_book_field_cash_short,
+        driven by fix.field.cash.recon._fix_book_shortage), so the model-level
+        call is refused."""
+        if not self:
+            raise UserError(
+                "A field cash shortage counted on a reconciliation is booked on the orders whose "
+                "cash is missing (Dr staff receivable / Cr the customer's AR): confirm the "
+                "reconciliation; nothing is booked to the cash shortage expense."
+            )
         recon = employee if employee and "employee_id" in employee._fields else None
         person = recon.employee_id if recon else employee
         ref = (reference or (recon.name if recon else "") or "").strip()
-        if self:
-            return super()._fix_book_field_cash_shortage(person, amount, ref)
-        return self._cdff_book_field_shortage_gl(person, amount, ref, recon)
+        return super()._fix_book_field_cash_shortage(person, amount, ref)
 
-    @api.model
-    def _cdff_book_field_shortage_gl(self, employee, amount, reference, recon=None):
+    # ------------------------------------- M02-N1: a short technician's cash
+    def _fdf_post_field_cash_recovery(self, amount, employee, reference):
+        """A02 independent audit M02-N1: a technician hands in field cash that
+        was already booked as his shortage. The customer's AR was cleared when
+        the shortage was booked (Dr staff receivable / Cr AR), so no receipt is
+        raised: the cash enters this open drawer and clears what the
+        technician owes: Dr drawer cash / Cr staff receivable (employee).
+        Idempotent on ``reference``. Returns the GL entry."""
+        self.ensure_one()
+        partner = _staff_partner(employee)
+        return self._fdf_post_staff_cash_in(
+            amount,
+            reference,
+            credit=staff_receivable_account(self.env, self.company_id),
+            credit_partner=partner,
+            label="Field cash short earlier, handed in by %s" % employee.sudo().name,
+            source_key="field_cash_recovery",
+        )
+
+    def _fdf_post_field_cash_overage(self, amount, employee, reference):
+        """A02 independent audit M02-N10: a technician counted more field
+        cash than his jobs explain and hands the surplus in: the cash enters
+        this open drawer, Dr drawer cash / Cr cash overage (the drawer
+        overage account, cd_front_desk_finance.account_code.cash_overage).
+        Idempotent on ``reference``. Returns the GL entry."""
+        self.ensure_one()
+        overage, why = resolve_account(self.env, self.company_id, "cash_overage")
+        if not overage:
+            raise UserError("Field cash surplus refused: %s" % why)
+        return self._fdf_post_staff_cash_in(
+            amount,
+            reference,
+            credit=overage,
+            credit_partner=self.env["res.partner"],
+            label="Field cash surplus handed in by %s" % employee.sudo().name,
+            source_key="field_cash_overage",
+        )
+
+    def _fdf_post_staff_cash_in(self, amount, reference, credit, credit_partner, label, source_key):
+        self.ensure_one()
         try:
             amount = round(float(amount or 0.0), 2)
         except (TypeError, ValueError):
-            raise UserError("A field cash shortage is an amount.") from None
+            raise UserError("Field cash handed in is an amount.") from None
         if amount <= 0:
-            raise UserError("A field cash shortage is a positive amount.")
-        if not employee:
-            raise UserError("Name the employee who owes the field cash shortage.")
+            raise UserError("Field cash handed in must be a positive amount.")
+        reference = (reference or "").strip()
         if not reference:
-            raise UserError("A field cash shortage carries the reference of its reconciliation.")
-        company = (recon.company_id if recon else False) or employee.company_id or self.env.company
-        source_ref = "field_shortage:%s" % reference
-        Log = self.env["fix.journal.posting.log"].sudo()
-        done = Log.search(
-            [("source", "=", MOVEMENT_SOURCE), ("source_ref", "=", source_ref)], limit=1
+            raise UserError("Field cash handed in carries its reference.")
+        company = self.company_id
+        source_ref = "%s:%s" % (source_key, reference)
+        done = (
+            self.env["fix.journal.posting.log"]
+            .sudo()
+            .search([("source", "=", MOVEMENT_SOURCE), ("source_ref", "=", source_ref)], limit=1)
         )
         if done and done.move_id:
-            return done.move_id
-        payroll, payroll_why = resolve_account(self.env, company, "payroll_recovery")
-        shortage, shortage_why = resolve_account(self.env, company, "cash_shortage")
-        missing = [why for why in (payroll_why, shortage_why) if why]
-        if missing:
-            raise UserError(" ".join(missing))
+            raise UserError("%s is already in a drawer (%s)." % (reference, done.move_id.name))
+        drawer, why = resolve_account(self.env, company, "drawer_cash")
+        if not drawer:
+            raise UserError("Field cash refused: %s" % why)
         journal = _ar_journal(self.env, company)
         if not journal:
-            raise UserError("No general journal in %s to book the shortage to." % company.name)
-        employee = employee.sudo()
-        partner = employee.work_contact_id or employee.user_id.partner_id
-        if not partner:
-            raise UserError(
-                "%s has no work contact: the shortage is booked against the employee, so give "
-                "the employee a work contact first." % employee.name
-            )
-        unit = recon.operating_unit_id if recon and "operating_unit_id" in recon._fields else False
-        branch = (
-            self.env["fix.branch"].sudo().search([("operating_unit_id", "=", unit.id)], limit=1)
-            if unit
-            else self.env["fix.branch"]
-        )
-        label = "Field cash short, recovered from %s's pay (%s)" % (employee.name, reference)
-        dims = self.env["fix.ar.invoice"]._ar_posting_dims(branch.id or False)
-        move = self.env["account.move"]._fix_post_via_m19(
+            raise UserError("No general journal in %s to post the field cash to." % company.name)
+        # the drawer moves first (open shift, float settled), then the books;
+        # both in this transaction: a refusal of either leaves neither
+        self._post_cash_movement("field_cash_deposited", amount, reference=reference)
+        dims = self.env["fix.ar.invoice"]._ar_posting_dims(self.branch_id.id)
+        lines = [
+            (drawer, "Field cash in: %s" % reference, amount, 0.0, self.env["res.partner"]),
+            (credit, label, 0.0, amount, credit_partner),
+        ]
+        return self.env["account.move"]._fix_post_via_m19(
             {
                 "journal_id": journal.id,
                 "company_id": company.id,
                 "date": dhaka_today(),
-                "ref": "Field cash shortage %s — BDT %.2f" % (reference, amount),
+                "ref": "%s, shift #%s — BDT %.2f" % (reference, self.id, amount),
                 "line_ids": [
                     (
                         0,
                         0,
                         {
-                            "account_id": payroll.id,
-                            "name": label,
-                            "debit": amount,
-                            "credit": 0.0,
-                            "partner_id": partner.id,
+                            "account_id": acc.id,
+                            "name": text,
+                            "debit": dr,
+                            "credit": cr,
+                            "partner_id": who.id or False,
                         },
-                    ),
-                    (
-                        0,
-                        0,
-                        {
-                            "account_id": shortage.id,
-                            "name": label,
-                            "debit": 0.0,
-                            "credit": amount,
-                        },
-                    ),
+                    )
+                    for acc, text, dr, cr, who in lines
                 ],
             },
             MOVEMENT_SOURCE,
             source_ref=source_ref,
-            dimension_by_line={0: dict(dims), 1: dict(dims)},
+            dimension_by_line={i: dict(dims) for i in range(len(lines))},
         )
-        if recon:
-            recon.sudo().message_post(
-                body="Shortage of BDT %.2f booked for payroll recovery from %s (%s)."
-                % (amount, employee.name, move.display_name)
+
+
+# ---------------------------------------------------------------------------
+# A02 independent audit M02-N1 (P0): a confirmed field cash shortage
+# ---------------------------------------------------------------------------
+# The customer paid the technician; the technician did not hand the cash in.
+# The customer owes nothing: the order's AR is cleared by a receipt on the
+# order, and the receivable moves to the technician:
+#   Dr staff receivable (employee as partner) / Cr AR (customer)
+# The staff receivable is the treasury's staff cash shortage account
+# (cd_cash_position.account_code.rider_shortage, 100203 on the live chart:
+# the rider COD shortage lands there too). Nothing is credited to an expense.
+# A later hand-in of that cash clears it (Dr drawer / Cr staff receivable,
+# _fdf_post_field_cash_recovery) and raises no second receipt; a payroll
+# deduction clears it through the treasury recovery (Dr payroll / Cr staff
+# receivable, fix_field_cash_recon_treasury.action_clear_variance).
+STAFF_RECEIVABLE_PARAM = "cd_cash_position.account_code.rider_shortage"
+# context of ONE receipt confirm / reversal: the debit (credit on reversal)
+# of the staff receivable carries the employee as partner
+STAFF_DEBTOR_CTX = "fdf_staff_debtor"
+
+
+def staff_receivable_account(env, company):
+    """The staff cash shortage receivable (fail closed)."""
+    code = env["ir.config_parameter"].sudo().get_param(STAFF_RECEIVABLE_PARAM)
+    account = env["account.account"]
+    if code:
+        account = (
+            env["account.account"]
+            .sudo()
+            .with_company(company)
+            .search([("code", "=", code), ("company_ids", "in", company.id)], limit=1)
+        )
+    if not account:
+        raise UserError(
+            "No staff cash shortage receivable in %s: set the system parameter %s to its account "
+            "code (100203 on the live chart). Nothing is booked to a guessed account."
+            % (company.name, STAFF_RECEIVABLE_PARAM)
+        )
+    return account
+
+
+def _staff_partner(employee):
+    employee = employee.sudo()
+    partner = employee.work_contact_id or employee.user_id.partner_id
+    if not partner:
+        raise UserError(
+            "%s has no work contact: field cash he owes is booked against the employee, so give "
+            "the employee a work contact first." % (employee.name or "The technician")
+        )
+    return partner
+
+
+class FixServiceOrderFieldCashShort(models.Model):
+    _inherit = "fix.service.order"
+
+    def _fdf_book_field_cash_short(self, amount, employee, reference):
+        """M02-N1: ``amount`` of field cash collected for this order is
+        missing (a confirmed count). Receipts on the order, Dr staff
+        receivable (``employee``) / Cr the customer's AR: the part the order's
+        recorded field settlement still lacks in the books settles it (under
+        the settlement's own reference, so M01 verifies it); any rest is the
+        customer's credit on the order (an advance receipt), as when field
+        cash beyond what the order takes is counted in. Returns the receipts."""
+        self.ensure_one()
+        amount = round(amount or 0.0, 2)
+        Receipt = self.env["fix.ar.receipt"]
+        if amount <= 0:
+            return Receipt
+        partner = _staff_partner(employee)
+        company = self.company_id or self.env.company
+        account = staff_receivable_account(self.env, company)
+        recorded = (
+            self.payment_settlement_state in ("settled", "partial")
+            and self.settlement_source == "field_collection"
+            and (self.settlement_tender or "cash") == "cash"
+        )
+        take = 0.0
+        if recorded:
+            missing = round((self.amount_settled_bdt or 0.0) - self._fdf_settled_in_books(), 2)
+            take = round(min(amount, max(missing, 0.0)), 2)
+        receipts = Receipt
+        if take > 0.005:
+            receipts |= self._fdf_raise_staff_receipt(
+                take, partner, account, self.invoice_ref or reference, advance=False
             )
-        return move
+        rest = round(amount - take, 2)
+        if rest > 0.005:
+            receipts |= self._fdf_raise_staff_receipt(
+                rest, partner, account, reference, advance=True
+            )
+        return receipts
+
+    def _fdf_raise_staff_receipt(self, amount, partner, account, reference, advance):
+        self.ensure_one()
+        company = self.company_id or self.env.company
+        unit = self.operating_unit_id or self.branch_id.operating_unit_id
+        check = self.env["fix.cash.id.check"].sudo().search([("order_id", "=", self.id)], limit=1)
+        receipt = (
+            self.env["fix.ar.receipt"]
+            .sudo()
+            .with_company(company)
+            .create(
+                {
+                    "company_id": company.id,
+                    "operating_unit_id": unit.id or False,
+                    "branch_id": self.branch_id.id,
+                    "customer_id": self.customer_id.id,
+                    "amount": amount,
+                    # how the customer paid: cash, to the technician
+                    "method": "cash",
+                    "reference": reference,
+                    "receipt_date": dhaka_today(),
+                    "source_order_id": self.id,
+                    "is_order_advance": advance,
+                    "cash_id_check_id": check.id or False,
+                }
+            )
+        )
+        receipt.with_context(
+            **{STAFF_DEBTOR_CTX: {"account": account.id, "partner": partner.id}}
+        ).action_confirm()
+        if not receipt.posted_move_id:
+            # unlike the drawer receipts, this one is never left off the books
+            raise UserError(
+                "Field cash shortage on %s refused: receipt %s could not be posted (%s)."
+                % (self.name, receipt.name, receipt.gl_note or "no journal entry")
+            )
+        if not advance and not self.settlement_receipt_id:
+            self._guarded().write({"settlement_receipt_id": receipt.id})
+        self.message_post(
+            body="BDT %.2f the customer paid on site never reached a drawer: receipt %s clears the "
+            "customer's account and %s owes it (staff receivable %s)."
+            % (amount, receipt.name, partner.name, account.code)
+        )
+        return receipt
+
+
+class FixArReceiptStaffDebtor(models.Model):
+    """A receipt whose money a staff member owes: its debit is the staff
+    receivable, with the employee as partner (M02-N1)."""
+
+    _inherit = "fix.ar.receipt"
+
+    def _fix_debit_account(self, role):
+        staff = self.env.context.get(STAFF_DEBTOR_CTX)
+        if staff and self.source_order_id:
+            return self.env["account.account"].sudo().browse(staff["account"])
+        return super()._fix_debit_account(role)
+
+    def _fdf_staff_debtor(self):
+        """{account, partner} when this confirmed receipt debited the staff
+        receivable, else None."""
+        self.ensure_one()
+        if not (self.posted_move_id and self.account_id):
+            return None
+        try:
+            account = staff_receivable_account(self.env, self.company_id)
+        except UserError:
+            return None
+        if self.account_id != account:
+            return None
+        line = self.posted_move_id.line_ids.filtered(
+            lambda ln: ln.account_id == account and ln.debit > 0
+        )[:1]
+        if not line.partner_id:
+            return None
+        return {"account": account.id, "partner": line.partner_id.id}
+
+    def action_reverse(self, reason):
+        # the mirror credits the staff receivable for the same employee
+        for rec in self:
+            staff = rec._fdf_staff_debtor() if rec.state == "confirmed" else None
+            target = rec.with_context(**{STAFF_DEBTOR_CTX: staff}) if staff else rec
+            super(FixArReceiptStaffDebtor, target).action_reverse(reason)
+        return True
+
+
+class AccountMoveStaffDebtor(models.Model):
+    _inherit = "account.move"
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Inside one staff-debtor receipt confirm / reversal (and only
+        there), the staff receivable line carries the employee as partner:
+        M20's receipt posting leaves its money line without one."""
+        staff = self.env.context.get(STAFF_DEBTOR_CTX)
+        if staff:
+            for vals in vals_list:
+                for command in vals.get("line_ids") or []:
+                    if (
+                        isinstance(command, list | tuple)
+                        and len(command) == 3
+                        and command[0] == 0
+                        and isinstance(command[2], dict)
+                        and command[2].get("account_id") == staff["account"]
+                        and not command[2].get("partner_id")
+                    ):
+                        command[2]["partner_id"] = staff["partner"]
+        return super().create(vals_list)

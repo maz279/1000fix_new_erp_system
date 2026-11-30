@@ -198,6 +198,11 @@ class FixArInvoicePrint(models.Model):
         totals.append(("Grand Total (BDT)", fmt_money(self.total_payable), "grand"))
         if self.amount_paid:
             totals.append(("Paid", fmt_money(self.amount_paid), ""))
+            # A02 independent M04-N14: how it was paid - the advance apart
+            # from the balance, each with its tender and reference.
+            payment_rows = getattr(self, "_fix_print_payment_rows", lambda: [])()
+            for label, amount in payment_rows:
+                totals.append(("  " + label, fmt_money(amount), ""))
         if self.state not in ("draft", "cancelled") and self.amount_residual:
             totals.append(("Balance Due", fmt_money(self.amount_residual), "due"))
         title = self._fix_print_title()

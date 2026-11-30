@@ -2,13 +2,14 @@
 # may read, the workflow methods they may call (/p03/model/records,
 # /p03/model/action), the module KPI payload (/p03/workshop/kpis) and the
 # built-in reports (/p03/model/report). Same contract as a02/m01 + m02.
+import datetime
 import logging
 
 from odoo import fields, http
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
-from .m05 import _period_domain, _period_note
+from ._scope import dhaka_today, period_note, scope_domain, scoped, scoped_count
 
 _logger = logging.getLogger(__name__)
 
@@ -247,13 +248,34 @@ def _jobs(env):
     return env["fix.workshop.job"].sudo().with_context(lang="en_US")
 
 
-def _scope(env, date_from=None, date_to=None, field="create_date"):
+def _period_note(date_from=None, date_to=None, basis=None):
+    return period_note(date_from, date_to, basis)
+
+
+def _scope(env, date_from=None, date_to=None, field="create_date", model="fix.workshop.job"):
     """A02 ERP audit M31-F21: the reports read as the system; they are held
-    to the caller's companies and to the period asked."""
-    return [
-        ("company_id", "in", env.companies.ids),
-        *_period_domain(env, field, date_from, date_to),
-    ]
+    to the caller's companies and to the period asked (the shared A02 scope:
+    Bangladesh business days)."""
+    return scope_domain(env, model, [], field, date_from, date_to)
+
+
+# A02 independent audit X-N2 / M31-N5: every pack is a HISTORY pack (it
+# honours date_from / date_to on the business date named here) unless listed
+# in SNAPSHOT_REPORTS. tests/test_a02_report_scope.py enforces both tables.
+HISTORY_REPORTS = {
+    "cycle_time": ("fix.workshop.job", "completed_at"),
+    "rework_loops": ("fix.workshop.rework", "raised_at"),
+    "cost_per_repair": ("fix.workshop.job", "completed_at"),
+    "parts_genealogy": ("fix.workshop.part.line", "create_date"),
+    "burn_in": ("fix.workshop.job", "burn_in_started_at"),
+    "cost_variance": ("fix.workshop.job", "completed_at"),
+}
+SNAPSHOT_REPORTS = {
+    "bench_utilisation": "the workshops' benches and live jobs now",
+}
+NO_RECORD_REPORTS = set()
+# the KPI tiles measure the last 30 Bangladesh days (they were all-time)
+_KPI_WINDOW_DAYS = 30
 
 
 def _first_pass(job) -> bool:
@@ -262,15 +284,38 @@ def _first_pass(job) -> bool:
     return not job.is_rework and not job.rework_count and not job.rework_ids
 
 
+def _bench_days(job):
+    """Days ON THE BENCH: from the first time the job went on the bench
+    (repair_started_at) to its completion - never the queue before it."""
+    if not (job.completed_at and job.repair_started_at):
+        return None
+    return max(0.0, (job.completed_at - job.repair_started_at).total_seconds() / 86400.0)
+
+
 def kpis(env):
-    """The M31 module-tile KPI row (registry-canonical metrics)."""
+    """The M31 module-tile KPI row (registry-canonical metrics).
+
+    A02 independent audit M31-N5: the tiles were all-time; avg_bench_days
+    ran from the job's creation (queue time included) and internal_rework
+    was a count of jobs ever flagged. The window is now the last 30
+    Bangladesh days; bench days run from the first bench start to completion;
+    internal rework is a RATE: QC failures / QC inspections in the window."""
     Job = _jobs(env)
-    domain = [("company_id", "in", env.companies.ids)]
+    domain = scope_domain(env, "fix.workshop.job")
     # UTC, like create_date (datetime.now() was the server's local clock)
     now = fields.Datetime.now()
+    until = dhaka_today()
+    since = until - datetime.timedelta(days=_KPI_WINDOW_DAYS - 1)
 
     on_bench = Job.search_count([*domain, ("bench_id", "!=", False), ("state", "in", _WIP_STATES)])
-    completed = Job.search([*domain, ("state", "in", _COMPLETED_STATES)])
+    completed = scoped(
+        env,
+        "fix.workshop.job",
+        [("state", "in", _COMPLETED_STATES)],
+        "completed_at",
+        since,
+        until,
+    )
     passed_first = sum(1 for j in completed if _first_pass(j))
     first_pass_yield = round(100.0 * passed_first / len(completed), 1) if completed else None
 
@@ -285,21 +330,38 @@ def kpis(env):
         1 for j in l3_waiting if j.create_date and (now - j.create_date).total_seconds() > 48 * 3600
     )
 
-    durations_days = [
-        (j.completed_at - j.create_date).total_seconds() / 86400.0
-        for j in completed
-        if j.completed_at and j.create_date
-    ]
+    durations_days = [d for d in (_bench_days(j) for j in completed) if d is not None]
     avg_bench_days = round(sum(durations_days) / len(durations_days), 1) if durations_days else None
 
-    # A02 ERP audit M31-F21: the caller's companies, fitted lines only
-    Line = env["fix.workshop.part.line"].sudo()
-    fitted = [("company_id", "in", env.companies.ids), ("reservation_state", "=", "consumed")]
-    lines_with_serial = Line.search_count([*fitted, ("lot_serial_number", "!=", False)])
-    lines_total = Line.search_count(fitted)
+    # A02 ERP audit M31-F21: the caller's companies, fitted lines only (of the
+    # jobs completed in the window)
+    fitted = [("reservation_state", "=", "consumed"), ("job_id", "in", completed.ids)]
+    lines_with_serial = scoped_count(
+        env, "fix.workshop.part.line", [*fitted, ("lot_serial_number", "!=", False)]
+    )
+    lines_total = scoped_count(env, "fix.workshop.part.line", fitted)
     parts_fitment = round(100.0 * lines_with_serial / lines_total, 1) if lines_total else None
 
-    internal_rework = Job.search_count([*domain, ("is_rework", "=", True)])
+    # QC inspections in the window = each recorded QC failure (a rework loop
+    # failed at QC) + each job whose last inspection in the window passed
+    qc_failures = scoped_count(
+        env,
+        "fix.workshop.rework",
+        [("failed_at_state", "=", "qc")],
+        "raised_at",
+        since,
+        until,
+    )
+    qc_passes = scoped_count(
+        env,
+        "fix.workshop.job",
+        [("qc_passed", "=", True), ("qc_inspected_at", "!=", False)],
+        "qc_inspected_at",
+        since,
+        until,
+    )
+    inspections = qc_failures + qc_passes
+    internal_rework = round(100.0 * qc_failures / inspections, 1) if inspections else None
 
     return {
         "on_bench": on_bench,
@@ -315,9 +377,8 @@ def kpis(env):
 
 
 def _bench_utilisation_report(env, **params):
-    Workshop = env["fix.workshop"].sudo()
     rows = []
-    for w in Workshop.search([("company_id", "in", env.companies.ids)]):
+    for w in scoped(env, "fix.workshop"):
         rows.append(
             {
                 "workshop": w.name,
@@ -390,7 +451,7 @@ def _rework_loop_report(env, date_from=None, date_to=None, **params):
     QC'd in the period; it read the is_rework flag, so a failed burn-in and
     a second loop on the same job were missed."""
     Rework = env["fix.workshop.rework"].sudo().with_context(lang="en_US")
-    loops = Rework.search(_scope(env, date_from, date_to, "raised_at"))
+    loops = Rework.search(_scope(env, date_from, date_to, "raised_at", "fix.workshop.rework"))
     Job = _jobs(env)
     qcd = Job.search_count(
         [*_scope(env, date_from, date_to, "qc_inspected_at"), ("qc_inspected_at", "!=", False)]
@@ -513,9 +574,13 @@ def _cost_report(env, date_from=None, date_to=None, **params):
 
 
 def _genealogy_report(env, date_from=None, date_to=None, **params):
-    Line = env["fix.workshop.part.line"].sudo()
-    lines = Line.search(
-        [*_scope(env, date_from, date_to), ("lot_serial_number", "!=", False)],
+    lines = scoped(
+        env,
+        "fix.workshop.part.line",
+        [("lot_serial_number", "!=", False)],
+        "create_date",
+        date_from,
+        date_to,
         order="id desc",
     )
     rows = [
@@ -532,7 +597,10 @@ def _genealogy_report(env, date_from=None, date_to=None, **params):
         "cols": ["job", "part", "qty", "lot_serial"],
         "labels": {"job": "Job", "part": "Part", "qty": "Qty", "lot_serial": "Lot / Serial"},
         "rows": rows,
-        "notes": ["Part lines carrying a lot/serial — the genealogy the swap recorded."],
+        "notes": [
+            "Part lines carrying a lot/serial — the genealogy the swap recorded.",
+            _period_note(date_from, date_to, "date the part line was recorded"),
+        ],
     }
 
 

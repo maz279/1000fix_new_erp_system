@@ -525,7 +525,14 @@ class FixSubscriptionServiceGate(models.Model):
         )
         if live:
             return {"existing": live.id}
-        if (contract.annual_value or 0.0) <= 0.0:
+        # A02 independent audit M05-N2: a managed contract carrying an M05 MSP
+        # layer is billed the MSP fee (devices x per-device rate a month), not
+        # its annual value / 12 (20,000 billed against a 10,000 fee). M05 is
+        # read through the registry (no dependency).
+        Msp = self.env.get("fix.msp.contract")
+        msps = Msp.sudo().search([("contract_id", "=", contract.id)]) if Msp is not None else []
+        msp_fee = round(sum(msps.mapped("monthly_value")), 2) if msps else 0.0
+        if (contract.annual_value or 0.0) <= 0.0 and msp_fee <= 0.0:
             contract.message_post(
                 body="Billed by M39, but the contract states no annual value: finance sets up "
                 "its subscription."
@@ -543,7 +550,7 @@ class FixSubscriptionServiceGate(models.Model):
                 "contract_id": contract.id,
                 "billing_cycle": "monthly",
                 "currency_id": contract.currency_id.id,
-                "recurring_amount": round(contract.annual_value / 12.0, 2),
+                "recurring_amount": msp_fee or round(contract.annual_value / 12.0, 2),
                 "start_date": contract.date_start,
                 "next_invoice_date": contract.date_start,
                 "contract_end_date": contract.date_end,
@@ -551,8 +558,13 @@ class FixSubscriptionServiceGate(models.Model):
         )
         sub.message_post(
             body="Created on the activation of contract %s, which M39 bills (AUT-SUB-01): "
-            "monthly at the annual value / 12. Finance reviews it before the first run."
-            % (contract.code or contract.name)
+            "monthly at %s. Finance reviews it before the first run."
+            % (
+                contract.code or contract.name,
+                "the M05 MSP fee (%s)" % ", ".join(msps.mapped("name"))
+                if msp_fee
+                else "the annual value / 12",
+            )
         )
         return {"created": sub.id}
 

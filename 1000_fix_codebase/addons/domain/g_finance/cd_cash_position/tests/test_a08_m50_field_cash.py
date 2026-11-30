@@ -2,22 +2,26 @@
 
 M02's ``fix.field.cash.recon`` (FR-FSM-056 / BRU-FSM-07) is the one
 per-technician per-day register. This suite exercises the treasury controls
-added to it from cd_cash_position:
+added to it from cd_cash_position.
 
-  (a) counted above receipts beyond tolerance -> submitting needs a reason;
+A02 independent audit M02-N2 (30 Nov 2026): the tie-out compared the cash
+still held with the receipts already in the drawer (inverted). It is now
+counted cash + the day's field receipts - the cash the day accounts for
+(collected and still held, or accepted into a drawer during the day):
+
+  (a) a tie-out difference above tolerance needs a reason;
   (b) within tolerance -> submit / confirm proceed and the state is clear;
-  (c) above the escalation threshold -> Dr rider_shortage / Cr branch_cash,
-      then action_clear_variance recovers it;
-  (d) a prior-day open variance blocks the next submit (FR-TRE-017 /
-      BRU-TRE-04);
+  (c) above the escalation threshold finance is alerted and the extension
+      posts nothing of its own (M02 books a shortage once, on the jobs);
+  (d) a prior-day open variance blocks the next submit (BRU-TRE-04);
   (e) self-confirm is refused (the M02 BRU-FSM-07 rule);
-  (f) receipts_amount ties out to a real fix.ar.receipt plus quoted refs.
+  (f) receipts_amount counts quoted M20 receipts and paper amounts, and the
+      field link never reaches another technician's receipts.
 
-M02 computes its own job figures in ``_fix_measure``; the tests patch it to
-return the counted amount as the job figure so the M02 variance is zero and
-the FR-TRE-017 receipts variance is the only one exercised. The register is
-created and submitted through its normal flow (dispatcher / technician), and
-confirmed by a finance manager.
+The M02 job figures are patched (``_fix_measure`` gives the counted amount as
+still held, so M02 books no shortage) and the cash the day accounts for is
+set per test (``_fix_cash_due``); the real field-order flow, receipts found
+through the field order and the money, are in test_a02_indep_s2_treasury.py.
 """
 
 # ruff: noqa: F811  (the fixtures are imported and used as parameters)
@@ -38,10 +42,11 @@ DISPATCHER = "cd_field_service.group_fix_field_service_manager"
 
 
 @pytest.fixture
-def zero_job_variance(c, monkeypatch):
-    """M02's job figures return the counted amount as still outstanding, so
-    the M02 variance is zero; the receipts variance is what the test drives."""
+def jobs(c, monkeypatch):
+    """M02's job figures: the counted amount is what is still held (no M02
+    shortage); ``c.cash_due`` is the cash the day accounts for."""
     Model = type(c.env[RECON])
+    c.cash_due = 0.0
 
     def _measure(self):
         return {
@@ -53,7 +58,8 @@ def zero_job_variance(c, monkeypatch):
         }
 
     monkeypatch.setattr(Model, "_fix_measure", _measure)
-    return _measure
+    monkeypatch.setattr(Model, "_fix_cash_due", lambda self: c.cash_due)
+    return c
 
 
 def _params(c, tolerance=10.0, escalation=1000.0):
@@ -82,21 +88,8 @@ def _technician(c, user=None):
     return c.env["hr.employee"].create(vals)
 
 
-def _receipt(c, tech, amount, day=None, linked=True):
-    """A confirmed cash M20 receipt. Linked: the field-collection link
-    source_order_id -> fix.service.order.technician_id with
-    settlement_source field_collection. Unlinked: a receipt the technician
-    must quote (no source order)."""
-    if linked:
-        order = c.order()
-        order.sudo()._guarded().write(
-            {"technician_id": tech.id, "settlement_source": "field_collection"}
-        )
-        source_order_id = order.id
-        customer = order.customer_id
-    else:
-        source_order_id = False
-        customer = c.customer
+def _receipt(c, amount, day=None):
+    """A confirmed cash M20 receipt with no field link: the technician quotes it."""
     return (
         c.env["fix.ar.receipt"]
         .sudo()
@@ -105,29 +98,18 @@ def _receipt(c, tech, amount, day=None, linked=True):
                 "company_id": c.company.id,
                 "operating_unit_id": c.ou.id,
                 "branch_id": c.branch.id,
-                "customer_id": customer.id,
+                "customer_id": c.customer.id,
                 "amount": amount,
                 "method": "cash",
                 "receipt_date": day or c.today,
-                "reference": "B13/%s/%s/%s" % (c.n, amount, linked),
-                "source_order_id": source_order_id,
+                "reference": "B13/%s/%s" % (c.n, amount),
                 "state": "confirmed",
             }
         )
     )
 
 
-def _recon(
-    c,
-    tech,
-    counted,
-    day=None,
-    user=None,
-    reason=None,
-    quoted=None,
-    quoted_amount=0.0,
-    quoted_refs=None,
-):
+def _recon(c, tech, counted, day=None, user=None, reason=None, quoted=None, quoted_amount=0.0):
     vals = {
         "employee_id": tech.id,
         "recon_date": day or c.today,
@@ -139,8 +121,7 @@ def _recon(
         vals["quoted_receipt_ids"] = [(6, 0, [receipt.id for receipt in quoted])]
     if quoted_amount:
         vals["quoted_receipt_amount"] = quoted_amount
-    if quoted_refs:
-        vals["quoted_receipt_refs"] = quoted_refs
+        vals["quoted_receipt_refs"] = "PAPER/%s" % c.n
     return c.env[RECON].with_user(user or _dispatcher(c)).create(vals)
 
 
@@ -155,101 +136,75 @@ def _confirm(c, rec, user=None):
     rec.with_user(user or c.mgr).action_confirm()
 
 
-def _clear(c, rec, user=None, reference="B13/CLEAR", method="none", journal_id=None):
-    rec.with_user(user or c.mgr2).action_clear_variance(
-        reference=reference, method=method, journal_id=journal_id
-    )
-
-
 # ---------------------------------------------------------------- (a) reason
-def test_a_above_tolerance_needs_a_reason(so, zero_job_variance):
-    c = so
+def test_a_a_tie_out_difference_needs_a_reason(so, jobs):
+    c = jobs
     _params(c, tolerance=10.0, escalation=1000.0)
     tech = _technician(c)
-    _receipt(c, tech, 1000.0)
-    rec = _recon(c, tech, 1200.0)
+    c.cash_due = 1000.0
+    # 1,000 collected; 1,000 accepted (quoted receipt); 200 still counted
+    rec = _recon(c, tech, 200.0, quoted=[_receipt(c, 1000.0)])
     assert rec.receipts_amount == 1000.0
-    assert rec.receipts_variance == 200.0
-
+    assert rec.receipts_variance == 200.0  # counted + accepted - collected
     with pytest.raises(UserError, match="FR-TRE-017"):
         _submit(c, rec)
     assert rec.state == "draft"
-
     _submit(c, rec, reason="Customer paid BDT 200 for a part not on the receipt")
-    assert rec.state == "submitted"
-    assert rec.receipts_variance == 200.0
-    assert rec.variance_state == "open"
+    assert rec.state == "submitted" and rec.variance_state == "open"
 
 
 # ---------------------------------------------------------------- (b) tolerance
-def test_b_within_tolerance_confirms(so, zero_job_variance):
-    c = so
+def test_b_an_honest_day_ties_out_and_confirms(so, jobs):
+    """M02-N2: everything handed in, nothing held: counted 0 + receipts 1,000
+    = collected 1,000. The inverted formula made this a 1,000 shortfall."""
+    c = jobs
     _params(c, tolerance=10.0, escalation=1000.0)
     tech = _technician(c)
-    _receipt(c, tech, 1000.0)
-    rec = _recon(c, tech, 1005.0)
-
+    c.cash_due = 1000.0
+    rec = _recon(c, tech, 0.0, quoted=[_receipt(c, 1000.0)])
+    assert rec.receipts_variance == 0.0
     _submit(c, rec)
-    assert rec.state == "submitted"
-    assert rec.receipts_variance == 5.0
     assert rec.variance_state == "clear"
-
     _confirm(c, rec)
-    assert rec.state == "confirmed"
-    assert rec.variance_state == "clear"
+    assert rec.state == "confirmed" and rec.variance_state == "clear"
+    assert not rec.shortfall_move_id and not rec.shortage_booked
+    assert bal(c, c.acc["rider_shortage"]) == 0.0 and bal(c, c.acc["branch_cash"]) == 0.0
 
 
 # ---------------------------------------------------------------- (c) escalation
-def test_c_above_escalation_books_the_shortfall_and_recovers_it(so, zero_job_variance):
-    c = so
+def test_c_above_escalation_alerts_finance_and_posts_nothing_itself(so, jobs):
+    c = jobs
     _params(c, tolerance=10.0, escalation=100.0)
     tech = _technician(c)
-    _receipt(c, tech, 1000.0)
+    c.cash_due = 1000.0
     rec = _recon(c, tech, 400.0, reason="Cash bag lost between customer and branch")
-
     _submit(c, rec)
-    assert rec.state == "submitted"
     assert rec.receipts_variance == -600.0 and rec.variance_state == "open"
-
     _confirm(c, rec)
     assert rec.state == "confirmed"
-    assert rec.shortfall_amount == 600.0
-    assert rec.shortfall_move_id.state == "posted"
-    assert rec.shortage_booked and rec.variance_state == "open"
-    assert bal(c, c.acc["rider_shortage"]) == 600.0
-    assert bal(c, c.acc["branch_cash"]) == -600.0
-    short_line = rec.shortfall_move_id.line_ids.filtered(
-        lambda line: line.account_id == c.acc["rider_shortage"]
-    )
-    assert short_line.partner_id == tech.work_contact_id
-    assert short_line.debit == 600.0
-
-    _clear(c, rec, user=c.mgr2, reference="B13/PAY/1", method="cash", journal_id=c.bank.id)
-    assert rec.variance_state == "recovered"
-    assert rec.recovery_move_id.state == "posted"
-    assert bal(c, c.acc["rider_shortage"]) == 0.0
-    assert bal(c, c.bank_acc) == 600.0
+    assert rec.activity_ids.filtered(lambda a: "escalated" in (a.summary or ""))
+    # no Dr staff receivable / Cr drawer of its own (the drawer never held it)
+    assert not rec.shortfall_move_id
+    assert bal(c, c.acc["rider_shortage"]) == 0.0 and bal(c, c.acc["branch_cash"]) == 0.0
 
 
 # ---------------------------------------------------------------- (d) block
-def test_d_prior_open_variance_blocks_the_next_submit(so, zero_job_variance):
-    c = so
+def test_d_prior_open_variance_blocks_the_next_submit(so, jobs):
+    c = jobs
     _params(c, tolerance=10.0, escalation=10000.0)
     tech = _technician(c)
     yesterday = c.today - timedelta(days=1)
-
-    _receipt(c, tech, 1000.0, day=yesterday)
+    c.cash_due = 1000.0
     prior = _recon(c, tech, 500.0, day=yesterday, reason="Under investigation")
     _submit(c, prior)
     assert prior.state == "submitted" and prior.variance_state == "open"
 
-    _receipt(c, tech, 500.0, day=c.today)
+    c.cash_due = 500.0
     today = _recon(c, tech, 500.0)
     with pytest.raises(UserError, match="FR-TRE-017") as err:
         _submit(c, today)
     message = str(err.value)
-    assert "BRU-TRE-04" in message
-    assert prior.name in message
+    assert "BRU-TRE-04" in message and prior.name in message
     assert today.state == "draft"
 
     Recon = c.env[RECON]
@@ -258,41 +213,30 @@ def test_d_prior_open_variance_blocks_the_next_submit(so, zero_job_variance):
 
 
 # ---------------------------------------------------------------- (e) self-confirm
-def test_e_self_confirm_is_refused(so, zero_job_variance):
-    c = so
+def test_e_self_confirm_is_refused(so, jobs):
+    c = jobs
     _params(c, tolerance=10.0, escalation=1000.0)
     tech_user = _user(c.env, "b13_tech%s" % c.n, [DISPATCHER])
     tech = _technician(c, user=tech_user)
-    _receipt(c, tech, 1000.0)
+    c.cash_due = 1000.0
     rec = _recon(c, tech, 1000.0, user=tech_user)
-
     _submit(c, rec, user=tech_user)
     with pytest.raises(AccessError, match="BRU-FSM-07"):
         _confirm(c, rec, user=tech_user)
     assert rec.state == "submitted"
-
     _confirm(c, rec, user=c.mgr)
     assert rec.state == "confirmed" and rec.confirmed_by_id == c.mgr
 
 
 # ---------------------------------------------------------------- (f) tie-out
-def test_f_receipts_tie_out_from_real_receipts(so, zero_job_variance):
-    c = so
+def test_f_receipts_count_quoted_receipts_and_paper_only(so, jobs):
+    c = jobs
     _params(c, tolerance=10.0, escalation=1000.0)
     tech = _technician(c)
-    _receipt(c, tech, 1000.0)
-    quoted = _receipt(c, tech, 250.0, linked=False)
-    rec = _recon(
-        c,
-        tech,
-        500.0,
-        quoted=[quoted],
-        quoted_amount=100.0,
-        quoted_refs="PAPER/1",
-    )
-    assert rec.receipts_amount == 1350.0
-    assert rec.receipts_variance == -850.0
-
-    other = _technician(c)
-    _receipt(c, other, 999.0)
-    assert rec._fix_receipts_total() == 1350.0
+    quoted = _receipt(c, 250.0)
+    _receipt(c, 999.0)  # nobody quotes it and no field order links it
+    c.cash_due = 850.0
+    rec = _recon(c, tech, 500.0, quoted=[quoted], quoted_amount=100.0)
+    assert rec.receipts_amount == 350.0
+    assert rec.receipts_variance == 0.0
+    assert not rec._fix_field_receipts()

@@ -8,6 +8,7 @@ from datetime import datetime, time, timedelta
 import pytz
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.fields import Domain
 
 # FF-28. A02 audit B2: every event is a literal publish(...) call so FF-48
 # sees it; the private _emit_field_event wrapper hid them.
@@ -47,6 +48,20 @@ DEFAULT_JOB_HOURS_PARAM = "cd_field_service.dispatch_default_job_hours"
 DAY_LOAD_STATES = ("dispatched", "accepted", "en_route", "arrived", "in_progress", "completed")
 DHAKA_TZ = "Asia/Dhaka"
 OPEN_STATES = ("pending_dispatch", "dispatched", "accepted", "en_route", "arrived", "in_progress")
+# M02-N5: a job of these states is on the technician's hands
+SUGGEST_ACTIVE_STATES = ("dispatched", "accepted", "en_route", "arrived", "in_progress")
+
+
+class SuggestionList(list):
+    """The suggestion engine's ranking: a plain list of rows for every caller,
+    plus ``notes`` (factors that scored 0 for every candidate, or why nobody
+    qualifies) and ``excluded`` ((employee id, name, why) ruled out)."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.notes = []
+        self.excluded = []
+
 
 # A02 ERP audit (19 Nov 2026) M02-F1/F20: field cash reaches a drawer in two
 # steps. The technician DECLARES the hand-over (no drawer movement); a cashier
@@ -128,6 +143,12 @@ _GUARDED = frozenset(
         "onsite_receipt_no",
         "onsite_collected_at",
         "cash_settlement_ref",
+        # A02 independent audit M02-N1: a confirmed shortage and its recovery
+        "cash_short_amount",
+        "cash_short_recovered",
+        "cash_short_recon_id",
+        "cash_declared_amount",
+        "cash_declared_recovery",
     }
 )
 
@@ -510,6 +531,9 @@ class FixFieldOrder(models.Model):
             ("pending_acceptance", "Declared, Awaiting Cashier"),
             ("pending_settlement", "Collected, Settlement Not Recorded"),
             ("settled", "Settlement Recorded on the Service Order"),
+            # A02 independent audit M02-N1: the customer's account is cleared
+            # and the technician owes the cash (staff receivable)
+            ("short_staff", "Cash Short - Owed by the Technician"),
         ],
         string="On-Site Payment Status",
         default="none",
@@ -528,6 +552,45 @@ class FixFieldOrder(models.Model):
     )
     cash_accepted_by_id = fields.Many2one(
         "res.users", string="Cash Accepted By (Cashier)", readonly=True, copy=False
+    )
+    # A02 independent audit M02-N1 (P0): a confirmed count short of this job's
+    # cash books the missing part on the service order (Dr staff receivable /
+    # Cr the customer's AR); a later hand-in of it clears the receivable.
+    cash_short_amount = fields.Monetary(
+        string="Booked As Technician's Shortage",
+        currency_field="currency_id",
+        readonly=True,
+        copy=False,
+        help="Cash of this job a confirmed field cash count found missing: the customer's "
+        "account was cleared and the technician owes it (staff receivable).",
+    )
+    cash_short_recovered = fields.Monetary(
+        string="Shortage Recovered",
+        currency_field="currency_id",
+        readonly=True,
+        copy=False,
+        help="Of the shortage, what the technician later handed in to a drawer or finance "
+        "recovered (cash repayment or payroll deduction).",
+    )
+    cash_short_recon_id = fields.Many2one(
+        "fix.field.cash.recon",
+        string="Shortage Counted On",
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+    )
+    cash_declared_amount = fields.Monetary(
+        string="Cash Declared Handed Over",
+        currency_field="currency_id",
+        readonly=True,
+        copy=False,
+    )
+    cash_declared_recovery = fields.Boolean(
+        string="Declared Cash Repays A Shortage",
+        readonly=True,
+        copy=False,
+        help="The declared cash is a shortage booked earlier being handed in: the cashier's "
+        "acceptance clears the technician's receivable and raises no new receipt.",
     )
     # M02-9: why it was cancelled, and M02-8: a dispatcher's geofence waiver
     cancel_reason = fields.Text(string="Cancellation Reason", readonly=True, copy=False)
@@ -924,7 +987,13 @@ class FixFieldOrder(models.Model):
     @api.model
     def _fix_overdue_cash_orders(self, employee):
         """Field cash of ``employee`` not yet accepted into a drawer and past
-        the hand-in deadline (D20)."""
+        the hand-in deadline (D20).
+
+        A02 independent audit M02-N1: a job whose missing cash was booked as
+        the technician's shortage (short_staff) no longer holds the customer's
+        cash: what he owes is finance's receivable, and the job stays off this
+        list (it blocked him for good). Only the cash he still has to hand in
+        is overdue, and a declared repayment of a shortage is not."""
         return self.sudo().search(
             [
                 ("technician_id", "=", employee.id),
@@ -933,8 +1002,64 @@ class FixFieldOrder(models.Model):
                 ("onsite_collected_at", "!=", False),
                 ("onsite_collected_at", "<", self._fix_cash_handin_cutoff()),
                 ("cash_handed_over_at", "=", False),
+                ("onsite_payment_state", "in", ("pending_handover", "pending_acceptance")),
+                ("cash_declared_recovery", "=", False),
             ]
         )
+
+    @api.model
+    def _cron_alert_overdue_field_cash(self):
+        """A02 independent audit M02-N7 (D20, AUT-FSM-10): the technician and
+        the dispatchers hear, once per job, of field cash held past the
+        hand-in deadline (riders had this alert; technicians did not).
+
+        M02-N10 (BRU-FSM-07): the dispatchers also hear, once per technician
+        and day, of a past business day with cash jobs and no confirmed
+        field cash reconciliation, and of a confirmed surplus not yet handed
+        in. Returns the number of alerts raised."""
+        group = self.env.ref(DISPATCHER_GROUP, raise_if_not_found=False)
+        dispatchers = (
+            group.sudo().all_user_ids.filtered(lambda u: u.active and not u.share)
+            if group
+            else self.env["res.users"]
+        )
+        cutoff = self._fix_cash_handin_cutoff()
+        overdue = self.sudo().search(
+            [
+                ("onsite_payment_method", "=", "cash"),
+                ("onsite_collection_amount", ">", 0),
+                ("onsite_collected_at", "!=", False),
+                ("onsite_collected_at", "<", cutoff),
+                ("cash_handed_over_at", "=", False),
+                ("onsite_payment_state", "in", ("pending_handover", "pending_acceptance")),
+                ("cash_declared_recovery", "=", False),
+            ]
+        )
+        alerted = 0
+        for rec in overdue:
+            summary = "Field cash overdue: %s" % rec.name
+            if rec.activity_ids.filtered(lambda a, s=summary: a.summary == s):
+                continue
+            users = dispatchers.filtered(lambda u, c=rec.company_id: c in u.company_ids)
+            users |= rec.technician_id.user_id.filtered(lambda u: u.active)
+            for user in users:
+                rec.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    summary=summary,
+                    note="%s collected BDT %.2f on %s and has not handed it in to a branch "
+                    "cashier (D20): no new job until it is."
+                    % (
+                        rec.technician_id.name or "The technician",
+                        rec._fix_cash_to_hand_in(),
+                        rec.onsite_collected_at,
+                    ),
+                    user_id=user.id,
+                )
+            alerted += 1
+        Recon = self.env.get("fix.field.cash.recon")
+        if Recon is not None:
+            alerted += Recon.sudo()._fix_alert_unreconciled_days(dispatchers)
+        return alerted
 
     def _fix_refuse_overdue_cash(self, employee):
         """A02 ERP audit pass 2 M02-11 (D20): a technician still holding field
@@ -949,9 +1074,32 @@ class FixFieldOrder(models.Model):
                 % (
                     employee.name,
                     ", ".join(overdue.mapped("name")),
-                    sum(overdue.mapped("onsite_collection_amount")),
+                    sum(o._fix_cash_to_hand_in() for o in overdue),
                 )
             )
+        # A02 independent audit M02-N10 (BRU-FSM-07): a confirmed surplus is
+        # cash too; held past the same deadline it blocks the same way
+        Recon = self.env.get("fix.field.cash.recon")
+        if Recon is not None and "overage_amount" in Recon._fields:
+            surplus = Recon.sudo().search(
+                [
+                    ("employee_id", "=", employee.id),
+                    ("state", "=", "confirmed"),
+                    ("overage_amount", ">", 0),
+                    ("overage_move_id", "=", False),
+                    ("confirmed_at", "<", self._fix_cash_handin_cutoff()),
+                ]
+            )
+            if surplus:
+                raise UserError(
+                    "%s still holds a field cash surplus past the hand-in deadline (%s, BDT "
+                    "%.2f): no new job until a branch cashier accepts it (D20, BRU-FSM-07)."
+                    % (
+                        employee.name,
+                        ", ".join(surplus.mapped("name")),
+                        sum(surplus.mapped("overage_amount")),
+                    )
+                )
 
     def _fix_van_of(self, technician):
         """The technician's own active van stock location (empty when none)."""
@@ -1533,6 +1681,8 @@ class FixFieldOrder(models.Model):
             # job. The customer gets the difference back on the spot.
             if amount > 0:
                 rec._fix_refuse_over_collection(amount)
+            if method == "corporate_credit" and amount > 0:
+                rec._fix_refuse_unbacked_credit(amount)
             vals = {
                 "onsite_collection_amount": amount,
                 "onsite_payment_method": method,
@@ -1579,6 +1729,56 @@ class FixFieldOrder(models.Model):
         if warnings:
             return {"warning": " ".join(warnings)}
         return True
+
+    def _fix_refuse_unbacked_credit(self, amount):
+        """A02 independent audit M02-N14: "B2B corporate credit" on site took
+        no money and checked no credit: any customer could be put on account.
+        It is accepted only when the service order was released on credit by
+        Finance for at least this amount (M01-04), or the customer's M33
+        credit profile is open (no hold) with a limit that has room for it.
+        The money is then the customer's account: the order's invoice books
+        it to AR when the order is invoiced; nothing is collected here."""
+        self.ensure_one()
+        order = self.order_id.sudo()
+        if (
+            order.payment_settlement_state == "credit_approved"
+            and amount <= (getattr(order, "credit_released_amount", 0.0) or 0.0) + 0.005
+        ):
+            return
+        Profile = self.env.get("fix.credit.profile")
+        partner = order.customer_id.commercial_partner_id or order.customer_id
+        profile = (
+            Profile.sudo().search(
+                [("customer_id", "=", partner.id), ("company_id", "=", order.company_id.id)],
+                limit=1,
+            )
+            if Profile is not None and partner
+            else None
+        )
+        problem = None
+        if not profile:
+            problem = "%s has no credit account (M33 credit profile)" % (
+                partner.display_name or "-"
+            )
+        elif profile.credit_hold:
+            problem = "%s is on credit hold (%s)" % (
+                partner.display_name,
+                profile.hold_reason or "-",
+            )
+        elif (profile.credit_limit or 0.0) <= 0.005:
+            problem = "%s has no credit limit" % partner.display_name
+        elif (profile.exposure or 0.0) + amount > profile.credit_limit + 0.005:
+            problem = "BDT %.2f would take %s past its credit limit (BDT %.2f owed of BDT %.2f)" % (
+                amount,
+                partner.display_name,
+                profile.exposure,
+                profile.credit_limit,
+            )
+        if problem:
+            raise UserError(
+                "Corporate credit refused on %s: %s. Collect the payment, or have Finance release "
+                "service order %s on credit first." % (self.name, problem, order.name)
+            )
 
     def _fix_order_outstanding(self) -> float:
         """What the service order still has to collect: the amount due less
@@ -1774,15 +1974,68 @@ class FixFieldOrder(models.Model):
                 raise UserError(
                     f"Order {rec.name} has no on-site cash collection to hand over to a branch shift."
                 )
-            if rec.state != "completed" or rec.onsite_payment_state != "pending_handover":
+            if rec.state != "completed" or rec.onsite_payment_state not in (
+                "pending_handover",
+                "short_staff",
+            ):
                 raise UserError(
                     f"Order {rec.name} has no cash pending hand-over "
                     f"(payment status: {rec.onsite_payment_state})."
                 )
             if not rec._fix_is_dispatcher():
                 rec._fix_require_assigned_technician("hand over the cash of")
-            amount = rec.onsite_collection_amount
             reference = f"COD/{rec.name}"
+            if rec.onsite_payment_state == "short_staff":
+                # A02 independent audit M02-N1: the cash booked as the
+                # technician's shortage comes in after all. The order's
+                # settlement and the customer's receipt already stand: the
+                # cashier's acceptance clears the staff receivable instead.
+                owed = rec._fix_cash_short_open()
+                if owed <= 0.005:
+                    raise UserError(
+                        "Order %s: the shortage booked on it is already recovered." % rec.name
+                    )
+                rec._guarded().write(
+                    {
+                        "onsite_payment_state": "pending_acceptance",
+                        "cash_declared_by_id": self.env.uid,
+                        "cash_declared_at": fields.Datetime.now(),
+                        "cash_declared_amount": owed,
+                        "cash_declared_recovery": True,
+                    }
+                )
+                rec.message_post(
+                    body="HS-08: BDT %.2f booked earlier as %s's shortage declared handed over by "
+                    "%s; a cashier of %s counts it in against the staff receivable."
+                    % (
+                        owed,
+                        rec.technician_id.name or "the technician",
+                        self.env.user.name,
+                        rec.order_id.branch_id.display_name or "the order's branch",
+                    )
+                )
+                continue
+            # what is left of the collection once a confirmed shortage is
+            # taken off (the shortage is the technician's receivable now)
+            amount = rec._fix_cash_to_hand_in()
+            if rec.cash_settlement_ref:
+                # the order's settlement was recorded already (a shortage
+                # booked on part of this cash recorded it): the cash left is
+                # counted in against it, nothing is recorded twice
+                rec._guarded().write(
+                    {
+                        "onsite_payment_state": "pending_acceptance",
+                        "cash_declared_by_id": self.env.uid,
+                        "cash_declared_at": fields.Datetime.now(),
+                        "cash_declared_amount": amount,
+                        "cash_declared_recovery": False,
+                    }
+                )
+                rec.message_post(
+                    body="HS-08: on-site cash BDT %.2f declared handed over by %s (%s already "
+                    "recorded on %s)." % (amount, self.env.user.name, reference, rec.order_id.name)
+                )
+                continue
             # A02 ERP audit pass 2 M02-01 (P0): the declaration is refused
             # unless the service order records the money (in full, or as a
             # part payment, D3). It used to go on regardless and the cashier
@@ -1807,6 +2060,8 @@ class FixFieldOrder(models.Model):
                     "cash_declared_by_id": self.env.uid,
                     "cash_declared_at": fields.Datetime.now(),
                     "cash_settlement_ref": reference,
+                    "cash_declared_amount": amount,
+                    "cash_declared_recovery": False,
                 }
             )
             rec.message_post(
@@ -1935,7 +2190,11 @@ class FixFieldOrder(models.Model):
                     "Branch %s has no open cash shift to take the field cash of %s. Open the "
                     "cash shift first." % (branch.name, rec.name)
                 )
-            amount = rec.onsite_collection_amount
+            if rec.cash_declared_recovery:
+                # A02 independent audit M02-N1: a shortage handed in later
+                rec._fix_accept_short_recovery(open_shift)
+                continue
+            amount = rec.cash_declared_amount or rec._fix_cash_to_hand_in()
             # Contract with M04 (A02 audit M04-4): the shift's own method posts
             # onto an OPEN shift only, with the movement's source reference.
             open_shift._post_field_cash(
@@ -1978,6 +2237,10 @@ class FixFieldOrder(models.Model):
                 # booked it as an advance receipt on the order (_post_field_cash).
                 # A part payment holding other unverified money is finance's.
                 pay_state = "settled"
+            if pay_state == "settled" and rec._fix_cash_short_open() > 0.005:
+                # the cash left is in; the shortage booked on the rest is
+                # still owed by the technician (M02-N1)
+                pay_state = "short_staff"
             rec.sudo()._guarded().write({"onsite_payment_state": pay_state})
             rec.sudo().message_post(
                 body="HS-08: on-site cash BDT %.2f accepted by %s into cash shift #%s (%s).%s"
@@ -1992,6 +2255,146 @@ class FixFieldOrder(models.Model):
                 )
             )
         return True
+
+    # ------------------------------------------- M02-N1: field cash shortage
+    def _fix_cash_short_open(self) -> float:
+        """What the technician still owes of the shortage booked on this job."""
+        self.ensure_one()
+        return round(
+            max((self.cash_short_amount or 0.0) - (self.cash_short_recovered or 0.0), 0.0), 2
+        )
+
+    def _fix_cash_to_hand_in(self) -> float:
+        """The collection less what a confirmed count booked as the
+        technician's shortage: the cash still to come in for the customer."""
+        self.ensure_one()
+        return round(
+            max((self.onsite_collection_amount or 0.0) - (self.cash_short_amount or 0.0), 0.0), 2
+        )
+
+    def _fix_book_cash_short(self, amount, recon):
+        """A02 independent audit M02-N1 (P0): ``amount`` of this job's cash is
+        missing on the confirmed count ``recon``. The customer paid: the
+        service order records the collection as its settlement (as the
+        hand-over would), and the finance bridge books receipts on it,
+        Dr staff receivable (the technician) / Cr the customer's AR, which
+        verify that part of the settlement. The job leaves "pending
+        hand-over": all of it short is "owed by the technician"; otherwise
+        the rest is still to be handed in (a declaration made before the
+        count is void and is made again for what is left).
+        Returns the receipts."""
+        self.ensure_one()
+        rec = self.sudo()
+        amount = round(amount or 0.0, 2)
+        if amount <= 0.005:
+            return self.env["fix.ar.receipt"]
+        if amount > rec._fix_cash_to_hand_in() + 0.005:
+            raise UserError(
+                "%s: BDT %.2f is more than the BDT %.2f of its cash still to be handed in."
+                % (rec.name, amount, rec._fix_cash_to_hand_in())
+            )
+        order = rec.order_id.sudo()
+        reference = f"COD/{rec.name}"
+        if not rec.cash_settlement_ref:
+            recordable = rec._fix_handover_recordable(rec.onsite_collection_amount)
+            if recordable > 0.005:
+                try:
+                    with self.env.cr.savepoint():
+                        rec._fix_record_order_settlement(
+                            recordable, reference, tender="cash", strict=True
+                        )
+                except UserError as exc:
+                    # a cancelled or closed order takes no settlement: the
+                    # receipts below are the customer's credit on it
+                    rec.message_post(
+                        body="%s did not record the collection (%s): the shortage is booked as "
+                        "the customer's credit on it."
+                        % (order.name, exc.args[0] if exc.args else exc)
+                    )
+            rec._guarded().write({"cash_settlement_ref": reference})
+        receipts = order._fdf_book_field_cash_short(
+            amount, rec.technician_id, "FIELD-SHORT/%s/%s" % (rec.name, recon.name)
+        )
+        settled_part = round(
+            sum(receipts.filtered(lambda r: not r.is_order_advance).mapped("amount")), 2
+        )
+        if (
+            settled_part > 0.005
+            and not order.settlement_verified
+            and hasattr(order, "_fix_verify_amount")
+        ):
+            # the receipt is the evidence of that part: verified by the system
+            # on the confirmer's count (the technician never verifies it)
+            order._fix_verify_amount(settled_part)
+        short = round((rec.cash_short_amount or 0.0) + amount, 2)
+        left = round((rec.onsite_collection_amount or 0.0) - short, 2)
+        rec._guarded().write(
+            {
+                "cash_short_amount": short,
+                "cash_short_recon_id": recon.id,
+                "onsite_payment_state": "short_staff" if left <= 0.005 else "pending_handover",
+                "cash_declared_by_id": False,
+                "cash_declared_at": False,
+                "cash_declared_amount": 0.0,
+                "cash_declared_recovery": False,
+            }
+        )
+        rec.message_post(
+            body="Field cash count %s: BDT %.2f of this job's cash is missing and is owed by %s "
+            "(receipts %s).%s"
+            % (
+                recon.name,
+                amount,
+                rec.technician_id.name or "the technician",
+                ", ".join(receipts.mapped("name")) or "-",
+                " BDT %.2f is still to be handed in." % left if left > 0.005 else "",
+            )
+        )
+        return receipts
+
+    def _fix_accept_short_recovery(self, shift):
+        """M02-N1: the cashier counts in cash booked earlier as the
+        technician's shortage: the drawer takes it, Dr drawer / Cr staff
+        receivable (no receipt: the customer's account was cleared then)."""
+        self.ensure_one()
+        rec = self.sudo()
+        owed = rec._fix_cash_short_open()
+        amount = round(rec.cash_declared_amount or owed, 2)
+        if amount <= 0.005 or amount > owed + 0.005:
+            raise UserError(
+                "Order %s: BDT %.2f declared, BDT %.2f of its shortage is still owed."
+                % (rec.name, amount, owed)
+            )
+        if not hasattr(shift, "_fdf_post_field_cash_recovery"):
+            raise UserError(
+                "The cash of %s repays a shortage, and the finance bridge that books it is not "
+                "installed: finance takes it." % rec.name
+            )
+        recovered = round((rec.cash_short_recovered or 0.0) + amount, 2)
+        move = shift._fdf_post_field_cash_recovery(
+            amount,
+            rec.technician_id,
+            "Field cash shortage repaid %s (%.2f of %.2f)"
+            % (rec.name, recovered, rec.cash_short_amount),
+        )
+        still = round((rec.cash_short_amount or 0.0) - recovered, 2)
+        rec._guarded().write(
+            {
+                "cash_short_recovered": recovered,
+                "cash_shift_id": shift.id,
+                "cash_accepted_by_id": self.env.uid,
+                "cash_declared_recovery": False,
+                "onsite_payment_state": "short_staff" if still > 0.005 else "settled",
+            }
+        )
+        rec.message_post(
+            body="HS-08: BDT %.2f of %s's shortage accepted by %s into cash shift #%s (%s); "
+            "no new receipt."
+            % (amount, rec.technician_id.name, self.env.user.name, shift.id, move.name)
+        )
+        if rec.cash_short_recon_id:
+            rec.cash_short_recon_id._fix_after_short_recovered()
+        return move
 
     def action_cancel(self, reason=""):
         """A02 audit M02-9: a technician cancelled an in-progress job with no
@@ -2153,32 +2556,18 @@ class FixFieldOrder(models.Model):
                 _logger.exception("acceptance timeout: could not return field order %s", order.id)
         return returned
 
-    def action_suggest_technicians(self, limit=5):
-        """The dispatch suggestion engine (M02): a deterministic, explainable
-        ranking — NOT a black-box "AI". For this order's zone and scheduled
-        day, technicians score:
-
-          +30  rostered that day (fix.roster.slot — the real availability)
-          +25  certification-eligible for the device (FR-LMS-039
-               fix.certification.dispatch_eligibility; skills the W2 seam
-               left unwired at dispatch time)
-          +20  home zone matches the order's dispatch zone (roster branch)
-          +15  live GPS proximity (< 5 km: +15, < 15 km: +10, < 30 km: +5; FLAW-02.1)
-          +10  assigned active van stock location (FLAW-02.1)
-           -5  per already-assigned ACTIVE field order (load)
-
-        Candidates are the employees the business actually dispatches
-        (referenced as technicians on work orders, field orders or roster
-        slots). Returns a list of dicts sorted best-first; every line carries
-        its reasons so the dispatcher decides, the model only recommends.
-        """
-        self.ensure_one()
-        Employee = self.env["hr.employee"]
-        FieldOrder = self.env["fix.field.order"]
-        Roster = self.env["fix.roster.slot"]
-        LocationPing = self.env["fix.technician.location"]
-        StockLocation = self.env["fix.stock.location"]
-
+    # ------------------------------------------------- suggestion engine
+    # A02 independent audit M02-N5 (P2): the engine ranked all 140 field users
+    # of the company for every order (zone and branch ignored), counted every
+    # active job ever as load, and scored everyone 0 because fix_real has no
+    # roster slot and no van location. Candidates are now only the
+    # technicians who serve the order's branch, zone or operating unit; load
+    # is the order's Dhaka business day; van stock is whether the van holds
+    # the order's parts; and a factor that scores 0 says why in the result.
+    def _fix_suggest_pool(self):
+        """ids of the people the business dispatches: referenced as technicians
+        on work orders, field orders or roster slots, or members of the Field
+        Service Technician group. Only a pool: the order's scope narrows it."""
         candidate_ids = set()
         for model, field in (
             ("fix.work.order", "technician_id"),
@@ -2202,106 +2591,448 @@ class FixFieldOrder(models.Model):
         )
         if tech_group:
             users = tech_group.sudo().user_ids.filtered(lambda u: u.active and not u.share)
-            candidate_ids.update(Employee.sudo().search([("user_id", "in", users.ids)]).ids)
-        if not candidate_ids:
-            return []
+            candidate_ids.update(
+                self.env["hr.employee"].sudo().search([("user_id", "in", users.ids)]).ids
+            )
+        return candidate_ids
+
+    def _fix_serving_scope(self, employee, slots):
+        """How ``employee`` serves this order on its day: ("branch" | "zone" |
+        "ou", why), or (None, why not). The most specific evidence decides:
+        the day's roster branch, else the home branch, else an operating unit
+        (the day's roster slot, the employee's, else his login's home unit).
+        A technician rostered at, or based in, a branch outside the order's
+        branch and zone does not serve it, whatever his operating unit."""
+        self.ensure_one()
+        order = self.sudo()
+        branch = order.order_id.branch_id
+        zone = order.zone_id
+        ou = order.operating_unit_id
+
+        def place(b):
+            if branch and b == branch:
+                return "branch"
+            if zone and b.zone_id == zone:
+                return "zone"
+            return None
+
+        working = slots.filtered(lambda s: not s.on_leave)
+        rostered_at = working.mapped("branch_id")
+        if rostered_at:
+            for kind in ("branch", "zone"):
+                hit = rostered_at.filtered(lambda b, k=kind: place(b) == k)
+                if hit:
+                    return kind, "rostered at %s on the day" % hit[0].display_name
+            return None, "rostered at %s on the day, outside branch %s and zone %s" % (
+                ", ".join(rostered_at.mapped("display_name")),
+                branch.display_name or "-",
+                zone.display_name or "-",
+            )
+        home = employee.branch_id
+        if home:
+            kind = place(home)
+            if kind:
+                return kind, "home branch %s" % home.display_name
+            return None, "home branch %s is outside branch %s and zone %s" % (
+                home.display_name,
+                branch.display_name or "-",
+                zone.display_name or "-",
+            )
+        units = (
+            ("rostered in", working.mapped("operating_unit_id")),
+            ("works in", employee.operating_unit_id),
+            ("login's home unit is", employee.user_id.default_operating_unit_id),
+        )
+        for label, unit in units:
+            if not unit:
+                continue
+            if ou and ou in unit:
+                return "ou", "%s operating unit %s" % (label, ou.display_name)
+            return None, "%s operating unit %s, not this order's (%s)" % (
+                label,
+                ", ".join(unit.mapped("display_name")),
+                ou.display_name or "-",
+            )
+        return None, "no branch, operating unit or roster slot ties them to this order"
+
+    def _fix_day_load(self, employee_ids):
+        """(Dhaka day, {employee id: jobs}) - the field orders each technician
+        has on the order's Dhaka business day: scheduled to start that day,
+        scheduled across its start, or (unscheduled) dispatched that day; and,
+        when the day is today, an open job carried over from before it. The
+        order itself is not counted."""
+        self.ensure_one()
+        day = self._fix_dhaka_day()
+        tz = pytz.timezone(DHAKA_TZ)
+        start = tz.localize(datetime.combine(day, time.min)).astimezone(pytz.utc)
+        start = start.replace(tzinfo=None)
+        end = start + timedelta(days=1)
+        on_day = Domain.OR(
+            [
+                [("scheduled_start", ">=", start), ("scheduled_start", "<", end)],
+                [("scheduled_start", "<", start), ("scheduled_end", ">", start)],
+                [
+                    ("scheduled_start", "=", False),
+                    ("dispatched_at", ">=", start),
+                    ("dispatched_at", "<", end),
+                ],
+            ]
+        )
+        if start <= fields.Datetime.now() < end:
+            carried = Domain.AND(
+                [
+                    [("state", "in", SUGGEST_ACTIVE_STATES)],
+                    Domain.OR(
+                        [
+                            [("scheduled_start", "<", start)],
+                            [("scheduled_start", "=", False), ("dispatched_at", "<", start)],
+                        ]
+                    ),
+                ]
+            )
+            on_day = Domain.OR([on_day, carried])
+        domain = Domain.AND(
+            [
+                [
+                    ("technician_id", "in", list(employee_ids)),
+                    ("state", "in", DAY_LOAD_STATES),
+                    ("id", "!=", self._origin.id or 0),
+                ],
+                on_day,
+            ]
+        )
+        load = {}
+        for fo in self.sudo().with_context(active_test=False).search(domain):
+            load[fo.technician_id.id] = load.get(fo.technician_id.id, 0) + 1
+        return day, load
+
+    def _fix_parts_needed(self):
+        """({product: quantity}, source): what the visit is expected to fit -
+        the job's picked (planned) part lines, else the part lines of the
+        service order's approved estimate. Empty when neither names a part."""
+        self.ensure_one()
+        order = self.sudo()
+        needed = {}
+        for line in order.part_line_ids.filtered(lambda ln: ln.state == "planned"):
+            needed[line.product_id] = needed.get(line.product_id, 0.0) + (line.quantity or 0.0)
+        if needed:
+            return needed, "the job's picked parts"
+        if order.order_id:
+            estimate = order.order_id._fix_governing_estimate().filtered(
+                lambda e: e.state == "approved"
+            )
+            for line in estimate.line_ids.filtered(
+                lambda ln: ln.line_type == "part" and ln.product_id
+            ):
+                needed[line.product_id] = needed.get(line.product_id, 0.0) + (line.quantity or 0.0)
+        return needed, "the approved estimate's parts"
+
+    def _fix_van_stock(self, employee_ids, notes):
+        """{employee id: (points, reason, holds_all)} - whether the
+        technician's active van holds this order's parts (M15 unrestricted
+        on-hand less reservations, plus what is held for this very job).
+        Every technician scores 0 when the order names no part or none of its
+        parts is an M15 spare part; ``notes`` says so once."""
+        self.ensure_one()
+        order = self.sudo()
+        needed, source = self._fix_parts_needed()
+        if not needed:
+            notes.append(
+                "Van stock scored 0 for everyone: the order names no part (no picked part "
+                "line, no approved estimate part)."
+            )
+            return {}
+        Part = self.env["fix.spare.part"].sudo()
+        by_product = {}
+        for part in Part.search(
+            [
+                ("product_id", "in", [p.id for p in needed]),
+                ("company_id", "in", [order.company_id.id, False]),
+            ]
+        ):
+            by_product.setdefault(part.product_id, part)
+        unmapped = [p for p in needed if p not in by_product]
+        if unmapped:
+            notes.append(
+                "%s %s not an M15 spare part: no van can be checked for it."
+                % (
+                    ", ".join(p.display_name for p in unmapped),
+                    "is" if len(unmapped) == 1 else "are",
+                )
+            )
+        if not by_product:
+            notes.append(
+                "Van stock scored 0 for everyone: none of %s is an M15 spare part." % source
+            )
+            return {}
+        vans = (
+            self.env["fix.stock.location"]
+            .sudo()
+            .search(
+                [
+                    ("location_type", "=", "van"),
+                    ("state", "=", "active"),
+                    ("technician_id", "in", list(employee_ids)),
+                    ("company_id", "=", order.company_id.id),
+                ]
+            )
+        )
+        if not vans:
+            notes.append(
+                "Van stock scored 0 for everyone: no candidate has an active van stock location."
+            )
+            return {}
+        parts = Part.browse([p.id for p in by_product.values()])
+        held = {}
+        for row in (
+            self.env["fix.stock.onhand"]
+            .sudo()
+            .search(
+                [
+                    ("location_id", "in", vans.ids),
+                    ("part_id", "in", parts.ids),
+                    ("stock_status", "=", "unrestricted"),
+                ]
+            )
+        ):
+            key = (row.location_id.technician_id.id, row.part_id.id)
+            held[key] = held.get(key, 0.0) + max((row.qty or 0.0) - (row.reserved or 0.0), 0.0)
+        if order.name and order.name != "/":
+            for res in (
+                self.env["fix.stock.reservation"]
+                .sudo()
+                .search(
+                    [
+                        ("state", "=", "active"),
+                        ("service_order_ref", "=", order.name),
+                        ("location_id", "in", vans.ids),
+                        ("part_id", "in", parts.ids),
+                    ]
+                )
+            ):
+                key = (res.location_id.technician_id.id, res.part_id.id)
+                held[key] = held.get(key, 0.0) + (res.qty_open or 0.0)
+        van_techs = set(vans.mapped("technician_id").ids)
+        total = len(needed)
+        out = {}
+        for emp_id in employee_ids:
+            if emp_id not in van_techs:
+                out[emp_id] = (0, "no active van stock location", False)
+                continue
+            covered = [
+                product
+                for product, part in by_product.items()
+                if held.get((emp_id, part.id), 0.0) + 1e-6 >= needed[product]
+            ]
+            if len(covered) == total:
+                out[emp_id] = (10, "van holds all %d part(s) of %s" % (total, source), True)
+            elif covered:
+                out[emp_id] = (5, "van holds %d of %d part(s)" % (len(covered), total), False)
+            else:
+                out[emp_id] = (0, "van holds none of %s" % source, False)
+        return out
+
+    def action_suggest_technicians(self, limit=5):
+        """The dispatch suggestion engine (M02): a deterministic, explainable
+        ranking - NOT a black-box "AI". Candidates are the field technicians
+        who serve this order (_fix_serving_scope: its branch, its zone or its
+        operating unit), are in its company and are not on leave that day
+        (BRU-FSM-01). Nobody qualifying gives an empty ranking whose
+        ``notes`` say why - never the whole company. They score:
+
+          +30  rostered that day (fix.roster.slot)
+          +25  certification-eligible for the device and brand (FR-LMS-039,
+               the dispatch gate's own question: M22 competency/certification)
+          +20  serves the order's dispatch zone (roster or home branch)
+           +5  ... and its very branch
+          +15  live GPS proximity (< 5 km: +15, < 15 km: +10, < 30 km: +5; FLAW-02.1)
+          +10  the active van holds every part the order needs (+5: some)
+           -5  per field order already on the order's Dhaka business day
+
+        Returns a list of dicts sorted best-first (a SuggestionList: ``notes``
+        names the factors that scored 0 for everyone and why, ``excluded``
+        who was ruled out and why). Each row's ``factor_notes`` says why each
+        of its factors scored 0, and ``reasons`` what scored."""
+        self.ensure_one()
+        order = self.sudo()
+        Employee = self.env["hr.employee"].sudo()
+        Roster = self.env["fix.roster.slot"].sudo()
+        LocationPing = self.env["fix.technician.location"].sudo()
+        result = SuggestionList()
+        notes = result.notes
+        excluded = result.excluded
+
+        pool = self._fix_suggest_pool()
+        if not pool:
+            notes.append(
+                "No field technician exists yet: nobody is named on a work order, field "
+                "order or roster slot, or is in the Field Service Technician group."
+            )
+            return result
 
         scheduled_day = self._fix_day()
-        # BRU-FSM-01: a technician on leave or off shift is never offered
-        unavailable = self._fix_unavailable_on(scheduled_day, candidate_ids)
-        candidate_ids -= set(unavailable)
-        if not candidate_ids:
-            return []
-        roster_day = Roster.sudo().search([("date", "=", scheduled_day)])
-        roster_by_employee = {r.employee_id.id: r for r in roster_day}
-
-        active_states = ("dispatched", "accepted", "en_route", "arrived", "in_progress")
-        load_by_employee = {}
-        for fo in FieldOrder.sudo().search(
-            [("state", "in", active_states), ("technician_id", "!=", False)]
+        # BRU-FSM-01: a technician on leave is never offered
+        unavailable = self._fix_unavailable_on(scheduled_day, pool)
+        slots_by_emp = {}
+        for slot in Roster.search(
+            [("date", "=", scheduled_day), ("employee_id", "in", list(pool))]
         ):
-            load_by_employee[fo.technician_id.id] = load_by_employee.get(fo.technician_id.id, 0) + 1
+            slots_by_emp.setdefault(slot.employee_id.id, Roster.browse())
+            slots_by_emp[slot.employee_id.id] |= slot
 
-        van_tech_ids = set(
-            StockLocation.sudo()
-            .search([("is_van_stock", "=", True), ("technician_id", "!=", False)])
-            .mapped("technician_id")
-            .ids
-        )
+        in_scope = {}
+        for employee in Employee.browse(list(pool)).exists():
+            if not employee.active:
+                continue
+            if employee.company_id and employee.company_id != order.company_id:
+                excluded.append((employee.id, employee.name, "another company"))
+                continue
+            if employee.id in unavailable:
+                excluded.append((employee.id, employee.name, unavailable[employee.id]))
+                continue
+            scope, why = self._fix_serving_scope(
+                employee, slots_by_emp.get(employee.id, Roster.browse())
+            )
+            if not scope:
+                excluded.append((employee.id, employee.name, why))
+                continue
+            in_scope[employee.id] = (employee, scope, why)
+        if not in_scope:
+            notes.append(
+                "No technician serves this order (branch %s, zone %s, operating unit %s) on "
+                "%s: %d field technician(s) considered, all ruled out."
+                % (
+                    order.order_id.branch_id.display_name or "-",
+                    order.zone_id.display_name or "-",
+                    order.operating_unit_id.display_name or "-",
+                    scheduled_day,
+                    len(excluded),
+                )
+            )
+            return result
 
-        suggestions = []
-        for employee in Employee.browse(candidate_ids).exists():
+        ids = list(in_scope)
+        rostered_ids = {
+            emp_id
+            for emp_id in ids
+            if slots_by_emp.get(emp_id) and slots_by_emp[emp_id].filtered(lambda s: not s.on_leave)
+        }
+        if not rostered_ids:
+            notes.append(
+                "Roster scored 0 for everyone: no candidate has a roster slot on %s."
+                % scheduled_day
+            )
+        load_day, load = self._fix_day_load(ids)
+        van = self._fix_van_stock(ids, notes)
+        has_site = bool(order.latitude and order.longitude)
+        if not has_site:
+            notes.append("GPS proximity scored 0 for everyone: the order has no site coordinates.")
+        cert_gap = False
+
+        for emp_id, (employee, scope, why) in in_scope.items():
             reasons = []
+            factor_notes = {}
             score = 0
-            rostered = roster_by_employee.get(employee.id)
+            rostered = emp_id in rostered_ids
             if rostered:
                 score += 30
                 reasons.append("rostered today")
             else:
                 reasons.append("not on the day's roster")
+                factor_notes["roster"] = "no roster slot on %s" % scheduled_day
             # the same question the dispatch gate asks, brand and waiver included
-            reason = self._fix_certification_problem(employee)
-            eligible = not reason
+            problem = self._fix_certification_problem(employee)
+            eligible = not problem
             if eligible:
                 score += 25
                 reasons.append("certified")
-            elif reason and "no gating" not in reason.lower():
-                reasons.append("cert: %s" % reason)
-            zone_match = False
-            if rostered and rostered.branch_id and rostered.branch_id.zone_id:
-                zone_match = rostered.branch_id.zone_id.id == self.zone_id.id
+            else:
+                factor_notes["certification"] = problem
+                if "no gating" in problem.lower():
+                    cert_gap = True
+                else:
+                    reasons.append("cert: %s" % problem)
+            zone_match = scope in ("branch", "zone")
             if zone_match:
                 score += 20
                 reasons.append("home zone")
-            # FLAW-02.1: Live GPS Haversine proximity & van stock availability scoring
+                if scope == "branch":
+                    score += 5
+                    reasons.append("same branch")
+            else:
+                factor_notes["zone"] = "%s: no branch in zone %s" % (
+                    why,
+                    order.zone_id.display_name or "-",
+                )
+            # FLAW-02.1: live GPS Haversine proximity
             distance_km = None
-            if self.latitude and self.longitude:
-                ping = LocationPing.sudo().search(
-                    [("technician_id", "=", employee.id), ("is_mock_location", "=", False)],
+            if has_site:
+                ping = LocationPing.search(
+                    [("technician_id", "=", emp_id), ("is_mock_location", "=", False)],
                     order="timestamp desc",
                     limit=1,
                 )
                 if ping and ping.latitude and ping.longitude:
                     distance_km = round(
                         self._haversine_distance(
-                            self.latitude, self.longitude, ping.latitude, ping.longitude
+                            order.latitude, order.longitude, ping.latitude, ping.longitude
                         )
                         / 1000.0,
                         2,
                     )
-                    if distance_km <= 5.0:
-                        score += 15
+                    points = (
+                        15
+                        if distance_km <= 5.0
+                        else 10
+                        if distance_km <= 15.0
+                        else 5
+                        if distance_km <= 30.0
+                        else 0
+                    )
+                    if points:
+                        score += points
                         reasons.append(f"GPS proximity {distance_km:.1f} km")
-                    elif distance_km <= 15.0:
-                        score += 10
-                        reasons.append(f"GPS proximity {distance_km:.1f} km")
-                    elif distance_km <= 30.0:
-                        score += 5
-                        reasons.append(f"GPS proximity {distance_km:.1f} km")
-            has_van_stock = employee.id in van_tech_ids
-            if has_van_stock:
-                score += 10
-                reasons.append("van stock ready")
-            open_jobs = load_by_employee.get(employee.id, 0)
-            score -= open_jobs * 5
-            if open_jobs:
-                reasons.append("%d active job(s)" % open_jobs)
-            suggestions.append(
+                    else:
+                        factor_notes["gps"] = f"last position {distance_km:.1f} km away"
+                else:
+                    factor_notes["gps"] = "no GPS position recorded"
+            else:
+                factor_notes["gps"] = "the order has no site coordinates"
+            van_points, van_why, has_van_stock = van.get(emp_id, (0, "", False))
+            if van_points:
+                score += van_points
+                reasons.append(van_why)
+            else:
+                factor_notes["van_stock"] = van_why or "not scored for this order"
+            day_jobs = load.get(emp_id, 0)
+            score -= day_jobs * 5
+            if day_jobs:
+                reasons.append("%d job(s) on %s" % (day_jobs, load_day))
+            result.append(
                 {
-                    "employee_id": employee.id,
+                    "employee_id": emp_id,
                     "name": employee.name,
                     "score": score,
                     "eligible": bool(eligible),
-                    "rostered": bool(rostered),
+                    "rostered": rostered,
                     "zone_match": zone_match,
+                    "scope": why,
                     "distance_km": distance_km,
                     "has_van_stock": has_van_stock,
-                    "open_jobs": open_jobs,
+                    "open_jobs": day_jobs,
                     "reasons": reasons,
+                    "factor_notes": factor_notes,
                 }
             )
-        suggestions.sort(key=lambda s: (-s["score"], s["open_jobs"], s["name"]))
-        return suggestions[:limit]
+        if cert_gap:
+            notes.append(
+                "Certification scored 0 where no dispatch-gating competency covers this "
+                "device: the dispatch gate refuses those technicians too."
+            )
+        result.sort(key=lambda s: (-s["score"], s["open_jobs"], s["name"]))
+        if limit is not None:
+            del result[limit:]
+        return result
 
     def _check_geofence_arrival(self, lat: float, lon: float) -> bool:
         """Validate if current coordinates fall within the assigned geofence.

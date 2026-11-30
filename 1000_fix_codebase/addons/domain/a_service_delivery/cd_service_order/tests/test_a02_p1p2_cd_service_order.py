@@ -89,7 +89,16 @@ def test_manager_key_request_covers_the_amount_requested(w):
     w.env["fix.estimate"].browse(est.id).write({"customer_approval_ref": "portal-OTP"})
     est.with_user(w.clerk).action_request_manager_key("Board-level repair")
     req = so_request(w, "manager_key", est)
-    line = {"line_type": "part", "description": "x", "quantity": 1, "unit_price": 90000}
+    # A02-AUD1 M01-N7: a part line names its item (a stocked product with no
+    # spare-part record: no floor, no M15 issue)
+    board = w.env["product.product"].create({"name": "AUD1 board"})
+    line = {
+        "line_type": "part",
+        "product_id": board.id,
+        "description": "x",
+        "quantity": 1,
+        "unit_price": 90000,
+    }
     est.with_user(w.clerk).write({"line_ids": [Command.create(line)]})
     # the raise voided the customer's approval and outgrew the request
     assert attempt(w, lambda: approve_via_inbox(req, w.bm, requester=w.clerk))

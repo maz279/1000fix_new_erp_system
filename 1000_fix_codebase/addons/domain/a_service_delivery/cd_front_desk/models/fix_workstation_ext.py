@@ -45,6 +45,17 @@ def _param_float(env, key, default) -> float:
         return default
 
 
+# A02 independent audit M04-N5 (BRU-ARB-11): M20 refuses a cash refund above
+# this figure ("refund to an account"); the counter paid BDT 15,000 out of the
+# drawer. The same parameter, the same default as the billing engine.
+REFUND_CASH_MAX_PARAM = "cd_billing_engine.refund_cash_max"
+DEFAULT_REFUND_CASH_MAX = 10000.0
+
+
+def _refund_cash_max(env) -> float:
+    return _param_float(env, REFUND_CASH_MAX_PARAM, DEFAULT_REFUND_CASH_MAX)
+
+
 # A price below the product's list price is a discount that needs a Branch
 # Manager's approval. The percentage a cashier may give on her own is a policy
 # number; the default 0 means every discount is approved (A02 audit M04-5).
@@ -776,6 +787,7 @@ class FixCounterSale(models.Model):
                 raise UserError("Only confirmed sales can be refunded.")
             if sale.refund_state != "none":
                 raise UserError("Sale %s already has a refund %s." % (sale.name, sale.refund_state))
+            sale._fd_check_cash_refund_cap()
             sale._guarded().write(
                 {
                     "refund_state": "requested",
@@ -795,6 +807,18 @@ class FixCounterSale(models.Model):
                 justification="%s%s" % (dict(REFUND_REASONS)[code], ": %s" % text if text else "")
             )
         return True
+
+    def _fd_check_cash_refund_cap(self):
+        """M04-N5: a cash refund above BRU-ARB-11's limit is not paid from
+        the drawer (M20 refuses it too); finance refunds it to an account."""
+        self.ensure_one()
+        cap = _refund_cash_max(self.env)
+        if self.payment_method == "cash" and (self.total or 0.0) > cap + 0.005:
+            raise UserError(
+                "Sale %s was paid BDT %.2f in cash: a cash refund above BDT %.2f is refused "
+                "(BRU-ARB-11). Finance refunds it to the customer's bank or wallet account."
+                % (self.name, self.total, cap)
+            )
 
     def action_approve_refund(self):
         """A02 audit M04-5 (P04-09): the seller refunded her own sale after
@@ -829,6 +853,7 @@ class FixCounterSale(models.Model):
                 "refund_approved_at": fields.Datetime.now(),
             }
             if sale.payment_method == "cash":
+                sale._fd_check_cash_refund_cap()
                 branch = sale.branch_id or sale.shift_id.branch_id
                 # M04-F9: paid out at the counter of the cashier who asked
                 shift = (
