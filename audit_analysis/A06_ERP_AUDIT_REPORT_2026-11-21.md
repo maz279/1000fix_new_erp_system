@@ -113,8 +113,11 @@ Redmi valued with Xiaomi (100508); 100510 cooler parts left unmapped. A02 (relay
 a non-warranty and a warranty store (fix_real W0003 / WARRANTY-HO, fix_dev HO-NWT / HO-WTY).
 
 ## Still open (needs a business figure or decision)
-- 4,685 stock lines (fix_real) carry zero cost: Finance prices them (Finance tool built).
-- Graded (refurbished) stock accounts `cd_inventory.account_code.graded_stock/graded_intake`.
+- 4,527 stock lines (fix_real) carry zero cost, in the legacy Stock Report too: Finance fills
+  `all_working_folder/working/A06_zero_cost_pricing_template_2026-11-30.xlsx`, then
+  `A06_load_zero_cost_prices.py` posts it (dry run first). The other 158 were priced from the legacy
+  report and posted on 30 Nov (BDT 2,747,419.64, owner OK).
+- Graded (refurbished) stock accounts on fix_dev (fix_real set 30 Nov, see below).
 - LCA coverage: top-up or replacement LCAs.
 - 0 Procurement Managers are appointed; the 658 prospect suppliers are onboarded in waves (documents,
   screening, qualification with approved categories) before POs can be sent to them.
@@ -187,3 +190,102 @@ a non-warranty and a warranty store (fix_real W0003 / WARRANTY-HO, fix_dev HO-NW
   - Procurement Manager: left unassigned on the owner's decision; high-value purchase approvals
     wait for an appointment.
 - Clean-up (owner OK 22 Nov): every A06 worktree, branch and private DB removed.
+- X17 graded (refurbished) stock accounts SET on fix_real 30 Nov on the owner's decision, after a
+  backup (`_migration/backups/fix_real_pre_a06_graded_accounts_2026-11-30.dump`): graded_stock = 100513,
+  graded_intake = new account 200130 "Graded Refurb Intake Clearing" (current liability). The stock / GL
+  tie-out holds. fix_dev (generic chart) is not set: a graded unit there fails closed.
+- Re-run at the current shared tip (30 Nov, 153 commits after the deployed code; clones of fix_real
+  with -u all, price rules off): see "Regression 30 Nov" below.
+
+## Regression 30 Nov 2026 (fix_real clones, shared tip 23f9cd6c)
+
+Run on two clones of fix_real (`fix_audit_1129`), -u all, so the suites meet fix_real's own
+settings rather than a clean test database. The Docker/WSL VM was torn down and recreated twice
+during the day (09:11 and 11:20 UTC); every chunk after a stop skipped (the test harness skips when
+the DB is unreachable), so those chunks were rerun.
+
+What a fix_real clone has that a clean test DB does not, and how the A06 suites now deal with it
+(each pin is inside the test's rolled-back transaction; nothing on any database changes):
+
+| fix_real setting | Effect on the old tests | Change |
+|---|---|---|
+| Real-time stock posting since the 22 Nov take-on | suspense-mode asserts fail | M15 / M44 fixtures pin suspense mode; real time keeps its own suites |
+| D8 transfer limit 50,000 and write-off limit 5,000 | auto-approved where a test expects a second approver | inventory fixture pins transfer 0; the scrap test sets a 500 limit |
+| Owner's forecast window 12 / 6 months (21 Nov) | 3-month histories "not ready" | M43 fixture pins the shipped 3 / 2 |
+| First branch sits in OU 3 | requisition OU != fixture OU | M43 fixture takes the branch's OU |
+| Real staff in Inventory Controller / Import Approver | "group ships empty" fails | tests check that no role grants the approver implicitly |
+| AP control account 200101 (not 211000) | AP line not found | shared AP fixture resolves the account as the posting code does |
+| Odoo demo currency rates (USD is the base, BDT 100.59) | a raw `rate` of 1/125 reads as 12,573.75 BDT/USD | the rate helper writes `inverse_company_rate` (BDT per unit) |
+| D6 default customs account 100302 | a blank parameter does not fail | the test names an account code the chart lacks |
+
+New test: `test_m44_c03r` covers fix_real's actual import path (real-time receipt + landed-cost
+finalise): goods and landed cost post to the part's stock account, nothing to suspense, nothing twice.
+There was no test of this path before.
+
+Results on the clones after the changes: inventory + WMS 590 (1 stale test fixed, its file 9/9),
+imports 242/0, demand plan 150/0, A06 AP files (LC settlement, P2P money, supplier advance) 0 failed.
+
+Defects and live findings from this run:
+
+- **FX: stale rates were accepted (fixed in code, owner decision 30 Nov).** fix_real and fix_dev
+  hold only Odoo's 2010 demo rates (USD 100.59 BDT, CNY, EUR). `bdt_rate` (cd_requisition; used by
+  POs, RFQ bids, supplier terms, AP bills, supplier advances and the demand plan) refused a currency
+  with no rate but took the 2010 one, so a USD PO today would have converted at 100.59. It now
+  refuses a rate more than `cd_requisition.fx_rate_max_age_days` days (default 7) older than the
+  document day; an unset or bad value means 7, never "any age". Test `test_p01_stale_rate_fails_closed`.
+  No foreign-currency PO, bill or import exists on either database, so nothing booked is affected.
+  Finance must record the day's USD / CNY / EUR rate before the first foreign document.
+- **Odoo `admin` holds DOFA tier 4 (CFO) on fix_real and fix_dev**, assigned by hand (no code or
+  data grants it). It could approve CFO-tier requisitions and every other tier-4 control.
+  **Removed on fix_real 30 Nov on the owner's decision** (backup
+  `_migration/backups/fix_real_pre_a06_admin_tier4_2026-11-30.dump`); tier 4 there is now
+  ashish.kumar and rizwan. Left on fix_dev, where sessions drive live probes as admin. Test
+  `test_m16_R03` fails on any clone taken before the change, as it should.
+- **Periods counted from UTC midnight, not Dhaka midnight (fixed).** Found by the final run, which
+  crossed Dhaka midnight. A Dhaka day starts at 18:00 UTC the day before; three A06 windows started
+  at 00:00 UTC (06:00 Dhaka):
+  - M15 brand consignment statement (`fix.consignment.reconciliation.action_compute`): stock received
+    or issued 00:00-06:00 Dhaka on the first day was left out of the statement.
+  - AP consignment settlement (`fix.ap.consignment.settlement`, M15 -> AP): a part used at 00:30
+    Dhaka on the 1st was billed to the brand in the previous month (month-end cut-off).
+  - M42 supplier scorecard responsiveness: a PO sent 00:00-06:00 Dhaka on the 1st fell out of its month.
+  - M42 scorecard event consumer (`consume_supplier_fact`, po.acknowledged): filed the PO under the UTC
+    date of `sent_at`, so the previous month's card was refreshed (test `test_m16_E02` failed at
+    01:40 Dhaka; new deterministic test `test_m42_P01d`).
+  - M43 observed lead times (domestic PO, import, plan close-out) took the UTC date of the send /
+    commitment / approval stamp against a Dhaka receipt date: one day too long whenever the stamp
+    fell 00:00-06:00 Dhaka, feeding reorder points (test `test_b19_lead_time_counts_dhaka_days`:
+    22 on the old code, 21 on the fix). The PO-overdue message date had the same slip.
+  A sweep of A06 code for `.date()` of a UTC timestamp found no others; A08's dispute ageing
+  (`fix_ap_capture.py` resolved_at) has the same one-day slip and is left to A08.
+  Each now opens and closes at Dhaka midnight; tests `test_the_brand_statement_period_starts_at_dhaka_midnight`,
+  `test_consignment_settlement_period_is_in_dhaka_days`, `test_m42_P01c_responsiveness_counts_dhaka_days`
+  each fail on the old code (0 instead of 5/1; 12 instead of 9; no data) and pass on the fix.
+
+Final run on the fix_real clone (23:20-02:30 local, 30 Nov-1 Dec), all A06 changes in:
+
+| Chunk | Tests | Failed | What failed |
+|---|---|---|---|
+| Inventory + WMS | 590 | 1 | brand statement at Dhaka midnight: the defect above, fixed (file 19/19) |
+| Imports | 242 | 0 | |
+| Demand plan | 150 | 0 | |
+| AP | 256 | 10 | A08 expense / TDS tests vs fix_real's real expense policy and TDS table (not A06) |
+| Requisition + vendor portal | 407 | 1 | R03: admin in CFO tier on the clone (removed on fix_real) |
+| P03 (A06 screens) | 916 | 1 | D8 transfer limit in a screen fixture: pinned (files 31/31) |
+
+Not runnable on a fix_real clone (reported, not changed; owned by other areas): A02 suites (their
+fixture creates a second `fix.entity` for company 1, plus the QG-02 gate), A08 GL suites (they
+hard-code the generic test chart: 121000, 600000 ...). These pass on a clean test database
+(regression of 22 Nov).
+
+Rerun inside the Dhaka early-hours window (1 Dec, 01:07-03:28 Dhaka; the hours when a UTC date
+and the Dhaka date differ), all fixes in:
+
+| Chunk | Tests | Failed |
+|---|---|---|
+| Inventory + WMS | 591 | 0 |
+| Imports | 242 | 0 |
+| P03 (A06 screens) | 916 | 0 |
+| Demand plan | 151 | 0 (after two M43 tests were made to read the Dhaka day: they took "today" from the UTC server clock while the code plans in Dhaka days, which is why M43 statistics "failed across Dhaka midnight" in earlier runs) |
+| Requisition + vendor portal | 409 | 1 (R03, admin on the pre-change clone) |
+| AP | 257 | 10 (the A08 expense / TDS tests above; every A06 test passes) |
