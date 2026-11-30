@@ -130,5 +130,10 @@ standards for M22/M24/M25/M26/M49 take-on/M57/M63.
   M18 23+7, 3 KPI sets) - 89/89 on fix_real and 89/89 on fix_dev; the 9 A05 documents are registered on both.
   Neither DB holds A05 business records yet, so no live PDF was printed (rendering is covered by the tests
   and the 176-step walk on a fix_real copy).
-- Note: 8069/8090 still run from the main checkout through ad-hoc loops, not the live-supervisor scripts;
-  the readiness-audit session has the owner's approval to move them back.
+- Post-deploy business walk on a copy of the deployed fix_real (`fix_real_a05v`, dropped after): 180/180 steps
+  OK as non-admin users: rental, trade-in, e-waste and the reports. Postings: the trade-in purchase is Dr 100513
+  20,000 / Cr 200101 18,500 / Cr 200905 1,500 with OU and branch; the e-waste recycler fee is debited to 500911;
+  treasury is refused when it tries to swap the wallet the approver pinned.
+- 03:06 UTC: the readiness-audit session moved 8069/8090 back onto live-release under the live-supervisor
+  scripts (owner-approved); its scan shows 0 missing tables and 0 missing columns on both databases.
+- 43 non-A05 failures went to the readiness-audit session with evidence (above).
