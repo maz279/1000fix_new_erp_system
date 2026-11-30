@@ -5,7 +5,7 @@
 import pytest
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .conftest import IC, SK
+from .conftest import IC, SK, inbox
 
 REFUSED = (UserError, AccessError, ValidationError)
 GUARD = "changes only through its workflow"
@@ -160,8 +160,8 @@ def test_m15_09_ownership_class_changes_only_by_approved_document(inv):
         )
     )
     change.with_user(inv.keeper).action_submit()
-    refused(inv, lambda: change.with_user(inv.keeper).action_approve())
-    change.with_user(inv.controller).action_approve()
+    refused(inv, lambda: inbox(change, inv.keeper))
+    inbox(change, inv.controller)
     assert change.state == "done" and change.approved_by_id == inv.controller
     assert inv.qty(inv.part, inv.hub, "consignment") == 3.0
     owned = inv.bucket(inv.part, inv.hub)
@@ -187,8 +187,11 @@ def test_m15_09b_class_change_requester_cannot_approve(inv):
         )
     )
     change.with_user(inv.controller).action_submit()
-    refused(inv, lambda: change.with_user(inv.controller).action_approve(), "Segregation")
-    change.with_user(inv.controller2).action_approve()
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(inv, lambda: inbox(change, inv.controller), "was not routed")
+    refused(inv, lambda: change.with_user(inv.controller).action_approve(), "approver's inbox")
+    inbox(change, inv.controller2)
     assert change.state == "done"
 
 
@@ -521,7 +524,7 @@ def test_m15_41_empty_transfer_cannot_move(inv):
 def _approved_transfer(inv, qty=5.0):
     trf = inv.transfer(inv.keeper, qty=qty)
     trf.with_user(inv.keeper).action_submit()
-    trf.with_user(inv.controller).action_approve()
+    inbox(trf, inv.controller)
     return trf
 
 
@@ -541,8 +544,8 @@ def test_m15_43_transfer_needs_approval_and_separate_receiver(inv):
     trf = inv.transfer(inv.keeper)
     refused(inv, lambda: trf.with_user(inv.keeper).action_dispatch(), "approved")
     trf.with_user(inv.keeper).action_submit()
-    refused(inv, lambda: trf.with_user(inv.keeper).action_approve())  # not a controller
-    trf.with_user(inv.controller).action_approve()
+    refused(inv, lambda: inbox(trf, inv.keeper))  # not a controller
+    inbox(trf, inv.controller)
     trf.with_user(inv.keeper).action_dispatch()
     refused(inv, lambda: trf.with_user(inv.keeper).action_receive(), "Segregation")
     trf.with_user(inv.keeper2).action_receive()
@@ -557,8 +560,11 @@ def test_m15_43_transfer_needs_approval_and_separate_receiver(inv):
 def test_m15_43b_requesting_controller_cannot_approve(inv):
     trf = inv.transfer(inv.controller)
     trf.with_user(inv.controller).action_submit()
-    refused(inv, lambda: trf.with_user(inv.controller).action_approve(), "Segregation")
-    trf.with_user(inv.controller2).action_approve()
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(inv, lambda: inbox(trf, inv.controller), "was not routed")
+    refused(inv, lambda: trf.with_user(inv.controller).action_approve(), "approver's inbox")
+    inbox(trf, inv.controller2)
     assert trf.state == "approved"
 
 
@@ -585,7 +591,7 @@ def test_m15_46_transfer_carries_the_source_cost(inv):
     inv.stock(cheap, inv.central, 10.0, 100.0)
     trf = inv.transfer(inv.keeper, qty=5.0, part=cheap)
     trf.with_user(inv.keeper).action_submit()
-    trf.with_user(inv.controller).action_approve()
+    inbox(trf, inv.controller)
     trf.with_user(inv.keeper).action_dispatch()
     trf.with_user(inv.keeper2).action_receive()
     assert inv.bucket(cheap, inv.hub).unit_cost == 100.0
@@ -848,10 +854,13 @@ def test_m15_63b_release_returns_stock(inv):
 # =================================================================== RTV
 def test_m15_64_rtv_not_self_approved(inv):
     own = inv.rtv(inv.controller)
-    refused(inv, lambda: own.with_user(inv.controller).action_approve(), "Segregation")
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(inv, lambda: inbox(own, inv.controller), "was not routed")
+    refused(inv, lambda: own.with_user(inv.controller).action_approve(), "approver's inbox")
     plain = inv.rtv(inv.keeper)
-    refused(inv, lambda: plain.with_user(inv.keeper).action_approve())
-    plain.with_user(inv.controller).action_approve()
+    refused(inv, lambda: inbox(plain, inv.keeper))
+    inbox(plain, inv.controller)
     assert plain.state == "approved" and plain.approved_by_id == inv.controller
 
 
@@ -865,7 +874,7 @@ def test_m15_65_approved_not_forged_via_p03(inv):
 
 def test_m15_66_rtv_ships_with_rma(inv):
     r = inv.rtv(inv.keeper)
-    r.with_user(inv.controller).action_approve()
+    inbox(r, inv.controller)
     refused(inv, lambda: r.with_user(inv.keeper).action_ship(), "RMA")
     r.with_user(inv.keeper).write({"rtv_ref": "RMA-77"})
     r.with_user(inv.keeper).action_ship()
@@ -874,7 +883,7 @@ def test_m15_66_rtv_ships_with_rma(inv):
 
 def test_m15_67_rtv_closes_on_credit(inv):
     r = inv.rtv(inv.keeper, rtv_ref="RMA-1")
-    r.with_user(inv.controller).action_approve()
+    inbox(r, inv.controller)
     r.with_user(inv.keeper).action_ship()
     refused(inv, lambda: r.with_user(inv.keeper).action_mark_credited(""), "credit")
     # A06 ERP audit A34: the credit is recorded by a controller / finance approver
@@ -889,7 +898,7 @@ def test_m15_68_draft_rtv_cannot_ship(inv):
 
 def test_m15_89_rtv_pinned_after_approval(inv):
     r = inv.rtv(inv.keeper, qty=1.0, rtv_ref="RMA-3")
-    r.with_user(inv.controller).action_approve()
+    inbox(r, inv.controller)
     other = inv.env["res.partner"].create({"name": "accomplice"})
     refused(inv, lambda: r.with_user(inv.keeper).write({"qty": 9.0}), "pinned")
     refused(inv, lambda: r.with_user(inv.keeper).write({"partner_id": other.id}), "pinned")
@@ -901,7 +910,7 @@ def test_m15_89b_rtv_of_quarantined_stock(inv):
     q = inv.quarantine(inv.keeper, qty=2.0, reason="defective")
     r = inv.rtv(inv.keeper, qty=2.0, quarantine_id=q.id, rtv_ref="RMA-4")
     r.with_user(inv.keeper).action_submit()
-    r.with_user(inv.controller).action_approve()
+    inbox(r, inv.controller)
     r.with_user(inv.keeper).action_ship()
     assert q.state == "returned"
     assert inv.qty(inv.part, inv.central, status="quarantine") == 0.0
@@ -917,7 +926,7 @@ def test_m15_69_every_valued_movement_books_suspense(inv):
     q.with_user(inv.keeper).action_request_scrap()
     q.with_user(inv.controller).action_approve_scrap()
     r = inv.rtv(inv.keeper, qty=1.0, rtv_ref="RMA-5")
-    r.with_user(inv.controller).action_approve()
+    inbox(r, inv.controller)
     r.with_user(inv.keeper).action_ship()
     assert inv.suspense(receipt.name, "receipt").total_valuation == 2500.0
     assert inv.suspense(count.name, "adjustment").total_valuation == -500.0
@@ -993,9 +1002,12 @@ def test_m15_73_suspense_ledger_is_system_only(inv):
             ),
         )
         refused(inv, lambda u=user: entry.with_user(u).unlink())
-        # a typed voucher reconciles nothing outside the M19 cutover
+        # a typed voucher reconciles nothing outside the M19 cutover; a plain
+        # employee does not even read the ledger (owner decision 2, 30 Nov)
         refused(
-            inv, lambda u=user: entry.with_user(u).action_reconcile_to_gl("JV/TYPED"), "cutover"
+            inv,
+            lambda u=user: entry.with_user(u).action_reconcile_to_gl("JV/TYPED"),
+            "cutover" if user != inv.clerk else "not allowed to access",
         )
     assert (entry.status, entry.total_valuation) == ("pending_gl_cutover", 500.0)
 
@@ -1083,6 +1095,11 @@ def test_m15_81_van_needs_custodian(inv):
 
 
 # =================================================================== surfaces / guards / roles
+ROLE_READ_ONLY = {
+    "fix.stock.onhand",
+    "fix.inventory.valuation.suspense",
+    "fix.stock.move.log",
+}
 M15_MODELS = [
     "fix.spare.part",
     "fix.stock.location",
@@ -1121,7 +1138,9 @@ def test_m15_83_models_guarded_and_roles_exist(inv):
     for model in M15_MODELS:
         assert inv.env[model].browse()._fix_guarded_fields(), model
         clerk = inv.env[model].with_user(inv.clerk)
-        assert clerk.has_access("read"), model
+        # owner decision 2 (30 Nov 2026): stock on hand and the value ledgers
+        # are read by the stock roles only; the rest stays readable
+        assert clerk.has_access("read") != (model in ROLE_READ_ONLY), model
         assert not clerk.has_access("write") and not clerk.has_access("create"), model
     for model in ("fix.stock.consumption", "fix.stock.receipt", "fix.stock.count"):
         assert inv.env[model].with_user(inv.keeper).has_access("create")

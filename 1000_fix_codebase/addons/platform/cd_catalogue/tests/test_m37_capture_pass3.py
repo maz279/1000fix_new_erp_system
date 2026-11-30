@@ -89,6 +89,10 @@ def _item(env, user, item_type="service", **extra):
                 "required_competency_id": _competency(env).id,
             }
         )
+    if item_type == "service":
+        # A09 R2 (M22-F10, cd_competency): a service declares its skill profile
+        # too (BRU-CAT-06); this fixture predates it
+        vals["required_competency_id"] = _competency(env).id
     if item_type in ("service", "inspection", "labour"):
         vals.update(
             {

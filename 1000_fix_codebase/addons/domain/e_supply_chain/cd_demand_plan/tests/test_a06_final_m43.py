@@ -11,6 +11,7 @@ from datetime import timedelta
 import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers.a06 import m43 as ctl
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
@@ -43,7 +44,7 @@ def _with_history(m43):
 
 def _released(m43, **kw):
     plan = m43.ready_plan(**kw)
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     plan.with_user(m43.planner).action_generate_pr()
     return plan
 
@@ -74,7 +75,7 @@ def test_b13_no_history_part_runs_on_an_approved_provisional_demand(m43):
     assert pol.provisional_state == "entered"
     _refused(m43.env, pol.with_user(m43.approver).action_activate, match="no demand statistics")
 
-    pol.with_user(m43.approver).action_approve_provisional()
+    inbox_decide(pol, m43.approver)
     assert pol.provisional_state == "approved"
     assert pol.provisional_approved_by_id == m43.approver
     assert pol.avg_daily_demand == pytest.approx(2.0)
@@ -86,14 +87,14 @@ def test_b13_no_history_part_runs_on_an_approved_provisional_demand(m43):
 
     m43.forecast(10)
     plan = m43.plan()
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     assert plan.state == "approved" and plan.recommended_order > 0
 
 
 def test_b13_role_and_two_person_rule(m43):
     pol = _draft_policy(m43, provisional_daily_demand=2.0, provisional_reason="New model")
-    _refused(m43.env, pol.with_user(m43.planner).action_approve_provisional, match="Approver")
-    _refused(m43.env, pol.with_user(m43.clerk).action_approve_provisional, match="Approver")
+    _refused(m43.env, lambda: inbox_decide(pol, m43.planner), match="Approver|not routed")
+    _refused(m43.env, lambda: inbox_decide(pol, m43.clerk), match="Approver|not routed")
     assert pol.provisional_state == "entered"
     both = m43.user(
         "both",
@@ -106,24 +107,22 @@ def test_b13_role_and_two_person_rule(m43):
         provisional_reason="Mine",
         location_id=m43.loc2.id,
     )
-    _refused(m43.env, own.with_user(both).action_approve_provisional, match="segregation")
+    _refused(m43.env, lambda: inbox_decide(own, both), match="segregation|not routed")
 
 
 def test_b13_needs_a_reason_and_no_real_history(m43):
     pol = _draft_policy(m43, provisional_daily_demand=2.0)
-    _refused(m43.env, pol.with_user(m43.approver).action_approve_provisional, match="state why")
+    _refused(m43.env, lambda: inbox_decide(pol, m43.approver), match="state why")
     pol.with_user(m43.planner).write({"provisional_reason": "New model"})
     _with_history(m43)
-    _refused(
-        m43.env, pol.with_user(m43.approver).action_approve_provisional, match="real M15 history"
-    )
+    _refused(m43.env, lambda: inbox_decide(pol, m43.approver), match="real M15 history")
 
 
 def test_b13_cannot_be_forged_or_kept_after_a_change(m43):
     pol = _draft_policy(m43, provisional_daily_demand=2.0, provisional_reason="New model")
     _refused(m43.env, pol.with_user(m43.planner).write, {"provisional_state": "approved"})
     _refused(m43.env, pol.with_user(m43.planner).write, {"avg_daily_demand": 50.0})
-    pol.with_user(m43.approver).action_approve_provisional()
+    inbox_decide(pol, m43.approver)
     # the approved figure retyped: back to awaiting approval, the figure gone
     pol.with_user(m43.planner).write({"provisional_daily_demand": 99.0})
     assert pol.provisional_state == "entered" and not pol.provisional_approved_by_id
@@ -133,7 +132,7 @@ def test_b13_cannot_be_forged_or_kept_after_a_change(m43):
 
 def test_b13_refresh_keeps_it_with_no_history_and_expires_it_with_history(m43):
     pol = _draft_policy(m43, provisional_daily_demand=2.0, provisional_reason="New model")
-    pol.with_user(m43.approver).action_approve_provisional()
+    inbox_decide(pol, m43.approver)
     pol.with_user(m43.planner).action_refresh_from_history()
     assert pol.provisional_state == "approved" and pol.avg_daily_demand == pytest.approx(2.0)
     _with_history(m43)
@@ -144,16 +143,16 @@ def test_b13_refresh_keeps_it_with_no_history_and_expires_it_with_history(m43):
 
 def test_b13_active_policy_expires_when_history_arrives_and_plan_is_refused(m43):
     pol = _draft_policy(m43, provisional_daily_demand=2.0, provisional_reason="New model")
-    pol.with_user(m43.approver).action_approve_provisional()
+    inbox_decide(pol, m43.approver)
     pol.with_user(m43.approver).action_activate()
     m43.forecast(10)
     plan = m43.plan()
     _with_history(m43)
     # refused at once, before the daily job has run
-    _refused(m43.env, plan.with_user(m43.approver).action_approve, match="real M15 history")
+    _refused(m43.env, lambda: inbox_decide(plan, m43.approver), match="real M15 history")
     assert m43.env["fix.demand.policy"]._cron_expire_provisional() >= 1
     assert pol.provisional_state == "expired" and pol.state == "active"
-    _refused(m43.env, plan.with_user(m43.approver).action_approve, match="real M15 history")
+    _refused(m43.env, lambda: inbox_decide(plan, m43.approver), match="real M15 history")
     # the way out: a new version from history
     pol.with_user(m43.planner).action_revise()
     new = m43.env["fix.demand.policy"].search([("previous_id", "=", pol.id)])
@@ -161,7 +160,7 @@ def test_b13_active_policy_expires_when_history_arrives_and_plan_is_refused(m43)
     new.with_user(m43.planner).action_refresh_from_history()
     new.with_user(m43.approver).action_activate()
     plan.invalidate_recordset()
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     assert plan.state == "approved"
 
 
@@ -174,14 +173,14 @@ def test_b13_cron_shipped(m43):
 def test_b14_no_supplier_refuses_release(m43):
     plan = m43.ready_plan()
     plan.with_user(m43.planner).write({"vendor_id": False})
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     _refused(m43.env, plan.with_user(m43.planner).action_generate_pr, match="no supplier")
     assert plan.state == "approved" and not plan.pr_requisition_id
 
 
 def test_b14_inactive_supplier_refuses_release(m43):
     plan = m43.ready_plan()
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     m43.supplier.sudo()._guarded().write({"status": "suspended"})
     _refused(m43.env, plan.with_user(m43.planner).action_generate_pr, match="not an active")
     assert plan.state == "approved"
@@ -191,7 +190,7 @@ def test_b14_supplier_unknown_to_m42_refuses_release(m43):
     stranger = m43.env["res.partner"].create({"name": "M43 Stranger %s" % m43.tag})
     plan = m43.ready_plan()
     plan.with_user(m43.planner).write({"vendor_id": stranger.id})
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     _refused(m43.env, plan.with_user(m43.planner).action_generate_pr, match="not an active")
 
 
@@ -205,7 +204,7 @@ def test_b14_last_po_supplier_is_used_when_the_plan_names_none(m43):
             "line_ids": [(0, 0, {"product_id": m43.prod.id, "qty_ordered": 1, "unit_price": 900})],
         }
     )
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     plan.with_user(m43.planner).action_generate_pr()
     assert plan.sudo().pr_requisition_id.vendor_id == m43.vendor
 
@@ -250,7 +249,7 @@ def test_b15_rejected_requisition_reopens_and_reissues(m43):
     assert plan.approved_order_qty == 0.0
     assert req.reissued_from_plan_id == plan and not req.demand_plan_id
     # the reopener prepared it now, so another approves it
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     plan.with_user(m43.planner).action_generate_pr()
     assert plan.state == "released" and plan.pr_requisition_id != req
 
@@ -293,7 +292,7 @@ def test_b16_benefit_must_exceed_transfer_cost(m43):
     m43.stock(50, loc=m43.loc)
     for benefit in (0.0, 100.0, 200.0):
         prop = _proposal(m43, benefit_value=benefit, benefit_basis="Avoided buy")
-        _refused(m43.env, prop.with_user(m43.approver).action_approve, match="BRU-DPL-13")
+        _refused(m43.env, lambda prop=prop: inbox_decide(prop, m43.approver), match="BRU-DPL-13")
         assert prop.state == "proposed" and not prop.transfer_id
 
 
@@ -301,9 +300,9 @@ def test_b16_needs_a_basis_and_the_proper_path_makes_the_transfer(m43):
     m43.stock(50, loc=m43.loc)
     prop = _proposal(m43, benefit_value=500.0)
     assert prop.net_benefit == pytest.approx(300.0)
-    _refused(m43.env, prop.with_user(m43.approver).action_approve, match="based on")
+    _refused(m43.env, lambda: inbox_decide(prop, m43.approver), match="based on")
     prop.with_user(m43.planner).write({"benefit_basis": "Avoided emergency buy of 5 units"})
-    prop.with_user(m43.approver).action_approve()
+    inbox_decide(prop, m43.approver)
     assert prop.state == "approved" and prop.transfer_id
     _refused(m43.env, prop.with_user(m43.planner).write, {"benefit_value": 1.0})
 
@@ -311,7 +310,7 @@ def test_b16_needs_a_basis_and_the_proper_path_makes_the_transfer(m43):
 # ================================================================ B17 paused
 def test_b17_pause_suspends_the_published_rule_and_resume_restores_it(m43):
     pol = _draft_policy(m43, provisional_daily_demand=2.0, provisional_reason="New model")
-    pol.with_user(m43.approver).action_approve_provisional()
+    inbox_decide(pol, m43.approver)
     pol.with_user(m43.approver).action_activate()
     rule = pol.published_rule_id
     assert rule.state == "active"
@@ -449,7 +448,7 @@ def test_b19_a_po_linked_import_is_not_counted_twice(m43):
 
 # ================================================================ B20 reports
 def test_b20_empty_messages_say_what_feeds_them(m43):
-    env = m43.env(user=m43.clerk.id)
+    env = m43.env(user=m43.approver.id)
     for report, needle in (
         (ctl.stockout_causes, "active policy"),
         (ctl.excess_obsolescence, "active policy"),

@@ -9,7 +9,7 @@ Built on the existing estate (the layered model: compose, never
 duplicate). AS-02 chatter + AS-03 company/OU on every transactional
 model; AS-10 Monetary on every money field; events registered (AS-08).
 """,
-    "version": "19.0.2.1.2",
+    "version": "19.0.2.1.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Data Services & Secure Data Handling",
@@ -20,6 +20,9 @@ model; AS-10 Monetary on every money field; events registered (AS-08).
         "cd_party_master",
         "cd_device_registry",
         "cd_event_outbox",
+        # ERP readiness 30 Nov: the credit hand-over and the retention hold
+        # are routed M63 approvals (fix.approvable.mixin)
+        "cd_workflow_engine",
     ],
     "data": [
         "security/cd_data_case_groups.xml",

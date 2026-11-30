@@ -946,8 +946,13 @@ LOSS_STAMPS = {
 class FixEquipmentLoss(models.Model):
     _name = "fix.equipment.loss"
     _description = "Equipment Loss / Damage Report"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): HR's recharge decision is a
+    # routed M63 approval decided from the inbox (the mixin carries the guard).
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "occurred_on desc, id desc"
+    _approval_apply_method = "action_hr_approve_recharge"
+    _approval_group = ROLE_HR[0]
+    _approval_routed = True
 
     name = fields.Char(required=True, default="New", copy=False)
     equipment_id = fields.Many2one(
@@ -1175,11 +1180,41 @@ class FixEquipmentLoss(models.Model):
             rec._m45_decide("repair", "Corrective job %s raised." % job.name, repair_job_id=job.id)
         return True
 
+    # ---- the routed recharge decision (owner decision 4) -------------------
+    def _approval_needed(self) -> bool:
+        return bool(
+            self.recharge_employee_id
+            and (self.recharge_amount or 0.0) > 0
+            and not self.recharge_hr_decision
+            and self.state != "recovered"
+        )
+
+    def _approval_amount(self) -> float:
+        return self.recharge_amount or 0.0
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"recharge_employee_id", "equipment_id"}
+
+    def _approval_excluded(self):
+        """Nor the reporter of the loss, nor the employee recharged."""
+        return (
+            super()._approval_excluded()
+            | self.reported_by_id
+            | self.recharge_employee_id.sudo().user_id
+        ).sudo()
+
+    def _approval_on_rejected(self, comment):
+        self.filtered(lambda r: not r.recharge_hr_decision).action_hr_decide_recharge(
+            "rejected", comment or "rejected in the approval inbox"
+        )
+
     def action_hr_decide_recharge(self, decision="approved", note=None):
         """D9: HR approves or rejects the recovery of the recharge from the
         employee. Not the person who reported the loss, nor the employee
         recharged. An approved recharge reaches payroll once the write-off is
-        approved (or at once if it already is)."""
+        approved (or at once if it already is). ERP readiness 30 Nov (owner
+        decision 4): decided from the HR manager's M63 inbox only."""
+        self._approval_assert_routed()
         m45_require_role(self.env, ROLE_HR, "Deciding a staff recharge")
         if decision not in ("approved", "rejected"):
             raise UserError("The HR decision is approved or rejected.")
@@ -1302,8 +1337,13 @@ AUDIT_STAMPS = {
 class FixEquipmentAudit(models.Model):
     _name = "fix.equipment.audit"
     _description = "Equipment Physical Verification Run"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the discrepancy review is a
+    # routed M63 approval decided from the inbox (the mixin carries the guard).
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "scheduled_for desc, id desc"
+    _approval_apply_method = "action_approve_count"
+    _approval_group = ROLE_QM
+    _approval_routed = True
 
     name = fields.Char(required=True, default="New", copy=False)
     company_id = fields.Many2one(
@@ -1485,10 +1525,47 @@ class FixEquipmentAudit(models.Model):
             rec._m45_finalise(expected, found)
         return True
 
+    # ---- the routed discrepancy review (owner decision 4) ------------------
+    def _approval_needed(self) -> bool:
+        return self.state == "review"
+
+    def _approval_amount(self) -> float:
+        return self.variance_value or 0.0
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"discrepancy_reason", "branch_id"}
+
+    def _approval_excluded(self):
+        """Nor the counter: whoever counted or scheduled never reviews."""
+        return (super()._approval_excluded() | self.counter_id.sudo().user_id).sudo()
+
+    def _approval_resolve(self, rule, tier):
+        """A store keeper or a Quality Manager decides (AC-14): the holders of
+        both coded roles, the record's branch unit first."""
+        users = self.env["res.users"]
+        for xmlid in (ROLE_CUSTODIAN, ROLE_QM):
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            users |= self._approval_holders(group)
+        return self._approval_substitutes(users)
+
+    def action_request_approval(self, justification=None):
+        """The counter asks for the review, saying why the items were not found."""
+        text = (justification or "").strip()
+        for rec in self:
+            if rec.state != "review":
+                raise UserError("%s has no discrepancy waiting for review." % rec.name)
+            if text:
+                rec.write({"discrepancy_reason": text})
+            if not (rec.discrepancy_reason or "").strip():
+                raise UserError("State why the items of %s were not found." % rec.name)
+        return super().action_request_approval(justification=text or None)
+
     def action_approve_count(self, reason=None):
         """AC-14: the discrepancy is accepted, with its reason, by a store keeper
         or Quality Manager who neither counted nor scheduled the count; the
-        items not found are then recorded missing."""
+        items not found are then recorded missing. ERP readiness 30 Nov (owner
+        decision 4): decided from the reviewer's M63 inbox only."""
+        self._approval_assert_routed()
         m45_require_role(self.env, (ROLE_CUSTODIAN, ROLE_QM), "Approving a count discrepancy")
         text = reason.strip() if isinstance(reason, str) else ""
         for rec in self:

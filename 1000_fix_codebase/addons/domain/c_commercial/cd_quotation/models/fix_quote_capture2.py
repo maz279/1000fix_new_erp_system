@@ -1160,13 +1160,18 @@ class FixQuotationCapture2(models.Model):
             return False
         if profile.credit_hold:
             return _("on credit hold (%s)") % (profile.hold_reason or _("no reason recorded"))
-        if profile.credit_limit and (profile.exposure or 0.0) + (self.amount_total or 0.0) > (
-            profile.credit_limit + 0.005
-        ):
+        if not profile.credit_limit:
+            return False
+        # ERP readiness 30 Nov (D5): the exposure is computed live, exactly as
+        # the invoice gate computes it (open issued residuals + the legacy
+        # take-on still open, FR-ARB-030), never read from the stored profile
+        # field, which lags until its recompute runs.
+        exposure = self.env["fix.ar.invoice"]._credit_exposure_now(partner, self.company_id)
+        if exposure + (self.amount_total or 0.0) > profile.credit_limit + 0.005:
             return _(
                 "over the credit limit: open BDT %(e).2f + this quotation BDT %(q).2f > limit BDT %(l).2f"
             ) % {
-                "e": profile.exposure or 0.0,
+                "e": exposure,
                 "q": self.amount_total or 0.0,
                 "l": profile.credit_limit,
             }

@@ -222,7 +222,9 @@ def test_state_cannot_be_typed_by_orm_or_p03(c, p03):
 
 
 def test_terms_freeze_once_submitted_and_reopen_on_reset(c):
-    k = _contract(c)
+    # ERP readiness 30 Nov (D2): an AMC names what it covers before it is
+    # submitted (BRU-CTR-01 is checked at the request now)
+    k = _contract(c, covered_device_ids=[(6, 0, _device(c).ids)])
     k.action_request_approval(justification="Standard AMC")
     assert k.state == "pending_approval" and k.approval_state == "pending"
     with pytest.raises(UserError):
@@ -237,7 +239,9 @@ def test_terms_freeze_once_submitted_and_reopen_on_reset(c):
 def test_value_approval_is_routed_and_not_self_given(c):
     # the creator is an officer who also holds the very tier the value needs
     c.tier[2].write({"group_ids": [(4, c.env.ref(OFFICER).id)]})
-    k = _contract(c, user=c.tier[2])
+    k = _contract(
+        c, user=c.tier[2], covered_device_ids=[(6, 0, _device(c).ids)]
+    )  # D2: covers something
     with pytest.raises(UserError):  # the record's own approve button is not a way in
         k.with_user(c.tier[2]).action_dofa_approve()
     k.with_user(c.tier[2]).action_request_approval(justification="Bank AMC")
@@ -277,13 +281,17 @@ def test_full_lifecycle_needs_approval_and_a_real_signature(c):
 
 
 def test_high_value_contract_needs_legal_review_by_someone_else(c):
-    k = _contract(c, value=1_500_000.0)
+    k = _contract(
+        c, value=1_500_000.0, covered_device_ids=[(6, 0, _device(c).ids)]
+    )  # D2: covers something
     assert k.legal_review_required and k.dofa_tier_required == "tier_4"
     k.action_request_approval(justification="Managed estate, five sites")
     _approve_value(c, k, tier=4)
     assert k.state == "pending_approval", "the value is approved, Legal has not reviewed"
     c.legal.write({"group_ids": [(4, c.env.ref(OFFICER).id)]})
-    own = _contract(c, user=c.legal, value=2_000_000.0)
+    own = _contract(
+        c, user=c.legal, value=2_000_000.0, covered_device_ids=[(6, 0, _device(c).ids)]
+    )  # D2: covers something
     own.with_user(c.legal).action_request_approval(justification="x")
     with pytest.raises(UserError, match="Segregation of duties"):
         own.with_user(c.legal).action_legal_review()
@@ -656,19 +664,33 @@ def test_template_signoff_is_legal_and_not_the_authors(c):
             "terms_bn": "শর্ত",
         }
     )
-    with pytest.raises(UserError, match="Segregation of duties"):
+    # ERP readiness 30 Nov (owner decision 4): the sign-off is an M63 request;
+    # the author is never routed it and the button refuses everyone
+    with pytest.raises(UserError, match="approver's inbox"):
         t.with_user(c.legal).action_legal_signoff()
     with pytest.raises(UserError):
         t.with_user(c.officer).action_legal_signoff()
     with pytest.raises(UserError):
         t.with_user(c.legal).write({"legal_reviewed_by": c.legal2.id})
-    t.with_user(c.legal2).action_legal_signoff()
+    t.with_user(c.legal).action_request_approval(justification="wording ready")
+    routed = t.sudo().approval_request_id.task_ids.mapped("assigned_user_id")
+    assert c.legal not in routed and c.legal2 in routed
+    t.sudo().approval_request_id.task_ids.filtered(
+        lambda x: x.assigned_user_id == c.legal2
+    ).with_user(c.legal2).action_approve(comment="ok")
     assert t.is_publishable and t.legal_reviewed_by == c.legal2
     t.with_user(c.officer).write({"standard_terms": "Changed terms"})
     assert not t.legal_reviewed_by and not t.is_publishable
     t.with_user(c.legal2).write({"terms_bn": "নতুন শর্ত"})
-    with pytest.raises(UserError, match="Segregation of duties"):
-        t.with_user(c.legal2).action_legal_signoff()  # the last editor cannot sign
+    # the last editor is never routed the new sign-off (with no other Legal
+    # reviewer than the author and the editor, nobody can be)
+    try:
+        t.with_user(c.legal2).action_request_approval(justification="new wording")
+    except UserError as exc:
+        assert "No one can approve" in str(exc)
+    else:
+        routed = t.sudo().approval_request_id.task_ids.mapped("assigned_user_id")
+        assert c.legal2 not in routed and c.legal not in routed
 
 
 # =========================================================================== wiring
@@ -726,7 +748,7 @@ def test_workspace_runs_the_lifecycle_actions(c, p03):
 
     assert "action_activate" in m08.SURFACES["fix.contract"]["actions"]
     assert "action_execute_termination" in m08.SURFACES["fix.contract.termination"]["actions"]
-    k = _contract(c)
+    k = _contract(c, covered_device_ids=[(6, 0, _device(c).ids)])  # D2: covers something
     res = p03(c.officer).action(
         model="fix.contract",
         ids=[k.id],

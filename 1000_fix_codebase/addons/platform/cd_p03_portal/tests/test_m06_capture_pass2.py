@@ -35,6 +35,7 @@ from odoo.addons.cd_data_case.tests.test_a02_p1p2_cd_data_case import (  # noqa:
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
 from odoo.addons.cd_p03_portal.controllers.a02.writable import WRITABLE
 from odoo.addons.cd_p03_portal.tests.test_m06_submodule_capture import reg  # noqa: F401
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError
 
 CASE = "fix.data.recovery.case"
@@ -281,13 +282,18 @@ def test_a_retention_hold_keeps_the_data_only_once_another_manager_approves(m6):
     assert "id" in out, out
     hold = m6.env[HOLD].browse(out["id"])
     assert hold.state == "requested" and hold.requested_by_id == m6.manager
-    # a request alone holds nothing; the requester cannot approve it
+    # a request alone holds nothing. Owner decision 4 (30 Nov): raising it
+    # routes it; the requester is never asked and nobody presses Approve on
+    # the record - another lab manager decides it from the M63 inbox
+    assert hold.approval_state == "pending"
+    assert m6.manager2 in assigned(hold) and m6.manager not in assigned(hold)
     out = _act(m6, m6.manager, HOLD, hold, "action_approve")
-    assert not out["success"] and "Segregation" in out["error"]
+    assert not out["success"] and "inbox" in out["error"]
     out = _act(m6, m6.tech, HOLD, hold, "action_approve")
     assert not out["success"]
     out = _act(m6, m6.manager2, HOLD, hold, "action_approve")
-    assert out["success"], out
+    assert not out["success"] and "inbox" in out["error"]
+    approve_via_inbox(hold, m6.manager2)
     assert hold.state == "approved" and hold.decided_by_id == m6.manager2
     # while it runs: no purge by hand, and the retention job skips the case
     with pytest.raises(UserError, match="retention hold"):
@@ -322,7 +328,7 @@ def test_an_ended_hold_expires_and_the_case_is_flagged(m6):  # noqa: F811
             }
         )
     )
-    hold.with_user(m6.manager2).action_approve()
+    approve_via_inbox(hold, m6.manager2)  # owner decision 4 (30 Nov): from the M63 inbox
     hold._guarded().write({"hold_until": fields.Date.today() - timedelta(days=1)})
     case._guarded().write({"retention_until": fields.Date.today() - timedelta(days=2)})
     m6.env[CASE].cron_retention_purge()

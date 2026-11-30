@@ -684,6 +684,36 @@ class FixQuotationSupply(models.Model):
         contract.sudo().write(
             {"quotation_id": self.id, "payment_term_id": self.payment_term_id.id or False}
         )
+        self._carry_contract_coverage(contract, lines)
+
+    def _carry_contract_coverage(self, contract, lines):
+        """ERP readiness 30 Nov (D2): what the accepted quotation covers is what
+        the contract covers. A line naming a device lists it as a covered asset;
+        a line naming only a site of the customer becomes a coverage rule for
+        that site. The contract is still a Draft here, so this is its own
+        Draft-time term; a quotation that names neither leaves the coverage to
+        the Contract Officer, and the contract cannot be submitted for approval
+        while it covers nothing (BRU-CTR-01), so it never needs a second round."""
+        contract = contract.sudo()
+        if contract.state != "draft":
+            return
+        devices = lines.mapped("device_id")
+        if devices:
+            contract.write({"covered_device_ids": [(4, d.id) for d in devices]})
+        sites = lines.filtered(lambda ln: ln.site_id and not ln.device_id).mapped("site_id")
+        if sites and "fix.contract.coverage.rule" in self.env:
+            Rule = self.env["fix.contract.coverage.rule"].sudo()
+            have = contract.coverage_rule_ids.mapped("site_partner_id")
+            Rule.create(
+                [
+                    {
+                        "contract_id": contract.id,
+                        "site_partner_id": site.id,
+                        "note": "From quotation %s v%d" % (self.name, self.version),
+                    }
+                    for site in sites - have
+                ]
+            )
 
     def _advance_gate_on(self) -> bool:
         """Owner decision (design doc 9, item 4): no work before the advance.

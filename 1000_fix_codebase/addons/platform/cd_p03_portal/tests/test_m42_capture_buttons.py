@@ -205,6 +205,15 @@ def _model_methods():
                 ):
                     names.add(stmt.value.value)
             methods = {f.name for f in cls.body if isinstance(f, ast.FunctionDef)}
+            # ERP readiness 30 Nov (owner decision 4): a routed model gets
+            # Request / Recall Approval from the M63 engine's mixin
+            if any(
+                isinstance(stmt, ast.Assign)
+                and isinstance(stmt.targets[0], ast.Name)
+                and stmt.targets[0].id == "_approval_apply_method"
+                for stmt in cls.body
+            ):
+                methods |= {"action_request_approval", "action_recall_approval"}
             for name in names:
                 out.setdefault(name, set()).update(methods)
     return out
@@ -356,8 +365,11 @@ def test_new_models_are_secured():
             for group in PRICE_READERS:
                 assert readers.get(group) == ["1", "0", "0", "0"], (model, group)
             continue
-        # a plain employee only reads
-        assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
+        # ERP readiness 30 Nov, owner decision 2: a plain employee no longer
+        # reads the register; the stewards and approvers do
+        assert not plain, "%s is readable by every employee again" % model
+        readers = {r[3] for r in rows if r[4] == "1"}
+        assert {"group_fix_supplier_steward", "group_fix_supplier_approver"} <= readers, model
     for model in COMPANY_RULED:
         assert 'ref="model_%s"' % model.replace(".", "_") in rules, "%s has no company rule" % model
 

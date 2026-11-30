@@ -28,6 +28,7 @@ from odoo.addons.cd_ewaste.tests.m18_fixtures import M18, G, attachment, make_us
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
 from odoo.addons.cd_p03_portal.controllers.a05.writable import WRITABLE
 from odoo.addons.cd_p03_portal.tests.test_m18_submodule_capture import reg  # noqa: F401
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 
 SCAN = base64.b64encode(b"%PDF-1.4 m18 pass 2 evidence").decode()
 COL = "fix.ewaste.collection"
@@ -555,10 +556,20 @@ def test_donation_is_approved_by_another_officer_and_leaves_through_the_gate(m):
         .with_user(m.clerk)
         .create({"collection_id": col.id, "recipient_id": recipient.id}),
     )
-    assert "registration" in _err(m.p03_action(m.compliance2, DON, [don.id], "action_approve"))
+    # owner decision 4 (30 Nov): the approval is requested from the screen and
+    # decided from the M63 inbox by an officer who did not raise it
+    assert "registration" in _err(
+        m.p03_action(m.compliance, DON, [don.id], "action_request_approval")
+    )
     don.with_user(m.compliance).write({"recipient_reg_no": "NGOAB-1234"})
-    assert "another" in _err(m.p03_action(m.compliance, DON, [don.id], "action_approve"))
-    _ok(m.p03_action(m.compliance2, DON, [don.id], "action_approve"))
+    _ok(m.p03_action(m.compliance, DON, [don.id], "action_request_approval"))
+    don.invalidate_recordset()
+    assert don.approval_state == "pending"
+    assert m.compliance not in assigned(don) and m.compliance2 in assigned(don)
+    # the workspace no longer offers Approve, and the method refuses a direct call
+    assert "not available" in _err(m.p03_action(m.compliance2, DON, [don.id], "action_approve"))
+    assert refused(m.env, lambda: don.with_user(m.compliance2).action_approve())
+    approve_via_inbox(don, m.compliance2)
     don.invalidate_recordset()
     assert don.state == "approved"
     assert refused(

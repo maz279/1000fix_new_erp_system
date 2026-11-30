@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 _spec = importlib.util.spec_from_file_location(
@@ -64,7 +65,7 @@ def _price(c, a, price=1000.0, approve=True):
         )
     )
     if approve:
-        p.with_user(c.approver).action_approve()
+        inbox_decide(p, c.approver)
     return p
 
 
@@ -82,11 +83,11 @@ def test_segment_is_fixed_after_onboarding_and_moves_by_review(c):
     )
     r.with_user(c.steward).action_propose()
     assert r.state == "proposed" and r.from_segment == "transactional"
-    with pytest.raises(UserError, match="role"):
-        r.with_user(c.steward).action_approve()
+    with pytest.raises(UserError, match="role|not routed"):
+        inbox_decide(r, c.steward)
     with pytest.raises(UserError, match="proposal|proposed|reject"):
         r.with_user(c.steward).write({"to_segment": "preferred"})
-    r.with_user(c.approver).action_approve()
+    inbox_decide(r, c.approver)
     assert s.segment == "strategic" and r.state == "approved"
     assert r.decided_by_id == c.approver
 
@@ -187,15 +188,15 @@ def test_agreed_price_is_approved_by_a_second_person_under_an_agreement_in_force
     draft = _agreement(c, s)
     p = _price(c, draft, approve=False)
     with pytest.raises(UserError, match="not in force"):
-        p.with_user(c.approver).action_approve()
+        inbox_decide(p, c.approver)
     draft.with_user(c.approver).action_activate()
-    p.with_user(c.approver).action_approve()
+    inbox_decide(p, c.approver)
     assert p.state == "approved"
     with pytest.raises(UserError, match="price change"):
         p.with_user(c.steward).write({"price": 900})
     dup = _price(c, draft, price=950, approve=False)
     with pytest.raises(UserError, match="already has an approved price"):
-        dup.with_user(c.approver2).action_approve()
+        inbox_decide(dup, c.approver2)
 
 
 def test_price_change_requires_justification_and_a_second_person(c):
@@ -217,7 +218,7 @@ def test_price_change_requires_justification_and_a_second_person(c):
     assert ch.old_price == 1000 and ch.variance_pct == 10.0
     with pytest.raises(UserError, match="Price change"):
         ch.with_user(c.steward).write({"proposed_price": 1050})
-    ch.with_user(c.approver).action_approve()
+    inbox_decide(ch, c.approver)
     new = ch.new_price_id
     assert new.state == "approved" and new.price == 1100
     assert new.valid_from == c.today + timedelta(days=1)
@@ -298,7 +299,7 @@ def test_authorised_distributor_needs_brand_authorisation_to_qualify(c):
     q = qual(c, s, approve=False)
     q.with_user(c.steward).action_start()
     with pytest.raises(UserError, match="Brand / OEM Authorisation"):
-        q.with_user(c.approver).action_approve()
+        inbox_decide(q, c.approver)
     auth = (
         c.env["fix.supplier.document"]
         .with_user(c.steward)
@@ -313,7 +314,7 @@ def test_authorised_distributor_needs_brand_authorisation_to_qualify(c):
         )
     )
     auth.with_user(c.steward2).action_verify()
-    q.with_user(c.approver).action_approve()
+    inbox_decide(q, c.approver)
     assert q.state == "approved" and s.status == "qualified"
 
 
@@ -342,7 +343,7 @@ def test_questionnaire_template_adds_evidence_and_raises_the_bar(c):
     )
     q.with_user(c.steward).action_start()
     with pytest.raises(UserError) as err:
-        q.with_user(c.approver).action_approve()
+        inbox_decide(q, c.approver)
     assert "ISO" in str(err.value) and "85.0" in str(err.value)
 
 

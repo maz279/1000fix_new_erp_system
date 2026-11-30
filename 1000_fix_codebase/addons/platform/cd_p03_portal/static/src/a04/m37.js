@@ -245,7 +245,9 @@ export const SCREENS = {
     // A04 audit 2026-11-04 (M08 template sign-off): Legal signs the wording
     // off (someone other than its author) and can withdraw it.
     actions: [
-      { m: 'action_legal_signoff', l: 'Legal Sign-off (Contract Legal Reviewer)' },
+      /* ERP readiness 30 Nov: a Legal reviewer signs it off from the M63 inbox */
+      { m: 'action_request_approval', l: 'Request Legal Sign-off', ask: 'Note for the Legal reviewer', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Sign-off Request' },
       { m: 'action_withdraw_signoff', l: 'Withdraw Legal Sign-off' }
     ] },
   'M37-protection': { kind: 'model_list', model: 'fix.catalogue.item', create: true,
@@ -285,7 +287,8 @@ export const SCREENS = {
     empty: 'No SRT baselines yet: add one with + New SRT Baseline.',
     actions: [
       { m: 'action_propose', l: 'Propose (Catalogue Officer)' },
-      { m: 'action_approve', l: 'Approve (another Catalogue Publisher)' },
+      /* ERP readiness 30 Nov: Propose sends it to another publisher's M63 inbox */
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'What changed / the information asked for', kwarg: 'justification' },
       { m: 'action_reject', l: 'Reject', ask: 'Why is this baseline rejected?', kwarg: 'reason' }
     ] },
   // FR-CAT-030

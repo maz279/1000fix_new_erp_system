@@ -15,7 +15,7 @@ from odoo import fields
 from odoo.addons.cd_inventory.models.fix_valuation_suspense import dhaka_today
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .conftest import IC, SK
+from .conftest import IC, SK, inbox, pin_every_transfer_needs_approval
 
 REFUSED = (UserError, AccessError, ValidationError)
 COST = "cd_wms_structure.group_stock_cost_viewer"
@@ -54,6 +54,8 @@ class World:
         tag = self.tag
         self.company = env["res.company"].create({"name": "A06 Ledger Co %s" % tag})
         self.env = env(context=dict(env.context, allowed_company_ids=[self.company.id]))
+        # pre-D8 approval-path tests: every transfer needs approval (conftest)
+        pin_every_transfer_needs_approval(env)
         cenv = self.env
         OU = cenv["operating.unit"]
         self.ou1 = OU.create(
@@ -494,7 +496,7 @@ def test_x01_rtv_debits_grni_and_ppv_clears_it(live):
     )
     rtv.action_submit()
     if rtv.state != "approved":
-        rtv.with_user(w.controller).action_approve()
+        inbox(rtv, w.controller)
     rtv.action_ship()
     (row,) = w.rows(ref=rtv.name, kind="rtv")
     assert w.lines(row.move_id) == {("100503", w.ou1.code): 1000.0, ("100502", w.ou1.code): -1000.0}
@@ -520,7 +522,7 @@ def test_x01_transfer_moves_value_between_ous_at_receipt(live):
         }
     )
     trf.action_submit()
-    trf.with_user(w.controller).action_approve()
+    inbox(trf, w.controller)
     trf.action_dispatch()
     # in transit the value stays the sender's: nothing posted yet
     assert not w.rows(ref=trf.name)
@@ -559,7 +561,7 @@ def test_d1_same_ou_transfer_posts_nothing(live):
         }
     )
     trf.action_submit()
-    trf.with_user(w.controller).action_approve()
+    inbox(trf, w.controller)
     trf.action_dispatch()
     trf.with_user(w.keeper2).action_receive()
     assert trf.state == "received" and not w.rows(ref=trf.name)
@@ -641,8 +643,8 @@ def test_x19_zero_cost_issue_needs_an_approved_release(live):
     )
     release.action_submit()
     # the requester cannot approve it; a plain user neither
-    refused(w.env, lambda: release.with_user(w.keeper).action_approve())
-    release.with_user(w.controller).action_approve()
+    refused(w.env, lambda: inbox(release, w.keeper))
+    inbox(release, w.controller)
     w.issue(part=w.free, qty=2.0)
     assert release.state == "used" and release.qty_used == 2.0
     refused(w.env, lambda: w.issue(part=w.free, qty=1.0), "carries no cost")
@@ -666,7 +668,9 @@ def test_x19_a_controllers_approval_of_the_issue_itself_also_releases_it(live):
         }
     )
     refused(w.env, lambda: rec.action_scan_and_consume(), "carries no cost")
-    rec.with_user(w.controller).action_approve_zero_cost(note="urgent job")
+    # ERP readiness 30 Nov (owner decision 4): requested, then decided in the inbox
+    rec.with_user(w.keeper).action_request_approval(justification="urgent job")
+    inbox(rec, w.controller, "urgent job")
     rec.action_scan_and_consume()
     assert rec.state == "consumed"
     row = w.rows(kind="consumption").filtered(lambda r: r.consumption_id == rec)

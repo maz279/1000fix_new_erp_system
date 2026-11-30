@@ -10,6 +10,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
 from . import test_a06_m41_controls as base
+from .conftest import inbox
 
 wms = base.wms
 REFUSED = (UserError, AccessError, ValidationError, IntegrityError)
@@ -29,7 +30,7 @@ def _approved_transfer(w, qty=4, to=None):
     tr = w.transfer(w.keeper, qty=qty, part=w.wpart, to=to or w.hub)
     tr.with_user(w.keeper).action_submit()
     if tr.state == "submitted":
-        tr.with_user(w.controller).action_approve()
+        inbox(tr, w.controller)
     assert tr.state == "approved"
     return tr
 
@@ -113,7 +114,7 @@ def test_a_short_transfer_wave_does_not_ship(wms):
 def test_an_rtv_out_of_the_warehouse_is_picked_and_shipped_by_its_wave(wms):
     w = wms
     rtv = w.rtv(w.keeper, qty=3, part_id=w.wpart.id, rtv_ref="RMA-" + w.tag)
-    rtv.with_user(w.controller).action_approve()
+    inbox(rtv, w.controller)
     demand = w.env["fix.wms.outbound.demand"].search([("rtv_id", "=", rtv.id)])
     assert (demand.source_type, demand.dest_location_id.id) == ("rtv", False)
     wave = w.env["fix.wms.wave"].browse(demand.with_user(w.operator).action_build_wave())
@@ -305,8 +306,11 @@ def test_a_short_line_takes_an_approved_alternate_on_a_supervisors_approval(wms)
     xref = _alternate(w, w.wpart, sub)
     req = Sub.create(vals)
     assert (req.qty, req.crossref_id, req.state) == (5, xref, "requested")
-    refused(w, lambda: req.with_user(w.operator).action_approve(), "Supervisor")
-    req.with_user(w.supervisor).action_approve()
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(w, lambda: inbox(req, w.operator), "was not routed")
+    refused(w, lambda: req.with_user(w.operator).action_approve(), "approver's inbox")
+    inbox(req, w.supervisor)
     new = req.new_line_id
     assert (new.part_id, new.qty, new.state, new.substitute_of_id) == (sub, 5, "pending", line)
     assert (line.state, line.qty) == ("picked", 3)
@@ -326,7 +330,10 @@ def test_a_one_way_alternate_does_not_replace_backwards_and_nobody_approves_thei
         [("alt_item_id.product_tmpl_id", "=", w.wpart.product_id.product_tmpl_id.id)]
     ).write({"direction": "two_way"})
     req = Sub.with_user(w.supervisor).create(vals)
-    refused(w, lambda: req.with_user(w.supervisor).action_approve(), "another supervisor")
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(w, lambda: inbox(req, w.supervisor), "was not routed")
+    refused(w, lambda: req.with_user(w.supervisor).action_approve(), "approver's inbox")
 
 
 def test_a_transfer_line_is_never_substituted(wms):

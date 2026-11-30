@@ -1135,7 +1135,9 @@ class FixStockTransfer(models.Model):
     _name = "fix.stock.transfer"
     _description = "Stock Transfer"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.inventory.approval.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the approval is an M63 request
+    _inherit = ["fix.inventory.routed.approval.mixin"]
+    _approval_domain = "inventory_transfer"
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -1406,9 +1408,24 @@ class FixStockTransfer(models.Model):
                 )
             else:
                 rec._guarded().write({"state": "submitted"})
+                # above the threshold (or of unknown value): the approvers' inbox
+                rec._inv_request_approval(
+                    "Transfer %s: %s -> %s, value BDT %.2f%s."
+                    % (
+                        rec.name,
+                        rec.from_location_id.code,
+                        rec.to_location_id.code,
+                        value,
+                        "" if rec._fix_cost_known() else " (stock with no cost: value unknown)",
+                    )
+                )
         return True
 
+    def _approval_amount(self) -> float:
+        return self.sudo().transfer_value or 0.0
+
     def action_approve(self):
+        self._approval_assert_routed()
         self._require(("submitted",), "be approved")
         self._inv_check_approver()
         for rec in self.sudo():
@@ -1416,15 +1433,21 @@ class FixStockTransfer(models.Model):
             rec._guarded().write({"state": "approved"})
         return True
 
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "submitted"):
+            rec._guarded().write({"state": "cancelled", "approval_note": (comment or "")[:250]})
+
     def action_reject(self):
         self._require(("submitted",), "be rejected")
         self._inv_check_approver()
+        self._inv_void_request("rejected by %s" % self.env.user.name)
         self.sudo()._guarded().write({"state": "cancelled"})
         return True
 
     def action_cancel(self):
         self._require(("draft", "submitted", "approved"), "be cancelled")
         self._fix_check_canceller()
+        self._inv_void_request("the transfer was cancelled")
         self._guarded().write({"state": "cancelled"})
         return True
 
@@ -2963,7 +2986,8 @@ class FixStockRtv(models.Model):
     _name = "fix.stock.rtv"
     _description = "Return to Vendor"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.inventory.approval.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the approval is an M63 request
+    _inherit = ["fix.inventory.routed.approval.mixin"]
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -3203,7 +3227,15 @@ class FixStockRtv(models.Model):
             rec._check_receipt()
             rec._inv_stamp_request()
             rec._guarded().write({"state": "submitted"})
+            rec._inv_request_approval(
+                "RTV %s: %g x %s to %s."
+                % (rec.name, rec.qty, rec.part_id.part_number, rec.partner_id.display_name)
+            )
         return True
+
+    def _approval_amount(self) -> float:
+        rec = self.sudo()
+        return round((rec.qty or 0.0) * (rec.unit_cost or rec.part_id.average_cost or 0.0), 2)
 
     _LIVE_STATES = ("submitted", "approved", "shipped", "credited")
 
@@ -3316,10 +3348,9 @@ class FixStockRtv(models.Model):
         )
 
     def action_approve(self, note=None):
-        # approving a draft submits it in its RAISER's name, never the approver's
-        for draft in self.filtered(lambda r: r.state == "draft"):
-            draft.action_submit()
-            draft._inv_stamp_request(draft.create_uid)
+        # ERP readiness 30 Nov: decided from the approver's inbox only; a draft
+        # is submitted by its raiser first (that opens the request)
+        self._approval_assert_routed()
         self._require(("submitted",), "be approved")
         self._inv_check_approver()
         for rec in self:
@@ -3327,8 +3358,13 @@ class FixStockRtv(models.Model):
             rec._guarded().write({"state": "approved"})
         return True
 
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "submitted"):
+            rec._guarded().write({"state": "cancelled", "approval_note": (comment or "")[:250]})
+
     def action_cancel(self):
         self._require(("draft", "submitted", "approved"), "be cancelled")
+        self._inv_void_request("the RTV was cancelled")
         # A06 ERP audit A34: who raised it, or an approver
         if not self.env.su and not any(
             self.env.user.has_group(g) for g in self._inv_approver_groups()
@@ -3593,7 +3629,8 @@ class FixStockClassChange(models.Model):
     _name = "fix.stock.class.change"
     _description = "Ownership-Class Change"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.inventory.approval.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the approval is an M63 request
+    _inherit = ["fix.inventory.routed.approval.mixin"]
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -3674,9 +3711,34 @@ class FixStockClassChange(models.Model):
                 )
             rec._inv_stamp_request()
             rec._guarded().write({"state": "submitted"})
+            rec._inv_request_approval(
+                "Class change %s: %g x %s from %s to %s (%s)."
+                % (
+                    rec.name,
+                    rec.qty,
+                    rec.part_id.part_number,
+                    rec.from_class,
+                    rec.to_class,
+                    rec.reason,
+                )
+            )
         return True
 
+    def _approval_amount(self) -> float:
+        rec = self.sudo()
+        source = (
+            self.env["fix.stock.onhand"]
+            .sudo()
+            ._bucket(rec.part_id, rec.location_id, rec.from_class)
+        )
+        return round((rec.qty or 0.0) * ((source.unit_cost if source else 0.0) or 0.0), 2)
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "submitted"):
+            rec._guarded().write({"state": "rejected", "approval_note": (comment or "")[:250]})
+
     def action_approve(self, note=None):
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Class change %s is not awaiting approval." % rec.name)
@@ -3711,6 +3773,7 @@ class FixStockClassChange(models.Model):
             if rec.state != "submitted":
                 raise UserError("Class change %s is not awaiting approval." % rec.name)
         self._inv_check_approver()
+        self._inv_void_request("rejected by %s" % self.env.user.name)
         for rec in self:
             rec._inv_stamp_approval(note or "rejected")
             rec._guarded().write({"state": "rejected"})

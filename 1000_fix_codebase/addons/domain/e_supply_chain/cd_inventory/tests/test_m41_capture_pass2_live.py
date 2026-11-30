@@ -10,6 +10,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
 from . import test_a06_m41_controls as base
+from .conftest import inbox
 
 wms = base.wms
 REFUSED = (UserError, AccessError, ValidationError, IntegrityError)
@@ -186,8 +187,11 @@ def test_another_bin_is_an_override_a_second_supervisor_approves(wms):
     pa.with_user(w.operator).write({"to_bin_id": w.hbin.id, "override_reason": "closer"})
     assert (pa.override_state, pa.override_by_id) == ("pending", w.operator)
     refused(w, lambda: _complete(w, pa), "approves the override")
-    refused(w, lambda: pa.with_user(w.operator).action_approve_override(), "Supervisor")
-    pa.with_user(w.supervisor).action_approve_override()
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(w, lambda: inbox(pa, w.operator), "was not routed")
+    refused(w, lambda: pa.with_user(w.operator).action_approve_override(), "approver's inbox")
+    inbox(pa, w.supervisor)
     assert (pa.override_state, pa.override_approved_by_id) == ("approved", w.supervisor)
     assert w.events("wh.directive_overridden", "fix.wms.putaway", pa.id)
     _complete(w, pa)
@@ -196,7 +200,10 @@ def test_another_bin_is_an_override_a_second_supervisor_approves(wms):
     pa2 = _new_putaway(w, w.supervisor, 1)
     assert pa2.directed_bin_id != w.bin2
     pa2.with_user(w.supervisor).write({"to_bin_id": w.bin2.id, "override_reason": "other"})
-    refused(w, lambda: pa2.with_user(w.supervisor).action_approve_override(), "another supervisor")
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(w, lambda: inbox(pa2, w.supervisor), "was not routed")
+    refused(w, lambda: pa2.with_user(w.supervisor).action_approve_override(), "approver's inbox")
 
 
 def test_override_state_is_never_typed(wms):
@@ -307,7 +314,7 @@ def test_a_handling_unit_holds_what_its_receipt_accepted(wms):
         override_reason="other",
     )
     if pa.override_state == "pending":
-        pa.with_user(w.supervisor).action_approve_override()
+        inbox(pa, w.supervisor)
     _complete(w, pa)
     pallet.action_store(bin_code=w.bin2.name)
     assert (pallet.state, pallet.current_bin_id, hu.current_bin_id) == ("stored", w.bin2, w.bin2)
@@ -429,7 +436,7 @@ def test_demand_queues_and_builds_a_draft_wave_from_free_bin_stock(wms):
     waiting = d1.with_user(w.operator).action_build_wave()
     assert isinstance(waiting, dict) and d1.state == "queued"
     assert d1.transfer_id.state == "submitted" and d1.transfer_id.requested_by_id == w.operator
-    d1.transfer_id.with_user(w.controller).action_approve()
+    inbox(d1.transfer_id, w.controller)
     wave_ids = d1.with_user(w.operator).action_build_wave()
     wave = w.env["fix.wms.wave"].browse(wave_ids)
     assert (d1.state, d1.wave_id) == ("waved", wave)
@@ -447,7 +454,7 @@ def test_demand_queues_and_builds_a_draft_wave_from_free_bin_stock(wms):
         }
     )
     big.with_user(w.operator).action_build_wave()  # raises its transfer
-    big.transfer_id.with_user(w.controller).action_approve()
+    inbox(big.transfer_id, w.controller)
     refused(w, lambda: big.with_user(w.operator).action_build_wave(), "free")
     # a template serves only its destinations
     tpl = w.env["fix.wms.wave.template"].create(

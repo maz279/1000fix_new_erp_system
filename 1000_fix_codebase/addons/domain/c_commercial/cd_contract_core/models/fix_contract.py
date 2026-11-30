@@ -136,6 +136,12 @@ CONTRACT_TERM_FIELDS = frozenset(
 # The envelope is attached once the contract is approved, so it stays
 # editable until the contract is signed and active.
 ENVELOPE_EDITABLE_STATES = ("draft", "pending_approval", "pending_signature")
+# ERP readiness 30 Nov (D2): the stamp-duty certificate and the duty paid are
+# EVIDENCE of a payment made after the terms are agreed, not commercial terms:
+# activation from Pending Signature demands them, so they are recorded there
+# too. The article, chargeability and exemption stay terms (Draft only).
+STAMP_EVIDENCE_FIELDS = frozenset({"stamp_duty_cert_no", "stamp_duty_amount"})
+STAMP_EVIDENCE_STATES = ("draft", "pending_approval", "pending_signature")
 
 
 def require_role(env, xmlid, what):
@@ -542,6 +548,8 @@ class FixContract(models.Model):
                 frozen = set()
                 if rec.state != "draft":
                     frozen |= names & CONTRACT_TERM_FIELDS
+                    if rec.state in STAMP_EVIDENCE_STATES:
+                        frozen -= STAMP_EVIDENCE_FIELDS
                 if rec.state not in ENVELOPE_EDITABLE_STATES and "esignature_envelope_id" in names:
                     frozen.add("esignature_envelope_id")
                 changed = [n for n in frozen if rec._fix_guard_differs(n, vals[n], rec[n])]
@@ -849,16 +857,31 @@ class FixContract(models.Model):
             company=self.company_id,
         ):
             return
+        article = dict(self._fields["stamp_act_article"].selection).get(
+            self.stamp_act_article, "article not set"
+        )
+        row = Schedule.rate_for(
+            self.stamp_act_article, on_date=self.date_start, company=self.company_id
+        )
+        # ERP readiness 30 Nov (D2): the certificate is still required for a
+        # chargeable instrument (an unmaintained or zero-rate table never
+        # waives duty: the A04 zero-trust rule), but the refusal now states
+        # the rule and when the certificate can be entered.
         if not (self.stamp_duty_cert_no or "").strip():
             raise UserError(
                 "Contract %s cannot be activated without a Stamp Duty Certificate "
-                "Number (Stamp Act 1899 Schedule I, %s). If the instrument is not "
-                "chargeable, clear 'Chargeable Under Schedule I' and record why."
+                "Number (Stamp Act 1899 Schedule I, %s). %s Record the certificate "
+                "(it can be entered while the contract awaits signature), or, if the "
+                "instrument is not chargeable, clear 'Chargeable Under Schedule I' in "
+                "Draft and record why (Finance approves the exemption)."
                 % (
                     self.code,
-                    dict(self._fields["stamp_act_article"].selection).get(
-                        self.stamp_act_article, "article not set"
-                    ),
+                    article,
+                    "No Schedule I rate for this article is confirmed by Finance, so the "
+                    "instrument is treated as chargeable and its certificate is required."
+                    if not row
+                    else "The confirmed Schedule I row (%s) makes an instrument of this value "
+                    "chargeable." % (row.statutory_reference or row.name),
                 )
             )
         if not self.has_signed_contract_doc and not self._contract_signed_document():

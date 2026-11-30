@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import UserError, ValidationError
 from psycopg2 import IntegrityError
 
@@ -85,8 +86,32 @@ def test_valuation_manual_override_needs_reason_and_approval(odoo_env):
     # P2: an override is approved by a valuation manager before it applies
     with pytest.raises(UserError, match="approves it before it is applied"), env.cr.savepoint():
         val.action_apply_to_tradein()
+    # owner decision 4 (30 Nov): the request goes to a valuation manager with
+    # the offer's DOFA tier (BDT 28,000: tier 1), who decides it in the inbox
+    approver = (
+        env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "M14 Ops Valuation Manager",
+                "login": "m14.ops.valmgr@test.local",
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            env.ref("base.group_user").id,
+                            env.ref("cd_tradein.group_tradein_valuation_manager").id,
+                            env.ref("cd_entity_config.group_dofa_tier_1").id,
+                        ],
+                    )
+                ],
+            }
+        )
+    )
     val.action_request_override_approval()
-    val.action_approve_override()
+    assert val.approval_request_id.tier == "tier_1" and approver in assigned(val)
+    approve_via_inbox(val, approver)
     val.action_apply_to_tradein()
     assert request.offered_value == pytest.approx(28000.0)
 

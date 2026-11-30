@@ -62,7 +62,13 @@ def _service_definition(env, item_type):
     if item_type in ("service", "inspection", "labour"):
         vals["scope_of_work"] = "Diagnose and repair as described."
         vals["mode_duration_ids"] = [(0, 0, {"delivery_mode": "walk_in", "standard_minutes": 45})]
-    if item_type == "labour" and "required_competency_id" in env["fix.catalogue.item"]._fields:
+    # A09 R2 (M22-F10, cd_competency): a 'service' repair operation declares
+    # its skill profile too (BRU-CAT-06), not only 'labour'; these fixtures
+    # predate it
+    if (
+        item_type in ("labour", "service")
+        and "required_competency_id" in env["fix.catalogue.item"]._fields
+    ):
         Competency = env["fix.competency"].sudo()
         vals["required_competency_id"] = (
             Competency.search([], limit=1)

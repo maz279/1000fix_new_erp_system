@@ -168,7 +168,8 @@ export const SCREENS = {
         { label: 'Scan the item', kwarg: 'item_code' }
       ] },
       { m: 'action_direct', l: 'Direct Again (run the strategy)' },
-      { m: 'action_approve_override', l: 'Approve Override (another supervisor)' },
+      /* ERP readiness 30 Nov: another supervisor approves it from the M63 inbox */
+      { m: 'action_request_approval', l: 'Request Override Approval Again', ask: 'Why this bin', kwarg: 'justification' },
       { m: 'action_reject_override', l: 'Reject Override (back to the directed bin)' },
       { m: 'action_cancel', l: 'Cancel Put-Away (supervisor)', ask: 'Why the put-away is cancelled', kwarg: 'reason' }
     ] },
@@ -301,7 +302,8 @@ export const SCREENS = {
   'M41-substitutions': { kind: 'model_list', model: 'fix.wms.substitution', stateField: 'state',
     cols: ['name', 'wave_id', 'part_id', 'substitute_part_id', 'bin_id', 'qty', 'crossref_id', 'requested_by_id', 'decided_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (another supervisor)' },
+      /* ERP readiness 30 Nov: another supervisor approves it from the M63 inbox */
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'Why the substitute', kwarg: 'justification' },
       { m: 'action_reject', l: 'Reject (supervisor)' }
     ] },
   'M41-slot-loads': { kind: 'model_list', model: 'fix.wms.slot.load', stateField: 'state',

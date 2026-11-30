@@ -17,7 +17,11 @@ import odoo.addons.cd_p03_portal as portal
 import odoo.addons.cd_p03_portal.controllers.p03_generic_api as api
 import pytest
 from odoo import fields
-from odoo.addons.cd_workflow_engine.tests.approval_helpers import assigned, inbox_task
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import (
+    approve_via_inbox,
+    assigned,
+    inbox_task,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 TAG = "M45CAP"
@@ -722,7 +726,9 @@ def test_15_a_blind_count_records_what_nobody_found(c, ui, js):
     assert_done(ui.action(c.clerk2, model=audit._name, ids=audit.ids, method="action_complete"))
     # A07 ERP audit M45-16 / AC-14: a discrepancy waits for an independent reviewer
     assert audit.state == "review" and lost.operational_status == "available"
-    assert_done(
+    # owner decision 4 (30 Nov): the counter requests the review from the
+    # screen with the reason; the QM decides it from the M63 inbox
+    assert_refused(
         ui.action(
             c.qm,
             model=audit._name,
@@ -731,6 +737,16 @@ def test_15_a_blind_count_records_what_nobody_found(c, ui, js):
             kwargs={"reason": "Store, benches and vans searched"},
         )
     )
+    assert_done(
+        ui.action(
+            c.clerk2,
+            model=audit._name,
+            ids=audit.ids,
+            method="action_request_approval",
+            kwargs={"justification": "Store, benches and vans searched"},
+        )
+    )
+    approve_via_inbox(audit, c.qm)
     assert audit.state == "done" and audit.missing_count == 1 and audit.variance_value == 700.0
     assert lost.operational_status == "missing" and found.operational_status == "available"
     assert out_on_issue.operational_status == "issued", "custody accounts for an issued item"

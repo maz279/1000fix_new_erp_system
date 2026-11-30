@@ -251,7 +251,7 @@ export const SCREENS = {
     cols: ['name', 'collection_id', 'recipient_id', 'recipient_reg_no', 'approved_by_id', 'handed_over_on', 'state'],
     empty: 'No donation yet. An item triaged for donation is donated to a registered recipient, approved by a compliance officer and handed over under the M06 gate (FR-ESG-023, BRU-ESG-15).',
     actions: [
-      { m: 'action_approve', l: 'Approve (second officer)' },
+      { m: 'action_request_approval', l: 'Request Approval (M63 inbox)', ask: 'Note for the approving officer (optional)', kwarg: 'justification' },
       { m: 'action_hand_over', l: 'Hand Over (M06 gate)' },
       { m: 'action_cancel', l: 'Cancel' }
     ] },
@@ -1283,6 +1283,7 @@ export const SCREENS = {
       { tab: 'governance', title: 'Approval and Hand-over',
         fields: [
           { name: 'state', label: 'Status', readonly: true },
+          { name: 'approval_state', label: 'Approval (M63 inbox)', readonly: true },
           { name: 'approved_by_id', label: 'Approved By', readonly: true },
           { name: 'handed_over_by_id', label: 'Handed Over By', readonly: true },
           { name: 'handed_over_on', label: 'Handed Over On', readonly: true },

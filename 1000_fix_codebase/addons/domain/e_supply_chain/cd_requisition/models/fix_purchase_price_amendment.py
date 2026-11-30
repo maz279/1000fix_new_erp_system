@@ -21,7 +21,7 @@ from odoo.exceptions import UserError
 
 from libs.py.fix_events import publish  # FF-28
 
-from .fix_requisition import GROUP_BUYER, procurement_ladder, require_role
+from .fix_requisition import GROUP_APPROVER, GROUP_BUYER, procurement_ladder, require_role
 
 AMENDABLE_PO_STATES = ("partially_received", "received", "closed")
 
@@ -29,7 +29,14 @@ AMENDABLE_PO_STATES = ("partially_received", "received", "closed")
 class FixPurchasePriceAmendment(models.Model):
     _name = "fix.purchase.price.amendment"
     _description = "PO Price Amendment (post-receipt, re-approved)"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the re-approval is an M63
+    # request on the procurement DOFA ladder (fix.scm.routed.mixin brings the
+    # guard with the engine)
+    _inherit = ["mail.thread", "fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    # below the ladder's floor (tier 0) a Procurement Approver decides it
+    _approval_group = GROUP_APPROVER
+    _approval_open_states = ("submitted",)
     _order = "id desc"
 
     name = fields.Char(readonly=True, copy=False, default="New")
@@ -88,6 +95,7 @@ class FixPurchasePriceAmendment(models.Model):
         "decision_note",
     }
     TERMS = ("po_line_id", "new_price", "reason", "evidence_ref")
+    _approval_terms = frozenset(TERMS)
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | self.STAMPS
@@ -153,6 +161,21 @@ class FixPurchasePriceAmendment(models.Model):
             | reqs.requested_by.user_id
         )
 
+    # ---- the M63 route ------------------------------------------------------
+    def _approval_amount(self) -> float:
+        # the order's amended value in BDT, what the ladder reads
+        return self._a06_amended_total_bdt()
+
+    def _approval_tier(self):
+        tier = self._a06_tier()
+        return tier if tier in TIER_GROUP else False
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self._a06_conflicted()).sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(note=comment)
+
     # ---- actions ------------------------------------------------------------
     def action_submit(self):
         for rec in self:
@@ -182,10 +205,11 @@ class FixPurchasePriceAmendment(models.Model):
                     "required_tier": rec._a06_tier(),
                 }
             )
-        return True
+        return self._routed_request()
 
     def action_approve(self, note=None):
         """Re-approval on the procurement DOFA ladder by the amended value."""
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Approve a submitted amendment (%s is %s)." % (rec.name, rec.state))
@@ -281,6 +305,7 @@ class FixPurchasePriceAmendment(models.Model):
         return True
 
     def action_reject(self, note=None):
+        self._routed_refuse_pending()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Reject a submitted amendment (%s is %s)." % (rec.name, rec.state))

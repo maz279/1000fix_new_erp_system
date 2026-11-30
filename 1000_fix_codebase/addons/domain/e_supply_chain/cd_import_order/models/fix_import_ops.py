@@ -33,6 +33,7 @@ from .fix_import_common import (
     PARAM_LC_TOLERANCE,
     PARAM_PROFORMA_TOLERANCE,
     alert_users,
+    amount_in_bdt,
     changes,
     import_account,
     import_journal,
@@ -102,7 +103,12 @@ class FixImportProforma(models.Model):
     _rec_name = "proforma_no"
     _description = "Proforma Invoice"
     _order = "issued_on desc, id desc"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = APPROVER
+    _approval_open_states = ("received",)
 
     name = fields.Char(required=True, default="New")
     order_id = _order_rel()
@@ -125,6 +131,7 @@ class FixImportProforma(models.Model):
     rejection_reason = fields.Char(readonly=True, copy=False)
 
     _PINNED = ("order_id", "proforma_no", "currency_id", "amount", "issued_on", "valid_until")
+    _approval_terms = frozenset(_PINNED)
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
@@ -156,9 +163,16 @@ class FixImportProforma(models.Model):
         )
         return super().write(vals)
 
+    def _approval_amount(self) -> float:
+        return amount_in_bdt(self.order_id, self.amount, self.currency_id)
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
+
     def action_approve(self):
         """FR-ITC-002 / BRU-ITC-03: an Import Approver who did not record it
         confirms a proforma that reconciles to the order, under a valid IRC."""
+        self._approval_assert_routed()
         require_group(self.env, APPROVER, "Approving a proforma invoice")
         tol = param_float(self.env, PARAM_PROFORMA_TOLERANCE, 0.0)
         for rec in self:
@@ -215,6 +229,7 @@ class FixImportProforma(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         require_group(self.env, APPROVER, "Rejecting a proforma invoice")
         for rec in self:
             if rec.state != "received":
@@ -1213,7 +1228,12 @@ class FixImportLca(models.Model):
     _rec_name = "lca_no"
     _description = "Letter of Credit Authorisation"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = APPROVER
+    _approval_open_states = ("applied",)
 
     name = fields.Char(required=True, default="New")
     lc_id = fields.Many2one(
@@ -1237,6 +1257,7 @@ class FixImportLca(models.Model):
     rejection_reason = fields.Char(readonly=True, copy=False)
 
     _PINNED = ("lc_id", "lca_no", "currency_id", "amount", "bank")
+    _approval_terms = frozenset(_PINNED)
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
@@ -1268,7 +1289,14 @@ class FixImportLca(models.Model):
         )
         return super().write(vals)
 
+    def _approval_amount(self) -> float:
+        return amount_in_bdt(self.lc_id.order_id, self.amount, self.currency_id)
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
+
     def action_approve(self):
+        self._approval_assert_routed()
         require_group(self.env, APPROVER, "Approving an LCA")
         for rec in self:
             if rec.state != "applied":
@@ -1330,6 +1358,7 @@ class FixImportLca(models.Model):
         return targets
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         require_group(self.env, APPROVER, "Rejecting an LCA")
         for rec in self:
             if rec.state != "applied":

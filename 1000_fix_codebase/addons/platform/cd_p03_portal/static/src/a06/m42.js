@@ -98,8 +98,7 @@ export const SCREENS = {
     actions: [
       { m: 'action_suspend', l: 'Suspend', ask: 'Reason for suspending the supplier', kwarg: 'reason' },
       { m: 'action_block', l: 'Block (CFO / CEO)', ask: 'Reason for blocking the supplier', kwarg: 'reason' },
-      { m: 'action_request_reinstatement', l: 'Request Reinstatement', ask: 'Why the supplier should be reinstated', kwarg: 'reason' },
-      { m: 'action_approve_reinstatement', l: 'Approve Reinstatement (approver)' }
+      { m: 'action_request_reinstatement', l: 'Request Reinstatement (approved in the inbox)', ask: 'Why the supplier should be reinstated', kwarg: 'reason' }
     ] },
   'M42-segments': { kind: 'model_list', model: 'fix.supplier',
     cols: ['name', 'segment', 'classification', 'risk_tier', 'category', 'status'],
@@ -107,8 +106,7 @@ export const SCREENS = {
     actions: [
       { m: 'action_suspend', l: 'Suspend', ask: 'Reason for suspending the supplier', kwarg: 'reason' },
       { m: 'action_block', l: 'Block (CFO / CEO)', ask: 'Reason for blocking the supplier', kwarg: 'reason' },
-      { m: 'action_request_reinstatement', l: 'Request Reinstatement', ask: 'Why the supplier should be reinstated', kwarg: 'reason' },
-      { m: 'action_approve_reinstatement', l: 'Approve Reinstatement (approver)' }
+      { m: 'action_request_reinstatement', l: 'Request Reinstatement (approved in the inbox)', ask: 'Why the supplier should be reinstated', kwarg: 'reason' }
     ] },
   'M42-docs': { kind: 'model_list', model: 'fix.supplier.document', stateField: 'state',
     cols: ['name', 'supplier_id', 'doc_type', 'number', 'valid_to', 'is_valid', 'verified_by_id', 'state'],
@@ -116,8 +114,8 @@ export const SCREENS = {
   'M42-qualification': { kind: 'model_list', model: 'fix.supplier.qualification', stateField: 'state',
     cols: ['name', 'supplier_id', 'stage', 'submitted_on', 'score', 'scored_by_id', 'state'],
     actions: [
-      { m: 'action_start', l: 'Start Review' },
-      { m: 'action_approve', l: 'Approve' },
+      { m: 'action_start', l: 'Start Review (requests the approval)' },
+      { m: 'action_request_approval', l: 'Request Approval Again' },
       { m: 'action_reject', l: 'Reject' }
     ] },
   'M42-gate': { kind: 'model_list', model: 'fix.supplier.activation', stateField: 'state',
@@ -158,8 +156,8 @@ export const SCREENS = {
   'M42-segment-reviews': { kind: 'model_list', model: 'fix.supplier.segment.review', stateField: 'state',
     cols: ['name', 'supplier_id', 'from_segment', 'to_segment', 'criticality', 'proposed_by_id', 'decided_by_id', 'state'],
     actions: [
-      { m: 'action_propose', l: 'Propose' },
-      { m: 'action_approve', l: 'Approve (second person)' },
+      { m: 'action_propose', l: 'Propose (requests the approval)' },
+      { m: 'action_request_approval', l: 'Request Approval Again' },
       { m: 'action_reject', l: 'Reject', ask: 'Why the segment change is rejected', kwarg: 'reason' }
     ],
     note: 'A steward proposes the new segment with its basis (spend, criticality, risk); a Supplier Approver who did not propose it applies it to the supplier.' },
@@ -176,15 +174,15 @@ export const SCREENS = {
   'M42-prices': { kind: 'model_list', model: 'fix.supplier.price.list', stateField: 'state',
     cols: ['name', 'supplier_id', 'agreement_id', 'product_id', 'price', 'moq', 'lead_time_days', 'valid_from', 'valid_to', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (second person)' },
+      { m: 'action_request_approval', l: 'Request Approval' },
       { m: 'action_withdraw', l: 'Withdraw' }
     ],
     note: 'Agreed prices under an agreement in force. A purchase order above the approved price for its supplier and part is refused; the price moves only through an approved price change.' },
   'M42-price-changes': { kind: 'model_list', model: 'fix.supplier.price.change', stateField: 'state',
     cols: ['name', 'supplier_id', 'product_id', 'old_price', 'proposed_price', 'variance_pct', 'effective_from', 'requested_by_id', 'state'],
     actions: [
-      { m: 'action_submit', l: 'Submit' },
-      { m: 'action_approve', l: 'Approve (second person)' },
+      { m: 'action_submit', l: 'Submit (requests the approval)' },
+      { m: 'action_request_approval', l: 'Request Approval Again' },
       { m: 'action_reject', l: 'Reject', ask: 'Why the price change is rejected', kwarg: 'reason' }
     ],
     note: 'A supplier price movement with its justification. Approval by someone other than the requester closes the old price the day before the change takes effect and opens the new one.' },

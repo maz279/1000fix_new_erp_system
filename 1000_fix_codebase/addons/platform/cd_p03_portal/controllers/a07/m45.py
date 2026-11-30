@@ -102,20 +102,26 @@ SURFACES = {
     "fix.equipment.loss": {
         "order": "occurred_on desc, id desc",
         "limit": 300,
-        # D9: HR decides the staff recharge
+        # D9: HR decides the staff recharge, from the M63 inbox (owner decision 4)
         "actions": {
             "action_recover",
             "action_send_to_repair",
             "action_request_writeoff",
-            "action_hr_approve_recharge",
-            "action_hr_reject_recharge",
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.equipment.audit": {
         "order": "scheduled_for desc, id desc",
         "limit": 300,
-        # M45-16: a count with items not found waits for a reviewer
-        "actions": {"action_start", "action_complete", "action_approve_count"},
+        # M45-16: a count with items not found waits for a reviewer, who
+        # decides it from the M63 inbox (owner decision 4)
+        "actions": {
+            "action_start",
+            "action_complete",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     # the found-items grid of a count: no screen of its own
     "fix.equipment.audit.line": {"order": "audit_id, id", "limit": 500, "actions": set()},

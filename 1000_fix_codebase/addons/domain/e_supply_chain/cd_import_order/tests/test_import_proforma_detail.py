@@ -6,6 +6,7 @@ import pytest
 
 # the `c` fixture comes from this folder's conftest.py
 from odoo.addons.cd_import_order.tests.test_a06_m44_controls import _user, proforma
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 GROUP_BUYER = "cd_requisition.group_fix_procurement_buyer"
@@ -32,7 +33,7 @@ def test_a_new_proforma_starts_from_the_order_lines(c):
 def test_a_proforma_that_does_not_add_up_is_not_approved(c):
     pf = proforma(c, other_charges=50.0)
     with pytest.raises(UserError, match="does not add up"):
-        pf.with_user(c.approver).action_approve()
+        inbox_decide(pf, c.approver)
 
 
 def test_a_proforma_names_only_the_order_parts_and_never_more(c):
@@ -48,14 +49,14 @@ def test_a_proforma_names_only_the_order_parts_and_never_more(c):
         ],
     )
     with pytest.raises(UserError, match="not on import order"):
-        pf.with_user(c.approver).action_approve()
+        inbox_decide(pf, c.approver)
     more = proforma(
         c,
         proforma_no="PI-MORE-%s" % c.tag,
         line_ids=[_line(c, c.part, 12, 500.0), _line(c, c.part2, 20, 200.0)],
     )
     with pytest.raises(UserError, match="asks for 12"):
-        more.with_user(c.approver).action_approve()
+        inbox_decide(more, c.approver)
 
 
 def test_a_proforma_with_no_lines_is_not_approved(c):
@@ -63,7 +64,7 @@ def test_a_proforma_with_no_lines_is_not_approved(c):
     pf = proforma(c, currency_id=c.bdt.id, amount=10000.0 * c.order.fx_rate)
     assert not pf.line_ids
     with pytest.raises(UserError, match="no item lines"):
-        pf.with_user(c.approver).action_approve()
+        inbox_decide(pf, c.approver)
 
 
 def test_a_proforma_is_in_the_order_currency_or_bdt(c):
@@ -75,7 +76,7 @@ def test_a_proforma_is_in_the_order_currency_or_bdt(c):
 
 def test_a_decided_proforma_keeps_its_lines_and_lc_terms(c):
     pf = proforma(c, port_of_loading="Shenzhen", beneficiary_swift="ABCDCNSHXXX")
-    pf.with_user(c.approver).action_approve()
+    inbox_decide(pf, c.approver)
     assert pf.state == "approved"
     with pytest.raises(UserError):
         pf.with_user(c.officer).write({"port_of_loading": "Ningbo"})
@@ -143,4 +144,4 @@ def test_an_import_order_raises_its_purchase_order(c):
     # the draft PO is linked, but nothing moves against it until it is issued
     pf = proforma(c)
     with pytest.raises(UserError, match="still a draft"):
-        pf.with_user(c.approver).action_approve()
+        inbox_decide(pf, c.approver)

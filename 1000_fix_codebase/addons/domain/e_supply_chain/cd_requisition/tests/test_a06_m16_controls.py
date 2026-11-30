@@ -866,7 +866,9 @@ def test_m16_B04_bids_sealed_while_open(c):
     _bid(c, r, c.vendor, 1000)
     _bid(c, r, c.vendor4, 800)
     assert not c.env["fix.procurement.bid"].with_user(c.buyer2).search([("rfq_id", "=", r.id)])
-    assert not c.env["fix.procurement.bid"].with_user(c.clerk2).search([("rfq_id", "=", r.id)])
+    # ERP readiness 30 Nov, owner decision 2: a plain employee reads no bid at all
+    with pytest.raises(AccessError):
+        c.env["fix.procurement.bid"].with_user(c.clerk2).search([("rfq_id", "=", r.id)])
     assert len(c.env["fix.procurement.bid"].with_user(c.buyer).search([("rfq_id", "=", r.id)])) == 2
     close_rfq(r, c.buyer)
     assert (

@@ -16,6 +16,7 @@ from odoo.addons.cd_data_case.tests.test_a02_p1p2_cd_data_case import (  # noqa:
     m6,
 )
 from odoo.addons.cd_p03_portal.controllers.a02 import m06 as m06_ctrl
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError
 
 CERT = "fix.data.wipe.certificate"
@@ -96,7 +97,9 @@ def test_f1_recovered_data_is_not_handed_over_unpaid(m6):
     # the case's own staff cannot waive it, nor approve credit
     with pytest.raises(AccessError):
         case.action_waive_charge(note="goodwill: lab re-work of our own failure")
-    with pytest.raises(AccessError, match="finance decision"):
+    # owner decision 4 (30 Nov): the credit decision is taken from the M63
+    # inbox only; pressing it on the case is refused for everyone
+    with pytest.raises(UserError, match="approver's inbox"):
         case.with_user(m6.manager2).action_approve_credit(note="customer pays on account")
     with pytest.raises(UserError, match="reason"):
         case.with_user(m6.manager2).action_waive_charge(note="ok")
@@ -137,8 +140,15 @@ def test_f1_finance_approves_a_handover_on_credit(m6):
             }
         )
     )
-    case.with_user(finance).action_approve_credit(note="corporate client, net-30 account")
+    # owner decision 4 (30 Nov): the lab asks, finance decides from its inbox
+    case.with_user(m6.manager2).action_request_approval(
+        justification="corporate client, net-30 account"
+    )
+    assert finance in assigned(case) and m6.manager2 not in assigned(case)
+    approve_via_inbox(case, finance)
     assert case.settlement_exception == "credit_approved"
+    assert case.settlement_exception_by_id == finance
+    assert case.settlement_exception_note == "corporate client, net-30 account"
     case.action_handover(verification=m6.code_for(case)["code"])
     assert case.state == "handover"
 

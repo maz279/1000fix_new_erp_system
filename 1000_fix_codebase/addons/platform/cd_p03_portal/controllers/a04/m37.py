@@ -9,7 +9,7 @@ from odoo import fields, http
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
-from ._scope import scoped
+from ._scope import company_domain, scoped
 
 _logger = logging.getLogger(__name__)
 
@@ -67,7 +67,12 @@ SURFACES = {
         "limit": 200,
         # A04 audit (2026-11-04): Legal sign-off is an attributable, SoD-checked
         # action on the model (cd_contract_core); the reviewer fields are guarded.
-        "actions": {"action_legal_signoff", "action_withdraw_signoff"},
+        "actions": {
+            # ERP readiness 30 Nov: Legal signs off from the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
+            "action_withdraw_signoff",
+        },
     },
     "product.category": {
         "order": "complete_name",
@@ -81,7 +86,7 @@ SURFACES = {
     "fix.srt.baseline": {
         "order": "item_id, effective_from desc, id desc",
         "limit": 300,
-        "actions": {"action_propose", "action_approve", "action_reject"},
+        "actions": {"action_propose", "action_request_approval", "action_reject"},
     },
     "fix.part.crossref": {"order": "part_item_id, relation_type", "limit": 300, "actions": set()},
     "fix.catalogue.publication": {
@@ -414,17 +419,27 @@ def bilingual_gaps(env, date_from=None, date_to=None, **params):
 
 
 def category_tree(env, date_from=None, date_to=None, **params):
+    """ERP readiness 30 Nov (M37 perf): one grouped count of the caller's
+    items by category and type, not a pass over every item per category
+    (categories x items took 54 s on the real estate)."""
     cats = scoped(env, "product.category")
-    items = _items(env)
+    Item = env["fix.catalogue.item"].sudo()
+    counts = {}
+    for category, item_type, count in Item._read_group(
+        company_domain(env, Item, "company_id"),
+        ["category_id", "item_type"],
+        ["__count"],
+    ):
+        counts.setdefault(category.id, {})[item_type] = count
     rows = []
     for cat in cats:
-        mine = items.filtered(lambda i, c=cat.id: i.category_id.id == c)
+        per_type = counts.get(cat.id, {})
         rows.append(
             {
                 "category": cat.complete_name or cat.name,
-                "items": len(mine),
-                "services": len(mine.filtered(lambda i: i.item_type == "service")),
-                "parts": len(mine.filtered(lambda i: i.item_type == "part")),
+                "items": sum(per_type.values()),
+                "services": per_type.get("service", 0),
+                "parts": per_type.get("part", 0),
             }
         )
     rows.sort(key=lambda r: -r["items"])

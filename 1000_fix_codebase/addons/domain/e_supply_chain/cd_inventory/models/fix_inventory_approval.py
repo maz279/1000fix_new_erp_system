@@ -235,6 +235,66 @@ class FixInventoryApprovalMixin(models.AbstractModel):
         return inv_param(self.env, key, 0.0)
 
 
+class FixInventoryRoutedApprovalMixin(models.AbstractModel):
+    """ERP readiness 30 Nov 2026, owner decision 4: every inventory approval
+    is an M63 request. Submitting a document that needs a second person opens
+    the request; the approve method then runs only from an approver's inbox
+    task (`_approval_routed`), in the approver's environment, so the coded
+    role and the two-person rule above still decide it. The request goes to
+    every holder of the document's approver roles (`_inv_approver_groups`),
+    never to its requester, creator or anyone the model excludes."""
+
+    _name = "fix.inventory.routed.approval.mixin"
+    _inherit = ["fix.approvable.mixin", "fix.inventory.approval.mixin"]
+    _description = "Inventory Approval Routed Through M63"
+
+    _approval_apply_method = "action_approve"
+    _approval_group = CONTROLLER_GROUP
+    _approval_routed = True
+    # the state a document waits in for its approver
+    _inv_pending_state = "submitted"
+
+    def _approval_needed(self) -> bool:
+        return self.state == self._inv_pending_state
+
+    def _approval_authority_groups(self):
+        groups = self.env["res.groups"]
+        for xmlid in self._inv_approver_groups():
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group and group._name == "res.groups":
+                groups |= group
+        return groups
+
+    def _approval_resolve(self, rule, tier):
+        # Every coded approver role of the document (spec section 13), never a
+        # group read from the user-writable rule book (A11 audit M63-2).
+        users = self.env["res.users"]
+        for group in self._approval_authority_groups():
+            users |= self._approval_holders(group)
+        return self._approval_substitutes(users)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo()._inv_excluded_users()).sudo()
+
+    def _inv_request_approval(self, justification=None):
+        """Route the submitted documents to their approvers' inbox."""
+        for rec in self.filtered(
+            lambda r: r.state == r._inv_pending_state and r.approval_state != "pending"
+        ):
+            if self.env.su and not rec._approval_resolve(
+                rec._approval_rule(), rec._approval_tier()
+            ):
+                # trusted code (a seed, a hand-off) on a database with no
+                # approver yet: Request Approval is pressed once one exists
+                continue
+            rec.action_request_approval(justification=justification)
+
+    def _inv_void_request(self, reason):
+        """A document that leaves its waiting state another way takes its
+        pending request with it (the trail stays)."""
+        self.filtered(lambda r: r.approval_state == "pending").sudo()._approval_void(reason)
+
+
 # ---------------------------------------------------------------------------
 # A06 M15-2 / BRU-INV-11/24: a write-off or adjustment above the controller's
 # limit is ALSO a routed M63 approval on the DOFA ladder by value. The spec

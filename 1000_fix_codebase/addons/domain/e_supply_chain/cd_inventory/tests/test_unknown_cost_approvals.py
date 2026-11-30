@@ -7,6 +7,8 @@
 import pytest
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .conftest import inbox
+
 REFUSED = (UserError, AccessError, ValidationError)
 WRITEOFF = "cd_inventory.writeoff_approval_threshold"
 TRANSFER = "cd_inventory.transfer_approval_threshold"
@@ -87,8 +89,8 @@ def test_an_uncosted_transfer_is_never_auto_approved(inv):
     trf.with_user(inv.keeper).action_submit()
     assert trf.state == "submitted" and not trf.approval_note
     refused(inv, lambda: trf.with_user(inv.keeper).action_dispatch(), "approved")
-    refused(inv, lambda: trf.with_user(inv.keeper).action_approve())
-    trf.with_user(inv.controller).action_approve()
+    refused(inv, lambda: inbox(trf, inv.keeper))
+    inbox(trf, inv.controller)
     trf.with_user(inv.keeper).action_dispatch()
     assert trf.state == "dispatched"
 

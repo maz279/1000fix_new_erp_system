@@ -42,7 +42,7 @@ SURFACES = {
         "actions": {
             "action_complete",
             "action_direct",
-            "action_approve_override",
+            "action_request_approval",
             "action_reject_override",
             "action_report_exception",
             "action_cancel",
@@ -162,7 +162,7 @@ SURFACES = {
     "fix.wms.substitution": {
         "order": "create_date desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_reject"},
     },
     "fix.wms.slot.proposal": {
         "order": "create_date desc, id desc",

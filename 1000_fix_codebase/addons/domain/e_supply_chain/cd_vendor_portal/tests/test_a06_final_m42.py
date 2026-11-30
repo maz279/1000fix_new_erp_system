@@ -11,6 +11,7 @@ from datetime import timedelta
 import pytest
 from dateutil.relativedelta import relativedelta
 from odoo import fields
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import UserError
 
 GS = "cd_vendor_portal.group_fix_supplier_steward"
@@ -121,7 +122,7 @@ def qual(c, s, score=80, approve=True):
     )
     if approve:
         q.with_user(c.steward).action_start()
-        q.with_user(c.approver).action_approve()
+        inbox_decide(q, c.approver)
     return q
 
 
@@ -169,10 +170,10 @@ def test_b3_an_approver_who_edits_the_score_cannot_approve_it(c):
     assert q.scored_by_id == c.steward
     q.with_user(c.approver).write({"score": 95})
     assert q.scored_by_id == c.approver
-    with pytest.raises(UserError, match="Segregation of duties"):
-        q.with_user(c.approver).action_approve()
+    with pytest.raises(UserError, match="Segregation of duties|not routed"):
+        inbox_decide(q, c.approver)
     assert q.state == "in_review"
-    q.with_user(c.approver2).action_approve()
+    inbox_decide(q, c.approver2)
     assert q.state == "approved" and q.approved_by_id == c.approver2
 
 
@@ -199,17 +200,17 @@ def test_b3_configured_tier_is_required_of_a_strategic_supplier(c):
     s = supplier(c, segment="strategic")
     q = qual(c, s, approve=False)
     q.with_user(c.steward).action_start()
-    with pytest.raises(UserError, match="tier 4"):
-        q.with_user(c.approver).action_approve()
-    q.with_user(c.cfo_approver).action_approve()
+    with pytest.raises(UserError, match="tier 4|not routed"):
+        inbox_decide(q, c.approver)
+    inbox_decide(q, c.cfo_approver)
     assert q.state == "approved"
     # the band of an open risk counts as well
     t = supplier(c)
     risk(c, t)
     r = qual(c, t, approve=False)
     r.with_user(c.steward).action_start()
-    with pytest.raises(UserError, match="tier 4"):
-        r.with_user(c.approver).action_approve()
+    with pytest.raises(UserError, match="tier 4|not routed"):
+        inbox_decide(r, c.approver)
     # a low-risk transactional supplier is untouched
     qual(c, supplier(c))
 
@@ -330,9 +331,9 @@ def test_b5_a_blocked_supplier_returns_only_by_cfo_reinstatement(c):
     rec = hit(c, s)
     rec.with_user(c.cfo).action_clear_hit(reason="Name match only, passport differs: file 2211")
     s.with_user(c.steward).action_request_reinstatement(reason="False positive, cleared by CFO")
-    with pytest.raises(UserError, match="CFO authority"):
-        s.with_user(c.approver).action_approve_reinstatement()
-    s.with_user(c.cfo_approver).action_approve_reinstatement()
+    with pytest.raises(UserError, match="CFO authority|not routed"):
+        inbox_decide(s, c.approver)
+    inbox_decide(s, c.cfo_approver)
     assert s.status == "active"
 
 
@@ -517,7 +518,7 @@ def test_b14_switched_on_it_compares_the_po_with_the_approved_categories(c):
         .create({"supplier_id": s.id, "score": 90, "category_ids": [(6, 0, c.categ.ids)]})
     )
     q.with_user(c.steward).action_start()
-    q.with_user(c.approver).action_approve()
+    inbox_decide(q, c.approver)
     _ask(c, _po(c, s.partner_id, c.prod))  # a child of the approved category
     with pytest.raises(UserError, match="A06F42 Stationery"):
         _ask(c, _po(c, s.partner_id, c.pen))

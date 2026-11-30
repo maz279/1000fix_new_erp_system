@@ -44,6 +44,7 @@ from odoo.addons.cd_import_order.tests.test_a06_m44_controls import (
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
 from odoo.addons.cd_p03_portal.controllers.a06 import m44 as m44_ctl
 from odoo.addons.cd_requisition.models.fix_requisition import GROUP_RECEIVER
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 
 
 def _usd_lc(c, **kw):
@@ -52,7 +53,7 @@ def _usd_lc(c, **kw):
     vals = {"amount": 1000.0, "currency_id": c.usd.id, "lc_no": "LCUSD-%s" % c.tag}
     vals.update(kw)
     letter = lc(c, **vals)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     letter.with_user(c.officer).action_apply()
     from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 
@@ -572,7 +573,7 @@ def test_b3_clear_again_after_a_new_boe(c):
 def test_b4_second_lc_cannot_take_the_order_above_its_value(c):
     stage_lc_applied(c)  # the first LC equals the order value
     second = lc(c, lc_no="LC2-%s" % c.tag)
-    lca(c, second).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, second), c.approver)
     _refused(second.with_user(c.officer).action_apply, match="other LCs already commit")
     assert second.state == "draft"
 
@@ -581,7 +582,7 @@ def test_b4_two_lcs_within_the_order_value_are_allowed(c):
     stage_proforma(c)
     for suffix, amount in (("A", 500000.0), ("B", 675000.0)):
         letter = lc(c, lc_no="LC%s-%s" % (suffix, c.tag), amount=amount)
-        lca(c, letter).with_user(c.approver).action_approve()
+        inbox_decide(lca(c, letter), c.approver)
         letter.with_user(c.officer).action_apply()
         assert letter.state == "applied"
 
@@ -589,7 +590,7 @@ def test_b4_two_lcs_within_the_order_value_are_allowed(c):
 def test_b4_draft_lc_raised_after_lca_approval_refused(c):
     stage_proforma(c)
     letter = lc(c, amount=500000.0)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     letter.with_user(c.officer).write({"amount": 1000000.0})
     _refused(letter.with_user(c.officer).action_apply, match="covers 500000")
     assert letter.state == "draft"
@@ -621,7 +622,7 @@ def test_b5_existing_row_refused_at_the_next_step(c):
     )
     line.invalidate_recordset()
     pf = proforma(c)
-    _refused(pf.with_user(c.approver).action_approve, match="M44-10")
+    _refused(lambda: inbox_decide(pf, c.approver), match="M44-10")
 
 
 # ================================================================ B6 IRC
@@ -692,7 +693,7 @@ def _bare_fx_order(c):
 def test_b7_foreign_order_needs_rate_source_date_before_leaving_draft(c):
     order = _bare_fx_order(c)
     pf = proforma(c, order_id=order.id, amount=600.0, proforma_no="PIFX-%s" % c.tag)
-    _refused(pf.with_user(c.approver).action_approve, match="BRU-ITC-14")
+    _refused(lambda: inbox_decide(pf, c.approver), match="BRU-ITC-14")
     assert pf.state == "received"
     bl = (
         c.env["fix.import.shipdoc"]
@@ -704,7 +705,7 @@ def test_b7_foreign_order_needs_rate_source_date_before_leaving_draft(c):
     order.with_user(c.officer).write(
         {"fx_rate": 120.0, "fx_rate_source": "AD bank contract", "fx_rate_date": c.today}
     )
-    pf.with_user(c.approver).action_approve()
+    inbox_decide(pf, c.approver)
     assert pf.state == "approved"
 
 
@@ -714,7 +715,7 @@ def test_b7_a_bdt_order_needs_no_fx_terms(c):
     pf = proforma(
         c, order_id=order.id, amount=600.0, proforma_no="PIBD-%s" % c.tag, currency_id=c.bdt.id
     )
-    pf.with_user(c.approver).action_approve()
+    inbox_decide(pf, c.approver)
     assert pf.state == "approved"
 
 
@@ -851,7 +852,10 @@ def test_b8_roles_and_two_person_rule(c):
     adv = _advance(c)
     _refused(adv.with_user(c.clerk).action_request, match="role")
     adv.with_user(c.officer).action_request()
-    _refused(adv.with_user(c.officer).action_approve, "x", match="role")
+    # ERP readiness 30 Nov (owner decision 4): the request went to the Import
+    # Approvers' inbox; the officer is not routed it and cannot press Approve
+    _refused(lambda: inbox_decide(adv, c.officer), match="role|not routed")
+    _refused(adv.with_user(c.officer).action_approve, "x", match="approver's inbox")
     both = _user(
         c.env,
         "m44f_a_%s" % c.tag,
@@ -872,8 +876,8 @@ def test_b8_roles_and_two_person_rule(c):
             }
         )
     )
-    own.action_request()
-    _refused(own.with_user(both).action_approve, "mine", match="Segregation")
+    own.with_user(both).action_request()
+    _refused(lambda: inbox_decide(own, both), match="Segregation|not routed")
     assert own.state == "requested"
 
 
@@ -889,22 +893,25 @@ def test_b8_state_and_stamps_not_forgeable(c, p03):
 def test_b8_cap_needs_a_reason_above_and_value_is_a_hard_limit(c):
     adv = _advance(c, amount=100.0)
     adv.with_user(c.officer).action_request()
-    # the default cap of 0% means any advance needs a stated reason
-    _refused(adv.with_user(c.approver).action_approve, match="state why")
-    adv.with_user(c.approver).action_approve("Supplier requires 1% on order")
+    # the default cap of 0% means any advance needs a stated reason: from the
+    # inbox it is the justification the request was raised with
+    _refused(lambda: inbox_decide(adv, c.approver), match="state why")
+    adv.with_user(c.officer).action_recall_approval()
+    inbox_decide(
+        adv, c.approver, requester=c.officer, justification="Supplier requires 1% on order"
+    )
     assert adv.state == "approved" and adv.above_cap and adv.decided_by_id == c.approver
+    assert adv.decision_reason == "Supplier requires 1% on order"
 
     c.env["ir.config_parameter"].sudo().set_param("cd_import_order.advance_cap_pct", "50")
     within = _advance(c, amount=100.0, guarantee_ref="G2")
     within.with_user(c.officer).action_request()
-    within.with_user(c.approver).action_approve()
+    inbox_decide(within, c.approver)
     assert within.state == "approved" and not within.above_cap
 
     over = _advance(c, amount=c.order.fob_value, guarantee_ref="G3")
-    over.with_user(c.officer).action_request()
-    _refused(
-        over.with_user(c.approver).action_approve, "big", match="above the order's invoice value"
-    )
+    over.with_user(c.officer).action_request(justification="big")
+    _refused(lambda: inbox_decide(over, c.approver), match="above the order's invoice value")
 
 
 def test_b8_decided_advance_is_fixed(c):

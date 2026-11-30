@@ -130,7 +130,9 @@ def test_p4_offers_the_approved_source_and_rfq_invitations(reg):
     assert "M16-sources" in _sub(reg, "4")["screens"] and "M16-sources" in reg["nav"]
     assert reg["byScreen"]["M16-sources"] == "M16-form-source"
     actions = {a["m"] for a in reg["screens"]["M16-sources"]["actions"]}
-    assert {"action_approve", "action_withdraw"} <= actions
+    # ERP readiness 30 Nov (owner decision 4): requested here, decided in the inbox
+    assert {"action_request_approval", "action_withdraw"} <= actions
+    assert "action_approve" not in actions
     for form in ("M16-form-rfq", "M16-form-rfq-consol"):
         fields = _fields(reg, form)
         assert fields["invited_vendor_ids"]["required"], form
@@ -214,7 +216,11 @@ def test_surfaces_and_writable_follow_the_forms():
     ctl = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ctl)
     s = ctl.SURFACES
-    assert {"action_approve", "action_withdraw"} <= s["fix.procurement.approved.source"]["actions"]
+    # ERP readiness 30 Nov (owner decision 4): requested here, decided in the inbox
+    assert {"action_request_approval", "action_withdraw"} <= s["fix.procurement.approved.source"][
+        "actions"
+    ]
+    assert "action_approve" not in s["fix.procurement.approved.source"]["actions"]
     assert {"action_confirm", "action_cancel"} <= s["fix.purchase.service.entry"]["actions"]
     assert "action_invite_approved_sources" in s["fix.procurement.rfq"]["actions"]
     spec = importlib.util.spec_from_file_location(

@@ -247,20 +247,27 @@ def test_no_form_offers_a_guarded_field_as_editable(odoo_env, model):
     )
 
 
+# owner decision 2 (30 Nov 2026): the records the owner named first
+ROLE_READ_ONLY = {"fix.stock.onhand", "fix.inventory.valuation.suspense", "fix.supplier"}
+
+
 @pytest.mark.parametrize("model", sorted(a06.SURFACES))
 def test_a_plain_user_cannot_write_a06_documents(odoo_env, clerk_env, model):
-    """S1: the A06 powers moved from base.group_user to role groups. A plain
-    employee keeps read access (other modules read stock and suppliers) and,
-    for a requisition only, may raise one."""
+    """S1: the A06 powers moved from base.group_user to role groups; for a
+    requisition only, a plain employee may raise one.
+
+    ERP readiness 30 Nov 2026, owner decision 2 ("read scope is role-based
+    only"): the earlier rule that every employee keeps READ access to stock
+    and suppliers is withdrawn. Stock on hand and the supplier master are now
+    read by the roles that work them, so a plain employee reading them is
+    refused (the other A06 records follow per model, as each stream moved
+    them)."""
     records = clerk_env[model]
     if model in EMPLOYEE_WRITABLE:
         assert records.has_access("create"), "%s: employees can no longer raise one" % model
         return
-    if model in CONFIDENTIAL:
+    if model in CONFIDENTIAL | ROLE_READ_ONLY:
         assert not records.has_access("read"), "%s is readable by a plain user" % model
-    assert model in CONFIDENTIAL or records.has_access("read") or model.startswith("fix.wms."), (
-        "%s is no longer readable by employees" % model
-    )
     assert not records.has_access("write"), "%s is still writable by a plain user" % model
     assert not records.has_access("create"), "%s is still creatable by a plain user" % model
 

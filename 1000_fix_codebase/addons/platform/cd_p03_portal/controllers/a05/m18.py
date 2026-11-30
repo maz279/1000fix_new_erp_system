@@ -142,7 +142,14 @@ SURFACES = {
     "fix.ewaste.donation": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_hand_over", "action_cancel"},
+        # owner decision 4 (30 Nov): the approval is requested here and decided
+        # from the M63 inbox
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_hand_over",
+            "action_cancel",
+        },
     },
     "fix.ewaste.partner.downstream": {
         "order": "partner_id, material_class",

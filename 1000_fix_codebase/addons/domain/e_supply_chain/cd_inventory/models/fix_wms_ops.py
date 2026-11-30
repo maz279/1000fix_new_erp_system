@@ -702,7 +702,9 @@ class FixWmsPutaway(models.Model):
     _name = "fix.wms.putaway"
     _description = "Directed Put-Away"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): a directive override is approved
+    # through M63 (fix_wms_ops_spec.py); the mixin carries fix.guarded.mixin
+    _inherit = ["fix.approvable.mixin"]
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(

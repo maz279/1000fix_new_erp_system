@@ -1104,7 +1104,26 @@ class FixContractCapture(models.Model):
         return super()._generate_pm_schedule_for(devices, start)
 
     # --- submission, signature, activation -----------------------------------
+    def _contract_covers_nothing(self):
+        self.ensure_one()
+        return (
+            self.family in ASSET_COVER_FAMILIES
+            and not self.covered_device_ids
+            and not self.coverage_rule_ids
+        )
+
     def action_request_approval(self, justification=None):
+        # ERP readiness 30 Nov (D2): BRU-CTR-01 is checked where the coverage
+        # can still be added (Draft), not only at activation, after the
+        # approval froze it: a second approval round was the only way out.
+        if not self.env.su:
+            empty = self.filtered(lambda r: r._contract_covers_nothing())
+            if empty:
+                raise UserError(
+                    "Contract %s covers nothing: list its covered assets or add a coverage "
+                    "rule before it is submitted for approval (BRU-CTR-01); both are fixed "
+                    "once it is approved." % ", ".join(empty.mapped("code"))
+                )
         for rec in self.filtered(lambda r: not r.owner_id):
             # BRU-CTR-19: a contract never goes forward without a named owner
             rec.sudo()._guarded().write({"owner_id": self.env.uid})
@@ -1167,14 +1186,30 @@ class FixContractCapture(models.Model):
             rec.message_post(body="Wet-ink signature verified by %s." % self.env.user.name)
         return True
 
+    def action_reset_to_draft(self):
+        """ERP readiness 30 Nov (D2): a signature verified for the old terms
+        does not sign the new ones. Reset voids the wet-ink verification and
+        detaches the e-signature envelope (both stay on the record's trail)."""
+        signed = self.filtered(lambda r: r.wet_signature_verified_by or r.esignature_envelope_id)
+        res = super().action_reset_to_draft()
+        for rec in signed:
+            rec.sudo()._guarded().write(
+                {
+                    "wet_signature_verified_by": False,
+                    "wet_signature_verified_on": False,
+                    "esignature_envelope_id": False,
+                }
+            )
+            rec.message_post(
+                body="The earlier signature evidence no longer covers the contract: its "
+                "verification was voided by the reset to draft. Sign and verify again."
+            )
+        return res
+
     def action_activate(self):
         if not self.env.su:
             for rec in self:
-                if (
-                    rec.family in ASSET_COVER_FAMILIES
-                    and not rec.covered_device_ids
-                    and not rec.coverage_rule_ids
-                ):
+                if rec._contract_covers_nothing():
                     raise UserError(
                         "Contract %s covers nothing: list its covered assets or add a "
                         "coverage rule before it is activated (BRU-CTR-01)." % rec.code

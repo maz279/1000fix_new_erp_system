@@ -53,6 +53,7 @@ from libs.py.fix_events import publish
 
 from .fix_subscription import BILLABLE_STATES
 from .fix_subscription_ops import (
+    CHARGE_BACKDATE_DAYS,
     BILLING,
     FINANCE_MANAGER,
     PRORATION_CREDIT_DOFA_THRESHOLDS,
@@ -113,7 +114,11 @@ LINE_TERMS = frozenset(
 class FixSubscriptionLine(models.Model):
     _name = "fix.subscription.line"
     _description = "Subscription Charge Line"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved through M63
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = BILLING
+    _approval_routed = True
     _order = "subscription_id, id"
 
     subscription_id = fields.Many2one(
@@ -231,16 +236,31 @@ class FixSubscriptionLine(models.Model):
 
     def write(self, vals):
         if self and not self._fix_guard_open():
-            for line in self.filtered(lambda r: r.state != "draft"):
+            # ERP readiness 30 Nov: the terms an approver is asked about stay as
+            # asked while the request is in the inbox (recall it to edit)
+            for line in self.filtered(
+                lambda r: r.state != "draft" or r.approval_state == "pending"
+            ):
                 if any(
                     n == "tier_ids" or line._fix_guard_differs(n, vals[n], line[n])
                     for n in set(vals) & LINE_TERMS
                 ):
                     raise UserError(
                         "Charge line %s is %s: its terms are fixed. A quantity change is a "
-                        "proration; a new rate is a new line." % (line.name, line.state)
+                        "proration; a new rate is a new line."
+                        % (
+                            line.name,
+                            line.state if line.state != "draft" else "awaiting approval",
+                        )
                     )
         return super().write(vals)
+
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -------------
+    def _approval_needed(self) -> bool:
+        return self.state == "draft"
+
+    def _approval_amount(self) -> float:
+        return abs(self.amount or 0.0)
 
     # ---- rating (FR-SUB-024) ---------------------------------------------------
     def _rate_usage(self, quantity):
@@ -264,7 +284,9 @@ class FixSubscriptionLine(models.Model):
 
     # ---- lifecycle -------------------------------------------------------------
     def action_approve(self):
-        """A price term: a billing user who did not raise it."""
+        """A price term: a billing user who did not raise it, from the M63
+        inbox (ERP readiness 30 Nov)."""
+        self._approval_assert_routed()
         require_role(self.env, BILLING, "Approving a charge line")
         for line in self:
             if line.state != "draft":
@@ -302,6 +324,8 @@ class FixSubscriptionLine(models.Model):
         for line in self:
             if line.state != "draft":
                 raise UserError("Only a draft charge line is voided; end an active one.")
+            if line.approval_state == "pending":
+                line.sudo()._approval_void("the charge line was voided")
             line._guarded().write({"state": "void"})
         return True
 
@@ -1570,6 +1594,11 @@ class FixSubscriptionBillingRun(models.Model):
                 raise UserError("Billing run %s is %s." % (run.name, run.state))
             run.unit_ids.sudo().unlink()
             rows = []
+            # ERP readiness 30 Nov (D4): the commit refuses a cycle charge
+            # backdated more than CHARGE_BACKDATE_DAYS unless an Accounting
+            # Manager raises it (fix.subscription.charge.create); the dry run
+            # applies the same rule instead of previewing it as ready.
+            floor = fields.Date.context_today(run) - timedelta(days=CHARGE_BACKDATE_DAYS)
             for sub in run._scope():
                 cause, detail = self._unit_exception(sub)
                 schedule = sub._active_schedule()
@@ -1579,11 +1608,19 @@ class FixSubscriptionBillingRun(models.Model):
                         "period_start"
                     )[:1]
                 )
+                start = period.period_start if period else sub.next_invoice_date
+                if not cause and start and start < floor:
+                    cause = "backdated"
+                    detail = (
+                        "The cycle from %s is backdated more than %d days: only an Accounting "
+                        "Manager commits catch-up billing of older cycles."
+                        % (start, CHARGE_BACKDATE_DAYS)
+                    )
                 rows.append(
                     {
                         "run_id": run.id,
                         "subscription_id": sub.id,
-                        "period_start": period.period_start if period else sub.next_invoice_date,
+                        "period_start": start,
                         "amount": self._fix_preview_amount(sub, period),
                         "state": "exception" if cause else "ready",
                         "cause": cause or False,
@@ -1711,6 +1748,7 @@ class FixSubscriptionBillingRunUnit(models.Model):
             ("already_billed", "Already billed"),
             ("unrated_usage", "Unrated usage"),
             ("term_ended", "Contract term ended"),
+            ("backdated", "Backdated beyond one cycle (Accounting Manager commits)"),
         ],
         readonly=True,
     )
@@ -1763,8 +1801,11 @@ LIFE_TERMS = frozenset(
 
 class FixSubscriptionLifecycle(models.Model):
     _name = "fix.subscription.lifecycle"
+    # ERP readiness 30 Nov (owner decision 4): approved through M63
+    _approval_apply_method = "action_approve"
+    _approval_routed = True
     _description = "Subscription Pause / Resume / Cancel / Renew"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
 
     subscription_id = fields.Many2one(
@@ -1939,11 +1980,28 @@ class FixSubscriptionLifecycle(models.Model):
                 raise UserError("Request %s is %s." % (rec.name, rec.state))
             rec._validate()
             rec._guarded().write({"state": "pending"})
+            rec.action_request_approval(
+                justification="%s of %s from %s."
+                % (rec.action_type, rec.subscription_id.name, rec.effective_date)
+            )
         return True
+
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -------------
+    def _approval_needed(self) -> bool:
+        return self.state == "pending"
+
+    def _approval_group_xmlid(self):
+        return FINANCE_MANAGER if self.action_type == "pause" else BILLING
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "pending"):
+            rec._guarded().write({"state": "rejected"})
+            rec.message_post(body="Rejected: %s" % (comment or ""))
 
     def action_approve(self):
         """§8 guards: a pause by a Finance Manager, the others by a billing
-        user; never the requester."""
+        user; never the requester. ERP readiness 30 Nov: from the M63 inbox."""
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "pending":
                 raise UserError("Request %s is %s." % (rec.name, rec.state))
@@ -1965,6 +2023,8 @@ class FixSubscriptionLifecycle(models.Model):
             if rec.state != "pending":
                 raise UserError("Request %s is %s." % (rec.name, rec.state))
             _other_person(self.env, rec.create_uid, "rejecting %s" % rec.name)
+            if rec.approval_state == "pending":
+                rec.sudo()._approval_void("rejected by %s" % self.env.user.name)
             rec._guarded().write({"state": "rejected"})
             rec.message_post(body="Rejected: %s" % (reason or ""))
         return True
@@ -1974,6 +2034,8 @@ class FixSubscriptionLifecycle(models.Model):
         for rec in self:
             if rec.state not in ("draft", "pending", "scheduled"):
                 raise UserError("Request %s is %s." % (rec.name, rec.state))
+            if rec.approval_state == "pending":
+                rec.sudo()._approval_void("the request was voided")
             rec._guarded().write({"state": "void"})
         return True
 

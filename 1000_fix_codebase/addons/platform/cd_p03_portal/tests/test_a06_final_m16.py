@@ -18,6 +18,7 @@ import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers import a06, form_fields
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 
 GB = "cd_requisition.group_fix_procurement_buyer"
 GR = "cd_requisition.group_fix_procurement_receiver"
@@ -193,7 +194,9 @@ def onboard(w, p03, partner):
         },
     )
     press(p03, steward, "fix.supplier.qualification", qual, "action_start")
-    press(p03, approver, "fix.supplier.qualification", qual, "action_approve")
+    # ERP readiness 30 Nov (owner decision 4): Start Review requested the
+    # approval; the approver decides it from the M63 inbox
+    inbox_decide(w.env["fix.supplier.qualification"].browse(qual), approver)
     gate = write_ok(
         p03, steward, "fix.supplier.activation", {"supplier_id": sid, "qualification_id": qual}
     )

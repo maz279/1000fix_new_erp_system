@@ -62,7 +62,13 @@ def _service_definition(env, item_type):
     if item_type in ("service", "inspection", "labour"):
         vals["scope_of_work"] = "Diagnose and repair as described."
         vals["mode_duration_ids"] = [(0, 0, {"delivery_mode": "walk_in", "standard_minutes": 45})]
-    if item_type == "labour" and "required_competency_id" in env["fix.catalogue.item"]._fields:
+    # A09 R2 (M22-F10, cd_competency): a 'service' repair operation declares
+    # its skill profile too (BRU-CAT-06), not only 'labour'; these fixtures
+    # predate it
+    if (
+        item_type in ("labour", "service")
+        and "required_competency_id" in env["fix.catalogue.item"]._fields
+    ):
         Competency = env["fix.competency"].sudo()
         vals["required_competency_id"] = (
             Competency.search([], limit=1)
@@ -176,6 +182,20 @@ def test_active_item_srt_is_not_edited_in_place(odoo_env, ppl):
 # --- fix.srt.baseline (FR-CAT-023/024, BRU-CAT-11) ---------------------------
 
 
+def _routed(record):
+    return record.sudo().approval_request_id.task_ids.mapped("assigned_user_id")
+
+
+def _inbox(record, user):
+    """ERP readiness 30 Nov (owner decision 4): the baseline is approved from
+    the publisher's M63 inbox task."""
+    task = record.sudo().approval_request_id.task_ids.filtered(
+        lambda t: t.state == "pending" and t.assigned_user_id == user
+    )
+    assert task, "%s was not routed %s" % (user.name, record.display_name)
+    task.with_user(user).action_approve(comment="ok")
+
+
 def _baseline(env, user, item, minutes=90.0, **extra):
     vals = {
         "item_id": item.id,
@@ -199,13 +219,16 @@ def test_srt_baseline_moves_the_item_only_when_another_publisher_approves(odoo_e
     base = _baseline(odoo_env, ppl.officer, item, minutes=90.0)
     base.with_user(ppl.officer).action_propose()
     assert base.state == "proposed" and base.previous_minutes == pytest.approx(60.0)
-    with pytest.raises(AccessError), odoo_env.cr.savepoint():
+    # ERP readiness 30 Nov (owner decision 4): decided from a publisher's M63
+    # inbox; the proposer is never routed it and the button refuses everyone
+    with pytest.raises(UserError, match="approver's inbox"), odoo_env.cr.savepoint():
         base.with_user(ppl.officer).action_approve()
+    assert ppl.officer not in _routed(base) and ppl.publisher in _routed(base)
     with pytest.raises(UserError, match="cannot be set directly"), odoo_env.cr.savepoint():
         base.with_user(ppl.officer).write({"state": "approved"})
     with pytest.raises(UserError, match="fixed"), odoo_env.cr.savepoint():
         base.with_user(ppl.officer).write({"minutes": 30.0})
-    base.with_user(ppl.publisher).action_approve()
+    _inbox(base, ppl.publisher)
     assert base.state == "approved" and base.approved_by == ppl.publisher and base.applied_at
     assert item.standard_labour_time == pytest.approx(1.5)
     # the next approved baseline supersedes it
@@ -219,7 +242,7 @@ def test_srt_baseline_moves_the_item_only_when_another_publisher_approves(odoo_e
         observed_avg_minutes=74.0,
     )
     nxt.with_user(ppl.officer).action_propose()
-    nxt.with_user(ppl.publisher2).action_approve()
+    _inbox(nxt, ppl.publisher2)
     assert base.state == "superseded" and item.standard_labour_time == pytest.approx(1.25)
     with pytest.raises(UserError, match="never deleted"), odoo_env.cr.savepoint():
         base.with_user(ppl.officer).unlink()
@@ -231,7 +254,9 @@ def test_publisher_cannot_approve_a_baseline_they_proposed(odoo_env, ppl):
     )
     base = _baseline(odoo_env, ppl.publisher, item)
     base.with_user(ppl.publisher).action_propose()
-    with pytest.raises(UserError, match="Segregation of duties"), odoo_env.cr.savepoint():
+    # ERP readiness 30 Nov: the proposer is never routed it (and the button refuses)
+    assert ppl.publisher not in _routed(base) and ppl.publisher2 in _routed(base)
+    with pytest.raises(UserError, match="approver's inbox"), odoo_env.cr.savepoint():
         base.with_user(ppl.publisher).action_approve()
     with pytest.raises(UserError, match="why"), odoo_env.cr.savepoint():
         base.with_user(ppl.publisher2).action_reject("")
@@ -248,7 +273,7 @@ def test_future_baseline_waits_for_its_date(odoo_env, ppl):
     tomorrow = fields.Date.add(fields.Date.context_today(item), days=1)
     base = _baseline(odoo_env, ppl.officer, item, minutes=45.0, effective_from=tomorrow)
     base.with_user(ppl.officer).action_propose()
-    base.with_user(ppl.publisher).action_approve()
+    _inbox(base, ppl.publisher)
     assert base.state == "approved" and not base.applied_at
     assert item.standard_labour_time == pytest.approx(1.0)
     base.sudo()._guarded().write({"effective_from": fields.Date.context_today(item)})

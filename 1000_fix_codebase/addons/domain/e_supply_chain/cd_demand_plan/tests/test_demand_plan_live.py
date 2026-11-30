@@ -8,6 +8,7 @@
 import json
 
 import pytest
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import UserError
 
 
@@ -47,7 +48,7 @@ def test_recommendation_follows_the_inventory_position(m43):
 
 def test_approval_publishes_the_replenishment(m43):
     plan = m43.ready_plan()
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     assert plan.state == "approved"
     rows = m43.env["fix.event.outbox"].search(
         [("event_type", "=", "demand_plan.approved"), ("aggregate_id", "=", plan.id)]
@@ -58,7 +59,7 @@ def test_approval_publishes_the_replenishment(m43):
 def test_nothing_to_replenish_is_refused(m43):
     plan = m43.ready_plan(forecast=10.0, stock=100.0)
     with pytest.raises(UserError, match="Nothing to replenish"), m43.env.cr.savepoint():
-        plan.with_user(m43.approver).action_approve()
+        inbox_decide(plan, m43.approver)
     assert plan.state == "draft"
 
 
@@ -66,4 +67,4 @@ def test_plan_without_policy_is_refused(m43):
     m43.forecast(10)
     plan = m43.plan()
     with pytest.raises(UserError, match="no active replenishment policy"), m43.env.cr.savepoint():
-        plan.with_user(m43.approver).action_approve()
+        inbox_decide(plan, m43.approver)

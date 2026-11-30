@@ -10,6 +10,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
 from . import test_a06_m41_controls as base
+from .conftest import inbox
 
 wms = base.wms
 REFUSED = (UserError, AccessError, ValidationError, IntegrityError)
@@ -36,7 +37,7 @@ def _approved_transfer(w, qty=4, to=None, part=None, lines=None):
     )
     tr.with_user(w.keeper).action_submit()
     if tr.state == "submitted":
-        tr.with_user(w.controller).action_approve()
+        inbox(tr, w.controller)
     assert tr.state == "approved"
     return tr
 
@@ -125,8 +126,8 @@ def test_f01_manual_demand_leaves_as_an_m15_transfer(wms):
     assert transfer and (transfer.from_location_id, transfer.to_location_id) == (w.central, w.hub)
     assert (transfer.state, transfer.requested_by_id) == ("submitted", w.operator)
     assert demand.state == "queued" and "approval" in demand.short_note
-    refused(w, lambda: transfer.with_user(w.operator).action_approve())
-    transfer.with_user(w.controller).action_approve()
+    refused(w, lambda: inbox(transfer, w.operator))
+    inbox(transfer, w.controller)
     wave = _build(w, demand)
     _ship(w, wave)
     assert (demand.state, transfer.state) == ("shipped", "dispatched")
@@ -392,7 +393,7 @@ def test_f07_stock_arriving_by_m15_transfer_is_put_away(wms):
     )
     tr.with_user(w.keeper).action_submit()
     if tr.state == "submitted":
-        tr.with_user(w.controller).action_approve()
+        inbox(tr, w.controller)
     tr.with_user(w.keeper).action_dispatch()
     tr.with_user(w.keeper2).action_receive()
     pa = w.putaway(
@@ -745,7 +746,7 @@ def test_f25_a_warehouse_with_no_bins_queues_no_demand(inv):
     )
     tr = inv.transfer(inv.keeper, qty=1.0)
     tr.with_user(inv.keeper).action_submit()
-    tr.with_user(inv.controller).action_approve()
+    inbox(tr, inv.controller)
     assert not env["fix.wms.outbound.demand"].search([("transfer_id", "=", tr.id)])
     tr.with_user(inv.keeper).action_dispatch()
 

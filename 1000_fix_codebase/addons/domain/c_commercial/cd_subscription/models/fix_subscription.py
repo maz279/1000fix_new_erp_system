@@ -92,8 +92,18 @@ class FixSubscription(models.Model):
 
     _name = "fix.subscription"
     _description = "Subscription"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the transaction-price and the
+    # price-change approvals are M63 requests (one at a time per subscription)
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "next_invoice_date, id desc"
+    _approval_routed = True
+
+    approval_kind = fields.Selection(
+        [("contract_value", "Transaction Price"), ("price_change", "Price Change")],
+        string="Approval For",
+        readonly=True,
+        copy=False,
+    )
 
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
@@ -288,7 +298,93 @@ class FixSubscription(models.Model):
                 body="Transaction price %.2f requested by %s: %s"
                 % (value, self.env.user.name, reason.strip()[:250])
             )
+            sub._fix_route_change("contract_value", reason)
         return True
+
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -------------
+    def _fix_route_change(self, kind, reason):
+        """Open the request for a change just recorded. One change awaits
+        approval at a time: a second one waits until the first is decided."""
+        self.ensure_one()
+        if self.approval_state == "pending":
+            raise UserError(
+                "Subscription %s already has a %s awaiting approval: it is decided first."
+                % (self.name, dict(self._fields["approval_kind"].selection)[self.approval_kind])
+            )
+        self._guarded().write({"approval_kind": kind})
+        self.action_request_approval(justification=(reason or "").strip()[:250] or None)
+
+    def _approval_needed(self) -> bool:
+        if self.approval_kind == "contract_value":
+            return bool(self.contract_value_requested_by_id)
+        if self.approval_kind == "price_change":
+            return bool(self.price_change_requested_by_id)
+        return False
+
+    def _approval_amount(self) -> float:
+        if self.approval_kind == "contract_value":
+            return abs((self.pending_contract_value or 0.0) - (self.contract_value or 0.0))
+        if self.approval_kind == "price_change":
+            return self._price_delta_annual(self.pending_recurring_amount)
+        return 0.0
+
+    def _approval_group_xmlid(self):
+        """The band rule the approve methods apply: an Accountant within the
+        direct band, the Accounting Administrator above it."""
+        from odoo.addons.cd_billing_engine.models.fix_finance_approval import (
+            GROUP_ADMINISTRATOR,
+            float_param,
+        )
+
+        band = float_param(self.env, PARAM_PRICE_DIRECT, DEFAULT_PRICE_DIRECT)
+        return GROUP_ACCOUNTANT if self._approval_amount() <= band else GROUP_ADMINISTRATOR
+
+    def _approval_excluded(self):
+        requester = (
+            self.contract_value_requested_by_id
+            if self.approval_kind == "contract_value"
+            else self.price_change_requested_by_id
+        )
+        return (super()._approval_excluded() | requester).sudo()
+
+    def _approval_apply(self):
+        if self.approval_kind == "contract_value":
+            return self.action_approve_contract_value()
+        if self.approval_kind == "price_change":
+            return self.action_approve_price_change()
+        raise UserError("Subscription %s has no change awaiting approval." % self.display_name)
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo():
+            if rec.approval_kind == "contract_value":
+                rec._guarded().write(
+                    {
+                        "pending_contract_value": 0.0,
+                        "contract_value_requested_by_id": False,
+                        "contract_value_reason": False,
+                    }
+                )
+            elif rec.approval_kind == "price_change":
+                rec._guarded().write(
+                    {
+                        "pending_recurring_amount": 0.0,
+                        "pending_plan": False,
+                        "price_change_requested_by_id": False,
+                        "price_change_requested_at": False,
+                        "price_change_reason": False,
+                    }
+                )
+            rec.message_post(body="The requested change was rejected: %s" % (comment or ""))
+
+    def _fix_assert_routed_kind(self, kind):
+        self._approval_assert_routed()
+        if self.env.su:
+            return
+        for rec in self:
+            if rec.approval_kind != kind:
+                raise UserError(
+                    "The approval in the inbox for %s is not for this change." % rec.name
+                )
 
     def action_approve_contract_value(self):
         """The second person: an Accountant up to the price-change band, the
@@ -298,6 +394,7 @@ class FixSubscription(models.Model):
             float_param,
         )
 
+        self._fix_assert_routed_kind("contract_value")
         for sub in self:
             if not sub.contract_value_requested_by_id:
                 raise UserError("Subscription %s has no transaction price to approve." % sub.name)
@@ -387,6 +484,7 @@ class FixSubscription(models.Model):
                 body="Price change requested by %s: %.2f -> %.2f (%s)."
                 % (self.env.user.name, sub.recurring_amount, new_amount, reason)
             )
+            sub._fix_route_change("price_change", reason)
             out.append(sub)
         return out
 
@@ -398,6 +496,7 @@ class FixSubscription(models.Model):
             float_param,
         )
 
+        self._fix_assert_routed_kind("price_change")
         for sub in self:
             if not sub.price_change_requested_by_id:
                 raise UserError("Subscription %s has no price change awaiting approval." % sub.name)

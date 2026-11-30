@@ -18,6 +18,7 @@ from .fix_import_common import (
     APPROVER,
     OFFICER,
     PARAM_ADVANCE_CAP,
+    amount_in_bdt,
     param_float,
     refuse_locked,
     require_group,
@@ -31,7 +32,13 @@ class FixImportAdvance(models.Model):
     _name = "fix.import.advance"
     _description = "Import Advance Payment"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.guarded.mixin", "mail.thread"]
+    # ERP readiness 30 Nov (owner decision 4): requested by the officer,
+    # approved from the M63 inbox (fix.scm.routed.mixin brings the guard)
+    _inherit = ["fix.scm.routed.mixin", "mail.thread"]
+    _approval_apply_method = "action_approve"
+    _approval_group = APPROVER
+    _approval_open_states = ("requested",)
+    _approval_terms = frozenset(ADVANCE_TERMS)
 
     name = fields.Char(required=True, default="New", copy=False)
     order_id = fields.Many2one(
@@ -136,8 +143,21 @@ class FixImportAdvance(models.Model):
         )
         return sum(o._advance_in_order_ccy() for o in others) + self._advance_in_order_ccy()
 
+    # ---- the M63 route ---------------------------------------------------------------
+    def _approval_amount(self) -> float:
+        return amount_in_bdt(self.order_id, self.amount, self.currency_id)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_id).sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
+
     # ---- transitions ---------------------------------------------------------------
-    def action_request(self):
+    def action_request(self, justification=None):
+        """Request the advance; the approval request goes to the Import
+        Approvers' inbox with it. The justification is the reason an advance
+        above the cap is approved for."""
         require_group(self.env, OFFICER, "Requesting an import advance")
         for rec in self:
             if rec.state != "draft":
@@ -150,9 +170,10 @@ class FixImportAdvance(models.Model):
                     "requested_on": fields.Datetime.now(),
                 }
             )
-        return True
+        return self._routed_request(justification=justification)
 
     def action_approve(self, reason=None):
+        self._approval_assert_routed()
         require_group(self.env, APPROVER, "Approving an import advance")
         pct = param_float(self.env, PARAM_ADVANCE_CAP, 0.0)
         for rec in self:
@@ -168,7 +189,8 @@ class FixImportAdvance(models.Model):
                     % (order.name, total, value)
                 )
             above = total > value * pct / 100.0 + 0.01
-            why = (reason or "").strip()
+            # from the inbox, the reason is the one the request was raised with
+            why = (reason or "").strip() or rec._routed_justification()
             if above and not why:
                 raise UserError(
                     "Advances on %s would total %.2f %s against a cap of %.2f%% of %.2f "
@@ -187,6 +209,7 @@ class FixImportAdvance(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         require_group(self.env, APPROVER, "Rejecting an import advance")
         for rec in self:
             if rec.state != "requested":
@@ -212,6 +235,7 @@ class FixImportAdvance(models.Model):
                     "Only an undecided advance is cancelled (%s is %s)." % (rec.name, rec.state)
                 )
             rec._guarded().write({"state": "cancelled"})
+        self._routed_withdraw("the advance was cancelled")
         return True
 
 

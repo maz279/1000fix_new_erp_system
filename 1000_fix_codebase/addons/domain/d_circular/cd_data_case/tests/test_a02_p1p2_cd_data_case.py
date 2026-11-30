@@ -441,7 +441,13 @@ def test_p2_handover_needs_a_verified_recipient_receipt_and_target(m6):
     assert "to %s" % m6.contact.display_name in case.custody_chain
 
 
-def test_p2_handover_by_a_verified_id_document(m6):
+def test_p2_handover_by_a_verified_id_document(m6, monkeypatch):
+    # ERP readiness 30 Nov: the NID is a classified value stored in Z4 through
+    # the residency client. The test host runs no residency service, so the
+    # in-memory store stands in (values round-trip, as the real store's do).
+    from odoo.addons.cd_hr_core.tests.residency_memory import install
+
+    install(monkeypatch)
     case = m6.recovered(m6.new_case())
     m6.settle(case)
     case.write({"handover_recipient_id": m6.customer.id, "encrypted_target_serial": "TGT-ID"})

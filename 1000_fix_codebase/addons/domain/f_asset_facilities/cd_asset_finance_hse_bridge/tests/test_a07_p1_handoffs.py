@@ -939,8 +939,14 @@ def test_device_owner_or_warranty_change_puts_open_claims_on_recheck(c, claim):
     _refused(cl.with_user(c.clerk).action_confirm_device_recheck)
     cl.with_user(c.clerk).action_confirm_device_recheck("new owner's purchase proof attached")
     assert not cl.device_recheck_required and cl.device_recheck_confirmed_by_id == c.clerk
-    # the claim is back under M09's own gate (the evidence pack)
-    _refused(cl.with_user(c.clerk).action_submit, match="missing evidence")
+    # the claim is back under M09's own gate (the evidence pack). A04 round 2
+    # (fix_a04_r2_claims.action_submit) checks the Warranty Claims Clerk role
+    # before the evidence: the submitter holds that role, as in production.
+    wclerk = _user(
+        c.env, "a07p1_brg_wclerk", c.co, c.ou, "cd_warranty_claims.group_warranty_claims_clerk"
+    )
+    _refused(cl.with_user(c.clerk).action_submit, match="Warranty Claims Clerk")
+    _refused(cl.with_user(wclerk).action_submit, match="missing evidence")
     # a warranty change flags it again
     claim.device.write(
         {

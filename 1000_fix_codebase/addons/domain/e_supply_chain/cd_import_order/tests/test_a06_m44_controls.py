@@ -22,6 +22,7 @@ from datetime import timedelta
 import pytest
 from odoo import fields
 from odoo.addons.cd_import_order.models.fix_import_common import stock_valuation_code
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -380,7 +381,7 @@ def proforma(c, user=None, **kw):
 
 def stage_proforma(c):
     pf = proforma(c)
-    pf.with_user(c.approver).action_approve()
+    inbox_decide(pf, c.approver)
     return pf
 
 
@@ -413,7 +414,7 @@ def lca(c, letter, user=None, **kw):
 def stage_lc_applied(c, **kw):
     stage_proforma(c)
     letter = lc(c, **kw)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     letter.with_user(c.officer).action_apply()
     return letter
 
@@ -455,8 +456,10 @@ def stage_advance(c, order=None):
             }
         )
     )
-    advance.action_request()
-    advance.with_user(c.approver).action_approve("Test instrument for the fixture")
+    # ERP readiness 30 Nov (owner decision 4): requesting routes it with the
+    # reason the approver decides it for (the advance cap is 0% by default)
+    advance.action_request(justification="Test instrument for the fixture")
+    inbox_decide(advance, c.approver)
     return advance
 
 
@@ -555,13 +558,17 @@ def _bucket(c, part):
 
 
 # ================================================================ S1 roles
-def test_m44_s1_plain_user_has_read_only(c):
-    """S1/M44-8: a plain employee reads the import documents but writes none."""
+def test_m44_s1_plain_user_has_no_access(c):
+    """S1/M44-8: a plain employee writes no import document. ERP readiness
+    30 Nov, owner decision 2: nor reads one any more (the import desk, its
+    approvers and Finance do); this test asserted the old employee-wide read."""
     for model in [*MODELS, "fix.import.tariff", "fix.import.lc.amendment", "fix.import.lc.payment"]:
         records = c.env[model].with_user(c.clerk)
-        assert records.has_access("read"), model
+        assert not records.has_access("read"), model
         assert not records.has_access("write"), model
         assert not records.has_access("create"), model
+        for user in (c.officer, c.approver):
+            assert c.env[model].with_user(user).has_access("read"), (model, user.login)
     assert _attempt(
         c.env, lambda: c.env["fix.import.order"].with_user(c.clerk).create({"name": "CLERK-ORDER"})
     )
@@ -578,23 +585,23 @@ def test_m44_s1_groups_shipped_approver_empty(c):
 # ================================================================ proforma
 def test_m44_p01_proforma_not_approved_by_creator(c):
     pf = proforma(c)
-    _refused(pf.with_user(c.officer).action_approve, match="Import Approver")
+    _refused(lambda: inbox_decide(pf, c.officer), match="Import Approver|not routed")
     # an approver who also recorded it is refused too
     own = proforma(c, user=c.officer, proforma_no="PI-OWN")
     c.env.ref(APPROVER).sudo().write({"user_ids": [(4, c.officer.id)]})
-    _refused(own.with_user(c.officer).action_approve, match="Segregation of duties")
+    _refused(lambda: inbox_decide(own, c.officer), match="Segregation of duties|not routed")
 
 
 def test_m44_p02_rejected_proforma_not_reapproved(c):
     _refused(lambda: proforma(c, state="rejected"), match="workflow")
     pf = proforma(c)
     pf.with_user(c.approver).action_reject("wrong price")
-    _refused(pf.with_user(c.approver2).action_approve, match="received")
+    _refused(lambda: inbox_decide(pf, c.approver2), match="received|needs no approval")
 
 
 def test_m44_p03_proforma_reconciled_to_order(c):
     pf = proforma(c, amount=100000.0)
-    _refused(pf.with_user(c.approver).action_approve, match="does not reconcile")
+    _refused(lambda: inbox_decide(pf, c.approver), match="does not reconcile")
 
 
 def test_m44_p04_proforma_state_by_write(c):
@@ -612,7 +619,7 @@ def test_m44_p05_proforma_state_via_p03(c, p03):
 def test_m44_p06_proforma_needs_valid_irc(c):
     c.irc.sudo()._guarded().write({"state": "suspended"})
     pf = proforma(c)
-    _refused(pf.with_user(c.approver).action_approve, match="Import Registration Certificate")
+    _refused(lambda: inbox_decide(pf, c.approver), match="Import Registration Certificate")
 
 
 def test_m44_p07_proforma_amount_pinned_after_approval(c):
@@ -623,13 +630,19 @@ def test_m44_p07_proforma_amount_pinned_after_approval(c):
 
 def test_m44_p08_proforma_p03_action_by_creator(c, p03):
     pf = proforma(c)
-    out = p03.action(model="fix.import.proforma", ids=[pf.id], method="action_approve")
-    pf.invalidate_recordset()
-    assert not out.get("success") and pf.state == "received", out
+    # ERP readiness 30 Nov (owner decision 4): no screen approves directly; the
+    # officer requests the approval and an approver decides it in the inbox
     p03.as_user(c.approver)
     out = p03.action(model="fix.import.proforma", ids=[pf.id], method="action_approve")
     pf.invalidate_recordset()
-    assert out.get("success") and pf.state == "approved" and pf.decided_by_id == c.approver, out
+    assert not out.get("success") and pf.state == "received", out
+    p03.as_user(c.officer)
+    out = p03.action(model="fix.import.proforma", ids=[pf.id], method="action_request_approval")
+    pf.invalidate_recordset()
+    assert out.get("success") and pf.approval_state == "pending", out
+    assert c.officer not in pf.approval_request_id.task_ids.mapped("assigned_user_id")
+    inbox_decide(pf, c.approver)
+    assert pf.state == "approved" and pf.decided_by_id == c.approver
 
 
 # ================================================================ letter of credit
@@ -658,14 +671,14 @@ def test_m44_l03_lc_needs_approved_lca(c):
 
 def test_m44_l04_lc_needs_approved_proforma(c):
     letter = lc(c)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     _refused(letter.with_user(c.officer).action_apply, match="proforma")
 
 
 def test_m44_l05_lc_above_order_value_refused(c):
     stage_proforma(c)
     letter = lc(c, amount=500_000_000.0)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     _refused(letter.with_user(c.officer).action_apply, match="needs an approved amendment")
 
 
@@ -673,7 +686,7 @@ def test_m44_l05b_lc_tolerance_is_configurable(c):
     c.env["ir.config_parameter"].sudo().set_param("cd_import_order.lc_value_tolerance_pct", "10")
     stage_proforma(c)
     letter = lc(c, amount=1175000.0 * 1.05)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     letter.with_user(c.officer).action_apply()
     assert letter.state == "applied"
 
@@ -686,7 +699,7 @@ def test_m44_l06_margin_out_of_range(c):
 def test_m44_l07_expired_lc_not_applied_or_opened(c):
     stage_proforma(c)
     letter = lc(c, expiry=c.today - timedelta(days=10))
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     _refused(letter.with_user(c.officer).action_apply, match="future")
 
 
@@ -709,9 +722,7 @@ def test_m44_l08b_amendment_record_reapproved_at_new_band(c):
     assert am.dofa_approved_amount == pytest.approx(1300000.0)
     # M44-23: the raise needs LCA cover first; a supplementary LCA for the increase
     _refused(am.with_user(c.officer).action_apply_amendment, match="LCA")
-    lca(c, letter, amount=125000.0, lca_no="LCA-UP-%s" % c.tag).with_user(
-        c.approver
-    ).action_approve()
+    inbox_decide(lca(c, letter, amount=125000.0, lca_no="LCA-UP-%s" % c.tag), c.approver)
     am.with_user(c.officer).action_apply_amendment()
     assert letter.amount == 1300000.0 and am.old_amount == 1175000.0 and am.state == "applied"
     _refused(am.with_user(c.officer).write, {"new_amount": 9_000_000.0}, match="applied")
@@ -788,13 +799,13 @@ def test_m44_r4_lc_terms_change_voids_approval(c):
 def test_m44_a01_lca_not_approved_by_creator(c):
     letter = lc(c)
     rec = lca(c, letter)
-    _refused(rec.with_user(c.officer).action_approve, match="Import Approver")
+    _refused(lambda: inbox_decide(rec, c.officer), match="Import Approver|not routed")
 
 
 def test_m44_a02_lca_must_cover_lc(c):
     letter = lc(c)
     rec = lca(c, letter, amount=1.0)
-    _refused(rec.with_user(c.approver).action_approve, match="cover the LC")
+    _refused(lambda: inbox_decide(rec, c.approver), match="cover the LC")
 
 
 def test_m44_a03_lca_state_by_write(c):
@@ -812,13 +823,13 @@ def test_m44_a04_lca_state_via_p03(c, p03):
 def test_m44_a05_lca_reapprove_refused(c):
     rec = lca(c, lc(c))
     rec.with_user(c.approver).action_reject("Bank declined")
-    _refused(rec.with_user(c.approver2).action_approve, match="applied")
+    _refused(lambda: inbox_decide(rec, c.approver2), match="applied|needs no approval")
 
 
 def test_m44_a06_lca_amount_pinned(c):
     letter = lc(c)
     rec = lca(c, letter)
-    rec.with_user(c.approver).action_approve()
+    inbox_decide(rec, c.approver)
     _refused(
         rec.with_user(c.officer).write, {"amount": letter.amount * 100}, match="cannot be changed"
     )
@@ -1502,7 +1513,7 @@ def test_m44_i03_irc_linked_and_checked_at_lc(c):
     assert c.env["fix.import.irc"]._fields["company_id"].comodel_name == "res.company"
     stage_proforma(c)
     letter = lc(c)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     c.irc.sudo()._guarded().write({"state": "expired"})
     _refused(letter.with_user(c.officer).action_apply, match="Import Registration Certificate")
 
@@ -1626,7 +1637,7 @@ def test_m44_l05c_lc_within_facility_available_limit(c):
     )
     other.sudo()._guarded().write({"state": "opened"})
     letter = lc(c)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     # 5,000,000 limit - 4,000,000 committed = 1,000,000 < 1,175,000
     _refused(letter.with_user(c.officer).action_apply, match="exceeds what facility")
     other.sudo()._guarded().write({"state": "closed"})
@@ -1637,7 +1648,7 @@ def test_m44_l05c_lc_within_facility_available_limit(c):
 def test_m44_l05d_lc_needs_an_active_lc_facility(c):
     stage_proforma(c)
     letter = lc(c, facility_id=False)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     _refused(letter.with_user(c.officer).action_apply, match="LC facility")
     c.facility.sudo().write({"expiry_date": c.today + timedelta(days=30)})
     letter.with_user(c.officer).write({"facility_id": c.facility.id})
@@ -1751,7 +1762,7 @@ def test_m44_bru10_prohibited_refused_outright(c):
     r = _restriction(c, restriction_type="prohibited", permit_type=False)
     r.with_user(c.approver).action_activate()
     pf = proforma(c)
-    _refused(pf.with_user(c.approver).action_approve, match="prohibited")
+    _refused(lambda: inbox_decide(pf, c.approver), match="prohibited")
     _refused(
         lambda: (
             c.env["fix.import.order.line"]
@@ -1774,9 +1785,9 @@ def test_m44_bru10_restricted_needs_verified_valid_permit(c):
     r = _restriction(c)
     r.with_user(c.approver).action_activate()
     pf = proforma(c)
-    _refused(pf.with_user(c.approver).action_approve, match="restricted")
+    _refused(lambda: inbox_decide(pf, c.approver), match="restricted")
     permit = _permit(c, r)
-    _refused(pf.with_user(c.approver).action_approve, match="restricted")  # not verified
+    _refused(lambda: inbox_decide(pf, c.approver), match="restricted")  # not verified
     _refused(permit.with_user(c.officer).action_verify, match="Import Approver")
     nodoc = _permit(c, r, permit_no="NOC-NODOC", document=False)
     _refused(nodoc.with_user(c.approver).action_verify, match="document")
@@ -1786,7 +1797,7 @@ def test_m44_bru10_restricted_needs_verified_valid_permit(c):
         {"valid_to": c.today + timedelta(days=900)},
         match="evidence",
     )
-    pf.with_user(c.approver).action_approve()
+    inbox_decide(pf, c.approver)
     assert pf.state == "approved"
 
 
@@ -1796,7 +1807,7 @@ def test_m44_bru10_expired_permit_blocks_lc(c, monkeypatch):
     _permit(c, r, valid_to=c.today + timedelta(days=3)).with_user(c.approver).action_verify()
     stage_proforma(c)
     letter = lc(c)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     later = c.today + timedelta(days=10)
     monkeypatch.setattr(fields.Date, "context_today", staticmethod(lambda *a, **k: later))
     _refused(letter.with_user(c.officer).action_apply, match="restricted")
@@ -1805,7 +1816,7 @@ def test_m44_bru10_expired_permit_blocks_lc(c, monkeypatch):
 def test_m44_bru10_product_restriction(c):
     r = _restriction(c, hs_code_pattern=False, product_id=c.product.id)
     r.with_user(c.approver).action_activate()
-    _refused(proforma(c).with_user(c.approver).action_approve, match="restricted")
+    _refused(lambda: inbox_decide(proforma(c), c.approver), match="restricted")
 
 
 # ================================================================ BRU-ITC-12 C&F agent
@@ -1823,13 +1834,13 @@ def test_m44_bru12_agent_approval_two_person_and_m42_active(c):
             }
         )
     )
-    _refused(agent.with_user(c.officer).action_approve, match="Import Approver")
+    _refused(lambda: inbox_decide(agent, c.officer), match="Import Approver|not routed")
     c.env.ref(APPROVER).sudo().write({"user_ids": [(4, c.officer.id)]})
-    _refused(agent.with_user(c.officer).action_approve, match="Segregation")
+    _refused(lambda: inbox_decide(agent, c.officer), match="Segregation|not routed")
     inactive = _agent(c, suffix="3", status="qualified")
-    _refused(inactive.with_user(c.approver).action_approve, match="active in M42")
+    _refused(lambda: inbox_decide(inactive, c.approver), match="active in M42")
     _refused(agent.with_user(c.officer).write, {"state": "approved"}, match="workflow")
-    agent.with_user(c.approver).action_approve()
+    inbox_decide(agent, c.approver)
     assert agent.is_usable
     _refused(
         agent.with_user(c.officer).write,

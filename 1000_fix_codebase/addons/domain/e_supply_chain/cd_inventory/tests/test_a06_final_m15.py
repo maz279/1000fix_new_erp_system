@@ -4,7 +4,7 @@
 import pytest
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .conftest import BRANCH, FIN, SK, TECH, make_service_order
+from .conftest import BRANCH, FIN, SK, TECH, inbox, make_service_order
 
 REFUSED = (UserError, AccessError, ValidationError)
 
@@ -20,7 +20,7 @@ def _dispatched(inv, qty=5.0, part=None, **line):
     if line:
         transfer.line_ids.with_user(inv.keeper).write(line)
     transfer.with_user(inv.keeper).action_submit()
-    transfer.with_user(inv.controller).action_approve()
+    inbox(transfer, inv.controller)
     transfer.with_user(inv.keeper).action_dispatch()
     return transfer
 
@@ -70,7 +70,7 @@ def test_b1_rtv_from_unrestricted_closes_the_serial(inv):
     refused(inv, lambda: rtv.with_user(inv.keeper).action_submit(), "serialized")
     rtv.with_user(inv.keeper).write({"lot_id": inv.lot1.id})
     rtv.with_user(inv.keeper).action_submit()
-    rtv.with_user(inv.controller).action_approve()
+    inbox(rtv, inv.controller)
     rtv.with_user(inv.keeper).action_ship()
     inv.env.invalidate_all()
     assert (inv.lot1.status, inv.lot1.qty) == ("returned", 0.0)
@@ -315,11 +315,14 @@ def test_b5_branch_approver_decides_transfers_but_not_rtvs(inv):
     approver = inv.user("branchmgr", BRANCH)
     transfer = inv.transfer(inv.keeper)
     transfer.with_user(inv.keeper).action_submit()
-    transfer.with_user(approver).action_approve()
+    inbox(transfer, approver)
     assert (transfer.state, transfer.approved_by_id) == ("approved", approver)
     rtv = inv.rtv(inv.keeper, rtv_ref="RMA-2")
     rtv.with_user(inv.keeper).action_submit()
-    refused(inv, lambda: rtv.with_user(approver).action_approve(), "Inventory Controller")
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(inv, lambda: inbox(rtv, approver), "was not routed")
+    refused(inv, lambda: rtv.with_user(approver).action_approve(), "approver's inbox")
 
 
 def test_b5_finance_approver_decides_writeoffs_but_not_transfers(inv):
@@ -330,7 +333,10 @@ def test_b5_finance_approver_decides_writeoffs_but_not_transfers(inv):
     assert scrap.state == "scrapped"
     transfer = inv.transfer(inv.keeper)
     transfer.with_user(inv.keeper).action_submit()
-    refused(inv, lambda: transfer.with_user(approver).action_approve(), "Inventory Controller")
+    # ERP readiness 30 Nov (owner decision 4): the request is never routed to
+    # them, and the approve method itself refuses a direct call
+    refused(inv, lambda: inbox(transfer, approver), "was not routed")
+    refused(inv, lambda: transfer.with_user(approver).action_approve(), "approver's inbox")
 
 
 def test_b5_approver_is_still_refused_on_his_own_document(inv):

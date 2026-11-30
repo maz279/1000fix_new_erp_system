@@ -6,6 +6,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
 from . import test_a06_m41_controls as base
+from .conftest import inbox
 
 wms = base.wms
 _pack_and_load = base._pack_and_load
@@ -235,7 +236,7 @@ def test_b9_a_transfer_cannot_take_stock_out_of_the_bins(wms):
     w = wms
     transfer = w.transfer(w.keeper, qty=95.0, part=w.wpart)
     transfer.with_user(w.keeper).action_submit()
-    transfer.with_user(w.controller).action_approve()
+    inbox(transfer, w.controller)
     refused(w, lambda: transfer.with_user(w.keeper).action_dispatch(), "in warehouse bins")
 
 
@@ -443,7 +444,7 @@ def test_b13_short_pick_publishes(wms):
 def test_b13_transfer_received_publishes(inv):
     transfer = inv.transfer(inv.keeper, qty=2.0)
     transfer.with_user(inv.keeper).action_submit()
-    transfer.with_user(inv.controller).action_approve()
+    inbox(transfer, inv.controller)
     transfer.with_user(inv.keeper).action_dispatch()
     transfer.with_user(inv.keeper2).action_receive()
     assert inv.events("stock.transfer_received", "fix.stock.transfer", transfer.id) == 1
@@ -468,7 +469,7 @@ def test_b1_scan_pick_needs_the_serial_and_ship_closes_it(wms):
     )
     tr.with_user(w.keeper).action_submit()
     if tr.state == "submitted":
-        tr.with_user(w.controller).action_approve()
+        inbox(tr, w.controller)
     demand = w.env["fix.wms.outbound.demand"].search([("transfer_id", "=", tr.id)])
     wave = w.env["fix.wms.wave"].browse(demand.with_user(w.operator).action_build_wave())
     wave.with_user(w.supervisor).action_release()

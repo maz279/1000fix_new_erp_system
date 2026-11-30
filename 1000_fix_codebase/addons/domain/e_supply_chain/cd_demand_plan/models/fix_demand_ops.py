@@ -126,7 +126,12 @@ FORECAST_HISTORY_KEYS = {"product_id", "part_id", "location_id", "period", "wind
 class FixDemandForecast(models.Model):
     _name = "fix.demand.forecast"
     _description = "Demand Forecast"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.demand.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.demand.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    # what the approver decides: the inputs and the computed history figure
+    _approval_terms = frozenset(FORECAST_INPUTS | {"statistical_qty", "computed_on"})
     _order = "period desc, id desc"
 
     name = fields.Char(required=True, default="New")
@@ -414,6 +419,7 @@ class FixDemandForecast(models.Model):
         return True
 
     def action_approve(self):
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a forecast")
         for rec in self:
             if rec.state != "draft":
@@ -446,6 +452,8 @@ class FixDemandForecast(models.Model):
         for rec in self:
             if rec.state != "approved":
                 raise UserError("Only an approved, unpublished forecast can be re-opened")
+            # the routed approval covered the forecast as it was
+            rec._approval_void("forecast %s was re-opened" % rec.name)
             rec._guarded().write(
                 {
                     "state": "draft",
@@ -652,7 +660,11 @@ LEAD_TIME_SOURCES = [
 class FixDemandPolicy(models.Model):
     _name = "fix.demand.policy"
     _description = "Safety Stock & Reorder Policy"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the provisional demand
+    # (BRU-DPL-01) is approved from the M63 inbox
+    _inherit = ["fix.demand.routed.mixin"]
+    _approval_apply_method = "action_approve_provisional"
+    _approval_terms = frozenset(PROVISIONAL_INPUTS | {"part_id", "location_id"})
     _order = "product_id, version desc"
 
     name = fields.Char(required=True, default="New")
@@ -1086,10 +1098,24 @@ class FixDemandPolicy(models.Model):
             )
         )
 
+    # ---- the M63 route: the provisional demand only ------------------------
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "draft" and self.provisional_state == "entered"
+
+    def _approval_pinned_fields(self) -> set:
+        # the request covers the provisional figure for this part and place,
+        # not the policy's other parameters (they are the activation's)
+        return set(self._approval_terms)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.provisional_entered_by_id).sudo()
+
     def action_approve_provisional(self):
         """BRU-DPL-01: no statistical figure is possible, so a Demand Plan
         Approver who did not enter it lets the manual demand stand, flagged
         provisional, until real history exists."""
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a provisional demand")
         for rec in self:
             if rec.state != "draft" or rec.provisional_state != "entered":
@@ -1399,7 +1425,11 @@ REBALANCE_INPUTS = {
 class FixDemandRebalance(models.Model):
     _name = "fix.demand.rebalance"
     _description = "Network Rebalance Proposal"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    _inherit = ["fix.demand.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_open_states = ("proposed",)
+    _approval_terms = frozenset(REBALANCE_INPUTS)
     _order = "proposed_on desc, id desc"
 
     name = fields.Char(required=True, default="New")
@@ -1537,8 +1567,16 @@ class FixDemandRebalance(models.Model):
                 )
         return super().create(vals_list)
 
+    def _approval_amount(self) -> float:
+        # the stock value the transfer moves (M15 cost)
+        return self.sudo().stock_value or 0.0
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject()
+
     def action_approve(self):
         """Approval creates the draft M15 transfer; M15 dispatches it."""
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a rebalance")
         for rec in self:
             if rec.state != "proposed":
@@ -1590,6 +1628,7 @@ class FixDemandRebalance(models.Model):
         return True
 
     def action_reject(self):
+        self._routed_refuse_pending()
         require_role(self.env, APPROVER, what="Rejecting a rebalance")
         for rec in self:
             if rec.state != "proposed":

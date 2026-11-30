@@ -97,7 +97,11 @@ class FixDemandPlan(models.Model):
 
     _name = "fix.demand.plan"
     _description = "Demand Plan"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.demand.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.demand.routed.mixin", "mail.thread", "mail.activity.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_terms = frozenset(PLAN_PINNED)
     _order = "period_start desc"
 
     company_id = fields.Many2one(
@@ -341,6 +345,7 @@ class FixDemandPlan(models.Model):
 
     # ------------------------------------------------------------ approval
     def action_approve(self):
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a demand plan")
         for rec in self:
             if rec.state != "draft":
@@ -589,6 +594,8 @@ class FixDemandPlan(models.Model):
             if not why:
                 raise UserError("State why plan %s is reopened." % plan.name)
             req.write({"demand_plan_id": False, "reissued_from_plan_id": plan.id})
+            # the routed approval covered the order M16 refused
+            plan.sudo()._approval_void("plan %s was reopened: %s" % (plan.name, why))
             plan.sudo()._guarded().write(
                 {
                     "state": "draft",

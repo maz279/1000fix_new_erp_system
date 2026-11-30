@@ -101,6 +101,18 @@ def today(record):
 
 
 # ---- roles and segregation of duties --------------------------------------
+def amount_in_bdt(order, amount, currency):
+    """An M44 amount in BDT at the order's rate, for an approval request's
+    figure. Never refuses: a currency the order cannot convert counts as is
+    (the approve method itself refuses it)."""
+    if not order:
+        return amount or 0.0
+    try:
+        return order.sudo()._to_bdt(amount or 0.0, currency)
+    except UserError:
+        return amount or 0.0
+
+
 def require_group(env, xmlid, what):
     """Refuse unless the acting user holds the role (superuser code is trusted)."""
     if env.su:

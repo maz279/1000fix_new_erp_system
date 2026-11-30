@@ -21,6 +21,40 @@ FIN = "cd_wms_structure.group_inventory_approver_finance"
 
 _SEQ = itertools.count(1)
 
+# A06 ERP audit 20 Nov 2026, owner decision D8: transfers of a known value at
+# or under BDT 50,000 auto-approve (the default of this key). The approval-path
+# tests below were written before D8, when every transfer needed a second
+# person: they pin the key to 0 ("every transfer needs approval"). D8 itself
+# is proved by test_unknown_cost_approvals.py, which sets the key explicitly.
+TRANSFER_THRESHOLD_PARAM = "cd_inventory.transfer_approval_threshold"
+
+
+def pin_every_transfer_needs_approval(env):
+    env["ir.config_parameter"].sudo().set_param(TRANSFER_THRESHOLD_PARAM, "0")
+
+
+def inbox(record, user, note=None):
+    """ERP readiness 30 Nov 2026, owner decision 4: a routed inventory
+    approval is decided from the approver's own M63 inbox task (the approve
+    method refuses a direct call). Refused like the method was when `user`
+    was not routed the request (not an approver, or excluded as its
+    requester / creator / dispatcher)."""
+    from odoo.exceptions import UserError
+
+    rec = record.sudo()
+    if rec.approval_state != "pending" and rec.state == "draft" and hasattr(rec, "action_submit"):
+        # approving a draft used to submit it in its raiser's name; now the
+        # raiser submits it, which opens the request (owner decision 4)
+        record.with_user(rec.create_uid).action_submit()
+    tasks = record.sudo().approval_request_id.task_ids.filtered(lambda t: t.state == "pending")
+    task = tasks.filtered(lambda t: t.assigned_user_id == user)
+    if not task:
+        raise UserError(
+            "%s was not routed %s (approvers: %s)"
+            % (user.name, record.display_name, ", ".join(tasks.mapped("assigned_user_id.name")))
+        )
+    return task.with_user(user).action_approve(comment=note or "approved")
+
 
 def make_service_order(env, branch, tag):
     brand = env["fix.brand"].create({"name": "A06 Inv Brand %s" % tag, "code": "AB%s" % tag})
@@ -204,7 +238,7 @@ class Inv(types.SimpleNamespace):
         pa = self.env["fix.wms.putaway"].with_user(user).create(vals)
         if pa.override_state == "pending":
             approver = self.controller if user == self.supervisor else self.supervisor
-            pa.with_user(approver).action_approve_override()
+            inbox(pa, approver)
         return pa
 
     def wave(self, qty=4, bin_rec=None, part=None, user=None):
@@ -294,6 +328,7 @@ def inv(odoo_env):
     env = odoo_env
     tag = uuid.uuid4().hex[:6].upper()
     x = Inv(env=env, tag=tag)
+    pin_every_transfer_needs_approval(env)
     x.ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
     x.clerk = x.user("clerk")  # a plain employee: no inventory role
     x.keeper = x.user("keeper", SK)
