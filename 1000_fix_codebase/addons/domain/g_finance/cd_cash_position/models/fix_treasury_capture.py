@@ -71,8 +71,14 @@ class FixBankMandate(models.Model):
 
     _name = "fix.bank.mandate"
     _description = "Bank Mandate (Signatory Authority)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "journal_id, state, valid_from desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_bank_mandate"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "limit_amount"
+    _fin_maker_fields = ("requested_by_id",)
 
     name = fields.Char(compute="_compute_name", store=True)
     journal_id = fields.Many2one(
@@ -234,6 +240,7 @@ class FixBankMandate(models.Model):
     def action_approve(self):
         """BRU-TRE-20: approved by an Accounting Administrator who did not
         request it (the CFO tier, until a CFO group exists)."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving a bank mandate")
         now = fields.Datetime.now()
         for m in self:
@@ -350,8 +357,13 @@ class FixBankMatchingRule(models.Model):
 
     _name = "fix.bank.matching.rule"
     _description = "Bank Statement Matching Rule"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "sequence, id"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_matching_rule"
+    _approval_apply_method = "action_approve"
+    _fin_maker_fields = ("requested_by_id",)
 
     name = fields.Char(required=True)
     company_id = fields.Many2one(
@@ -495,6 +507,7 @@ class FixBankMatchingRule(models.Model):
         """FR-TRE-008: a rule books entries without a person looking at each
         one, so a second person approves it. The approved rule is frozen; a
         new version retires it when that version is approved."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving a matching rule")
         for rule in self:
             if rule.state != "submitted":
@@ -719,8 +732,15 @@ class FixSettlementException(models.Model):
 
     _name = "fix.settlement.exception"
     _description = "Settlement Exception Case"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "state, opened_on, id"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_settlement_exception"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "amount"
+    _fin_await_states = ("proposed",)
+    _fin_maker_fields = ("proposed_by_id",)
 
     name = fields.Char(readonly=True, copy=False, default="New")
     line_id = fields.Many2one(
@@ -876,6 +896,7 @@ class FixSettlementException(models.Model):
 
     def action_approve(self):
         """A second person accepts the resolution; the batch re-runs its match."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving a settlement resolution")
         for case in self:
             if case.state != "proposed":
@@ -1184,8 +1205,23 @@ class FixFxConversion(models.Model):
 
     _name = "fix.fx.conversion"
     _description = "FX Conversion"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "deal_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_fx_conversion"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "amount_from"
+    _fin_maker_fields = ("prepared_by_id",)
+
+    def _approval_amount(self) -> float:
+        """The company-currency side of the deal is the amount at risk."""
+        if not self:
+            return 0.0
+        self.ensure_one()
+        rec = self.sudo()
+        base = rec.company_id.currency_id
+        return abs((rec.amount_from if rec.from_currency_id == base else rec.amount_to) or 0.0)
 
     name = fields.Char(readonly=True, copy=False, default="New")
     company_id = fields.Many2one(
@@ -1355,6 +1391,7 @@ class FixFxConversion(models.Model):
         """Post: the foreign leg at the book rate, the company-currency leg
         at what was actually paid or received, the difference to FX gain or
         loss. Approved by an Accounting Administrator other than the preparer."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving an FX conversion")
         from odoo.addons.cd_gl_ext.models.fix_gl_ext import post_with_dimensions
 

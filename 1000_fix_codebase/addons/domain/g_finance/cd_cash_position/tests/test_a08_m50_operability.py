@@ -24,6 +24,10 @@ from odoo.addons.cd_cash_position.tests.test_a08_m50_controls import (
     pay,
     stmt,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_cannot_approve,
+)
 from odoo.addons.cd_p03_portal.controllers.a08 import m50
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -231,9 +235,13 @@ def test_m50_10_shortage_tiers_come_from_config(c):  # noqa: F811
     approver, then escalated with a stated reason."""
     s = _short(c)
     assert s.shortage_tier == "escalated"
+    # ERP readiness (owner decision 4): decided from the M63 inbox; the reason
+    # is the one stated with the request
     with pytest.raises(UserError, match="state why"), c.env.cr.savepoint():
-        s.with_user(c.mgr).action_approve_shortage()
-    s.with_user(c.mgr).action_approve_shortage(note="Rider's cash bag was stolen, police report")
+        approve_routed(s, c.mgr, requester=c.acct)
+    approve_routed(
+        s, c.mgr, requester=c.acct, justification="Rider's cash bag was stolen, police report"
+    )
     assert s.shortage_approved_by_id == c.mgr and "stolen" in s.shortage_approval_note
     assert s.sudo().activity_ids.filtered(lambda a: a.summary == "Escalated COD shortage")
     s.with_user(c.mgr2).action_settle()
@@ -259,7 +267,7 @@ def test_m50_10_tolerated_shortage_needs_no_second_approver(c):  # noqa: F811
 def test_m50_10_booked_shortage_goes_to_hr_and_blocks_the_rider(c):  # noqa: F811
     s = _short(c)
     Settlement = c.env["fix.cod.settlement"]
-    s.with_user(c.mgr).action_approve_shortage(note="accepted")
+    approve_routed(s, c.mgr, requester=c.acct, justification="accepted")
     s.with_user(c.mgr2).action_settle()
     event = c.env["fix.event.outbox"].search(
         [("event_type", "=", "cod.shortage_recovery_requested"), ("aggregate_id", "=", s.id)]
@@ -409,7 +417,8 @@ def test_m50_12_amendment_has_a_screen_and_a_second_person(c, js):  # noqa: F811
     assert form["model"] == "fix.facility.amendment"
     for name in ("facility_id", "reason", "new_interest_rate", "new_instalments"):
         assert not fields_[name].get("readonly"), name
-    for method in ("action_approve", "action_reject"):
+    # the approval is requested here and decided in the M63 inbox (decision 4)
+    for method in ("action_request_approval", "action_reject"):
         _offers(js, "M50-amendments", method)
     fac = _facility(c)
     before = fac.repayment_ids.filtered(lambda r: r.state == "planned")
@@ -419,9 +428,8 @@ def test_m50_12_amendment_has_a_screen_and_a_second_person(c, js):  # noqa: F811
         .create({"facility_id": fac.id, "reason": "Lender letter 14", "new_interest_rate": 9.0})
     )
     assert am.requested_by_id == c.acct
-    with pytest.raises(UserError), c.env.cr.savepoint():
-        am.with_user(c.acct).action_approve()
-    am.with_user(c.mgr).action_approve()
+    assert_cannot_approve(am, c.acct)
+    approve_routed(am, c.mgr)
     assert am.state == "approved" and fac.interest_rate == 9.0
     assert fac.repayment_ids.filtered(lambda r: r.state == "planned").ids != before.ids
 

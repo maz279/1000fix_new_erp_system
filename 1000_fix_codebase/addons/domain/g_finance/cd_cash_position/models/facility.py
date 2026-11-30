@@ -570,8 +570,15 @@ class FixFacilityAmendment(models.Model):
 
     _name = "fix.facility.amendment"
     _description = "Facility Amendment"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_facility_amendment"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "new_limit_amount"
+    _fin_await_states = ("draft",)
+    _fin_maker_fields = ("requested_by_id",)
 
     facility_id = fields.Many2one(
         "fix.bank.facility", required=True, index=True, ondelete="cascade"
@@ -618,6 +625,7 @@ class FixFacilityAmendment(models.Model):
         return super().write(vals)
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving a facility amendment")
         for am in self:
             if am.state != "draft":
@@ -748,8 +756,13 @@ def covenant_metric(env, facility, metric, on_date):
 class FixFacilityCovenant(models.Model):
     _name = "fix.facility.covenant"
     _description = "Facility Covenant"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "facility_id, id"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_facility_covenant"
+    _approval_apply_method = "action_approve"
+    _fin_await_states = ("draft",)
 
     facility_id = fields.Many2one(
         "fix.bank.facility", required=True, index=True, ondelete="cascade"
@@ -810,6 +823,7 @@ class FixFacilityCovenant(models.Model):
     def action_approve(self):
         """An Accounting Administrator other than the one who set it agrees the
         covenant with the sanction letter."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving a covenant")
         for cov in self:
             if cov.state != "draft":

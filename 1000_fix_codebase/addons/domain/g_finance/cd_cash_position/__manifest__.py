@@ -45,7 +45,7 @@ quoted refs, the receipts variance against the two configured thresholds,
 the shortage receivable booked through the rider-COD ledger pattern, and the
 BRU-TRE-04 block while a prior day's variance is open.
 """,
-    "version": "19.0.1.7.1",
+    "version": "19.0.1.7.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Finance/Treasury",
@@ -70,6 +70,7 @@ BRU-TRE-04 block while a prior day's variance is open.
     "data": [
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
+        "security/fix_erprdy_read_scope.xml",
         "data/ir_sequence_data.xml",
         # A04 report C7: consumers of the storefront refund and bond
         # encashment hand-offs.

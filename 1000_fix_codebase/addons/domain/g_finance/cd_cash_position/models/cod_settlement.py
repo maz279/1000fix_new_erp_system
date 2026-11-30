@@ -80,8 +80,31 @@ SUMMARY_OVERDUE = "Rider COD hand-in overdue"
 class FixCodSettlement(models.Model):
     _name = "fix.cod.settlement"
     _description = "Rider COD Settlement"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "settlement_date desc, id desc"
+
+    # ERP readiness (owner decision 4): the shortage is approved from the M63 inbox.
+    _approval_domain = "fin_cod_shortage"
+    _approval_apply_method = "action_approve_shortage"
+    _fin_maker_fields = ("submitted_by_id",)
+
+    def _approval_amount(self) -> float:
+        if not self:
+            return 0.0
+        self.ensure_one()
+        return abs(self.sudo()._shortage() or 0.0)
+
+    def _fin_is_amount_bearing(self) -> bool:
+        return True
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "submitted" and self._needs_shortage_approval()
+
+    def _approval_apply(self):
+        # The reason stated with the request is the one the approver accepts
+        # (above the escalation threshold the approve method requires it).
+        return self.action_approve_shortage(note=self.sudo().approval_request_id.justification)
 
     name = fields.Char(string="Settlement Ref", readonly=True, copy=False, index=True)
     company_id = fields.Many2one(
@@ -770,6 +793,7 @@ class FixCodSettlement(models.Model):
         """A second Accounting Administrator accepts a shortage above the
         tolerance before it is booked against the rider. Above the second
         threshold they state why, and every Accounting Administrator is told."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMIN, "Approving a rider COD shortage")
         for rec in self:
             if rec.state != "submitted":

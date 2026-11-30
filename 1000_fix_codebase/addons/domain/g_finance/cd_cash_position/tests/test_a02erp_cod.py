@@ -12,6 +12,9 @@ Uses the A08 M50 fixture (``c``); ``odoo_env`` rolls back after every test.
 
 # ruff: noqa: F811  (the A08 fixture `c` is imported and used as a parameter)
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.exceptions import UserError
 
 from .test_a08_m50_controls import _cod, _cod_orders, bal, c  # noqa: F401 - fixture
@@ -28,7 +31,9 @@ def _short(c, amount=5000.0, remitted=0.0):
     s.with_user(c.acct).action_load_orders()
     s.with_user(c.acct).write({"remitted_amount": remitted})
     s.with_user(c.acct).action_submit()
-    s.with_user(c.mgr).action_approve_shortage(note="F8 probe: cash bag stolen, GD 12")
+    # ERP readiness (owner decision 4): the shortage is approved from the M63
+    # inbox; the reason is stated with the request
+    approve_routed(s, c.mgr, requester=c.acct, justification="F8 probe: cash bag stolen, GD 12")
     s.with_user(c.mgr2).action_settle()
     assert s.recovery_state == "open"
     return s

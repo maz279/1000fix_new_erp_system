@@ -73,6 +73,9 @@ SURFACES = {
             "action_settle",
             "action_dispute",
             "action_mark_recovered",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     # G10 (owner decision 12 Nov 2026): a third-party courier's COD payout.
@@ -91,12 +94,25 @@ SURFACES = {
     "fix.imprest.voucher": {
         "order": "voucher_date desc, id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_post", "action_reject"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_post",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.imprest.topup": {
         "order": "id desc",
         "limit": 100,
-        "actions": {"action_approve", "action_pay", "action_reject"},
+        "actions": {
+            "action_approve",
+            "action_pay",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.imprest.count": {
         "order": "count_date desc, id desc",
@@ -136,7 +152,12 @@ SURFACES = {
     "fix.facility.amendment": {
         "order": "id desc",
         "limit": 100,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.facility.repayment": {
         "order": "due_date, id",
@@ -146,7 +167,12 @@ SURFACES = {
     "fix.facility.covenant": {
         "order": "facility_id, id",
         "limit": 200,
-        "actions": {"action_approve", "action_test"},
+        "actions": {
+            "action_approve",
+            "action_test",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.cash.forecast.item": {"order": "direction, name", "limit": 200, "actions": set()},
     # M50 capture audit (2026-11-17): the five records the pages could not
@@ -154,7 +180,14 @@ SURFACES = {
     "fix.bank.mandate": {
         "order": "journal_id, state, valid_from desc, id desc",
         "limit": 300,
-        "actions": {"action_submit", "action_approve", "action_reject", "action_revoke"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_revoke",
+            "action_request_approval",
+            "action_recall_approval",
+        },
         "pickers": {
             "journal_id": [("type", "=", "bank")],
             "supersedes_id": [("state", "=", "active")],
@@ -170,6 +203,9 @@ SURFACES = {
             "action_retire",
             "action_new_version",
             "action_test",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
         "pickers": {"journal_id": [("type", "=", "bank")]},
     },
@@ -181,6 +217,9 @@ SURFACES = {
             "action_propose",
             "action_approve",
             "action_return",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
         "pickers": {
             "line_id": [("match_state", "!=", "matched")],
@@ -200,7 +239,13 @@ SURFACES = {
     "fix.fx.conversion": {
         "order": "deal_date desc, id desc",
         "limit": 100,
-        "actions": {"action_submit", "action_approve", "action_cancel"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_cancel",
+            "action_request_approval",
+            "action_recall_approval",
+        },
         "pickers": {
             "from_journal_id": [("type", "=", "bank")],
             "to_journal_id": [("type", "=", "bank")],

@@ -2050,6 +2050,9 @@ class FixBankStatementLine(models.Model):
     matched_deposit_id = fields.Many2one("fix.cash.deposit", string="Matched Cash Deposit")
     matched_cheque_id = fields.Many2one("fix.cheque", string="Matched Cheque")
     matched_gateway_id = fields.Many2one("fix.gateway.settlement", string="Matched Settlement")
+    # ERP readiness D5: a customer's bank transfer, booked by its AR receipt on
+    # the receiving bank's own account, is what the statement credit confirms
+    matched_receipt_id = fields.Many2one("fix.ar.receipt", string="Matched Customer Receipt")
     matched_instalment_id = fields.Many2one(
         "fix.facility.repayment",
         string="Matched Loan Instalment",
@@ -2064,6 +2067,7 @@ class FixBankStatementLine(models.Model):
             ("gateway", "Gateway / MFS Settlement"),
             ("instalment", "Loan Instalment"),
             ("charge", "Bank Charge"),
+            ("receipt", "Customer Receipt (bank transfer)"),
         ],
         string="Matched To",
         readonly=True,
@@ -2710,6 +2714,50 @@ class FixBankStatementLine(models.Model):
             "matched_kind": "gateway",
         }
 
+    def _match_receipt(self, taken):
+        """D5: a CREDIT line that confirms one customer bank-transfer receipt:
+        confirmed, booked on this line's bank account, the amount to the
+        paisa, named by its reference (bank / trx id) or receipt number, and
+        not matched by another line."""
+        if self.amount <= 0 or not is_imported(self) or "fix.ar.receipt" not in self.env:
+            return False
+        receipts = self.env["fix.ar.receipt"].search(
+            [
+                ("company_id", "=", self.company_id.id),
+                ("state", "=", "confirmed"),
+                ("method", "=", "bank_transfer"),
+                ("amount", ">=", self.amount - 0.005),
+                ("amount", "<=", self.amount + 0.005),
+            ]
+        )
+        already = set(
+            self.sudo()
+            .search([("matched_receipt_id", "in", receipts.ids)])
+            .mapped("matched_receipt_id")
+            .ids
+        )
+        account = self.journal_id.default_account_id
+        text = self._text()
+        hits = receipts.filtered(
+            lambda r: (
+                r.id not in taken
+                and r.id not in already
+                and (not account or r.account_id == account)
+                and (has_token(text, r.reference) or has_token(text, r.name))
+            )
+        )
+        if len(hits) != 1:
+            return False
+        hits.message_post(
+            body="Confirmed by the bank statement credit of %s (%s)."
+            % (self.date, self.reference or self.narration or self.id)
+        )
+        return {
+            "matched_receipt_id": hits.id,
+            "matched_invoice_ref": hits.name,
+            "matched_kind": "receipt",
+        }
+
     @api.model
     def auto_match(self) -> int:
         """T07: the in-Odoo half of reconciliation. An IMPORTED line matches
@@ -2727,6 +2775,7 @@ class FixBankStatementLine(models.Model):
         )
         taken: set[int] = set()
         taken_instalments: set[int] = set()
+        taken_receipts: set[int] = set()
         for line in pending:
             try:
                 # one line that cannot take its match (an account not
@@ -2738,6 +2787,7 @@ class FixBankStatementLine(models.Model):
                         or line._match_deposit()
                         or line._match_cheque()
                         or line._match_gateway()
+                        or line._match_receipt(taken_receipts)
                     )
             except (UserError, ValidationError) as exc:
                 self.env.invalidate_all(flush=False)
@@ -2748,6 +2798,8 @@ class FixBankStatementLine(models.Model):
                     taken.add(vals["matched_payment_id"])
                 if vals.get("matched_instalment_id"):
                     taken_instalments.add(vals["matched_instalment_id"])
+                if vals.get("matched_receipt_id"):
+                    taken_receipts.add(vals["matched_receipt_id"])
                 vals["match_state"] = "auto"
                 line._guarded().write(vals)
                 matched += 1
