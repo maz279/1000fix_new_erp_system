@@ -13,6 +13,7 @@
 # The branch petty-cash FUND is M50's imprest (fix.imprest.*); this ledger is
 # the counter drawer only.
 from odoo import api, fields, models
+from odoo.addons.cd_entity_config.models.fix_dofa import TIER_GROUP
 from odoo.exceptions import UserError, ValidationError
 
 from .fix_cash_shift import GROUP_CASHIER, GROUP_MANAGER
@@ -40,8 +41,17 @@ class FixCashMovement(models.Model):
 
     _name = "fix.cash.movement"
     _description = "Cash Drawer Movement"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): the cash-out approval is
+    # a routed M63 request, tiered by its amount once the business rules a
+    # DOFA ladder for it. fix.dofa.mixin carries fix.approvable.mixin (the M63
+    # engine's extension) and fix.guarded.mixin.
+    _inherit = ["mail.thread", "fix.dofa.mixin"]
     _order = "id desc"
+
+    _approval_domain = "cash_movement"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_MANAGER
+    _approval_routed = True
 
     name = fields.Char(compute="_compute_name", store=True, string="Movement")
     shift_id = fields.Many2one(
@@ -208,21 +218,58 @@ class FixCashMovement(models.Model):
 
     # ------------------------------------------------------------ transitions
 
+    # ---- the routed approval (owner decision 4) ---------------------------
+    def _dofa_amount(self) -> float:
+        self.ensure_one()
+        return abs(self.amount or 0.0)
+
+    @api.depends("amount")
+    def _compute_dofa_tier_required(self):
+        return super()._compute_dofa_tier_required()
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "draft" and self._fd_needs_approval()
+
+    def _approval_tier(self):
+        """The DOFA tier of the amount once the business rules a ladder for
+        cash-outs (fix.dofa.ladder); the coded default has no bands (tier 0),
+        so until then the Branch Managers decide (_approval_group). No
+        threshold is invented here."""
+        self.ensure_one()
+        tier = self._dofa_current_tier()
+        return tier if tier in TIER_GROUP else False
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.recorded_by_id).sudo()
+
     def action_approve(self):
-        """A Branch Manager who did not record the cash-out approves it."""
-        if not self._fd_has(GROUP_MANAGER):
-            raise UserError("Only a Branch Manager approves a cash-out.")
+        """A Branch Manager who did not record the cash-out approves it, from
+        the M63 inbox (Request Approval routes it; owner decision 4)."""
+        self._approval_assert_routed()
         for rec in self:
+            tier = rec._approval_tier()
+            authority = rec._approval_authority_user()
+            group = TIER_GROUP[tier] if tier else GROUP_MANAGER
+            if not (self.env.su or authority.has_group(group)):
+                raise UserError(
+                    "Only a Branch Manager approves a cash-out."
+                    if not tier
+                    else "Movement %s needs a %s approver." % (rec.name, tier.replace("_", " "))
+                )
             if rec.state != "draft":
                 raise UserError("Movement %s is not waiting for approval." % rec.name)
             if not rec._fd_needs_approval():
                 raise UserError("Movement %s needs no approval: post it." % rec.name)
-            if rec.recorded_by_id == self.env.user and not self.env.su:
+            if rec.recorded_by_id in rec._approval_acting_users() and not self.env.su:
                 raise UserError(
                     "You recorded movement %s: another Branch Manager approves it (BRU-FRD-11)."
                     % rec.name
                 )
-            rec._guarded().write({"state": "approved", "approved_by_id": self.env.uid})
+            # the authority is checked above; a tier holder from outside the
+            # front desk (a director) holds no drawer write right, so the stamp
+            # is the system's, in the approver's name (sudo keeps the uid)
+            rec.sudo()._guarded().write({"state": "approved", "approved_by_id": self.env.uid})
         return True
 
     def action_post(self):

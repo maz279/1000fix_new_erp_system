@@ -138,7 +138,11 @@ class FixWorkshopPartLineApproval(models.Model):
         inbox. The approver holds the part's DOFA tier, is not the line's
         creator (fix.dofa.mixin) and not the repairing technician."""
         self._approval_assert_routed()
-        for rec in self:
+        # read as the system: the approver usually holds no workshop role (the
+        # pre-checks read the line; reading it as him raised an AccessError,
+        # so no Tier 2 holder outside the workshop could ever approve). The
+        # technician check still compares the acting user (sudo keeps the uid).
+        for rec in self.sudo():
             if rec.reservation_state not in ("draft", "reserved"):
                 raise UserError(
                     "Part line %s is already %s." % (rec.display_name, rec.reservation_state)

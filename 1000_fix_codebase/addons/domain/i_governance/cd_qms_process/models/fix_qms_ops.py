@@ -39,11 +39,32 @@ def _require_quality_manager(env, why):
         raise UserError("Only the Quality Manager may %s (A10 Q3)." % why)
 
 
+def _require_qm_authority(rec, why):
+    """Owner decision 4 (30 Nov 2026): a routed QMS approval is decided on the
+    Quality Manager's authority (the absent manager's when a delegate decides
+    from the M63 inbox)."""
+    if rec.env.su:
+        return
+    if not rec._approval_authority_user().has_group(QM_GROUP):
+        raise UserError("Only the Quality Manager may %s (A10 Q-series)." % why)
+
+
 class FixQmsPolicy(models.Model):
     _name = "fix.qms.policy"
     _description = "Quality Policy & Objective"
-    _inherit = ["fix.guarded.mixin"]
+    # owner decision 4: the policy approval is a routed M63 request decided by
+    # a Quality Manager who did not write it; the mixin brings the guard.
+    _inherit = ["fix.approvable.mixin"]
     _order = "year desc, id desc"
+
+    _approval_domain = "qms_policy"
+    _approval_apply_method = "action_approve"
+    _approval_group = QM_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "draft"
 
     name = fields.Char(required=True)
     company_id = fields.Many2one(
@@ -78,9 +99,11 @@ class FixQmsPolicy(models.Model):
         return super().write(vals)
 
     def action_approve(self):
-        # A10 S6 (M23-9): approval was a state flip by anyone.
-        _require_quality_manager(self.env, "approve the quality policy")
+        # A10 S6 (M23-9): approval was a state flip by anyone. Owner decision 4:
+        # decided from the Quality Manager's M63 inbox.
+        self._approval_assert_routed()
         for rec in self:
+            _require_qm_authority(rec, "approve the quality policy")
             if rec.state != "draft":
                 raise UserError(
                     "'%s' is %s — approval starts from a draft policy." % (rec.name, rec.state)
@@ -397,8 +420,7 @@ class FixQmsReview(models.Model):
     inputs_missing = fields.Integer(
         compute="_compute_inputs",
         string="Missing Inputs",
-        help="ISO 9.3.2 input kinds not yet pulled for this review. A review "
-        "is held only at zero.",
+        help="ISO 9.3.2 input kinds not yet pulled for this review. A review is held only at zero.",
     )
     open_actions = fields.Integer(
         compute="_compute_open_actions",
@@ -1007,8 +1029,19 @@ class FixApprovalMatrixQmsReview(models.Model):
     _inherit = "fix.approval.matrix"
 
     decision_domain = fields.Selection(
-        selection_add=[("qms_review_closure", "Management Review Closure (ISO 9.3)")],
-        ondelete={"qms_review_closure": "cascade"},
+        selection_add=[
+            ("qms_review_closure", "Management Review Closure (ISO 9.3)"),
+            # owner decision 4 (30 Nov 2026)
+            ("qms_policy", "Quality Policy Approval"),
+            ("qms_audit_programme", "Internal Audit Programme Approval"),
+            ("qms_evidence_release", "External Audit Evidence Release"),
+        ],
+        ondelete={
+            "qms_review_closure": "cascade",
+            "qms_policy": "cascade",
+            "qms_audit_programme": "cascade",
+            "qms_evidence_release": "cascade",
+        },
     )
 
 

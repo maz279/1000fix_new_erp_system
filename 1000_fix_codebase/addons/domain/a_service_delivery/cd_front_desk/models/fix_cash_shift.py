@@ -104,8 +104,10 @@ class FixApprovalMatrixFrontDesk(models.Model):
             ("counter_refund", "Counter-Sale Refund"),
             ("price_override", "Counter Price Below List"),
             ("diagnostic_fee_waiver", "Diagnostic Fee Waiver"),
+            ("cash_movement", "Drawer Cash-Out (Petty Expense / Staff Advance)"),
         ],
         ondelete={
+            "cash_movement": "cascade",
             "cash_variance": "cascade",
             "counter_refund": "cascade",
             "price_override": "cascade",

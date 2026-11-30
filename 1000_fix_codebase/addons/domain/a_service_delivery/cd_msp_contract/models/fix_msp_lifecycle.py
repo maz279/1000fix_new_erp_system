@@ -56,8 +56,13 @@ class FixApprovalMatrixMsp(models.Model):
             ("msp_change", "MSP Change (CAB / Emergency)"),
             ("msp_sla_credit", "MSP SLA Credit"),
             ("msp_patch_exception", "MSP Patch Install Exception"),
+            # owner decision 4 (30 Nov 2026)
+            ("msp_patch_policy", "MSP Patch Policy"),
+            ("msp_maintenance_window", "MSP Maintenance Window"),
         ],
         ondelete={
+            "msp_patch_policy": "cascade",
+            "msp_maintenance_window": "cascade",
             "msp_change": "cascade",
             "msp_sla_credit": "cascade",
             "msp_patch_exception": "cascade",

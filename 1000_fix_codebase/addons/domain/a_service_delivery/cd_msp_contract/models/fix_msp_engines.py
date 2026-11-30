@@ -229,7 +229,13 @@ class FixMspPatchPolicy(models.Model):
 
     _name = "fix.msp.patch.policy"
     _description = "MSP Patch Policy"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): the CAB / change-manager
+    # approval is a routed M63 request; fix.approvable.mixin brings the guard.
+    _inherit = ["fix.approvable.mixin"]
+
+    _approval_domain = "msp_patch_policy"
+    _approval_apply_method = "action_approve"
+    _approval_routed = True
 
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
@@ -276,28 +282,62 @@ class FixMspPatchPolicy(models.Model):
         voided = self.browse()
         if terms and not self._fix_guard_open():
             voided = self.filtered(
-                lambda p: p.id
-                and p.approved_at
-                and any(p._fix_guard_differs(n, vals[n], p[n]) for n in terms)
+                lambda p: (
+                    p.id
+                    and p.approved_at
+                    and any(p._fix_guard_differs(n, vals[n], p[n]) for n in terms)
+                )
+            )
+        pending = self.browse()
+        if terms and not self._fix_guard_open():
+            pending = self.filtered(
+                lambda p: (
+                    p.approval_state == "pending"
+                    and any(p._fix_guard_differs(n, vals[n], p[n]) for n in terms)
+                )
             )
         result = super().write(vals)
         if voided:
             voided._guarded().write(
                 {"approved_by_id": False, "approved_at": False, "approved_by_cab": False}
             )
+        (voided | pending)._approval_void("the policy's terms changed; request approval again")
         return result
+
+    # ---- the routed approval (owner decision 4) ---------------------------
+    def _approval_group_xmlid(self):
+        # an auto-approving policy may pre-approve critical patches only when a
+        # CAB member approved it, so it goes to the CAB; any other to the
+        # change manager
+        return GROUP_CAB if self.auto_approve else GROUP_CHANGE_MANAGER
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return bool(self.active and not self.approved_at)
 
     def action_approve(self):
         """A CAB member or the change manager approves the policy; never the
-        person who wrote it."""
+        person who wrote it. Decided from the M63 inbox (owner decision 4)."""
+        self._approval_assert_routed()
         for policy in self:
-            require_role(self.env, [GROUP_CAB, GROUP_CHANGE_MANAGER], "Approving a patch policy")
-            require_other_person(self.env, policy.create_uid, "Approving a patch policy")
+            require_user_role(
+                self.env,
+                policy._approval_authority_user(),
+                [GROUP_CAB, GROUP_CHANGE_MANAGER],
+                "Approving a patch policy",
+            )
+            require_no_overlap(
+                self.env,
+                policy._approval_acting_users(),
+                policy.create_uid,
+                "Approving a patch policy",
+            )
             policy._guarded().write(
                 {
                     "approved_by_id": self.env.user.id,
                     "approved_at": fields.Datetime.now(),
-                    "approved_by_cab": has_any(self.env, [GROUP_CAB]),
+                    "approved_by_cab": has_any(self.env, [GROUP_CAB])
+                    or policy._approval_authority_user().has_group(GROUP_CAB),
                 }
             )
         return True
@@ -1076,9 +1116,11 @@ class FixMspSlaCredit(models.Model):
                         )
                     )
         typed = self.filtered(
-            lambda c: c.id
-            and "manual_amount" in vals
-            and c._fix_guard_differs("manual_amount", vals["manual_amount"], c.manual_amount)
+            lambda c: (
+                c.id
+                and "manual_amount" in vals
+                and c._fix_guard_differs("manual_amount", vals["manual_amount"], c.manual_amount)
+            )
         )
         result = super().write(vals)
         if typed and not self._fix_guard_open():
@@ -1413,7 +1455,13 @@ class FixMspMaintenanceWindow(models.Model):
 
     _name = "fix.msp.maintenance.window"
     _description = "MSP Maintenance Window"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): the window approval is a
+    # routed M63 request; fix.approvable.mixin brings the guard.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+
+    _approval_domain = "msp_maintenance_window"
+    _approval_apply_method = "action_approve"
+    _approval_routed = True
     _order = "start_at desc"
 
     company_id = fields.Many2one(
@@ -1536,29 +1584,56 @@ class FixMspMaintenanceWindow(models.Model):
         contract = asset.msp_contract_id
         return any(window._msp_open_for(contract) for window in windows)
 
+    # ---- the routed approval (owner decision 4) ---------------------------
+    def _approval_group_xmlid(self):
+        # The CAB is the board that approves maintenance windows (an estate-
+        # wide one silences every client and needs it); the request is routed
+        # there. A change manager's authority over a contract window is still
+        # honoured when one decides as a CAB member's delegate.
+        return GROUP_CAB
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return bool(
+            not self.approved_at
+            and not self.closed_at
+            and self.end_at
+            and self.end_at > fields.Datetime.now()
+        )
+
     def action_approve(self):
         """Approve the window. An estate-wide window silences every client's
         alerting, so it needs a CAB member; a contract window may also be
-        approved by the change manager. Never by the person who raised it."""
+        approved by the change manager. Never by the person who raised it.
+        Decided from the M63 inbox (owner decision 4)."""
+        self._approval_assert_routed()
         for window in self:
             if window.approved_at:
                 raise UserError("Window %s is already approved" % window.name)
             if window.closed_at or window.end_at <= fields.Datetime.now():
                 raise UserError("Window %s is over - raise a new window" % window.name)
+            authority = window._approval_authority_user()
             if window.msp_contract_id:
-                require_role(
+                require_user_role(
                     self.env,
+                    authority,
                     [GROUP_CAB, GROUP_CHANGE_MANAGER],
                     "Approving a maintenance window",
                 )
             else:
-                require_role(
+                require_user_role(
                     self.env,
+                    authority,
                     [GROUP_CAB],
                     "Approving an estate-wide maintenance window (it silences alerting "
                     "for every client)",
                 )
-            require_other_person(self.env, window.create_uid, "Approving a maintenance window")
+            require_no_overlap(
+                self.env,
+                window._approval_acting_users(),
+                window.create_uid,
+                "Approving a maintenance window",
+            )
             window._guarded().write(
                 {"approved_by_id": self.env.user.id, "approved_at": fields.Datetime.now()}
             )
@@ -1751,11 +1826,13 @@ class FixMspChangeRecord(models.Model):
                     )
             # A02 audit B1: a request covers the change as it was asked for.
             voided = self.filtered(
-                lambda r: r.id
-                and r.approval_state == "pending"
-                and any(
-                    r._fix_guard_differs(n, vals[n], r[n])
-                    for n in self._APPROVED_FROZEN_FIELDS & set(vals)
+                lambda r: (
+                    r.id
+                    and r.approval_state == "pending"
+                    and any(
+                        r._fix_guard_differs(n, vals[n], r[n])
+                        for n in self._APPROVED_FROZEN_FIELDS & set(vals)
+                    )
                 )
             )
         result = super().write(vals)

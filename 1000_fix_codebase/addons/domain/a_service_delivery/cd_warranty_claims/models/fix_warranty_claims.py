@@ -580,6 +580,16 @@ class FixWarrantyClaim(models.Model):
                             {"claim_id": claim.id, "requirement_key": key, "document_id": doc.id}
                         )
                     continue
+                # ERP readiness D4: the before/after photographs the order
+                # already holds (M01 intake, BRU-SRM-17 after-repair) are the
+                # photo evidence; the item files them as documents of the claim.
+                photo = claim._fix_order_photo(key)
+                if photo and photo.id not in claim.evidence_ids.mapped("attachment_id").ids:
+                    item = Evidence.create(
+                        {"claim_id": claim.id, "requirement_key": key, "attachment_id": photo.id}
+                    )
+                    used.add(item.document_id.id)
+                    continue
                 # In production, resolves from order.document_ids or workshop inspection;
                 # a document already used for another item is never reused (M09-6).
                 doc = (
@@ -604,6 +614,32 @@ class FixWarrantyClaim(models.Model):
             if claim.evidence_complete and claim.state == "draft":
                 claim._guarded().write({"state": "ready"})
         return True
+
+    # ERP readiness D4: which photograph on the service order answers which item
+    _ORDER_PHOTO_FIELDS = {
+        "photo_before": "intake_photo_attachment_id",
+        "photo_after": "after_repair_photo_attachment_id",
+    }
+
+    def _fix_order_photo(self, key):
+        """The service order's own photograph for evidence item ``key``."""
+        self.ensure_one()
+        field = self._ORDER_PHOTO_FIELDS.get(key)
+        order = self.sudo().service_order_id
+        if not field or field not in order._fields:
+            return self.env["ir.attachment"]
+        return order[field]
+
+    def _fix_order_photos(self):
+        """Every photograph the claim's service order holds: selectable as
+        evidence (ERP readiness D4)."""
+        self.ensure_one()
+        order = self.sudo().service_order_id
+        photos = self.env["ir.attachment"].sudo()
+        for field in (*self._ORDER_PHOTO_FIELDS.values(), "ber_photo_attachment_id"):
+            if field in order._fields:
+                photos |= order[field]
+        return photos
 
     def _fix_parts_issue_document(self, exclude=()):
         """Hook (A04 ERP M09-F13, fix_a04_r2_claims): the M15 parts-issue
@@ -1482,13 +1518,93 @@ class FixWarrantyEvidence(models.Model):
             [v["claim_id"] for v in vals_list if v.get("claim_id")]
         )
         self._assert_pack_open(claims)
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        records.filtered(
+            lambda r: not r.document_id and (r.file_data or r.attachment_id)
+        )._fix_file_as_document()
+        return records
 
     def write(self, vals):
         self._assert_pack_open(self.mapped("claim_id"))
         if vals.get("claim_id"):
             self._assert_pack_open(self.env["fix.warranty.claim"].browse(vals["claim_id"]))
-        return super().write(vals)
+        result = super().write(vals)
+        if not self.env.context.get("fix_evidence_binding"):
+            if vals.get("document_id"):
+                pass  # a chosen document is the evidence itself
+            elif {"file_data", "attachment_id"} & set(vals):
+                # a new file replaces the evidence: it becomes the item's document
+                self.filtered(lambda r: r.file_data or r.attachment_id)._fix_file_as_document(
+                    prefer_file=bool(vals.get("file_data"))
+                )
+        return result
+
+    def _fix_file_as_document(self, prefer_file=True):
+        """ERP readiness D4: a file uploaded on the evidence form (or a photo
+        chosen from the service order) never counted: the completeness check
+        reads a linked fix.document with a checksum, and the upload path
+        created none. The file is filed as the claim's document here; its
+        checksum (M24) is the evidence hash. An attachment filed against
+        another order or claim is refused: it is not this claim's evidence."""
+        labels = dict(EVIDENCE_REQUIREMENTS)
+        Attachment = self.env["ir.attachment"].sudo()
+        for rec in self:
+            claim = rec.claim_id.sudo()
+            attachment = rec.sudo().attachment_id
+            if rec.file_data and (prefer_file or not attachment):
+                attachment = Attachment.create(
+                    {
+                        "name": rec.file_name or "%s %s" % (claim.claim_no, rec.requirement_key),
+                        "datas": rec.file_data,
+                        "res_model": claim._name,
+                        "res_id": claim.id,
+                    }
+                )
+            if not attachment:
+                continue
+            rec._fix_check_attachment_source(attachment, claim)
+            document = (
+                self.env["fix.document"]
+                .sudo()
+                .create(
+                    {
+                        "name": "%s - %s" % (claim.claim_no, labels.get(rec.requirement_key)),
+                        "document_type": "custody_photo"
+                        if rec.requirement_key in ("photo_before", "photo_after")
+                        else "evidence_pack",
+                        "attachment_id": attachment.id,
+                        "company_id": claim.company_id.id or self.env.company.id,
+                        "res_model": claim._name,
+                        "res_id": claim.id,
+                    }
+                )
+            )
+            rec.with_context(fix_evidence_binding=True).sudo().write(
+                {"document_id": document.id, "attachment_id": attachment.id}
+            )
+
+    def _fix_check_attachment_source(self, attachment, claim):
+        self.ensure_one()
+        order = claim.service_order_id
+        if attachment in claim._fix_order_photos() or not attachment.res_model:
+            return
+        allowed = {
+            (claim._name, claim.id),
+            (order._name, order.id),
+            (self._name, self.id),
+        }
+        if (attachment.res_model, attachment.res_id) not in allowed:
+            raise UserError(
+                "%s is filed against another record (%s #%s): it is not evidence for claim %s. "
+                "Upload the file here, or choose a photograph of order %s."
+                % (
+                    attachment.name,
+                    attachment.res_model,
+                    attachment.res_id,
+                    claim.claim_no,
+                    order.name,
+                )
+            )
 
     def unlink(self):
         self._assert_pack_open(self.mapped("claim_id"))
@@ -1501,6 +1617,10 @@ class FixApprovalMatrixWarrantyClaim(models.Model):
     _inherit = "fix.approval.matrix"
 
     decision_domain = fields.Selection(
-        selection_add=[("warranty_claim_decision", "Warranty Claim OEM Decision")],
-        ondelete={"warranty_claim_decision": "cascade"},
+        selection_add=[
+            ("warranty_claim_decision", "Warranty Claim OEM Decision"),
+            # owner decision 4 (30 Nov 2026)
+            ("warranty_transfer", "Warranty Transfer"),
+        ],
+        ondelete={"warranty_claim_decision": "cascade", "warranty_transfer": "cascade"},
     )

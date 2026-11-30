@@ -25,7 +25,14 @@ class FixWarrantyTransfer(models.Model):
 
     _name = "fix.warranty.transfer"
     _description = "Warranty Transfer"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): the Warranty Officer's
+    # approval is a routed M63 request; fix.approvable.mixin brings the guard.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
+
+    _approval_domain = "warranty_transfer"
+    _approval_apply_method = "action_approve"
+    _approval_group = OFFICER_GROUP
+    _approval_routed = True
     _order = "effective_date desc, id desc"
 
     name = fields.Char(required=True)
@@ -104,12 +111,37 @@ class FixWarrantyTransfer(models.Model):
             )
         return super().write(vals)
 
+    # ---- the routed approval (owner decision 4) ---------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        # The draft is routed to the Warranty Officers' inbox as it is
+        # recorded, when an officer other than the recorder exists to decide
+        # it; otherwise it waits for Request Approval once one is appointed.
+        for rec in records.filtered(lambda r: r.state == "draft" and not self.env.su):
+            if rec._approval_resolve(rec._approval_rule(), rec._approval_tier()):
+                rec.action_request_approval()
+            else:
+                rec.message_post(
+                    body="No Warranty Officer other than the recorder can approve this "
+                    "transfer yet: appoint one, then Request Approval."
+                )
+        return records
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "draft"
+
     def action_approve(self):
+        # owner decision 4: decided from the Warranty Officer's M63 inbox
+        self._approval_assert_routed()
         for rec in self:
-            _assert_role(self.env, OFFICER_GROUP, "Approving a warranty transfer")
+            authority = rec._approval_authority_user()
+            if not (self.env.su or authority.has_group(OFFICER_GROUP)):
+                _assert_role(self.env, OFFICER_GROUP, "Approving a warranty transfer")
             if rec.state != "draft":
                 raise UserError("Only a draft warranty transfer is approved.")
-            if not self.env.su and rec.create_uid == self.env.user:
+            if not self.env.su and rec.create_uid in rec._approval_acting_users():
                 raise UserError(
                     "Segregation of duties: the person who recorded transfer %s does not "
                     "approve it." % rec.name
@@ -162,6 +194,7 @@ class FixWarrantyTransfer(models.Model):
             _assert_role(self.env, CLERK_GROUP, "Voiding a warranty transfer")
             if rec.state not in ("draft", "approved"):
                 raise UserError("An effective or void transfer cannot be voided.")
+            rec._approval_void("the transfer was voided by %s" % self.env.user.name)
             rec._guarded().write({"state": "void"})
         return True
 

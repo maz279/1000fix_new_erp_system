@@ -44,6 +44,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .fix_qms import QM_GROUP, _require_quality_manager
+from .fix_qms_ops import _require_qm_authority
 
 EXECUTING_MODULES = [
     ("m23", "M23 Quality (process change)"),
@@ -991,8 +992,19 @@ class FixQmsAuditProgramme(models.Model):
 
     _name = "fix.qms.audit.programme"
     _description = "Internal Audit Programme"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (30 Nov 2026): approved from the Quality Manager's M63
+    # inbox; fix.approvable.mixin brings the guard.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "year desc, id desc"
+
+    _approval_domain = "qms_audit_programme"
+    _approval_apply_method = "action_approve"
+    _approval_group = QM_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "draft"
 
     name = fields.Char(required=True)
     company_id = fields.Many2one(
@@ -1047,9 +1059,10 @@ class FixQmsAuditProgramme(models.Model):
         return super()._fix_guarded_fields() | {"state", "approved_by_id", "approved_on"}
 
     def action_approve(self):
-        _require_quality_manager(self.env, "approve the audit programme")
+        self._approval_assert_routed()
         employee = _employee(self.env)
         for rec in self:
+            _require_qm_authority(rec, "approve the audit programme")
             if rec.state != "draft":
                 raise UserError("'%s' is %s." % (rec.name, rec.state))
             if not rec.process_ids and not rec.branch_ids:
@@ -1353,8 +1366,27 @@ class FixQmsEvidenceRelease(models.Model):
 
     _name = "fix.qms.evidence.release"
     _description = "External Audit Evidence Release"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (30 Nov 2026): the BRU-QMS-15 approval is a routed M63
+    # request; fix.approvable.mixin brings the guard.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
+
+    _approval_domain = "qms_evidence_release"
+    _approval_apply_method = "action_approve"
+    _approval_group = QM_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "requested"
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_user_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.filtered(lambda r: r.state == "requested"):
+            rec._guarded().write({"state": "refused"})
+            rec.message_post(body="Refused in the approval inbox: %s" % (comment or ""))
 
     name = fields.Char(required=True, copy=False, readonly=True, default="New")
     company_id = fields.Many2one(
@@ -1431,14 +1463,15 @@ class FixQmsEvidenceRelease(models.Model):
         return super().write(vals)
 
     def action_approve(self):
-        _require_quality_manager(self.env, "approve an evidence release")
+        self._approval_assert_routed()
         employee = _employee(self.env)
         for rec in self:
+            _require_qm_authority(rec, "approve an evidence release")
             if rec.state != "requested":
                 raise UserError("%s is %s." % (rec.name, rec.state))
             if not (rec.document_id or rec.attachment_id):
                 raise UserError("Attach the evidence %s releases." % rec.name)
-            if not self.env.su and rec.requested_by_user_id == self.env.user:
+            if not self.env.su and rec.requested_by_user_id in rec._approval_acting_users():
                 raise UserError(
                     "%s was recorded by you: another Quality Manager approves its "
                     "release (BRU-QMS-15)." % rec.name
@@ -1464,6 +1497,8 @@ class FixQmsEvidenceRelease(models.Model):
                 raise UserError("%s is %s." % (rec.name, rec.state))
             if _blank(reason):
                 raise UserError("Say why %s is refused." % rec.name)
+            # a refusal pressed on the record closes the routed request too
+            rec._approval_void("refused on the record by %s" % self.env.user.name)
             rec._guarded().write({"state": "refused"})
             rec.message_post(body="Refused: %s" % reason.strip())
         return True

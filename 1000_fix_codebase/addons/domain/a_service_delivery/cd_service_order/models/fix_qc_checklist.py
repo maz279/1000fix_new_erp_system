@@ -268,6 +268,16 @@ class FixQCItem(models.Model):
 
     def write(self, vals):
         self._fix_assert_open(self.checklist_id)
+        # ERP readiness D2: item results are now captured on the workspace QC
+        # form; a result is the inspector's to record, as completing it is.
+        if (
+            {"passed", "notes"} & set(vals)
+            and not self.env.su
+            and not self.env.user.has_group(_QC_INSPECTOR_GROUP)
+        ):
+            raise UserError(
+                "Only a QC Inspector records inspection results. Ask an appointed inspector."
+            )
         return super().write(vals)
 
     def unlink(self):

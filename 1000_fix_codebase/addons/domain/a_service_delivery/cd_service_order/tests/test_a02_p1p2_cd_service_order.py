@@ -137,9 +137,11 @@ def test_completed_field_job_moves_the_order_to_qc_once(w):
     assert "not moved" in (stale.message_ids[:1].body or "")
     assert attempt(
         w,
-        lambda: w.env["fix.service.order"]
-        .with_user(w.clerk)
-        .consume_field_order_completed({"payload": {"service_order_id": o.id}}),
+        lambda: (
+            w.env["fix.service.order"]
+            .with_user(w.clerk)
+            .consume_field_order_completed({"payload": {"service_order_id": o.id}})
+        ),
     )
 
 
@@ -435,7 +437,13 @@ def test_work_order_technician_is_a_dispatchers(w):
     assert GUARD in attempt(w, lambda: wo.with_user(w.clerk).write({"state": "assigned"}))
     assert "dispatcher" in attempt(w, lambda: wo.with_user(w.clerk).action_assign(tech.id))
     dispatcher = _user(w.env, "dispatcher", [DISPATCHER])
-    # the M55 roster and M22 certification gates are not the control under test
+    # the M55 roster and M22 certification gates are not the control under test.
+    # M22-F12 (CD-M22-01) moved the certification gate into fix.work.order.write
+    # (fail-closed for a device type with no gating competency), so the
+    # technician is certified the way every dispatch fixture does it.
+    from odoo.addons.cd_competency.tests.certify import certify_for_dispatch
+
+    certify_for_dispatch(w.env, tech, o.device_id.device_type or "smartphone")
     cls = type(WO)
     with (
         mock.patch.object(cls, "action_check_technician_availability", lambda s: True, create=True),

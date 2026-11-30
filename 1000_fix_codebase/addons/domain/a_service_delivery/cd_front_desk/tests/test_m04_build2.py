@@ -340,19 +340,26 @@ def test_a_large_petty_expense_and_an_advance_need_an_independent_manager(m04, u
             m04.manager_cashier, model="fix.cash.movement", ids=[mv.id], method="action_post"
         )
         assert not res["success"] and "approval" in res["error"]
-        # BRU-FRD-11: the manager who recorded it cannot approve it
+        # owner decision 4 (30 Nov 2026): the approval is a routed M63 request;
+        # pressing Approve on the record is refused, even for a manager
+        with pytest.raises(UserError, match="approver's inbox"):
+            mv.with_user(m04.manager).action_approve()
         res = ui.action(
-            m04.manager_cashier, model="fix.cash.movement", ids=[mv.id], method="action_approve"
-        )
-        assert not res["success"]
-        res = ui.action(
-            m04.cashier, model="fix.cash.movement", ids=[mv.id], method="action_approve"
-        )
-        assert not res["success"]
-        res = ui.action(
-            m04.manager, model="fix.cash.movement", ids=[mv.id], method="action_approve"
+            m04.manager_cashier,
+            model="fix.cash.movement",
+            ids=[mv.id],
+            method="action_request_approval",
+            kwargs={"justification": "drawer cash-out"},
         )
         assert res["success"], res
+        tasks = mv.approval_request_id.task_ids
+        # BRU-FRD-11: the manager who recorded it is never handed the decision,
+        # nor is a plain cashier (not a Branch Manager)
+        assert m04.manager_cashier not in tasks.mapped("assigned_user_id")
+        assert m04.cashier not in tasks.mapped("assigned_user_id")
+        task = tasks.filtered(lambda t, mv=mv: t.assigned_user_id == m04.manager)
+        task.with_user(m04.manager).action_approve(comment="ok")
+        assert mv.state == "approved"
         res = ui.action(
             m04.manager_cashier, model="fix.cash.movement", ids=[mv.id], method="action_post"
         )

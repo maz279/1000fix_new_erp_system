@@ -14,6 +14,11 @@ had nothing to record them with.
 
 from __future__ import annotations
 
+import importlib.util
+import threading
+from http.server import HTTPServer
+from pathlib import Path
+
 import pytest
 from odoo.addons.cd_front_desk.tests.test_a02_p0_m04 import m04  # noqa: F401
 from odoo.addons.cd_front_desk.tests.test_m04_submodule_capture import (  # noqa: F401
@@ -23,6 +28,33 @@ from odoo.addons.cd_front_desk.tests.test_m04_submodule_capture import (  # noqa
 )
 from odoo.addons.cd_front_desk_finance.tests.test_counter_sale_posting import fin  # noqa: F401
 from odoo.exceptions import AccessError, UserError
+
+import libs.py.fix_residency as fix_residency
+
+_STUB = Path(__file__).resolve().parents[5] / "services" / "local-residency-stub" / "app.py"
+
+
+@pytest.fixture(autouse=True)
+def residency_stub(monkeypatch):
+    """ERP readiness (30 Nov 2026): these tests needed the Z4 residency service
+    on 127.0.0.1:8100 and failed whenever it was not running. They now run the
+    repo's own residency test double (services/local-residency-stub, synthetic
+    values only) on a free loopback port, behind the real fix_residency
+    client: the client/stub contract is exercised, the residency design is
+    unchanged."""
+    spec = importlib.util.spec_from_file_location("local_residency_stub", _STUB)
+    stub = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stub)
+    stub.Handler.log_message = lambda *_a, **_k: None
+    server = HTTPServer(("127.0.0.1", 0), stub.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    client = fix_residency.ResidencyClient("http://127.0.0.1:%d" % server.server_address[1])
+    monkeypatch.setattr(fix_residency, "get_client", lambda: client)
+    yield client
+    server.shutdown()
+    server.server_close()
+
 
 THRESHOLD = 50000.0
 NID = "1990123456789"  # 13 digits: not a National ID format the check accepts

@@ -293,7 +293,8 @@ def test_going_offline_raises_the_collectors_alert(m5, call):
 def test_an_open_maintenance_window_suppresses_the_reading_alerts(m5, call):
     _rule(m5)
     win = _window(m5, m5.cm)
-    _as(win, m5.cab).action_approve()
+    # owner decision 4 (30 Nov 2026): the window is approved from the CAB's M63 inbox
+    p0._approve(win, m5.cab)
     out = _reading(m5, call, cpu=99, health="degraded")
     assert "maintenance window" in out["result"]["warning"]
     assert not _alerts(m5)

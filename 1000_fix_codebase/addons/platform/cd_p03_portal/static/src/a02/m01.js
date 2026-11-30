@@ -149,6 +149,10 @@ const SO_ACTIONS = [
   { id: 'verify_settlement', m: 'action_verify_settlement', l: 'Verify Settlement', states: SO_PRICED },
   { id: 'goodwill', m: 'action_request_goodwill', l: 'Request Goodwill (approver inbox)', states: SO_OPEN,
     asks: [{ kwarg: 'reason', label: 'Reason for the goodwill repair' }] },
+  /* owner decision 4 (30 Nov 2026): free work on a warranty no officer verified
+   * (or an AMC with no contract check) is approved from a commercial approver's inbox */
+  { id: 'entitlement', m: 'action_request_approval', l: 'Request Free-Work Approval', states: ['awaiting_approval'],
+    asks: [{ kwarg: 'justification', label: 'Why the job is free of charge (entitlement evidence)' }] },
   { id: 'rework', m: 'action_request_rework_approval', l: 'Request Zero-Charge Rework', states: SO_OPEN,
     asks: [{ kwarg: 'reason', label: 'Why the rework is free of charge' }] },
   { id: 'category', m: 'action_change_category', l: 'Change Category',
@@ -432,7 +436,7 @@ export const SCREENS = {
     empty: 'No escalation has been raised. The SLA clock raises one when a running clock reaches a level of its policy Escalation Rules; the people of that role in the branch get a to-do and one of them acknowledges it here.' },
   'M01-sla-rep': { kind: 'table_report', module: 'M01', report: 'sla_compliance', period: false },
   'M01-qc': { kind: 'model_list', model: 'fix.qc.checklist',
-    cols: ['order_id', 'inspector_id', 'state', 'all_passed', 'checked_at'],
+    cols: ['order_id', 'inspector_id', 'state', 'all_passed', 'checked_at', 'template_id'],
     stateField: 'state',
     /* A02 audit M01-6: passed only by completing it, as a QC Inspector who
      * neither repaired nor completed the repair. */
@@ -817,12 +821,18 @@ export const SCREENS = {
   'M01-form-qc': { kind: 'model_form', model: 'fix.qc.checklist',
     title: 'QC Checklist Inspection', back: 'M01-qc',
     status: { field: 'state' },
-    lines: { field: 'item_ids', title: 'Checklist Items', readonlyGrid: true,
-      note: 'Written from the stages above when the inspection is completed.',
+    /* ERP readiness D2: an inspection at a quality gate runs the gate's M23
+     * template; its items are copied in on save and the inspector records
+     * each one here (fixed rows: a template item is never removed). With no
+     * template, or an empty one, the four stages above become the items. */
+    lines: { field: 'item_ids', title: 'Checklist Items', fixedRows: true,
+      note: 'Save the inspection to load the quality gate\'s template items, record each result, then Complete Inspection. With no template items, the ticked stages above become the items on completion.',
       fields: [
         { name: 'name', label: 'Item', readonly: true },
-        { name: 'passed', label: 'Passed', readonly: true },
-        { name: 'notes', label: 'Notes', readonly: true },
+        { name: 'acceptance_criteria', label: 'Acceptance Criteria', readonly: true },
+        { name: 'evidence_required', label: 'Evidence', readonly: true },
+        { name: 'passed', label: 'Passed' },
+        { name: 'notes', label: 'Result Notes' },
       ] },
     tabs: [
       { id: 'inspection', label: '1. 4-Stage QC Gates', bn: '১. ৪-ধাপ কিউসি যাচাই', icon: '🛡️', badge: '8' },
@@ -832,6 +842,8 @@ export const SCREENS = {
       { tab: 'inspection', title: 'ISO 9001 4-Stage Quality Control Checkpoints', fields: [
         { name: 'order_id', required: true, label: 'Service Order' },
         { name: 'inspector_id', label: 'QC Inspector (stamped on completion)', readonly: true },
+        { name: 'template_id', label: 'Checklist Template (quality gate)', readonly: true },
+        { name: 'template_warning', label: 'Template Readiness', readonly: true },
         { name: 'visual_inspection_passed', label: 'Stage 1: Cosmetic & Visual Fitment Passed' },
         { name: 'functional_test_passed', label: 'Stage 2: Full Functional Diagnostic Passed' },
         { name: 'safety_electrical_passed', label: 'Stage 3: Electrical & Thermal Safety Passed' },

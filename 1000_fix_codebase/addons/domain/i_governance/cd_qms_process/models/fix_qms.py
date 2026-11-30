@@ -204,6 +204,15 @@ class FixNcr(models.Model):
         for rec in self:
             if rec.state == "closed":
                 raise UserError("%s is already closed." % rec.name)
+            # ERP readiness QMS-D6: an NCR does not close under a CAPA still
+            # being worked (open, implemented or awaiting closure).
+            live = rec.capa_id.filtered(lambda c: c.state != "closed")
+            if live:
+                raise UserError(
+                    "%s has a corrective action still %s: verify and close it (or record "
+                    "it not effective and rework it) before closing the NCR."
+                    % (rec.name, live[:1].state)
+                )
             if rec.disposition == "pending":
                 raise UserError(
                     "Record the disposition of %s before closing it (ISO 9001 8.7.1)." % rec.name
@@ -307,8 +316,35 @@ class FixCapa(models.Model):
                     "(ISO 9001 10.2.2)."
                 )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        # ERP readiness QMS-D6: a CAPA is corrective action on an OPEN
+        # non-conformance; a closed NCR's record is append-only (BRU-QMS-11).
+        if not self.env.su:
+            ncrs = self.env["fix.ncr"].browse(
+                [v.get("ncr_id") for v in vals_list if v.get("ncr_id")]
+            )
+            closed = ncrs.exists().filtered(lambda n: n.state == "closed")
+            if closed:
+                raise UserError(
+                    "%s is closed: a new corrective action is raised on a new NCR."
+                    % closed[:1].name
+                )
+        return super().create(vals_list)
+
     def action_implement(self):
         for rec in self:
+            # ERP readiness QMS-D6: implementation is a step out of OPEN (a new
+            # CAPA, or one a 'not effective' verdict reopened). Pressed on a
+            # verified or closed CAPA it sent it back to 'implemented' and
+            # overwrote who implemented it.
+            if rec.state != "open":
+                raise UserError(
+                    "The CAPA of %s is %s: only an open CAPA is implemented (a CAPA "
+                    "verified not effective reopens for that)." % (rec.ncr_id.name, rec.state)
+                )
+            if rec.ncr_id.state == "closed":
+                raise UserError("%s is closed: its CAPA no longer changes." % rec.ncr_id.name)
             if rec.severity in ("major", "critical") and not rec.preventive_action:
                 raise UserError("A MAJOR/CRITICAL CAPA requires a PREVENTIVE action")
             rec._guarded().write(
@@ -552,6 +588,14 @@ class FixQcChecklistM23Ext(models.Model):
         for rec in self:
             if rec.ncr_id and rec.state == "failed":
                 continue  # already raised — the honest answer is no second NCR
+            # ERP readiness QMS-D6: a passed inspection is evidence and is not
+            # re-failed; an open one fails only by being completed (by an
+            # independent inspector), which then calls this. Trusted code may.
+            if rec.state == "passed" or (rec.state != "failed" and not self.env.su):
+                raise UserError(
+                    "The QC checklist of %s is %s: an inspection fails by being completed "
+                    "with a failed item, not directly." % (rec.order_id.name, rec.state)
+                )
             ncr = self.env["fix.ncr"].create(
                 {
                     "source": "qc",

@@ -63,8 +63,16 @@ class FixApprovalMatrixDevice(models.Model):
         selection_add=[
             ("device_merge", "Device Identity Merge"),
             ("device_scrap", "Device Scrap"),
+            # owner decision 4 (30 Nov 2026)
+            ("device_population_change", "Device Population Change"),
+            ("device_eol_decision", "Device End-of-Life Decision"),
         ],
-        ondelete={"device_merge": "cascade", "device_scrap": "cascade"},
+        ondelete={
+            "device_merge": "cascade",
+            "device_scrap": "cascade",
+            "device_population_change": "cascade",
+            "device_eol_decision": "cascade",
+        },
     )
 
 
