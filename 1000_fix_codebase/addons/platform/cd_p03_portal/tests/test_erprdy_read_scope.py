@@ -119,8 +119,19 @@ def test_security_audit_trail_is_admin_and_auditor_only(u, call):
 @pytest.mark.parametrize("model", ["res.users", "fix.role", "res.groups", "fix.role.assignment"])
 def test_user_and_role_lists_are_admin_and_auditor_only(u, call, model):
     cols = ["display_name"]
-    assert "error" in call(_as(u, u.plain), "model_records", model=model, cols=cols)
-    assert "error" in call(_as(u, u.approver), "model_records", model=model, cols=cols)
+    # anyone else - a plain employee, or an Access Approver who works M29 - sees
+    # their own rows at most: their own login on the user list, nothing else
+    for user in (u.plain, u.approver):
+        res = call(_as(u, user), "model_records", model=model, cols=cols)
+        rows = res.get("rows") or []
+        own = (
+            {user.id}
+            if model == "res.users"
+            else set(u.env[model].sudo().search([("user_id", "=", user.id)]).ids)
+            if model == "fix.role.assignment"
+            else set()
+        )
+        assert {r["id"] for r in rows} <= own, (user.login, rows)
     res = call(_as(u, u.auditor), "model_records", model=model, cols=cols)
     assert "error" not in res, res
     if model != "fix.role.assignment":  # a clean test DB may hold no assignment yet
@@ -128,22 +139,34 @@ def test_user_and_role_lists_are_admin_and_auditor_only(u, call, model):
 
 
 def test_user_list_form_by_id_is_closed_to_a_plain_user(u, call):
+    spec = [{"name": "name"}, {"name": "login"}]
     res = call(
-        _as(u, u.plain),
-        "model_form",
-        model="res.users",
-        fields=[{"name": "name"}, {"name": "login"}],
-        record_id=u.approver.id,
+        _as(u, u.plain), "model_form", model="res.users", fields=spec, record_id=u.approver.id
     )
     assert "error" in res and not res.get("record")
+    # their own user record is self-service and opens
+    own = call(_as(u, u.plain), "model_form", model="res.users", fields=spec, record_id=u.plain.id)
+    assert own.get("record"), own
 
 
 def test_encryption_keys_are_for_custodians_officers_and_auditors(u, call):
     cols = ["code", "name"]
-    assert "error" in call(_as(u, u.plain), "model_records", model="fix.encryption.key", cols=cols)
-    assert "error" not in call(
-        _as(u, u.custodian), "model_records", model="fix.encryption.key", cols=cols
+    key = (
+        u.env["fix.encryption.key"]
+        .sudo()
+        .create(
+            {
+                "code": "RDY-K",
+                "name": "RDY key",
+                "vault_ref": "vault://kv/fix/rdy",
+                "custodian_id": u.custodian.id,
+            }
+        )
     )
+    plain = call(_as(u, u.plain), "model_records", model="fix.encryption.key", cols=cols)
+    assert key.id not in {r["id"] for r in plain.get("rows") or []}
+    rows = _rows(call(_as(u, u.custodian), "model_records", model="fix.encryption.key", cols=cols))
+    assert key.id in {r["id"] for r in rows}
 
 
 def test_access_requests_plain_user_sees_only_their_own(u, call):

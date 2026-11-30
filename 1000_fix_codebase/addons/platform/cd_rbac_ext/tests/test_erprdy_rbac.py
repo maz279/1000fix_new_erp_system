@@ -192,23 +192,36 @@ def test_bulk_role_holdings_give_the_per_user_answer(odoo_env):
 def test_violation_report_reads_users_set_based(odoo_env):
     """M29 SoD violations took ~3 s alone and 50 s under load: one assignment
     search, one employee search, a fresh role map and a group re-read per user.
-    The report now reads them in bulk: its query count no longer grows with
-    each user, and it reports exactly what the per-user gate finds."""
+    The report now reads them in bulk: twenty more users cost the report a
+    near-constant number of queries, where the per-user gate costs several
+    each, and the report finds exactly what the per-user gate finds."""
     env = odoo_env
-    for n in range(25):
-        _user(env, "Bulk%d" % n, "hr.group_hr_user")
     Sod = env["fix.sod.control"]
-    users = env["res.users"].sudo().search([("active", "=", True)])
-    index = Sod._fix_index()
+
+    def report_queries():
+        env.invalidate_all()
+        before = env.cr.sql_log_count
+        report = Sod.fix_report_violations()
+        return env.cr.sql_log_count - before, report
+
+    def per_user_queries():
+        env.invalidate_all()
+        users = env["res.users"].sudo().search([("active", "=", True)])
+        index = Sod._fix_index()
+        before = env.cr.sql_log_count
+        found = {u.id: Sod._fix_conflicts(user=u, index=index) for u in users}
+        return env.cr.sql_log_count - before, found
+
     env.flush_all()
-    before = env.cr.sql_log_count
-    per_user = {u.id: Sod._fix_conflicts(user=u, index=index) for u in users}
-    per_user_queries = env.cr.sql_log_count - before
-    env.invalidate_all()
-    before = env.cr.sql_log_count
-    report = Sod.fix_report_violations()
-    bulk_queries = env.cr.sql_log_count - before
-    assert bulk_queries * 3 < per_user_queries, (bulk_queries, per_user_queries)
+    bulk_before, _ = report_queries()
+    gate_before, _ = per_user_queries()
+    for n in range(20):
+        _user(env, "Bulk%d" % n, "hr.group_hr_user")
+    env.flush_all()
+    bulk_after, report = report_queries()
+    gate_after, per_user = per_user_queries()
+    assert bulk_after - bulk_before <= 6, (bulk_before, bulk_after)
+    assert gate_after - gate_before >= 40, (gate_before, gate_after)
     found = {(r["user_id"], r["control"]) for r in report["violations"]}
     expected = {(uid, c.code) for uid, controls in per_user.items() for c in controls}
     assert found == expected

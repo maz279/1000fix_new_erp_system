@@ -38,16 +38,30 @@ def task_for(record, user):
     return pending_tasks(record).filtered(lambda t: t.assigned_user_id == user)
 
 
+def _own_refusal(rec, user, task):
+    """Run the record's own approve method as `user` under `task`."""
+    rec.with_user(user).with_context(**{TASK_KEY: task})._approval_apply()
+
+
 def inbox_approve(record, user, comment="checked"):
     for rec in record:
         if rec.sudo().approval_state != "pending":
-            request(rec, _requester(rec, user))
+            try:
+                with rec.env.cr.savepoint():
+                    request(rec, _requester(rec, user))
+            except UserError as exc:
+                if "No one can approve" not in str(exc):
+                    raise
+                # nobody but the requester / creator holds the authority, so no
+                # task exists: the record's own check is what `user` meets
+                ghost = rec.env["fix.workflow.task"].new({"res_model": rec._name, "res_id": rec.id})
+                _own_refusal(rec, user, ghost)
+                raise
         task = task_for(rec, user)
         if task:
             task.with_user(user).action_approve(comment=comment)
             continue
-        any_task = pending_tasks(rec)[:1]
-        rec.with_user(user).with_context(**{TASK_KEY: any_task})._approval_apply()
+        _own_refusal(rec, user, pending_tasks(rec)[:1])
         raise UserError(
             "%s was not routed to %s (asked: %s)"
             % (

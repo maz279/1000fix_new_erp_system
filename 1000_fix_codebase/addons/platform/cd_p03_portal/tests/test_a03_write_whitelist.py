@@ -207,5 +207,37 @@ def test_a_captured_consent_is_served_read_only_but_a_new_one_is_not(odoo_env, c
     )
     new = _meta(call, clerk_env, "fix.consent", ["purpose", "channel"])
     assert not new["purpose"]["readonly"] and not new["channel"]["readonly"]
-    existing = _meta(call, clerk_env, "fix.consent", ["purpose", "channel"], consent.id)
+    # owner decision 2 (30 Nov 2026): another party's consent opens only for a
+    # role that works the party register; a base-only clerk is refused it
+    refused = call(
+        clerk_env,
+        "model_form",
+        model="fix.consent",
+        record_id=consent.id,
+        fields=[{"name": "purpose"}],
+    )
+    assert "error" in refused and not refused.get("record")
+    staff = (
+        odoo_env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "Whitelist Party Staff",
+                "login": "whitelist.party.staff@a03.test",
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            odoo_env.ref("base.group_user").id,
+                            odoo_env.ref("sales_team.group_sale_salesman").id,
+                        ],
+                    )
+                ],
+            }
+        )
+    )
+    existing = _meta(
+        call, clerk_env(user=staff.id), "fix.consent", ["purpose", "channel"], consent.id
+    )
     assert existing["purpose"]["readonly"] and existing["channel"]["readonly"]

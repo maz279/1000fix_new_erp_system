@@ -23,11 +23,15 @@
 # front desk, whose groups read the M04 counter models - so a front-desk branch
 # manager works A02 and sees them, while a van technician (A06 stock, A02 field
 # work) sees no finance or people register, and a basic employee sees none.
+# A role that carries its authority in code rather than an ACL row of its own
+# (the BI company-wide reader, the IoT operator) works the area of the models
+# its addon defines.
 #
 # Everyone else gets their own rows: rows they created, or whose user /
 # requester / employee is them (a surface may name its own `self_domain`). A
 # surface may also name `readers` - group xmlids, one of which the caller must
-# hold to read the register at all (M29 audit trail, users, roles, keys).
+# hold to read the whole register (M29 audit trail, users, roles, keys); anyone
+# else sees only their own rows there (their own login on the user list).
 from odoo.exceptions import AccessError
 
 # Groups every internal user may carry that are capabilities, not roles: a
@@ -143,11 +147,42 @@ def _reads_any(env, group_ids, models_):
     return bool(env.cr.fetchone())
 
 
+def _owns_any(env, group_ids, models_):
+    """True when one of these groups is a business role (an estate `cd_` addon's
+    group) of the addon that DEFINES one of these models. Some roles carry their
+    authority in code rather than in an ACL row of their own - the BI company-wide
+    reader, the IoT operator who scores predictions - and are still the people
+    who work that addon's registers."""
+    if not group_ids or not models_:
+        return False
+    names = sorted("model_%s" % m.replace(".", "_") for m in models_)
+    env.cr.execute(
+        """
+        WITH defining AS (
+            SELECT DISTINCT ON (name) name, module
+              FROM ir_model_data
+             WHERE model = 'ir.model' AND name = ANY(%s)
+             ORDER BY name, id
+        )
+        SELECT 1
+          FROM ir_model_data g
+          JOIN defining d ON d.module = g.module
+         WHERE g.model = 'res.groups'
+           AND g.res_id = ANY(%s)
+           AND substr(g.module, 1, 3) = 'cd_'
+         LIMIT 1
+        """,
+        (names, list(group_ids)),
+    )
+    return bool(env.cr.fetchone())
+
+
 def works_model(env, model):
     """True when the caller holds a role that works `model` (see the header)."""
     if is_admin(env):
         return True
-    return _reads_any(env, working_group_ids(env), _siblings(model))
+    groups, models_ = working_group_ids(env), _siblings(model)
+    return _reads_any(env, groups, models_) or _owns_any(env, groups, models_)
 
 
 def works_module(env, module):
@@ -159,7 +194,7 @@ def works_module(env, module):
     if not models_:
         # a module whose screens are all reports: any working role, never the baseline
         return bool(groups)
-    return _reads_any(env, groups, models_)
+    return _reads_any(env, groups, models_) or _owns_any(env, groups, models_)
 
 
 def holds_any(env, xmlids):
@@ -218,20 +253,20 @@ def own_domain(env, model, conf):
     return ["|"] * (len(leaves) - 1) + leaves
 
 
-def readers_refusal(env, model, conf):
-    """The refusal for a register only its named readers may open, else None."""
+def is_reader(env, conf):
+    """False when the surface names `readers` and the caller holds none of them."""
     readers = (conf or {}).get("readers")
-    if not readers or is_admin(env) or holds_any(env, readers):
-        return None
-    return "%s is open to administrators and auditors only." % (env[model]._description or model)
+    return not readers or is_admin(env) or holds_any(env, readers)
 
 
 def scope(env, model, conf):
     """(domain to AND in, refusal). Domain [] = everything the caller's record
-    rules allow; a refusal string = the caller may not open this register."""
-    refused = readers_refusal(env, model, conf)
-    if refused:
-        return None, refused
+    rules allow. A register with named readers shows everyone else their own
+    rows only, whatever their role (the user list: your own login), and a
+    caller without a role that works the register gets their own rows too.
+    The refusal slot is kept for callers that need one (None today)."""
+    if not is_reader(env, conf):
+        return own_domain(env, model, conf), None
     if works_model(env, model):
         return [], None
     return own_domain(env, model, conf), None

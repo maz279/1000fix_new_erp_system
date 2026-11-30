@@ -616,7 +616,10 @@ def test_a3_the_buyer_who_recorded_a_bid_sees_only_that_bid_while_open(world, rf
 def test_a3_after_close_the_comparison_is_open_to_all(world, rfq, p03):
     rec, bid = rfq
     rec.with_user(world.buyer).action_close()
-    for user in (world.plain, world.buyer, world.buyer2):
+    # owner decision 2 (30 Nov 2026): the bid register is read by the roles that
+    # work procurement; a base-only employee sees no bid at all
+    assert _bids(p03, world.plain, rec) == []
+    for user in (world.buyer, world.buyer2):
         rows = _bids(p03, user, rec)
         assert [r["id"] for r in rows] == [bid.id] and rows[0]["unit_price"] == 777.0
         assert _bid_form(p03, user, bid)["record"]["unit_price"] == 777.0
