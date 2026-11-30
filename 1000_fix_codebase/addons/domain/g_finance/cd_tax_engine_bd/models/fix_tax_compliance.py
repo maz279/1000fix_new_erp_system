@@ -28,6 +28,8 @@ from .fix_tax_master import (
     add_months,
     float_param,
     period_of,
+    statutory_uplift,
+    statutory_uplift_floor,
     tax_account,
     tax_alert,
 )
@@ -138,9 +140,20 @@ class FixWithholdingLine(models.Model):
 
     _name = "fix.withholding.line"
     _description = "TDS / VDS Deduction"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "document_date desc, id desc"
     _rec_name = "source_ref"
+
+    # ERP readiness (owner decision 4): a requested void / reopen is applied from
+    # the M63 inbox by a second Accounting Administrator.
+    _approval_domain = "fin_withholding_correction"
+    _approval_apply_method = "action_approve_correction"
+    _fin_amount_field = "amount"
+    _fin_maker_fields = ("correction_requested_by_id",)
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.correction_state == "requested"
 
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
@@ -330,7 +343,13 @@ class FixWithholdingLine(models.Model):
                     defaults += 1
                 if not (vals.get("partner_tin") or "").strip():
                     defaults += 1
-                vals["multiplier"] = round(1.5**defaults, 3)
+                # D7 (owner decision 3): one uplift, never compounded
+                vals["multiplier"] = statutory_uplift(
+                    self.env,
+                    defaults,
+                    vals.get("document_date"),
+                    self.env["res.company"].browse(vals.get("company_id")) or None,
+                )
         if not self._fix_guard_open():
             # A08 M51-8: a deduction is the tax side of a posted liability.
             raise UserError(
@@ -476,9 +495,10 @@ class FixWithholdingLine(models.Model):
         "rate_id.non_filer_applies",
     )
     def _compute_uplift(self):
-        """ITA 2023: each of the three defaults multiplies the statutory rate by 1.5.
-        The components stay visible so the certificate and the register can state
-        exactly which default applied. The uplift is an INCOME-TAX rule: a VDS
+        """ITA 2023 defaults (no PSR, payment not by bank, no TIN). Since the ERP
+        readiness wave (D7, owner decision 3) any number of them uplifts the rate
+        ONCE by the non-filer multiplier (50%). The components stay visible so
+        the certificate and the register can state exactly which default applied. The uplift is an INCOME-TAX rule: a VDS
         (VAT at source) line, or a rate row the master marks non_filer_applies =
         False, carries no default (and so no multiplier floor)."""
         for line in self:
@@ -518,7 +538,8 @@ class FixWithholdingLine(models.Model):
     @api.constrains("amount", "expected_amount", "multiplier", "defaults_count")
     def _check_statutory_amount(self):
         """A deduction equals base x effective rate, and its multiplier is never
-        below 1.5 per recorded default (A08 M51-7, W06: a new no-TIN row at x1.0
+        below the single statutory uplift when a default is recorded (D7: one 50%
+        uplift, not one per default; A08 M51-7, W06: a new no-TIN row at x1.0
         used to pass as a "legacy row"; the context bypass is gone too).
         Constraints run when these fields are written, so historical rows are
         re-checked only when edited; action_apply_statutory_uplift brings one
@@ -526,7 +547,7 @@ class FixWithholdingLine(models.Model):
         for line in self:
             if line.state == "cancelled":
                 continue
-            minimum = round(1.5 ** (line.defaults_count or 0), 3)
+            minimum = statutory_uplift_floor(line.env, line.defaults_count or 0)
             if (line.multiplier or 1.0) < minimum - 1e-6:
                 raise ValidationError(
                     "Multiplier %.3f is below the statutory %.3f for %d default(s) (missing "
@@ -552,7 +573,9 @@ class FixWithholdingLine(models.Model):
         for line in self:
             if line.state != "withheld":
                 raise UserError("Only an undeposited deduction is remediated")
-            minimum = round(1.5 ** (line.defaults_count or 0), 3)
+            minimum = statutory_uplift(
+                line.env, line.defaults_count or 0, line.document_date, line.company_id
+            )
             amount = round((line.base_amount or 0.0) * (line.rate or 0.0) * minimum / 100.0, 2)
             line.write({"multiplier": minimum, "amount": amount})
 
@@ -721,6 +744,7 @@ class FixWithholdingLine(models.Model):
 
     def action_approve_correction(self):
         """The second person applies the requested void or reopen, re-checked now."""
+        self._fin_check_routed_decision()
         self._fix_require_second_person("Applying a deduction correction")
         for line in self:
             if line.correction_state != "requested":

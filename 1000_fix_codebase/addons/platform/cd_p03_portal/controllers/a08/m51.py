@@ -19,6 +19,10 @@ MASTER_ACTIONS = {
     "action_cfo_signoff",
     "action_activate",
     "action_reject_proposal",
+    # ERP readiness (owner decision 4): the CFO step is requested here and
+    # decided in the M63 inbox
+    "action_request_approval",
+    "action_recall_approval",
 }
 
 SURFACES = {
@@ -30,7 +34,12 @@ SURFACES = {
     "fix.mushak.correction": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.vat.return": {
         "order": "period desc, id desc",
@@ -55,6 +64,9 @@ SURFACES = {
             "action_approve_correction",
             "action_reject_correction",
             "action_clear_duplicate",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.tax.challan": {
@@ -97,7 +109,14 @@ SURFACES = {
     "fix.vat.return.amendment": {
         "order": "id desc",
         "limit": 100,
-        "actions": {"action_submit", "action_approve", "action_reject", "action_mark_filed"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_mark_filed",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.tax.notice": {
         "order": "response_due, id desc",
@@ -259,9 +278,19 @@ def signoff_queue(env, date_from=None, date_to=None, **params):
                     "status": states.get(row.state),
                     "stage": stages.get(row.signoff_state),
                     "adviser": row.adviser_reference or "",
-                    "next": next_step[row.signoff_state]
-                    if row.state == "active" or row.signoff_state == "adviser"
-                    else "CFO activates the proposal",
+                    "next": (
+                        next_step[row.signoff_state]
+                        if row.state == "active" or row.signoff_state == "adviser"
+                        else "CFO activates the proposal"
+                    )
+                    + (
+                        # ERP readiness D7, owner decision 3: the reading in force
+                        " (applied ONCE per deduction whatever the number of defaults: "
+                        "no PSR, no TIN, cash payment; owner decision 30 Nov 2026, "
+                        "adviser-unconfirmed)"
+                        if getattr(row, "key", None) == "non_filer_multiplier"
+                        else ""
+                    ),
                 }
             )
     return {

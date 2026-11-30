@@ -21,6 +21,11 @@ from decimal import Decimal
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 pytestmark = [pytest.mark.tax, pytest.mark.financial]
@@ -352,7 +357,7 @@ def test_m51_t03_vat_rate_master_is_what_invoices_use(c):
     # a proposal is not what is charged
     assert Treatment._fix_determine_tax(line, start, c.co).total_vat == Decimal("150.00")
     new.with_user(c.mgr).action_record_adviser_verification("ADV-2026-11")
-    new.with_user(c.filer).action_activate()
+    approve_routed(new, c.filer)
     det = Treatment._fix_determine_tax(line, start, c.co)
     assert (det.total_vat, det.rates_source) == (Decimal("100.00"), "master")
     assert Treatment._fix_determine_tax(line, c.today, c.co).total_vat == Decimal("150.00")
@@ -384,14 +389,14 @@ def test_m51_t04_manager_cannot_zero_tds_rate_alone(c):
     )
     assert (new.state, new.verify_with_adviser) == ("proposed", True)
     assert c.env["fix.tax.rate"].find_rate("tds", "service_general", c.today, c.co) == old
-    _refused(new.with_user(c.filer).action_activate, match="verify-with-adviser")
+    _refused(lambda: approve_routed(new, c.filer), match="verify-with-adviser")
     new.with_user(c.mgr2).action_record_adviser_verification("ADV-1")
     # the CFO step (BRU-TAX-22): neither the proposer, nor who recorded the
     # confirmation, nor anyone without the role
     c.mgr.sudo().write({"group_ids": [(4, c.env.ref(FILER).id)]})
-    _refused(new.with_user(c.mgr).action_activate, match="Segregation")
-    _refused(new.with_user(c.mgr2).action_activate, match="Filing Approver")
-    _refused(new.with_user(c.acct).action_activate, match="Filing Approver")
+    assert_maker_refused(new, c.mgr)
+    assert_not_routed_to(new, c.mgr2)  # not a Filing Approver (or a maker)
+    assert_not_routed_to(new, c.acct)  # not a Filing Approver (or a maker)
     _refused(new.with_user(c.mgr).write, {"state": "active"})
 
 
@@ -408,7 +413,7 @@ def test_m51_t04_proper_path_cfo_activates(c):
         }
     )
     new.with_user(c.mgr).action_record_adviser_verification("ADV-2")
-    new.with_user(c.filer).action_activate()
+    approve_routed(new, c.filer)
     assert (new.state, new.activated_by_id) == ("active", c.filer)
     later = c.env["fix.tax.rate"].find_rate(
         "tds", "service_general", c.today + timedelta(days=10), c.co
@@ -786,10 +791,13 @@ def test_m51_w07_psr_and_bank_default_unfavourable(c):
     vals = _deduction_vals(c)
     vals.pop("psr_received")
     vals.pop("paid_by_bank")
-    vals["amount"] = round(100000.0 * c.rate.rate * 2.25 / 100.0, 2)
+    # Owner decision 3 (30 Nov 2026, ERP readiness D7): two defaults take ONE
+    # 50% uplift (x1.5), not 1.5 x 1.5 = 2.25; this test predates the decision.
+    vals["amount"] = round(100000.0 * c.rate.rate * 1.5 / 100.0, 2)
     move = _bill_posting(c, 100000.0, vals["amount"])
     ln = c.as_(c.acct)[WL]._fix_record_deductions([vals], move)
-    assert (ln.psr_received, ln.paid_by_bank, ln.multiplier) == (False, False, 2.25)
+    assert (ln.psr_received, ln.paid_by_bank, ln.multiplier) == (False, False, 1.5)
+    assert ln.defaults_count == 2
 
 
 def test_m51_w08_issued_certificate_frozen(c):

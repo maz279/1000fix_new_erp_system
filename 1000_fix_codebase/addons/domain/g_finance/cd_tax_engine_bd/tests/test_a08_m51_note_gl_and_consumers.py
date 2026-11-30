@@ -23,6 +23,10 @@ from datetime import timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 pytestmark = [pytest.mark.tax, pytest.mark.financial]
@@ -222,7 +226,7 @@ def _note_via_correction(c, r, kind, taxable, vat, reason="Price reduction"):
             "reason": reason,
         }
     )
-    corr.with_user(c.mgr).action_approve()
+    approve_routed(corr, c.mgr)
     return corr
 
 
@@ -295,7 +299,7 @@ def test_note_gl_fails_closed_without_the_counter_account(c):
         }
     )
     with pytest.raises(UserError, match=NOTE_COUNTER_PARAM), c.env.cr.savepoint():
-        corr.with_user(c.mgr).action_approve()
+        approve_routed(corr, c.mgr)
     # nothing was issued and nothing posted (the pair is atomic)
     assert not c.cenv[REG].search([("row_type", "=", "credit_note"), ("original_id", "=", r.id)])
     corr.invalidate_recordset()
@@ -317,7 +321,7 @@ def test_note_gl_fails_closed_without_a_general_journal(c):
         }
     )
     with pytest.raises(UserError, match="general journal"), c.env.cr.savepoint():
-        corr.with_user(c.mgr).action_approve()
+        approve_routed(corr, c.mgr)
     assert not c.cenv[REG].search([("row_type", "=", "credit_note"), ("original_id", "=", r.id)])
 
 
@@ -338,7 +342,7 @@ def test_note_gl_posts_only_through_the_second_person_gate(c):
             "reason": "Price reduction",
         }
     )
-    _refused(corr.with_user(c.requester).action_approve, match="Segregation of duties")
+    assert_maker_refused(corr, c.requester)
     assert not c.cenv[REG].search([("row_type", "=", "credit_note"), ("original_id", "=", r.id)])
     assert (
         c.cenv["account.move"].search_count(
@@ -347,7 +351,7 @@ def test_note_gl_posts_only_through_the_second_person_gate(c):
         == moves_before
     )
     # the decider's approval issues the note WITH its GL leg, atomically
-    corr.with_user(c.mgr).action_approve()
+    approve_routed(corr, c.mgr)
     note = corr.note_id
     assert (note.row_type, note.vat_amount, note.posted) == ("credit_note", -300.0, True)
     assert note.move_id.state == "posted" and corr.state == "approved"
