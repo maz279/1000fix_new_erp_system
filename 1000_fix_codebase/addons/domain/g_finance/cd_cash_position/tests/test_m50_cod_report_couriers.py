@@ -25,6 +25,7 @@ from odoo.addons.cd_cash_position.tests.test_g10_courier_remittance import (  # 
     _remittance,
     cr,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import approve_routed
 
 pytestmark = [pytest.mark.financial]
 
@@ -47,7 +48,9 @@ def _settled_rider(c, amounts, remitted=None):
     s.with_user(c.acct).write({"remitted_amount": sum(amounts) if remitted is None else remitted})
     s.with_user(c.acct).action_submit()
     if s.remitted_amount + 0.005 < s.expected_amount:
-        s.with_user(c.mgr2).action_approve_shortage(note="Rider short, recovery requested")
+        # ERP readiness (owner decision 4): the shortage is approved from the
+        # M63 inbox; the reason is stated with the request
+        approve_routed(s, c.mgr2, requester=c.acct, justification="Rider short, recovery requested")
     s.with_user(c.mgr).action_settle()
     return s
 
