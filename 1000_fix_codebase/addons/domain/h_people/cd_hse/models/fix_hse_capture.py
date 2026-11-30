@@ -263,6 +263,8 @@ class FixHseProcedure(models.Model):
             if rec.state != "submitted":
                 raise UserError("Return a submitted procedure.")
             rec._guarded().write({"state": "draft", "rejection_reason": reason.strip()})
+            # the routed request it was submitted under goes with it
+            rec.sudo()._approval_void("returned for change: %s" % reason.strip())
         return True
 
     def action_revise(self):
@@ -504,7 +506,9 @@ class FixHsePermit(models.Model):
         return True
 
     def action_authorise(self, note=None):
-        if self._people_screen_decide():
+        # the note typed on the screen travels with the inbox decision
+        note = note or self.env.context.get("fix_hse_authorisation_note")
+        if self.with_context(fix_hse_authorisation_note=note)._people_screen_decide():
             return True
         self._approval_assert_routed()
         _require_hse(self.env, "authorise a permit to work")
@@ -554,6 +558,7 @@ class FixHsePermit(models.Model):
             if rec.state in ("closed", "cancelled", "expired"):
                 raise UserError("%s is %s." % (rec.name, rec.state))
             rec._guarded().write({"state": "cancelled", "cancel_reason": reason.strip()})
+            rec.sudo()._approval_void("permit cancelled: %s" % reason.strip())
         return True
 
     @api.model

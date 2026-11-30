@@ -79,9 +79,11 @@ def test_a_procedure_is_approved_by_another_officer_and_then_frozen(x):
     # a plain employee does not read a draft
     assert not x.env(user=x.plain.id)["fix.hse.procedure"].search([("id", "=", proc.id)])
     proc.with_user(x.hse).action_submit()
-    with pytest.raises(UserError, match="another HSE Officer"):
+    # owner decision 4 (ERP readiness): the submit routes it; the submitter
+    # has no task and a plain employee none either - decided from an inbox
+    with pytest.raises(UserError, match="not awaiting your decision"):
         proc.with_user(x.hse).action_approve()
-    with pytest.raises(AccessError):
+    with pytest.raises(UserError, match="not awaiting your decision"):
         proc.with_user(x.plain).action_approve()
     proc.with_user(x.hse2).action_approve()
     assert proc.state == "approved" and proc.approved_by_id == x.hse2
@@ -140,12 +142,13 @@ def test_a_permit_is_authorised_by_an_officer_who_neither_asked_nor_works(x):
     # HSE raising a permit for themselves cannot authorise it either
     own = _permit(x, user=x.hse)
     own.with_user(x.hse).action_request()
-    with pytest.raises(UserError, match="another HSE Officer"):
+    with pytest.raises(UserError, match="not awaiting your decision"):
         own.with_user(x.hse).action_authorise()
-    with pytest.raises(AccessError):
+    with pytest.raises(UserError, match="not awaiting your decision"):
         permit.with_user(x.colleague).action_authorise()
     permit.with_user(x.hse).action_authorise(note="Extinguisher within 2 m")
     assert permit.state == "authorised" and permit.authorised_by_id == x.hse
+    assert permit.authorisation_note == "Extinguisher within 2 m"
     # its terms are fixed once requested
     with pytest.raises(UserError, match="terms are fixed"):
         _rpc_write(x.env, x.plain, permit, {"location": "Roof"})
@@ -402,10 +405,13 @@ def test_a_plan_is_put_in_force_by_another_officer_with_its_people(x):
     with pytest.raises(AccessError):
         _plan(x, user=x.plain)
     thin = _plan(x, warden_ids=[(5, 0, 0)], first_aid_boxes=0)
+    thin.with_user(x.hse).action_request_approval()
     with pytest.raises(UserError, match="a fire warden.*first-aid boxes"):
         thin.with_user(x.hse2).action_approve()
     plan = _plan(x)
-    with pytest.raises(UserError, match="another HSE Officer"):
+    # owner decision 4: requested by its preparer, decided by another officer
+    plan.with_user(x.hse).action_request_approval()
+    with pytest.raises(UserError, match="not awaiting your decision"):
         plan.with_user(x.hse).action_approve()
     plan.with_user(x.hse2).action_approve()
     assert plan.state == "in_force" and plan.next_review_date and plan.approved_by_id == x.hse2
@@ -418,12 +424,14 @@ def test_a_plan_is_put_in_force_by_another_officer_with_its_people(x):
     # a new version put in force supersedes the old one for the site
     v2 = x.env["fix.hse.emergency.plan"].browse(plan.with_user(x.hse).action_revise()["ids"])
     assert v2.version == 2 and v2.warden_ids == plan.warden_ids
+    v2.with_user(x.hse).action_request_approval()
     v2.with_user(x.hse2).action_approve()
     assert plan.state == "superseded" and v2.state == "in_force"
 
 
 def test_an_overdue_plan_review_is_flagged_once(x):
     plan = _plan(x)
+    plan.with_user(x.hse).action_request_approval()
     plan.with_user(x.hse2).action_approve()
     # setup only: the review date passes
     plan.sudo()._guarded().write({"next_review_date": x.today - timedelta(days=1)})

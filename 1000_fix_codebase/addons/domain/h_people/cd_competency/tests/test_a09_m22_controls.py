@@ -565,8 +565,14 @@ def test_ojt_signed_off_by_the_mentor_only(c):
         .with_user(c.trn)
         .create({"employee_id": c.e_plain.id, "mentor_id": mentor.id, "hours": 40})
     )
+    # owner decision 4 (ERP readiness): the sign-off is a routed request to
+    # the mentor for a named outcome, decided from the mentor's inbox
+    assert refused(c.env, lambda: ojt.with_user(c.plain).action_sign_off("competent"))
+    ojt.with_user(c.trn).action_request_approval(outcome="competent")
     assert refused(c.env, lambda: ojt.with_user(c.plain).action_sign_off("competent"))
     assert refused(c.env, lambda: ojt.with_user(c.trn).action_sign_off("competent"))
+    # the mentor signs off the outcome the request names, not another one
+    assert refused(c.env, lambda: ojt.with_user(mentor_user).action_sign_off("extended"))
     ojt.with_user(mentor_user).action_sign_off("competent")
     assert ojt.outcome == "competent" and ojt.signed_off_by_id == mentor_user
     assert refused(c.env, lambda: _rpc(c.env, c.trn, ojt._name, "write", ojt, {"hours": 900}))

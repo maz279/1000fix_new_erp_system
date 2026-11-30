@@ -276,7 +276,12 @@ def test_only_hr_records_an_assignment_and_another_officer_approves(w, call):
     )
     assert out.get("id"), out
     rec = w.env["fix.hr.additional.assignment"].browse(out["id"])
-    with pytest.raises(UserError, match="another HR officer"):
+    # owner decision 4 (ERP readiness): requested, then decided from the inbox
+    # of ANOTHER officer - the recording officer is not among the approvers
+    with pytest.raises(UserError, match="Request Approval first"):
+        rec.with_user(w.hro).action_approve()
+    rec.with_user(w.hro).action_request_approval()
+    with pytest.raises(UserError, match="not awaiting your decision"):
         rec.with_user(w.hro).action_approve()
     rec.with_user(w.hro2).action_approve()
     assert rec.state == "approved" and rec.approved_by_id == w.hro2
@@ -298,6 +303,7 @@ def test_an_approved_dual_role_takes_a_sanctioned_seat(w):
             }
         )
     )
+    rec.with_user(w.hro).action_request_approval()
     rec.with_user(w.hro2).action_approve()
     seat.invalidate_recordset()
     assert (seat.filled_count, seat.vacant_count) == (1, 0)
@@ -316,6 +322,7 @@ def test_an_approved_dual_role_takes_a_sanctioned_seat(w):
             }
         )
     )
+    second.with_user(w.hro).action_request_approval()
     with pytest.raises(UserError, match="full"):
         second.with_user(w.hro2).action_approve()
     # ending it frees the seat
@@ -348,6 +355,7 @@ def test_assignment_terms_are_checked(w):
             "reason": "x",
         }
     )
+    on_frozen.action_request_approval()
     with pytest.raises(UserError, match="frozen"):
         on_frozen.with_user(w.hro2).action_approve()
     dotted = Assignment.create(
@@ -358,6 +366,7 @@ def test_assignment_terms_are_checked(w):
             "reason": "x",
         }
     )
+    dotted.action_request_approval()
     dotted.with_user(w.hro2).action_approve()
     twin = Assignment.create(
         {
@@ -367,6 +376,7 @@ def test_assignment_terms_are_checked(w):
             "reason": "y",
         }
     )
+    twin.action_request_approval()
     with pytest.raises(UserError, match="already covers"):
         twin.with_user(w.hro2).action_approve()
 
@@ -614,6 +624,7 @@ def test_establishment_register_counts_a_dual_role_holder(w):
             }
         )
     )
+    rec.with_user(w.hro).action_request_approval()
     rec.with_user(w.hro2).action_approve()
     pack = m21_surfaces.establishment_register(w.env(user=w.hro.id))
     row = next(r for r in pack["rows"] if r["position"] == seat.name)

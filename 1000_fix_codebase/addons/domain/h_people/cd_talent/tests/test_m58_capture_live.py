@@ -165,12 +165,17 @@ def test_referral_reward_is_approved_after_hire_by_another_hr_manager(x):
     with pytest.raises(UserError, match="already has a referral"):
         Ref.create({"candidate_id": cand.id, "referring_employee_id": referrer.id})
     other_hr = _user(x.env, "hr.group_hr_manager")
+    # owner decision 4 (ERP readiness): the reward is a routed request; the
+    # HR manager who recorded it is not among its approvers
+    with pytest.raises(UserError, match="Request Approval first"):
+        ref.with_user(other_hr).action_approve_reward()
+    ref.with_user(x.hrmgr).action_request_approval()
     with pytest.raises(UserError, match="not hired"):
         ref.with_user(other_hr).action_approve_reward()
     _accept(x, offer)
-    with pytest.raises(UserError, match="another HR manager"):
+    with pytest.raises(UserError, match="not awaiting your decision"):
         ref.with_user(x.hrmgr).action_approve_reward()
-    with pytest.raises(AccessError):
+    with pytest.raises(UserError, match="not awaiting your decision"):
         ref.with_user(x.recruiter).action_approve_reward()
     with pytest.raises(UserError, match="changes only through its workflow"):
         _rpc_write(x.env, x.hrmgr, ref, {"reward_state": "approved"})
