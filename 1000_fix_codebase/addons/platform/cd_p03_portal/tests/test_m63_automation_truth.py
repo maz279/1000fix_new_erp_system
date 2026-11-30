@@ -56,8 +56,14 @@ def test_rates_are_none_without_registered_routine_work(odoo_env):
 
 def test_rates_follow_the_stated_formulas(odoo_env):
     """Hand-computed: 100/mo not automated + 300/mo automated at 50% STP.
-    automation_rate = 300/400 = 75.0 (coverage); stp_share = 150/400 = 37.5
-    (straight-through volume)."""
+    automation_rate = stp_share = 150/400 = 37.5 (straight-through volume).
+
+    The M63 spec names the STP rate the headline automation measure, "the
+    honest version of the 85% automation target" (s.4 practice table), and
+    AC-25 has the rate reconcile to the register; the register's own
+    `_automation_rate()` is automated_volume (volume x STP) over volume. The
+    coverage reading (300/400 = 75.0) counted a half-manual task as automated
+    and was retired in fb57cf47; the tile, the pack and the model agree."""
     _clear_register(odoo_env)
     aut = (
         odoo_env["fix.automation"]
@@ -88,8 +94,9 @@ def test_rates_follow_the_stated_formulas(odoo_env):
         }
     )
     kpis = m63.kpis(odoo_env)
-    assert kpis["automation_rate"] == 75.0
+    assert kpis["automation_rate"] == 37.5
     assert kpis["stp_share"] == 37.5
+    assert Register._automation_rate() == (37.5, 150.0, 400)
     pack = m63.automation_rate(odoo_env)
     areas = {r["area"]: r for r in pack["rows"]}
     assert areas["Treasury"]["rate"] == 50.0

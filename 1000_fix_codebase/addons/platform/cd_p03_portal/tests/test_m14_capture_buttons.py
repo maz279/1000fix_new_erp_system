@@ -302,15 +302,18 @@ def test_pass2_lists_and_whitelists(m14):
     expect = {
         "M14-intake-check": ("fix.tradein.intake.check", ["action_confirm"]),
         "M14-returns": ("fix.refurb.return", ["action_receive", "action_decide"]),
+        # owner decision 4 (30 Nov): routing requests the write-off; it is
+        # decided from the M63 inbox, never pressed on the list
         "M14-writeoff": (
             "fix.refurb.writeoff",
-            ["action_request", "action_approve", "action_reject"],
+            ["action_request", "action_request_approval", "action_recall_approval"],
         ),
     }
     for screen, (model, actions) in expect.items():
         lst = m14["screens"][screen]
         assert lst["model"] == model and lst["actions"] == actions and lst["empty"]
         assert set(actions) == surfaces[model]["actions"]
+    assert not {"action_approve", "action_reject"} & surfaces["fix.refurb.writeoff"]["actions"]
     picks = {
         "M14-form-return": [["graded_stock_id.state", "=", "sold"]],
         # A05 ERP (S2, M14-21): a unit is written off from intake onwards

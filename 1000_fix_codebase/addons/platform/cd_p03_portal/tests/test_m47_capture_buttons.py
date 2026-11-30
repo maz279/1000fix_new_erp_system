@@ -213,6 +213,9 @@ NEW_MODELS = (
     "fix.site.outage",
     "fix.site.power.test",
 )
+# owner decision 2 (30 Nov 2026): lease events and utility accounts are site
+# money, read by their roles only
+ROLE_ONLY = {"fix.site.lease.event", "fix.site.utility.account"}
 
 # What a form must never let a person type: the state, every decision stamp
 # and every derived figure.
@@ -428,6 +431,13 @@ def test_new_models_are_secured():
         assert rows, model
         assert all(r[-1].strip() == "0" for r in rows), "%s: nobody deletes" % model
         plain = [r for r in rows if r[3] == "base.group_user"]
+        if model in ROLE_ONLY:
+            # owner decision 2 (30 Nov 2026): site money is read by the roles
+            # that work it, never by every employee
+            assert not plain, model
+            assert any(r[4] == "1" for r in rows), model
+            assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
+            continue
         want = ["1", "1", "1", "0"] if model in branch_records else ["1", "0", "0", "0"]
         assert plain and plain[0][4:8] == want, model
         if model != "fix.site.type.profile":  # a profile is estate-wide

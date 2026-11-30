@@ -284,7 +284,10 @@ def test_spec_records_are_on_their_pages(m37, no, chip, screen):
 
 def test_srt_list_moves_baselines_by_actions(m37):
     lst = next(x for x in _sub(m37, "4")["lists"] if x["id"] == "M37-srt-baselines")
-    assert {"action_propose", "action_approve", "action_reject"} <= set(lst["actions"])
+    # owner decision 4 (30 Nov): a baseline is approved from another
+    # publisher's M63 inbox; the list proposes and re-requests, never approves
+    assert {"action_propose", "action_request_approval", "action_reject"} <= set(lst["actions"])
+    assert "action_approve" not in lst["actions"]
 
 
 def test_item_forms_carry_the_classification(m37):

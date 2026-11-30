@@ -196,6 +196,9 @@ RECORDS = {
 }
 
 NEW_MODELS = ("fix.import.cost", "fix.import.lc.discrepancy", "fix.import.customs.query")
+# owner decision 2 (30 Nov 2026): plain employees no longer read import
+# records; the import and Finance roles keep their working reads
+ROLE_ONLY = set(NEW_MODELS)
 
 # What a form must never let a person type: the state, every decision stamp
 # and every derived figure (BRU-ITC-14/16, FR-ITC-016/028).
@@ -342,6 +345,13 @@ def test_new_models_are_secured():
         # nobody deletes; a plain employee only reads
         assert all(r[-1].strip() == "0" for r in rows), model
         plain = [r for r in rows if r[3] == "base.group_user"]
+        if model in ROLE_ONLY:
+            # owner decision 2 (30 Nov 2026): a money register is read by the
+            # roles that work it, never by every employee
+            assert not plain, model
+            assert any(r[4] == "1" for r in rows), model
+            assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
+            continue
         assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
         assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
 
