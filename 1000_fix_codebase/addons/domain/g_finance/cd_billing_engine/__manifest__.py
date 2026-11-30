@@ -29,7 +29,7 @@ CD-M20-01: the M20 accounts-receivable core.
 - Events: invoice.created, invoice.paid, credit_note.issued,
   vds_certificate.settled (AS-08)
 """,
-    "version": "19.0.2.11.1",
+    "version": "19.0.2.11.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Finance/Receivables",
@@ -64,6 +64,7 @@ CD-M20-01: the M20 accounts-receivable core.
         "data/fix_ar_aging_cron.xml",
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
+        "security/fix_erprdy_read_scope.xml",
         "data/ar_impairment_sequences.xml",
         "security/fix_vds_rules.xml",
         "security/fix_tds_rules.xml",

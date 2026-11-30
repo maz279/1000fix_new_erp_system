@@ -18,6 +18,11 @@ from odoo.addons.cd_billing_engine.tests.test_a08_m20_controls import (
     cn,
     inv,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError
 
 pytestmark = [pytest.mark.financial]
@@ -127,7 +132,7 @@ def approved_rates(c, maker=None, checker=None, **over):  # noqa: F811
     }
     vals.update(over)
     rates = as_(c, maker or c.mgr)["fix.ar.ecl.rate"].create(vals)
-    rates.with_user(checker or c.mgr2).action_approve()
+    approve_routed(rates, checker or c.mgr2)
     return rates
 
 
@@ -456,7 +461,8 @@ def test_m20_5_rate_master_screen_and_maker_checker(c, p03, screens):  # noqa: F
         "M20-form-ecl-rate",
         c.mgr,
         ["name", "date_from", "rate_current", "rate_90_plus", "basis_note"],
-        ["action_approve", "action_retire"],
+        # requested here, decided in the M63 inbox (owner decision 4)
+        ["action_request_approval", "action_retire"],
     )
     rates = as_(c, c.mgr)["fix.ar.ecl.rate"].create(
         {
@@ -471,14 +477,19 @@ def test_m20_5_rate_master_screen_and_maker_checker(c, p03, screens):  # noqa: F
             "basis_note": "board paper 12",
         }
     )
-    p03.as_user(c.mgr)
-    res = p03.action(model="fix.ar.ecl.rate", ids=[rates.id], method="action_approve")
-    assert res["success"] is False and "another" in res["error"]
-    p03.as_user(c.acct)
-    res = p03.action(model="fix.ar.ecl.rate", ids=[rates.id], method="action_approve")
-    assert res["success"] is False  # needs the Accounting Administrator
+    # ERP readiness (owner decision 4): Approve is no longer pressed on the
+    # record; the preparer requests and a second Administrator decides in the
+    # M63 inbox. The preparer and an Accountant are never routed it.
     p03.as_user(c.mgr2)
-    assert p03.action(model="fix.ar.ecl.rate", ids=[rates.id], method="action_approve")["success"]
+    res = p03.action(model="fix.ar.ecl.rate", ids=[rates.id], method="action_approve")
+    assert res["success"] is False and "inbox" in res["error"]
+    p03.as_user(c.mgr)
+    assert p03.action(model="fix.ar.ecl.rate", ids=[rates.id], method="action_request_approval")[
+        "success"
+    ]
+    assert_not_routed_to(rates, c.acct)  # needs the Accounting Administrator
+    assert_maker_refused(rates, c.mgr)  # another Administrator decides
+    approve_routed(rates, c.mgr2)
     assert rates.state == "approved" and rates.approved_by_id == c.mgr2
     with pytest.raises(UserError, match="fixed"):
         rates.with_user(c.mgr).write({"rate_90_plus": 0.01})
@@ -538,12 +549,12 @@ def test_m20_5_a_retired_set_is_not_used_and_overlap_is_refused(c):  # noqa: F81
         }
     )
     with pytest.raises(UserError, match="overlaps"):
-        clash.with_user(c.mgr2).action_approve()
+        approve_routed(clash, c.mgr2)
     rates.with_user(c.mgr2).action_retire(reason="superseded")
     assert rates.state == "retired"
     with pytest.raises(UserError, match="No approved ECL"):
         ecl_run(c).action_compute()
-    clash.with_user(c.mgr2).action_approve()
+    approve_routed(clash, c.mgr2)
     assert clash.state == "approved"
 
 

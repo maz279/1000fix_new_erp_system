@@ -7,6 +7,11 @@
 from datetime import date, timedelta
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_cannot_approve,
+    assert_maker_refused,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import test_a08_m20_controls as _controls
@@ -419,11 +424,10 @@ def test_refund_of_on_account_money(c):
     assert rf.requested_by_id == c.acct and r.unapplied_amount == pytest.approx(0.0)
     with pytest.raises(REFUSED):
         Refund.create({"receipt_id": r.id, "amount": 1.0, "method": "bkash", "reason": "again"})
-    with pytest.raises(REFUSED):
-        rf.with_user(c.acct).action_authorise()  # its requester
+    assert_maker_refused(rf, c.acct)
     if "fix.payment.execution" not in c.env:
         pytest.skip("treasury (M50) is not installed in this database")
-    rf.with_user(c.acct2).action_authorise()
+    approve_routed(rf, c.acct2)
     assert rf.state == "authorised" and rf.authorised_by_id == c.acct2 and rf.payment_instruction
     pay = (
         c.env["fix.payment.execution"]
@@ -446,11 +450,10 @@ def test_cash_refund_above_threshold_and_large_refund_need_more(c):
             "reason": "deal cancelled",
         }
     )
-    with pytest.raises(REFUSED):
-        big.with_user(c.acct2).action_authorise()  # above the direct band
+    assert_cannot_approve(big, c.acct2)
     if "fix.payment.execution" not in c.env:
         pytest.skip("treasury (M50) is not installed in this database")
-    big.with_user(c.mgr).action_authorise()
+    approve_routed(big, c.mgr)
     assert big.state == "authorised"
 
 

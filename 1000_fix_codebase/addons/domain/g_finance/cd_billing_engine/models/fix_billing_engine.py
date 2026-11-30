@@ -434,6 +434,24 @@ class FixArInvoice(models.Model):
             )
             inv.amount_residual = max(inv._raw_residual(), 0.0)
 
+    @api.model
+    def _fix_ar_subledger(self, company, as_of=None):
+        """ERP readiness D3: the AR sub-ledger total the AUT-FIN-08 proof
+        compares with the AR control, by kind (see ar_open_items)."""
+        from .fix_ar_engine import ar_open_items
+
+        out = {"open_invoices": 0.0, "credit_balances": 0.0, "unapplied_receipts": 0.0}
+        out["takeon_open"] = 0.0
+        key = {
+            "invoice": "open_invoices",
+            "credit": "credit_balances",
+            "unapplied": "unapplied_receipts",
+            "takeon": "takeon_open",
+        }
+        for item in ar_open_items(self.env, company, as_of=as_of):
+            out[key[item["kind"]]] += item["amount"]
+        return {k: round(v, 2) for k, v in out.items()}
+
     def _raw_residual(self) -> float:
         """Total less every settlement document, NOT clamped at zero: a
         negative figure is an over-settlement the allocation check refuses."""
@@ -711,39 +729,43 @@ class FixArInvoice(models.Model):
             if revenue_credit < 0:
                 vat_credit = inv.total_payable
                 revenue_credit = 0.0
-            _dims = inv._ar_posting_dims(inv.branch_id.id)
-            dims = dict.fromkeys(range(3), _dims)
-            move, note = _post_ar_move(
-                inv.env,
-                company,
-                inv.invoice_date,
-                "INV %s — %s (Mushak %s)"
-                % (inv.name, inv.customer_id.name, inv.mushak_id.mushak_no or "—"),
-                [
-                    (
-                        ar.id,
-                        "AR %s" % inv.customer_id.name,
-                        inv.total_payable,
-                        0.0,
-                        inv.customer_id.id,
-                    ),
-                    (
-                        revenue.id,
-                        "Contract liability (deferred revenue)"
-                        if inv._revenue_role() == "deferred_revenue"
-                        else "Service revenue",
-                        0.0,
-                        revenue_credit,
-                        False,
-                    ),
+            revenue_label = (
+                "Contract liability (deferred revenue)"
+                if inv._revenue_role() == "deferred_revenue"
+                else "Service revenue"
+            )
+            credits = []
+            parts_account, parts_credit = inv._parts_revenue_split(revenue_credit)
+            if parts_credit:
+                credits.append((parts_account.id, "Parts revenue", 0.0, parts_credit, False))
+            if round(revenue_credit - parts_credit, 2):
+                credits.append(
+                    (revenue.id, revenue_label, 0.0, round(revenue_credit - parts_credit, 2), False)
+                )
+            if round(vat_credit, 2):
+                # service audit D7: no 0.00 VAT line on a supply that carries no VAT
+                credits.append(
                     (
                         vat.id,
                         "VAT output 15%% (Mushak %s)" % (inv.mushak_id.mushak_no or "—"),
                         0.0,
                         vat_credit,
                         False,
-                    ),
-                ],
+                    )
+                )
+            lines = [
+                (ar.id, "AR %s" % inv.customer_id.name, inv.total_payable, 0.0, inv.customer_id.id),
+                *credits,
+            ]
+            _dims = inv._ar_posting_dims(inv.branch_id.id)
+            dims = dict.fromkeys(range(len(lines)), _dims)
+            move, note = _post_ar_move(
+                inv.env,
+                company,
+                inv.invoice_date,
+                "INV %s — %s (Mushak %s)"
+                % (inv.name, inv.customer_id.name, inv.mushak_id.mushak_no or "—"),
+                lines,
                 dims,
                 source="ar",
                 # C11: the Sales journal, not the first general journal
@@ -759,6 +781,33 @@ class FixArInvoice(models.Model):
                     mushak._fix_mark_posted(move)
                 else:
                     mushak.write({"posted": True})
+
+    def _parts_revenue_split(self, revenue_credit):
+        """Service audit D7: (parts revenue account, the part of `revenue_credit`
+        it takes). Parts, accessories and goods lines are parts revenue when
+        the company names that account (cd_billing_engine.account_code.
+        revenue_parts); the share follows their taxable value. An explicit
+        revenue account, deferred revenue, or no parts account: nothing."""
+        from odoo.addons.cd_catalogue.models.fix_commercial_line import STOCK_LINE_TYPES
+
+        from .fix_ar_engine import _ar_account
+
+        self.ensure_one()
+        none = (self.env["account.account"], 0.0)
+        if self.revenue_account_id or self._revenue_role() != "revenue":
+            return none
+        account = _ar_account(self.env, self.company_id, "revenue_parts")
+        if not account:
+            return none
+        total = sum(self.line_ids.mapped("taxable_amount"))
+        parts = sum(
+            self.line_ids.filtered(lambda ln: ln.line_type in STOCK_LINE_TYPES).mapped(
+                "taxable_amount"
+            )
+        )
+        if total <= 0.005 or parts <= 0.005:
+            return none
+        return account, round(revenue_credit * min(parts / total, 1.0), 2)
 
     def _post_reversal_gl(self, label, debit_lines, credit_lines, journal=None):
         """A mirror posting for cancellations/write-offs; refuses (never
@@ -841,12 +890,18 @@ class FixArInvoice(models.Model):
                 vat = _ar_account(inv.env, inv.company_id, "vat_output")
                 vat_credit = min(inv.vat_amount, inv.total_payable)
                 revenue_credit = inv.total_payable - vat_credit
+                # the mirror of the issue: the parts share off parts revenue
+                parts_account, parts_credit = inv._parts_revenue_split(revenue_credit)
+                debits = [
+                    (inv._revenue_role(), revenue, round(revenue_credit - parts_credit, 2), False),
+                    ("vat_output", vat, vat_credit, False),
+                ]
+                if parts_credit:
+                    debits.insert(0, ("revenue_parts", parts_account, parts_credit, False))
+                debits = [d for d in debits if round(d[2], 2)]
                 inv._post_reversal_gl(
                     "CANCEL INV %s — %s" % (inv.name, reason),
-                    [
-                        (inv._revenue_role(), revenue, revenue_credit, False),
-                        ("vat_output", vat, vat_credit, False),
-                    ],
+                    debits,
                     [("ar", ar, inv.total_payable, inv.customer_id.id)],
                     # C11: the cancellation reverses the issue on the Sales journal
                     journal=_ar_invoice_journal(inv.env, inv.company_id),
@@ -1180,24 +1235,29 @@ class FixArInvoice(models.Model):
             # E3-20: the 6.3 row cites the invoice's gapless number (drawn in
             # this same transaction), never the internal AR/<id>
             invoice_no = inv._next_invoice_no()
-            mushak = _issue_mushak_row(
-                self.env,
-                {
-                    "operating_unit_id": inv.operating_unit_id.id,
-                    "company_id": company.id,
-                    "mushak_no": self._next_mushak_no(company, inv.invoice_date),
-                    "invoice_ref": invoice_no,
-                    "invoice_date": inv.invoice_date,
-                    "supplier_name": company.name,
-                    "supplier_bin": self._company_bin(company),
-                    "customer_name": inv._fix_mushak_buyer()[0],
-                    # M51-F12: the register takes the machine form
-                    "customer_bin": inv._fix_register_buyer_bin(),
-                    "taxable_amount": inv.taxable_amount,
-                    "vat_amount": inv.vat_amount,
-                    "total_payable": inv.total_payable,
-                    "treatment_summary": inv._treatment_summary(),
-                },
+            mushak = self.env["fix.mushak.register"] if inv._fix_no_mushak_63() else None
+            mushak = (
+                mushak
+                if mushak is not None
+                else _issue_mushak_row(
+                    self.env,
+                    {
+                        "operating_unit_id": inv.operating_unit_id.id,
+                        "company_id": company.id,
+                        "mushak_no": self._next_mushak_no(company, inv.invoice_date),
+                        "invoice_ref": invoice_no,
+                        "invoice_date": inv.invoice_date,
+                        "supplier_name": company.name,
+                        "supplier_bin": self._company_bin(company),
+                        "customer_name": inv._fix_mushak_buyer()[0],
+                        # M51-F12: the register takes the machine form
+                        "customer_bin": inv._fix_register_buyer_bin(),
+                        "taxable_amount": inv.taxable_amount,
+                        "vat_amount": inv.vat_amount,
+                        "total_payable": inv.total_payable,
+                        "treatment_summary": inv._treatment_summary(),
+                    },
+                )
             )
             inv._guarded().write(
                 {
@@ -1230,6 +1290,14 @@ class FixArInvoice(models.Model):
             )
             inv._guarded().write({"generated_at": fields.Datetime.now(), "generation_seconds": 0.0})
             inv._post_issue_gl()
+
+    def _fix_no_mushak_63(self) -> bool:
+        """Service audit D7: the OEM's reimbursement of a warranty claim that
+        carries no VAT is not a supply the company makes to the brand on a
+        Mushak 6.3; issuing one burned a statutory number on a 0.00-VAT
+        document. (Adviser to confirm; a claim invoice WITH VAT keeps its 6.3.)"""
+        self.ensure_one()
+        return self.source_model == "fix.warranty.claim" and abs(self.vat_amount or 0.0) <= 0.005
 
     def _treatment_summary(self) -> str:
         self.ensure_one()
@@ -2985,7 +3053,7 @@ class FixCreditNote(models.Model):
     def _post_credit_gl(self, on_date=None):
         """The statutory mirror posting (FR-ARB-039): Dr Revenue + Dr VAT
         pro-rata / Cr AR — only when the invoice itself posted to GL."""
-        from .fix_ar_engine import _ar_account, _ar_invoice_journal, _post_ar_move
+        from .fix_ar_engine import _ar_account, _ar_credit_note_journal, _post_ar_move
 
         on_date = on_date or dhaka_date(fields.Datetime.now())
 
@@ -3006,28 +3074,46 @@ class FixCreditNote(models.Model):
                 )
                 continue
             revenue_part, vat_part = note._vat_split()
+            # service audit D7: the credit reduces parts revenue by the share
+            # the invoice booked there
+            parts_account, parts_part = invoice._parts_revenue_split(revenue_part)
+            lines = []
+            if parts_part:
+                lines.append((parts_account.id, "Credit — parts revenue", parts_part, 0.0, False))
+            if round(revenue_part - parts_part, 2):
+                lines.append(
+                    (
+                        revenue.id,
+                        "Credit — service revenue",
+                        round(revenue_part - parts_part, 2),
+                        0.0,
+                        False,
+                    )
+                )
+            if round(vat_part, 2):
+                lines.append((vat.id, "Credit — VAT output reversal", vat_part, 0.0, False))
+            lines.append(
+                (
+                    ar.id,
+                    "AR credited — %s" % invoice.customer_id.name,
+                    0.0,
+                    note.amount,
+                    invoice.customer_id.id,
+                )
+            )
             _dims = invoice._ar_posting_dims(invoice.branch_id.id)
-            dims = dict.fromkeys(range(3), _dims)
+            dims = dict.fromkeys(range(len(lines)), _dims)
             move, gl_note = _post_ar_move(
                 note.env,
                 company,
                 on_date,
                 "CREDIT NOTE INV %s — %s (%s)" % (invoice.name, note.amount, note.reason_code),
-                [
-                    (revenue.id, "Credit — service revenue", revenue_part, 0.0, False),
-                    (vat.id, "Credit — VAT output reversal", vat_part, 0.0, False),
-                    (
-                        ar.id,
-                        "AR credited — %s" % invoice.customer_id.name,
-                        0.0,
-                        note.amount,
-                        invoice.customer_id.id,
-                    ),
-                ],
+                lines,
                 dims,
                 source="ar",
-                # C11: the credit note reverses the issue on the Sales journal
-                journal=_ar_invoice_journal(note.env, company),
+                # service audit D3: its own journal and sequence (CRN), so the
+                # invoice journal's entry numbers stay the invoices' own
+                journal=_ar_credit_note_journal(note.env, company),
             )
             note._guarded().write(
                 {"posted_move_id": move.id if move else False, "gl_note": gl_note or False}

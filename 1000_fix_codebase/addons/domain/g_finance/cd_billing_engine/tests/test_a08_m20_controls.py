@@ -15,6 +15,9 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -142,7 +145,7 @@ def ecl_rates(c):
             "basis_note": "control suite",
         }
     )
-    rates.with_user(c.mgr2).action_approve()
+    approve_routed(rates, c.mgr2)
     return rates
 
 

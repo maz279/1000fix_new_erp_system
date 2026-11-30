@@ -51,8 +51,13 @@ class FixArEclRate(models.Model):
 
     _name = "fix.ar.ecl.rate"
     _description = "ECL Loss-Rate Set (IFRS 9)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "date_from desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_ecl_rate"
+    _approval_apply_method = "action_approve"
+    _fin_await_states = ("draft",)
 
     name = fields.Char(required=True, tracking=True)
     company_id = fields.Many2one(
@@ -124,6 +129,7 @@ class FixArEclRate(models.Model):
 
     def action_approve(self):
         """The checker: an Accounting Administrator who did not prepare the set."""
+        self._fin_check_routed_decision()
         for rec in self:
             if rec.state != "draft":
                 raise UserError("Only a draft rate set is approved.")

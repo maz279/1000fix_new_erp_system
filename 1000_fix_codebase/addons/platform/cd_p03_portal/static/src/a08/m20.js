@@ -100,7 +100,7 @@ export const MODULE = {
     ['5', 'Receipt Capture (8 methods)', 14, { model: 'fix.ar.receipt', cols: ['name', 'customer_id', 'receipt_date', 'method', 'amount', 'state'], screens: ['M20-receipts', 'M20-links', 'M20-deposits'], reports: ['Payment Method Mix'], forms: ['Receipt', 'Payment Link', 'Deposit / Retention'] }],
     ['6', 'Matching & Allocation', 11, { model: 'fix.ar.receipt', cols: ['name', 'customer_id', 'amount', 'allocated_amount', 'unapplied_amount'], screens: ['M20-allocation', 'M20-unapplied', 'M20-closeout', 'M20-vds', 'M20-tds', 'M20-vds-register', 'M20-gl-recon'], reports: ['VDS Received Register', 'AR Sub-ledger to GL Reconciliation'], forms: ['VDS Certificate', 'TDS Certificate'], create: 'M20-form-vds' }],
     ['7', 'Credit Control', 9, { model: 'fix.credit.profile', cols: ['customer_id', 'credit_limit', 'exposure', 'over_limit', 'credit_hold'], screens: ['M20-credit', 'M20-aging', 'M20-ecl', 'M20-ecl-rates', 'M20-writeoffs'], reports: ['AR Ageing by Segment', 'Brand Receivable Ageing'], forms: ['Credit Profile', 'Write-off', 'ECL Loss Rates'], create: 'M33-form-credit' }],
-    ['8', 'Dunning & Collections', 12, { model: 'fix.dunning', cols: ['invoice_id', 'overdue_amount', 'days_overdue', 'step', 'channel', 'suppressed'], screens: ['M20-dunning', 'M20-dunning-register', 'M20-cases', 'M20-promises', 'M20-plans', 'M20-dunning-policies', 'M20-disputes', 'M20-ar-dispute'], reports: ['Dunning Effectiveness', 'Collections Productivity'], forms: ['Dispute', 'Promise to Pay', 'Payment Plan', 'Collection Case', 'Dunning Policy'], create: 'M20-form-dispute' }],
+    ['8', 'Dunning & Collections', 12, { model: 'fix.dunning', cols: ['invoice_id', 'overdue_amount', 'days_overdue', 'step', 'channel', 'suppressed'], screens: ['M20-dunning', 'M20-dunning-register', 'M20-cases', 'M20-promises', 'M20-plans', 'M20-dunning-policies', 'M20-disputes', 'M20-ar-dispute', 'M20-dunning-evidence', 'M20-handoffs'], reports: ['Dunning Effectiveness', 'Collections Productivity'], forms: ['Dispute', 'Promise to Pay', 'Payment Plan', 'Collection Case', 'Dunning Policy'], create: 'M20-form-dispute' }],
     ['9', 'Credit Notes & Refunds', 8, { model: 'fix.credit.note', cols: ['invoice_id', 'amount', 'reason_code', 'state', 'issued_at'], screens: ['M20-refunds', 'M20-notes-register', 'M20-oa-refunds'], reports: [], forms: ['Credit Note', 'Refund'], create: 'M20-form-note' }],
     ['10', 'Leakage Detection', 7, { model: 'fix.ar.unbilled.exception', cols: ['name', 'source_module', 'source_ref', 'customer_id', 'estimated_value', 'age_days', 'escalated_to', 'state'], screens: ['M20-unbilled', 'M20-leakage'], reports: ['Invoice Accuracy'], forms: ['Unbilled Exception'], create: 'M20-form-unbilled' }]
   ] }
@@ -142,7 +142,7 @@ export const SCREENS = {
   'M20-ecl-rates': { kind: 'model_list', model: 'fix.ar.ecl.rate', stateField: 'state',
     cols: ['name', 'date_from', 'date_to', 'rate_current', 'rate_1_30', 'rate_31_60', 'rate_61_90', 'rate_90_plus', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (second Accounting Administrator)' },
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       { m: 'action_retire', l: 'Retire', ask: 'Why these rates are retired', kwarg: 'reason' }
     ] },
   'M20-form-ecl-rate': {
@@ -285,6 +285,7 @@ export const SCREENS = {
           { name: 'payment_method_id', required: true, label: 'Payment Method' },
           { name: 'method', readonly: true, label: 'Booked As (set by the payment method)' },
           { name: 'reference', label: 'Reference (TrxID / cheque no)' },
+          { name: 'bank_journal_id', label: 'Received Into (bank transfer: the company bank account credited)' },
           { name: 'receipt_date', required: true, label: 'Receipt Date' },
           { name: 'branch_id', required: true, label: 'Collecting Branch' },
           { name: 'nid_captured', label: 'Customer NID (cash > threshold)' }
@@ -843,7 +844,7 @@ export const SCREENS = {
   'M20-oa-refunds': { empty: 'No refund of on-account money. Money already applied to an invoice is returned through a credit note; an overpayment or a released deposit is refunded here.', kind: 'model_list', model: 'fix.ar.refund', stateField: 'state',
     cols: ['name', 'customer_id', 'receipt_id', 'amount', 'method', 'reason', 'requested_by_id', 'authorised_by_id', 'payment_instruction', 'state'],
     actions: [
-      { m: 'action_authorise', l: 'Authorise (another person)' },
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       { m: 'action_reject', l: 'Reject', ask: 'Why the refund is rejected', kwarg: 'reason' }
     ] },
   'M20-form-refund': {

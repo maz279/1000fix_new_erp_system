@@ -19,6 +19,9 @@ from odoo.addons.cd_billing_engine.tests.test_a04_c7_claim_consumer import (
     _relay,
     _submitted,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.exceptions import AccessError, UserError
 
 BILLING = "cd_billing_engine.account_code."
@@ -68,7 +71,7 @@ def wo(w):
             .with_user(w.clerk)
             .create({"claim_id": claim.id, "amount": amount, "reason": reason})
         )
-        rec.with_user(w.finance).action_approve()
+        approve_routed(rec, w.finance)
         return rec.sudo()  # the clerk does not read AR; the assertions do
 
     w.write_off = write_off
@@ -153,10 +156,10 @@ def test_a_write_off_waits_for_the_issued_invoice_then_books_once(wo):
         .create({"claim_id": w.claim.id, "amount": 12500.0, "reason": "Brand capped labour"})
     )
     with pytest.raises(UserError, match="issued first"), w.env.cr.savepoint():
-        pending.with_user(w.finance).action_approve()
+        approve_routed(pending, w.finance)
     assert pending.state == "requested" and not pending.sudo().ar_writeoff_id
     w.invoice.sudo().action_issue()
-    pending.with_user(w.finance).action_approve()
+    approve_routed(pending, w.finance)
     _relay_writeoffs(w.env)  # the consumer finds it booked: still one
     rec = pending.sudo()
     assert rec.ar_writeoff_id.state == "posted"

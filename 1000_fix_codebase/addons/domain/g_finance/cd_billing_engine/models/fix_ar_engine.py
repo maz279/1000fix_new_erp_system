@@ -58,6 +58,10 @@ AR_ACCOUNTS = {
     # (cd_settlement_ext hand-back). MD-035 4-90-10-010 "Other income" is
     # Odoo 450000, the account rentals use for damage recovery income.
     "claim_recovery": ("450000", "Damage Claim Recovery Income (liable courier)"),
+    # ERP readiness (service audit D7): parts and goods sold on an invoice are
+    # parts revenue (fix_real: 400102 Parts Sales Income), not service revenue.
+    # No default code: set where the chart has the account (post-migration).
+    "revenue_parts": (None, "Parts / Goods Sales Revenue"),
     # A08 M20-5/-6: the IFRS 9 loss allowance and its expense. No default
     # code: the chart has no account that is certainly the allowance, so a
     # write-off without a posted ECL run or this parameter expenses in full.
@@ -193,6 +197,140 @@ def takeon_label(on):
     return OPENING_LABEL % on
 
 
+# ERP readiness D11: a take-on balance whose lines carry no original document
+# or due date (fix_real's 1,102 AR take-on lines are all due on the take-on
+# date, 8 Nov 2026) is not aged as if it fell due that day: it sits in its
+# own bucket until the legacy dates are loaded.
+TAKEON_BUCKET = "takeon"
+AGE_BUCKETS = ("current", "d1_30", "d31_60", "d61_90", "d90_plus")
+
+
+def takeon_ar_items(env, company, as_of=None):
+    """D11: the AR take-on still open, per customer and due date. A line
+    whose due date is BEFORE the take-on date carries its legacy due date and
+    is aged from it; a line due on (or after) the take-on date carries none
+    and goes to TAKEON_BUCKET. Returns [{customer_id, residual, due, bucket_date}]
+    where bucket_date is None for the dedicated take-on bucket."""
+    from odoo.addons.cd_gl_ext.models.fix_ledger_takeon import TAKEON_JOURNAL_CODE
+
+    account = _ar_account(env, company, "ar")
+    if not account:
+        return []
+    domain = [
+        ("company_id", "=", company.id),
+        ("account_id", "=", account.id),
+        ("parent_state", "=", "posted"),
+        ("journal_id.code", "=", TAKEON_JOURNAL_CODE),
+    ]
+    if as_of:
+        domain.append(("date", "<=", as_of))
+    groups = (
+        env["account.move.line"]
+        .sudo()
+        ._read_group(
+            domain, ["partner_id", "date:day", "date_maturity:day"], ["amount_residual:sum"]
+        )
+    )
+    out = []
+    for partner, posted_on, due, residual in groups:
+        if abs(residual or 0.0) <= 0.005:
+            continue
+        key = (partner.commercial_partner_id or partner).id if partner else 0
+        legacy_due = due if (due and posted_on and due < posted_on) else None
+        out.append(
+            {"customer_id": key, "residual": residual, "due": due, "bucket_date": legacy_due}
+        )
+    return out
+
+
+def ar_open_items(env, company, as_of=None):
+    """ERP readiness D3/D11: every open item of the AR sub-ledger as of
+    `as_of`, signed as the AR control (+ owed by the customer, - owed to him):
+
+    - issued (or paid / credited) invoices at their RAW residual: a credit
+      note issued on an invoice already paid leaves a negative residual, the
+      customer's credit balance, which the AR control carries;
+    - confirmed receipts posted to the AR control and not yet applied
+      (overpayments and advances), negative;
+    - the legacy take-on still open.
+
+    Each item: {customer_id, kind, ref, amount, age_from (date or None),
+    terms_days}. age_from None means the dedicated take-on bucket."""
+    items = []
+    inv_domain = [
+        ("company_id", "=", company.id),
+        ("state", "not in", ("draft", "cancelled")),
+    ]
+    if as_of:
+        inv_domain.append(("invoice_date", "<=", as_of))
+    for inv in env["fix.ar.invoice"].sudo().search(inv_domain):
+        amount = round(inv._raw_residual(), 2)
+        if abs(amount) <= 0.005:
+            continue
+        items.append(
+            {
+                "customer_id": inv.customer_id.commercial_partner_id.id or inv.customer_id.id,
+                "kind": "invoice" if amount > 0 else "credit",
+                "ref": inv.name,
+                "amount": amount,
+                "age_from": inv.invoice_date,
+                "terms_days": inv._payment_terms_days() if amount > 0 else 0,
+            }
+        )
+    ar = _ar_account(env, company, "ar")
+    rcp_domain = [
+        ("company_id", "=", company.id),
+        ("state", "=", "confirmed"),
+        ("posted_move_id", "!=", False),
+        ("unapplied_amount", ">", 0.005),
+    ]
+    if as_of:
+        rcp_domain.append(("receipt_date", "<=", as_of))
+    for rcp in env["fix.ar.receipt"].sudo().search(rcp_domain):
+        if ar and ar not in rcp.posted_move_id.line_ids.mapped("account_id"):
+            continue  # posted elsewhere (not the AR control): not this ledger's
+        items.append(
+            {
+                "customer_id": rcp.customer_id.commercial_partner_id.id or rcp.customer_id.id,
+                "kind": "unapplied",
+                "ref": rcp.name,
+                "amount": -round(rcp.unapplied_amount, 2),
+                "age_from": rcp.receipt_date,
+                "terms_days": 0,
+            }
+        )
+    for opening in takeon_ar_items(env, company, as_of=as_of):
+        items.append(
+            {
+                "customer_id": opening["customer_id"],
+                "kind": "takeon",
+                "ref": "take-on",
+                "amount": round(opening["residual"], 2),
+                "age_from": opening["bucket_date"],
+                "terms_days": 0,
+            }
+        )
+    return items
+
+
+def ar_item_bucket(item, on):
+    """The ageing bucket of one ar_open_items() item as of `on`."""
+    if item["age_from"] is None:
+        return TAKEON_BUCKET
+    return age_slot((on - item["age_from"]).days - (item.get("terms_days") or 0))
+
+
+def ar_ageing_by_customer(env, company, on):
+    """{customer_id: {bucket: amount}} over AGE_BUCKETS + TAKEON_BUCKET."""
+    out = {}
+    for item in ar_open_items(env, company, as_of=on):
+        slot = out.setdefault(
+            item["customer_id"], dict.fromkeys((*AGE_BUCKETS, TAKEON_BUCKET), 0.0)
+        )
+        slot[ar_item_bucket(item, on)] += item["amount"]
+    return out
+
+
 def _ar_journal(env, company):
     """The company's general journal for AR postings, or None (skip)."""
     return env["account.journal"].search(
@@ -207,6 +345,37 @@ def _ar_journal(env, company):
 # journal keeps the general fallback. Receipts and write-offs stay on
 # _ar_journal.
 PARAM_INVOICE_JOURNAL = "cd_billing_engine.journal_code.invoice"
+
+
+# ERP readiness (service audit D3): credit notes post on their OWN journal and
+# sequence. On the invoice journal they took INV/... entry numbers, so the AR
+# invoice numbers and the GL entry numbers drifted apart after the first one.
+PARAM_CREDIT_NOTE_JOURNAL = "cd_billing_engine.journal_code.credit_note"
+DEFAULT_CREDIT_NOTE_JOURNAL = "CRN"
+
+
+def _ar_credit_note_journal(env, company):
+    """The journal credit notes post on: the parameter's code, else the
+    company's 'CRN' sale journal, created on first use (a journal is posting
+    configuration: its own gapless sequence, nothing else)."""
+    Journal = env["account.journal"].sudo()
+    code = (
+        env["ir.config_parameter"].sudo().get_param(PARAM_CREDIT_NOTE_JOURNAL) or ""
+    ).strip() or DEFAULT_CREDIT_NOTE_JOURNAL
+    journal = Journal.search([("code", "=", code), ("company_id", "=", company.id)], limit=1)
+    if journal:
+        return journal
+    invoice_journal = _ar_invoice_journal(env, company)
+    vals = {
+        "name": "Customer Credit Notes (Mushak 6.7)",
+        "code": code,
+        "type": "sale" if invoice_journal and invoice_journal.type == "sale" else "general",
+        "company_id": company.id,
+    }
+    if invoice_journal and invoice_journal.default_account_id:
+        vals["default_account_id"] = invoice_journal.default_account_id.id
+    _logger.info("Created the credit-note journal %s for %s", code, company.name)
+    return Journal.create(vals)
 
 
 def _ar_invoice_journal(env, company):
@@ -496,6 +665,15 @@ class FixArReceipt(models.Model):
         help="How the customer paid, from the one payment-method list; sets the tender "
         "(Booked As) the receipt posts with.",
     )
+    # ERP readiness D5: the bank account a bank transfer landed in
+    bank_journal_id = fields.Many2one(
+        "account.journal",
+        string="Received Into (Bank)",
+        domain="[('type', '=', 'bank'), ('company_id', '=', company_id)]",
+        index=True,
+        help="The company bank account the customer's transfer was credited to. The receipt "
+        "debits that bank's own account, so the bank statement credit matches it.",
+    )
     reference = fields.Char(
         string="Reference (trx id / cheque no)",
         index=True,
@@ -558,6 +736,7 @@ class FixArReceipt(models.Model):
         "reference",
         "nid_captured",
         "name",
+        "bank_journal_id",
     )
 
     def _fix_guarded_fields(self) -> set:
@@ -644,9 +823,49 @@ class FixArReceipt(models.Model):
     def _fix_debit_account(self, role):
         """The account the receipt's money lands on: the method's role.
         The front-desk bridge debits the DRAWER account for cash a counter
-        took for a service order (the account the M50 deposit credits)."""
+        took for a service order (the account the M50 deposit credits).
+
+        ERP readiness D5: a bank transfer lands in ONE bank account, so it
+        debits the receiving bank journal's own account, never the generic
+        'bank' role (fix_real: 100105, on no journal, so treasury could not
+        match the statement credit to it and the cash position missed it).
+        With one bank journal it is that journal; with several the receipt
+        names it; with none (a company without bank journals) the role
+        stands."""
         self.ensure_one()
+        if role == "bank":
+            journal = self._fix_receiving_bank_journal()
+            if journal:
+                return journal.default_account_id
         return _ar_account(self.env, self.company_id, role)
+
+    def _fix_receiving_bank_journal(self):
+        """The bank journal a bank transfer landed in (D5), or empty when the
+        company keeps no bank journal. Refused when it has several and the
+        receipt names none."""
+        self.ensure_one()
+        if self.bank_journal_id:
+            if self.bank_journal_id.company_id != self.company_id:
+                raise UserError("The receiving bank account belongs to another company.")
+            if not self.bank_journal_id.default_account_id:
+                raise UserError(
+                    "Bank journal %s has no account to post to." % self.bank_journal_id.name
+                )
+            return self.bank_journal_id
+        banks = (
+            self.env["account.journal"]
+            .sudo()
+            .search([("company_id", "=", self.company_id.id), ("type", "=", "bank")])
+            .filtered("default_account_id")
+        )
+        if len(banks) == 1:
+            return banks
+        if banks:
+            raise UserError(
+                "Receipt %s is a bank transfer: name the bank account it landed in (%s)."
+                % (self.name, ", ".join(banks.mapped("name")))
+            )
+        return banks
 
     def _fix_nid_evidenced_elsewhere(self) -> bool:
         """True when the statutory NID for this cash was already taken by
@@ -1447,7 +1666,7 @@ class FixArAgingSnapshot(models.Model):
         "res.currency", required=True, default=lambda self: self.env.ref("base.BDT")
     )
 
-    BUCKETS = ["current", "d1_30", "d31_60", "d61_90", "d90_plus"]
+    BUCKETS = ["current", "d1_30", "d31_60", "d61_90", "d90_plus", "takeon"]
 
     @api.depends(
         "line_ids.current",
@@ -1455,6 +1674,7 @@ class FixArAgingSnapshot(models.Model):
         "line_ids.d31_60",
         "line_ids.d61_90",
         "line_ids.d90_plus",
+        "line_ids.takeon",
     )
     def _compute_totals(self):
         for rec in self:
@@ -1491,47 +1711,24 @@ class FixArAgingSnapshot(models.Model):
         return made
 
     def action_capture(self, as_of=None):
-        """Capture per-customer buckets for every open issued invoice, aged
-        as of `as_of` (backdated ageing supported, the D365 pattern), plus
-        each customer's legacy take-on still open on the AR control, aged
-        from the take-on date (an opening balance is owed like an invoice)."""
+        """Capture per-customer buckets of the whole AR sub-ledger as of
+        `as_of` (backdated ageing supported, the D365 pattern): open invoices
+        aged from the invoice date after terms, credit balances and unapplied
+        receipts (negative), and the legacy take-on aged from its legacy due
+        date, or in the Take-on bucket where it carries none (D11)."""
         for rec in self:
             if rec.state == "captured":
                 raise UserError("Snapshot already captured — take a new one instead")
             on = fields.Date.to_date(as_of or rec.as_of_date or fields.Date.today())
             rec.write({"as_of_date": on})
-            per_customer = {}
-            invoices = (
-                self.env["fix.ar.invoice"]
-                .search([("company_id", "=", rec.company_id.id), ("state", "=", "issued")])
-                .filtered(lambda inv: inv.amount_residual > 0.005)
-            )
-            for inv in invoices:
-                terms = inv._payment_terms_days()
-                days_past_due = (on - inv.invoice_date).days - terms
-                bucket = (
-                    "current"
-                    if days_past_due <= 0
-                    else "d1_30"
-                    if days_past_due <= 30
-                    else "d31_60"
-                    if days_past_due <= 60
-                    else "d61_90"
-                    if days_past_due <= 90
-                    else "d90_plus"
-                )
-                slot = per_customer.setdefault(
-                    inv.customer_id.id,
-                    dict.fromkeys(self.BUCKETS, 0.0),
-                )
-                slot[bucket] += inv.amount_residual
-            for customer_id, opening in takeon_ar_opening(
-                self.env, rec.company_id, as_of=on
-            ).items():
-                if not customer_id or abs(opening["residual"]) <= 0.005:
-                    continue
-                slot = per_customer.setdefault(customer_id, dict.fromkeys(self.BUCKETS, 0.0))
-                slot[age_slot((on - opening["date"]).days)] += opening["residual"]
+            # ERP readiness D3/D11: the whole AR sub-ledger (invoices at
+            # their raw residual, unapplied receipts, take-on by due date or
+            # in its own bucket), so the snapshot total equals the AR control.
+            per_customer = {
+                cid: amounts
+                for cid, amounts in ar_ageing_by_customer(self.env, rec.company_id, on).items()
+                if cid and any(abs(v) > 0.005 for v in amounts.values())
+            }
             rec.line_ids = [
                 (
                     0,
@@ -1587,6 +1784,10 @@ class FixArAgingLine(models.Model):
     d31_60 = fields.Monetary(currency_field="currency_id", default=0.0)
     d61_90 = fields.Monetary(currency_field="currency_id", default=0.0)
     d90_plus = fields.Monetary(currency_field="currency_id", default=0.0)
+    # ERP readiness D11: take-on balances carried with no legacy due date
+    takeon = fields.Monetary(
+        string="Take-on (age unknown)", currency_field="currency_id", default=0.0
+    )
 
 
 # ---------------------------------------------------------------------------

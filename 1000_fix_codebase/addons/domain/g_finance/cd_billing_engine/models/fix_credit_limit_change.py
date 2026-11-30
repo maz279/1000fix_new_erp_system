@@ -60,8 +60,30 @@ class FixCreditLimitChange(models.Model):
 
     _name = "fix.credit.limit.change"
     _description = "Credit Limit Change"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.finance.routed.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): decided from the M63 inbox; the tier
+    # follows the exposure the change adds (an increase), a decrease is tier 2.
+    _approval_domain = "fin_credit_limit"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "proposed_limit"
+    _fin_maker_fields = ("requested_by",)
+
+    def _approval_amount(self) -> float:
+        if not self:
+            return 0.0
+        self.ensure_one()
+        rec = self.sudo()
+        return max((rec.proposed_limit or 0.0) - (rec.current_limit or 0.0), 0.0)
+
+    def _fin_maker_users(self):
+        # SOD-08: whoever created the customer never decides its credit limit
+        return self.sudo().profile_id.customer_id.create_uid
+
+    def _approval_apply(self):
+        # the note given with the request is the decision note
+        return self.action_approve(note=self.sudo().approval_request_id.justification)
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
@@ -213,6 +235,7 @@ class FixCreditLimitChange(models.Model):
         return True
 
     def action_approve(self, note=None):
+        self._fin_check_routed_decision()
         return self._decide(True, note)
 
     def action_reject(self, note=None):

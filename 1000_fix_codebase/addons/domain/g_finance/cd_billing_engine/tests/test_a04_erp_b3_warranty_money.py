@@ -20,6 +20,9 @@ from odoo.addons.cd_billing_engine.tests.test_a04_c7_claim_consumer import (
     _relay,
     _submitted,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -203,7 +206,7 @@ def test_f3_an_approved_write_off_writes_off_the_oem_invoice_and_posts(m):
         .with_user(m.clerk2)
         .create({"claim_id": claim.id, "amount": 300.0, "reason": "Brand will not pay the rest"})
     )
-    wo.with_user(m.finance).action_approve()
+    approve_routed(wo, m.finance)
     ar_wo = wo.ar_writeoff_id
     assert (ar_wo.state, ar_wo.amount, ar_wo.expense_amount) == ("posted", 300.0, 300.0)
     assert _lines(ar_wo.move_id, m.env) == sorted(
@@ -223,7 +226,7 @@ def test_f3_a_write_off_waits_for_the_issued_receivable(m):
         .create({"claim_id": claim.id, "amount": 500.0, "reason": "dispute"})
     )
     with pytest.raises(UserError, match="issued first"), m.env.cr.savepoint():
-        wo.with_user(m.finance).action_approve()
+        approve_routed(wo, m.finance)
     assert wo.state == "requested" and claim.state == "partially_approved"
 
 
@@ -237,7 +240,7 @@ def test_f3_a_partial_write_off_keeps_the_rest_owing(m):
         .with_user(m.clerk2)
         .create({"claim_id": claim.id, "amount": 500.0, "reason": "part disputed"})
     )
-    wo.with_user(m.finance).action_approve()
+    approve_routed(wo, m.finance)
     invoice.invalidate_recordset()
     assert invoice.state == "issued" and invoice.amount_residual == 1000.0
     assert wo.ar_writeoff_id.move_id

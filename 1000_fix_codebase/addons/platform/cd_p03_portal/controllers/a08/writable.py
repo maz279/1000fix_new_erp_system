@@ -256,6 +256,7 @@ WRITABLE = {
     "fix.ar.receipt": frozenset(
         {
             "amount",
+            "bank_journal_id",
             "branch_id",
             "customer_id",
             "nid_captured",
