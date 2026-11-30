@@ -503,9 +503,9 @@ class FixDofaLadder(models.Model):
                 continue
             if not _target_is_dofa_governed(self.env, target):
                 raise ValidationError(
-                    "'%s' neither carries fix.dofa.mixin nor reads the ruled ladder "
-                    "for its approval tier, so a DOFA ladder cannot govern it. Ladders "
-                    "rule the models that actually read them." % target
+                    "'%s' does not carry fix.dofa.mixin and does not read the ruled "
+                    "ladder for its approval tier, so a DOFA ladder cannot govern it. "
+                    "Ladders rule the models that actually read them." % target
                 )
 
     def _refuse_ghost_target(self, target):
