@@ -1,0 +1,125 @@
+2026-11-30 06:21:11,168 65244 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:21:11,639 65244 WARNING fix_real_a02aud odoo.registry: Model attribute '_sql_constraints' is no longer supported, please define models.Constraint on the model. 
+2026-11-30 06:21:11,639 65244 WARNING fix_real_a02aud odoo.registry: Model attribute '_sql_constraints' is no longer supported, please define models.Constraint on the model. 
+2026-11-30 06:21:15,386 65244 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:21:22,997 65244 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+2026-11-30 06:21:25,087 65244 WARNING fix_real_a02aud odoo.fields: fix.data.recovery.attempt.specialism: selection attribute will be ignored as the field is related 
+2026-11-30 06:21:26,141 65244 WARNING fix_real_a02aud odoo.fields: Field fix.locale.pack.state: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,160 65244 WARNING fix_real_a02aud odoo.fields: Translated stored related field (fix.catalogue.item.name) will not be computed correctly in all languages 
+2026-11-30 06:21:26,162 65244 WARNING fix_real_a02aud odoo.fields: Translated stored related field (fix.subscription.plan.def.name) will not be computed correctly in all languages 
+2026-11-30 06:21:26,259 65244 WARNING fix_real_a02aud odoo.fields: Field fix.site.asset.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,259 65244 WARNING fix_real_a02aud odoo.fields: Field fix.site.asset.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,295 65244 WARNING fix_real_a02aud odoo.fields: Field fix.stock.count.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,295 65244 WARNING fix_real_a02aud odoo.fields: Field fix.stock.count.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,296 65244 WARNING fix_real_a02aud odoo.fields: Field fix.stock.quarantine.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,296 65244 WARNING fix_real_a02aud odoo.fields: Field fix.stock.quarantine.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,437 65244 WARNING fix_real_a02aud odoo.fields: Field fix.price.floor.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:21:26,438 65244 WARNING fix_real_a02aud odoo.fields: Field fix.price.floor.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+P3| case DRC/2026/00002 new company 1000Fix Services Limited OU False
+P3| quote DRQ/2026/0008 15000.0 2000.0 NDNF True fields with fee/eval/destruct: ['donor_fee_bdt', 'no_data_no_fee_applies']
+P3| operator accepts quote with any typed reference REFUSED -> UserError Quote DRQ/2026/0008 must be sent before acceptance
+P3| case after partial attempt recovered billable ([('Data recovery fee - case DRC/2026/00002 (quotation DRQ/2026/0008)', 15000.0), ('Donor media / parts fee (non-refundable) - case DRC/2026/00002 (quotation DRQ/2026/0008)', 2000.0)], 'recovered')
+P3| event 48690 pending
+P3| invoice 16 draft lines [('Data recovery fee - case DRC/2026/00002 ', 15000.0, 2250.0, 17250.0), ('Donor media / parts fee (non-refundable)', 2000.0, 300.0, 2300.0)] total 19550.0 OU Main Operating Unit branch False
+P3| finance issues the invoice OK -> (None, 'issued', 'INV/2026/00001')
+P3| issued INV/2026/00001 issued move INV/2026/00001 posted mushak -
+P3|   GL 100201 Account Receivable Dr 19550.0 Cr 0.0 partner AUD4 M06 Customer OU -
+P3|   GL 400100 Service Sales Income Dr 0.0 Cr 17000.0 partner False OU -
+P3|   GL 200902 VAT Output Dr 0.0 Cr 2550.0 partner False OU -
+P3| handover with unpaid invoice REFUSED -> UserError Case DRC/2026/00002 cannot be handed over: its invoice INV/2026/00001 is issued, not paid.
+P3| D18: no target-data confirmation field on the case: ['target_serial_confirmed_at']
+P3| tech (recorder) verifies own cert REFUSED -> AccessError Verifying a certificate needs the 'Wipe Certificate Verifier' role.
+P3| cert DWC/2026/00010 verified 33aabb2bf812940f
+P3| tech rewrites the wipe log raw after verification OK -> True
+P3| tech swaps log attachment on verified cert REFUSED -> UserError Certificate DWC/2026/00010 is verified: its wipe evidence is frozen
+2026-11-30 06:21:59,159 65244 ERROR fix_real_a02aud odoo.sql_db: bad query: b'DELETE FROM "ir_attachment" WHERE id IN (10548)'
+ERROR: update or delete on table "ir_attachment" violates foreign key constraint "fix_data_wipe_certificate_wipe_log_attachment_id_fkey" on table "fix_data_wipe_certificate"
+DETAIL:  Key (id)=(10548) is still referenced from table "fix_data_wipe_certificate".
+ 
+P3| tech unlinks wipe log REFUSED -> ForeignKeyViolation update or delete on table "ir_attachment" violates foreign key constraint "fix_data_wipe_certificate_wipe_log_attachment_id_fkey" on table "fix_data_wipe_certificate" DETAIL:  Key (id)=(10548) is still referenced from table "fix_data_wipe_certificate". 
+P3| plain internal user reads the case REFUSED -> AccessError You are not allowed to access 'Data Recovery Case' (fix.data.recovery.case) records.  This operation is allowed for the following groups: 	- Data Services & Recovery/Data Recovery Operator  Contact your administrator to request access if necessary.
+P3| plain user reads wipe cert OK -> 1
+P3| rolled back

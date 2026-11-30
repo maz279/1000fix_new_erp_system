@@ -1,0 +1,112 @@
+2026-11-30 06:13:13,352 2448 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:13:16,842 2448 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:13:21,844 2448 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+field-service-user group active holders: 142 ['athoy.roy@1000fix.com', 'fahad.ratul@1000fix.com', 'adnan.mahmood@1000fix.com', 'ahmed.mahbub@1000fix.com', 'aklima.akter@1000fix.com', 'anjan.kumar@1000fix.com', 'apu.bhattacharjee@1000fix.com', 'arif.zawad@1000fix.com']
+dispatcher shariful.islam@1000fix.com in dispatcher group: True
+tech A Abdulla Al Fahad Ratul fahad.ratul@1000fix.com tech B Abdur Rashid ar.bijoy@1000fix.com
+finance manager ashish.kumar@1000fix.com
+service order has technician_id field: True
+waiver task assignees ['admin']
+A: order SO000943 due 1725.0 field completed pending_handover receipt ORC/2026/00001
+A: after accept field settled order settled verified True
+  A move MISC/2026/11/0001 RCT RCP/2026/00004 — AUD2 Customer (cash) 
+   100108 Cash In Hand Dr 1725.00 Cr 0.00 partner=False ou=-
+   100201 Account Receivable Dr 0.00 Cr 1725.00 partner=AUD2 Customer ou=-
+A recon FCR/2026/00001 collected 1725.0 handed 1725.0 outstanding 0.0 receipts_amount 0.0
+A after submit: variance 0.0 receipts_variance 0.0 variance_state clear
+A after confirm: state confirmed variance_state clear shortfall 0.0 shortage_booked False
+waiver task assignees ['admin']
+B: order SO000944 due 1725.0 field completed pending_handover
+B recon: outstanding 1725.0 variance -1725.0 shortage_booked True
+  B recon move MISC/2026/11/0002 Field cash shortage FCR/2026/00002 — BDT 1725.00 
+   2001821 Payable-Salary Expense Dr 1725.00 Cr 0.00 partner=Md. Abdur Rashid ou=-
+   500902 Cash Shortage Dr 0.00 Cr 1725.00 partner=False ou=-
+B: customer AR balance after shortage booked -1725.0 | employee on 2001821 1725.0
+  B late hand-in move MISC/2026/11/0003 RCT RCP/2026/00005 — AUD2 Customer (cash) 
+   100108 Cash In Hand Dr 1725.00 Cr 0.00 partner=False ou=-
+   100201 Account Receivable Dr 0.00 Cr 1725.00 partner=AUD2 Customer ou=-
+B: employee on 2001821 after cash handed in 1725.0 | still blocked D20? False
+ROLLED BACK

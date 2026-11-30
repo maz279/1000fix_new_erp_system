@@ -1,0 +1,2 @@
+select event_type, count(*), min(create_date)::date, max(create_date)::date, left(max(last_error),200) from fix_event_outbox where status='failed' group by 1 order by 2 desc limit 30;
+select c.id, c.cron_name->>'en_US', c.active, c.interval_number, c.interval_type, c.nextcall, c.lastcall from ir_cron c where (c.cron_name->>'en_US') ilike any(array['%event%','%relay%','%outbox%','%msp%','%data%','%sla%','%purge%','%retention%']) order by 2;

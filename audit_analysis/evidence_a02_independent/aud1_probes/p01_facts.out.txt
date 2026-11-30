@@ -1,0 +1,150 @@
+2026-11-30 06:10:05,719 72476 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:10:10,747 72476 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:10:16,639 72476 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+internal active users 342
+GROUP cd_service_order.group_so_cashier 2 ['admin', 'jahidul.alam@1000fix.com']
+GROUP cd_service_order.group_so_commercial_approver 2 ['mainul.hasan@1000fix.com', 'tanjin.rabby@1000fix.com']
+GROUP cd_service_order.group_so_qc_inspector 126 ['admin', 'fahad.ratul@1000fix.com', 'adnan.mahmood@1000fix.com', 'ahmed.mahbub@1000fix.com', 'aklima.akter@1000fix.com', 'anjan.kumar@1000fix.com']
+GROUP cd_service_order.group_so_supervisor 1 ['admin']
+GROUP cd_workshop.group_fix_workshop_manager 1 ['admin']
+GROUP cd_workshop.group_fix_workshop_qc_inspector 0 []
+GROUP cd_workshop.group_fix_workshop_user 142 ['admin', 'fahad.ratul@1000fix.com', 'adnan.mahmood@1000fix.com', 'ahmed.mahbub@1000fix.com', 'aklima.akter@1000fix.com', 'anjan.kumar@1000fix.com']
+GROUP cd_entity_config.group_dofa_tier_2 49 ['admin', 'golam.mohiuddin@1000fix.com', 'abm.muntakim@1000fix.com', 'ar.tariqul@1000fix.com', 'mohibur.rahman@1000fix.com', 'al.jadid@1000fix.com']
+GROUP account.group_account_manager 4 ['admin', 'ashish.kumar@1000fix.com', 'mainul.hasan@1000fix.com', 'tanjin.rabby@1000fix.com']
+GROUP cd_front_desk.group_fd_cashier 2 ['admin', 'jahidul.alam@1000fix.com']
+GROUP cd_warranty_claims.group_warranty_claims_officer 1 ['admin']
+NOGROUP cd_service_order.group_so_user
+PARAM cd_service_order.estimate_threshold_customer False
+PARAM cd_service_order.estimate_threshold_dual False
+PARAM cd_service_order.repair_warranty_days '90'
+PARAM cd_service_order.abandon_after_days '90'
+PARAM cd_service_order.uncollected_reminder_days '3,7,15,30'
+PARAM cd_service_order.delivery_evidence_required False
+PARAM cd_service_order.warranty_requires_verified False
+PARAM cd_service_order.amc_requires_contract False
+PARAM cd_service_order.warranty_excludes_customer_damage False
+PARAM cd_service_order.loyalty_priority False
+PARAM cd_workshop.burn_in_min_minutes False
+PARAM cd_workshop.qc_requires_instrument 'True'
+PARAM cd_billing_engine.account_code.ar '100201'
+PARAM cd_billing_engine.account_code.revenue '400100'
+PARAM cd_billing_engine.account_code.vat_output '200902'
+PARAM cd_cash_position.account_code.branch_cash '100108'
+--- params cd_workshop / estimate / sla ---
+   cd_workshop.ber_cost_to_value_pct = 100
+   cd_workshop.qc_requires_instrument = True
+   cd_workshop.zero_charge_parts_cap_bdt = 5000
+   cd_consignment.own_fleet_sla_hours = 24
+   cd_facility.wo_sla_emergency_response_hours = 2
+   cd_facility.wo_sla_emergency_restore_hours = 8
+   cd_facility.wo_sla_high_response_hours = 8
+   cd_facility.wo_sla_high_restore_hours = 48
+   cd_facility.wo_sla_low_response_hours = 72
+   cd_facility.wo_sla_low_restore_hours = 360
+   cd_facility.wo_sla_normal_response_hours = 24
+   cd_facility.wo_sla_normal_restore_hours = 120
+   cd_stream_registry.ack_sla_minutes_critical = 15
+   cd_stream_registry.ack_sla_minutes_major = 60
+   cd_stream_registry.ack_sla_minutes_minor = 240
+   cd_service_order.estimate_validity_days = 15
+workshops 3
+  WS {'name': 'Chattogram Central Depot', 'code': 'WS-CTG-01', 'branch_id': False, 'labour_rate_per_hour': 500.0, 'm15_location_id': 'Non-Warranty HO/Stock', 'is_esd_certified': True, 'company_id': '1000Fix Services Limited', 'operating_unit_id': False}
+  WS {'name': 'Dhanmondi Hub Workshop', 'code': 'WS-DHANMONDI-01', 'branch_id': False, 'labour_rate_per_hour': 500.0, 'm15_location_id': 'Non-Warranty HO/Stock', 'is_esd_certified': True, 'company_id': '1000Fix Services Limited', 'operating_unit_id': False}
+  WS {'name': 'Central Workshop Tejgaon', 'code': 'WS-TEJGAON-01', 'branch_id': False, 'labour_rate_per_hour': 500.0, 'm15_location_id': 'Non-Warranty HO/Stock', 'is_esd_certified': True, 'company_id': '1000Fix Services Limited', 'operating_unit_id': False}
+benches 7 by ws {'Chattogram Central Depot': 3, 'Dhanmondi Hub Workshop': 1, 'Central Workshop Tejgaon': 3}
+service orders 0 {'draft': 0, 'intake': 0, 'diagnostic': 0, 'approved': 0, 'in_repair': 0, 'ready': 0, 'delivered': 0, 'closed': 0, 'cancelled': 0}
+workshop jobs 0
+estimates 0
+sla policies 1
+  POL 61 M01 default service-order SLA (no specific policy matched) {'activity_calendar_event_id': False, 'priority': 'normal', 'response_hours': 8.0, 'resolution_hours': 72.0, 'active': True, 'calendar_id': False}
+rate cards 0 released 0
+parts schemes 0
+price floors 4
+calendars [(1, 'Standard 40 hours/week', 'Europe/Brussels', 15, 0), (2, 'Standard 40 hours/week', 'Europe/Brussels', 15, 0), (3, 'Standard 35 hours/week', 'Europe/Brussels', 15, 0), (4, 'Standard 38 hours/week', 'Asia/Singapore', 15, 0), (5, 'Flexible 40 hours/week', 'Europe/Brussels', 15, 0), (6, 'Standard 20 hours/week', 'Europe/Brussels', 5, 0), (7, 'Standard 40 hours/week', 'Europe/Brussels', 15, 0)]
+branches 73 with OU 73
+qc checklists 0
+ar invoices 0 receipts 0
+seqs [('fix.ar.invoice', 'INV/%(year)s/', 1, False, 'no_gap'), ('fix.ar.invoice', 'INV/%(year)s/', 1, False, 'no_gap'), ('fix.service.order', 'SO', 941, False, 'standard'), ('fix.workshop.job', 'WSJ/%(year)s/', 72, False, 'standard')]

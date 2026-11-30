@@ -1,0 +1,124 @@
+2026-11-30 06:23:23,240 15764 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:23:27,118 15764 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:23:32,751 15764 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+branch 1000FiX Shewrapara HQ & Flagship OU OU 1000FiX Shewrapara HQ & Flagship company 1000Fix Services Limited
+NID threshold 50000 variance tolerance 100.0 petty limit 500.0 refund_cash_max False
+part product A4TECH-1150065 consu | service product CHG-SERVICE
+OK   A open shift -> shift 28 open float 5000.0 proposed 0.0
+   [diag fee receipt RCP/2026/00018 method cash advance True] move MISC/2026/11/0001 journal MISC date 2026-11-30 state posted
+      100108   Cash In Hand                     Dr     300.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100201   Account Receivable               Dr       0.00 Cr     300.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   B walk-in intake, BDT 300 cash diagnostic fee -> order SO000972 fee receipt RCP/2026/00018 shift cash_payments 300.00
+OK   C estimate part 2000 + labour 1000, header discount 100; approve; ready -> estimate sub -1.00 vat 435.00 grand 3335.00; order ready due 3035.00
+   [settlement receipt RCP/2026/00019 bkash] move MISC/2026/11/0002 journal MISC date 2026-11-30 state posted
+      100111   MFS / Card Channel Clearing      Dr    3035.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100201   Account Receivable               Dr       0.00 Cr    3035.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   D counter settles balance by bKash TrxID AUD3-BK-1 -> due 3035.00 receipt RCP/2026/00019; drawer cash_payments 300.00 (bkash must not enter)
+   [invoice INV/2026/00001] move INV/2026/00001 journal INV date 2026-11-30 state posted
+      100201   Account Receivable               Dr    3335.00 Cr       0.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      400100   Service Sales Income             Dr       0.00 Cr    2900.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      200902   VAT Output                       Dr       0.00 Cr     435.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      inv line: Board qty 1.0 unit 2000.00 disc ? vat 290.0 total 2223.33
+      inv line: Labour qty 1.0 unit 1000.00 disc ? vat 145.0 total 1111.67
+OK   E deliver -> tax invoice at delivery -> invoice INV/2026/00001 state paid total 3335.00 residual 0.00; customer AR bal 0.00; mushak 2026-000003
+OK   E2 render 80mm + A4 invoice print, check commercial standard columns -> cd_doc_suite.report_invoice_receipt: SL=True Code=True Qty=True Unit=True Disc=True VAT=True Mushak=True BIN=True len=2856 || cd_doc_suite.report_invoice: SL=True Code=True Qty=True Unit=True Disc=True VAT=True Mushak=True BIN=True len=3251
+   [HV receipt RCP/2026/00020 check HVC/2026/00001] move MISC/2026/11/0003 journal MISC date 2026-11-30 state posted
+      100108   Cash In Hand                     Dr   60000.10 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100201   Account Receivable               Dr       0.00 Cr   60000.10 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   I high-value cash: order due 60,000, counter cash without/with NID check -> due 60000.10 | refused w/o NID: SO000973 takes BDT 60000.10 in cash, above the BDT 50000 high-value threshold: record the customer's NID with a High-Val | notice version detail | check HVC/2026/00001 last4 7890 amount 60000.10
+OK   I2 HV split: order 80,000: field part payment 40,000 cash + counter balance 40,000 cash -> any NID? -> due 80000.00; state settled verified False; receipts []; no NID asked
+   [declined fee invoice INV/2026/00002] move INV/2026/00002 journal INV date 2026-11-30 state posted
+      100201   Account Receivable               Dr     500.00 Cr       0.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      400100   Service Sales Income             Dr       0.00 Cr     434.78 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      200902   VAT Output                       Dr       0.00 Cr      65.22 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   N2 declined repair: diag fee 500 then estimate declined -> fee invoice -> invoice INV/2026/00002 total 500.00 residual 0.00; fee receipt unapplied 0.00
+   verify err Segregation of duties: the person who collected or recorded the payment cannot verify it.
+   [L2 receipt RCP/2026/00022 500.00] move MISC/2026/11/0005 journal MISC date 2026-11-30 state posted
+      100108   Cash In Hand                     Dr     500.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100201   Account Receivable               Dr       0.00 Cr     500.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   L2 field part 500 unverified, counter balance 1000 cash, then technician's 500 accepted into drawer -> after counter: drawer cash_payments +1500.00, receipts [], verified False amount_verified 1000.00 || after hand-in: drawer cash +1500.00 field +500.00 (physical cash 1500); receipts [('RCP/2026/00022', 500.0)] total 500.00; verified False
+OK   R real roles: who can settle at the counter, and can a front-desk cashier read the order's invoice to print it? -> group_fd_cashier=2 users / 58 OUs | group_so_cashier=2 users / 58 OUs | group_fd_branch_manager=42 users / 18 OUs | group_fd_refund_approver=0 users / 0 OUs | group_so_supervisor=1 users / 58 OUs | cashier admin CAN read invoice
+ROLLED BACK

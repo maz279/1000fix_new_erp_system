@@ -1,0 +1,3 @@
+select c.cron_name, c.active, c.lastcall::timestamp(0) from ir_cron c where c.cron_name ilike 'M05%' or c.cron_name ilike 'M06%' order by 1;
+select id, name, event_type, model, method, active, active_from::date from fix_event_consumer where model like 'fix.msp%' or model like 'fix.data%' or model like 'fix.remote%' or model like 'fix.monitored%' or event_type like 'msp.%' or event_type like 'data%' or event_type like 'remote%' order by event_type;
+select key, value from ir_config_parameter where key like 'cd_data_case%' or key like 'cd_msp%' or key like 'cd_subscription%' or key like 'cd_billing_engine%' order by 1;

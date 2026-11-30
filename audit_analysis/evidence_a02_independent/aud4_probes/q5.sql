@@ -1,0 +1,1 @@
+select c.id, c.cron_name, c.active, c.interval_number, c.interval_type, c.nextcall::timestamp(0), c.lastcall::timestamp(0) from ir_cron c where c.cron_name ilike any(array['%event%','%relay%','%outbox%','%msp%','%data%','%sla%','%purge%','%retention%','%remote%','%wipe%','%custody%','%subscription%','%billing%']) order by 2;
