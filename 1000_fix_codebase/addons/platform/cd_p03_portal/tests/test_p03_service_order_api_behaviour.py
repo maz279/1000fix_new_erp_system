@@ -1115,3 +1115,52 @@ def test_notify_collection_logs_on_the_chatter_without_claiming_a_send(ctrl, wor
     assert ctrl.notify_collection(order_id=order.id) == {"success": True, "order": order.name}
     note = next(b for b in _messages(order) if "Collection notification" in b)
     assert "logged by the branch console" in note
+
+
+# ERP readiness (integration, cx D1/D6): the intake looks the customer up by the
+# NUMBER, however the front desk typed it. A raw-text lookup missed the stored
+# 01710000001 for "+880 1710-000001", tried to create a second party, and the
+# party master's duplicate check refused the whole intake.
+@pytest.mark.parametrize("typed", ["+880 1710-000001", "8801710000001", "0171 000 0001"])
+def test_create_order_as_front_desk_reuses_the_party_however_the_phone_is_typed(
+    odoo_env, world, typed
+):
+    env = odoo_env
+    groups = [
+        env.ref(x).id
+        for x in (
+            "base.group_user",
+            "cd_rbac_ext.group_ws_front_desk",
+            "base.group_partner_manager",
+        )
+    ]
+    desk = (
+        env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "Intake Front Desk",
+                "login": "intake.frontdesk@test.local",
+                "group_ids": [(6, 0, groups)],
+                "company_ids": [(6, 0, [env.company.id])],
+                "company_id": env.company.id,
+            }
+        )
+    )
+    partners_before = env["res.partner"].search_count([])
+    patcher, controller = _controller(env(user=desk))
+    try:
+        result = controller.create_order(
+            **{
+                **INTAKE,
+                "customer_name": "Nusrat J.",
+                "customer_phone": typed,
+                "serial": "SN-P03-0001",
+            }
+        )
+    finally:
+        patcher.stop()
+    assert result["success"] is True, result
+    order = env["fix.service.order"].browse(result["order_id"])
+    assert order.customer_id == world.partner
+    assert env["res.partner"].search_count([]) == partners_before

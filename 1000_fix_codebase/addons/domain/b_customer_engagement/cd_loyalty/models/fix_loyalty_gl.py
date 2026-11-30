@@ -502,6 +502,39 @@ class FixServiceOrderLoyalty360(models.Model):
         "fix.loyalty.ledger", "service_order_id", string="Loyalty Points"
     )
 
+    def action_redeem_loyalty_points(self, points=None):
+        """M04 counter (collection & hand-over): spend the customer's points
+        on THIS order's issued bill. The counter works the order, not the
+        invoice, so this finds the order's one issued AR invoice with an
+        amount still due and redeems on it as the caller (the invoice's
+        redemption checks the role, the balance and the amount)."""
+        self.ensure_one()
+        invoices = (
+            self.env["fix.ar.invoice"]
+            .sudo()
+            .search(
+                [
+                    ("source_model", "=", "fix.service.order"),
+                    ("source_id", "=", self.id),
+                    ("state", "=", "issued"),
+                ],
+                order="id",
+            )
+            .filtered(lambda i: i.amount_residual > 0.005)
+        )
+        if not invoices:
+            raise UserError(
+                "Order %s has no issued bill with an amount still due: points settle the "
+                "customer's issued invoice." % self.display_name
+            )
+        if len(invoices) > 1:
+            raise UserError(
+                "Order %s has %d bills still due (%s): redeem the points on the invoice "
+                "from the AR invoice screen."
+                % (self.display_name, len(invoices), ", ".join(invoices.mapped("display_name")))
+            )
+        return self.env["fix.ar.invoice"].browse(invoices.id).action_redeem_loyalty_points(points)
+
 
 class FixConversationLoyalty360(models.Model):
     _inherit = "fix.conversation"

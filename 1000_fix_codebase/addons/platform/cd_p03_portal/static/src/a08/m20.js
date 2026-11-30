@@ -239,7 +239,9 @@ export const SCREENS = {
   'M20-closeout': { empty: 'No invoice is waiting for close-out.', kind: 'model_list', model: 'fix.ar.invoice',
     cols: ['name','customer_id','invoice_date','total_payable','amount_paid','credited_amount','vds_settled_amount','tds_settled_amount','amount_residual','state'],
     domain: [['state','=','issued']], create: false,
-    actions: [{m:'action_register_paid',l:'Register Paid (residual covered)'}] },
+    actions: [{m:'action_register_paid',l:'Register Paid (residual covered)'},
+      /* ERP readiness (cx D4): the customer's loyalty points settle part of the bill */
+      {m:'action_redeem_loyalty_points',l:'Redeem Points',asks:[{kwarg:'points',label:'Points the customer is spending',number:true}]}] },
   'M20-vds-register': { kind: 'table_report', module: 'M20', report: 'vds_claim_register', title: 'VDS Received Register' },
 
   /* ============ THE SIX REGISTRY BUILT-IN REPORTS (v2 re-audit) ==========

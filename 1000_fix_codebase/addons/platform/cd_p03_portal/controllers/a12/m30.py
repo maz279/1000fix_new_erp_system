@@ -94,7 +94,9 @@ SURFACES = {
     "fix.dr.drill": {
         "order": "drill_date desc, id desc",
         "limit": 100,
-        "actions": {"action_sign_off"},
+        # ERP readiness: routed M63 decision (cd_workflow_engine
+        # fix_platform_routing); a system-raised drill is routed by request
+        "actions": {"action_sign_off", "action_request_approval", "action_recall_approval"},
     },
     # M30 capture audit, second pass (2026-11-19): the records the spec gives
     # the six pages that still had nowhere to go (models/fix_platform_ops4.py).
@@ -102,7 +104,12 @@ SURFACES = {
     "fix.org.change": {
         "order": "effective_from desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.change.freeze": {"order": "date_from desc", "limit": 100, "actions": {"action_lift"}},
     "fix.component.licence": {"order": "component, version", "limit": 500, "actions": set()},

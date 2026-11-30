@@ -53,8 +53,10 @@ SURFACES = {
     "fix.ar.invoice": {
         "order": "invoice_date desc, id desc",
         "limit": 200,
-        # issue: an Accountant other than the raiser of a manual invoice
-        "actions": {"action_register_paid", "action_issue"},
+        # issue: an Accountant other than the raiser of a manual invoice.
+        # ERP readiness (cx D4): the customer's loyalty points settle part of
+        # an issued bill (the counter cashier / billing role; cd_loyalty).
+        "actions": {"action_register_paid", "action_issue", "action_redeem_loyalty_points"},
     },
     "fix.ar.receipt": {
         "order": "receipt_date desc, id desc",
@@ -1047,31 +1049,13 @@ def ar_aging(env, **_params):
     receipts (negative), and the take-on aged from its legacy due date or in
     the Take-on bucket where none was carried. GL-derived items (unapplied
     receipts, take-on) are shown to the finance roles that read GL lines."""
-    from odoo.addons.cd_billing_engine.models.fix_ar_engine import (
-        ar_item_bucket,
-        ar_open_items,
-    )
+    from ..p03_ar_api import aging_live_rows
 
     today = datetime.date.today()
-    finance = env["account.move.line"].has_access("read")
     if not env["fix.ar.invoice"].has_access("read"):
         raise AccessError("The AR ageing is for the receivables roles.")
-    per = {}
-    Partner = env["res.partner"].sudo()
-    for company in env.companies:
-        for item in ar_open_items(env, company, as_of=today):
-            if item["kind"] in ("unapplied", "takeon") and not finance:
-                continue
-            name = (
-                Partner.browse(item["customer_id"]).name if item["customer_id"] else "(no customer)"
-            )
-            slot = per.setdefault(name, dict.fromkeys(_AGE_COLS, 0.0))
-            slot[ar_item_bucket(item, today)] += item["amount"]
-    rows = [
-        dict({"customer": name}, **{k: round(v, 2) for k, v in amounts.items()})
-        for name, amounts in per.items()
-        if any(abs(v) > 0.005 for v in amounts.values())
-    ]
+    # the live Aging grid's own rows: one computation for the screen and its pack
+    rows = aging_live_rows(env)
     rows = [dict(r, total=round(sum(r[c] for c in _AGE_COLS), 2)) for r in rows]
     rows.sort(key=lambda r: -r["total"])
     totals = {c: round(sum(r[c] for r in rows), 2) for c in [*_AGE_COLS, "total"]}

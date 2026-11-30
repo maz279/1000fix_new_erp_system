@@ -352,7 +352,12 @@ export const SCREENS = {
     cols: ['name', 'backup_type', 'backup_ref', 'taken_at', 'restore_tested_at', 'restore_duration_min', 'result', 'tested_by_id'] },
   'M30-dr-drills': { kind: 'model_list', model: 'fix.dr.drill', stateField: 'state',
     cols: ['name', 'drill_date', 'scenario', 'scope', 'rpo_achieved_min', 'rpo_met', 'rto_achieved_min', 'rto_met', 'signed_off_by_id', 'state'],
-    actions: [{ m: 'action_sign_off', l: 'Sign Off (second person)' }] },
+    /* ERP readiness: a drill is a routed M63 decision. Sign Off decides the
+     * caller's own inbox task; a drill recorded by the system is routed with
+     * Request Approval, and the requester may recall it. */
+    actions: [{ m: 'action_sign_off', l: 'Sign Off (second person, from your inbox task)' },
+      { m: 'action_request_approval', l: 'Request Sign-Off', ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Sign-Off Request' }] },
   'M30-release': { kind: 'model_list', model: 'fix.platform.release', stateField: 'state', cols: ['version', 'name', 'environment_id', 'itsm_change_id', 'planned_on', 'released_on', 'released_by_id', 'state'],
     actions: [
       { m: 'action_start_test', l: 'Start Test' },
@@ -574,8 +579,11 @@ export const SCREENS = {
   'M30-org-changes': { kind: 'model_list', model: 'fix.org.change', stateField: 'state',
     cols: ['name', 'branch_id', 'change_type', 'previous_state', 'new_state', 'effective_from', 'proposed_by_id', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (second person)' },
-      { m: 'action_reject', l: 'Reject / Withdraw', ask: 'Why is this change rejected or withdrawn?', kwarg: 'reason' }
+      { m: 'action_approve', l: 'Approve (second person, from your inbox task)' },
+      { m: 'action_reject', l: 'Reject / Withdraw', ask: 'Why is this change rejected or withdrawn?', kwarg: 'reason' },
+      /* ERP readiness: routed M63 decision; a change the system raised is routed here */
+      { m: 'action_request_approval', l: 'Request Approval', ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' }
     ] },
   'M30-cost-centres': { kind: 'model_list', model: 'fix.cost.centre', create: false,
     cols: ['code', 'name', 'parent_id', 'branch_id', 'owner_id', 'centre_type', 'date_from', 'date_to', 'active'],
@@ -780,7 +788,7 @@ export const SCREENS = {
   'M30-dofa-coverage': { kind: 'table_report', module: 'M30', report: 'dofa_coverage',
     title: 'DOFA Coverage (one DoA)', period: false },
   'M30-dofa-ladders': { kind: 'model_list', model: 'fix.dofa.ladder', create: true, stateField: 'ruling_state',
-    cols: ['target_model', 'name', 'basis', 'version', 'matches_implementation', 'ruling_state', 'proposed_by', 'countersigned_by', 'ruled_by', 'ruled_at', 'ruling_reference', 'proposed_reference'],
+    cols: ['target_model', 'name', 'basis', 'version', 'matches_implementation', 'ruling_state', 'ruling_mode', 'proposed_by', 'countersigned_by', 'ruled_by', 'ruled_at', 'ruling_reference', 'proposed_reference'],
     actions: [
       { m: 'action_propose_ruling', l: 'Propose Ruling (Tier 4)',
         ask: 'Ruling reference (minute / memo number). Choose the countersigner on the ladder form first.', kwarg: 'reference' },
@@ -835,6 +843,8 @@ export const SCREENS = {
           { name: 'proposed_reference', readonly: true, label: 'Proposed Authority' },
           { name: 'countersigned_by', readonly: true, label: 'Countersigner' },
           { name: 'countersigned_at', readonly: true, label: 'Countersigned At (only when they acted)' },
+          /* ERP readiness D8: countersigned in the system, or admin-recorded on out-of-band approval */
+          { name: 'ruling_mode', readonly: true, label: 'How It Was Ruled' },
           { name: 'ruling_reference', readonly: true, label: 'Authority (minute / memo)' },
           { name: 'ruled_by', readonly: true, label: 'Ruled By' },
           { name: 'ruled_at', readonly: true, label: 'Ruled At' },

@@ -114,7 +114,9 @@ export const SCREENS = {
   'M24-generation': { kind: 'model_list', model: 'fix.document.template', stateField: 'state',
     cols: ['code', 'version', 'name', 'name_bn', 'document_type', 'state', 'approved_by_id', 'approved_on'],
     actions: [
-      { m: 'action_approve', l: 'Approve Version (Document Controller, not the author)' },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_request_approval', l: 'Request Approval', ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_new_version', l: 'Start New Version' },
       { m: 'action_retire', l: 'Retire Version' }
     ] },
@@ -533,7 +535,8 @@ export const SCREENS = {
     actions: [
       { m: 'action_refresh', l: 'Recompute Eligible Documents' },
       { m: 'action_submit', l: 'Submit for Approval (Records Officer)' },
-      { m: 'action_approve', l: 'Approve (Disposal Approver, not the preparer)' },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject', asks: [{ label: 'Why is the batch rejected?', kwarg: 'reason' }] },
       { m: 'action_execute', l: 'Execute Disposal' }
     ],

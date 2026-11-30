@@ -103,7 +103,8 @@ export const SCREENS = {
       {m:'action_reinstate',l:'Reinstate'},{m:'action_allocate_price',l:'Allocate Price (IFRS 15)'},
       {m:'action_generate_revrec_schedule',l:'Generate Revenue Schedule'},
       {m:'action_request_contract_value',l:'Request Transaction Price',asks:[{label:'Transaction price (BDT, VAT excluded)',kwarg:'contract_value',number:true},{label:'Where it comes from (the contract)',kwarg:'reason'}]},
-      {m:'action_approve_contract_value',l:'Approve Transaction Price (second person)'},
+      /* owner decision 4: the price is approved from the second person's M63 inbox */
+      {m:'action_recall_approval',l:'Recall Transaction Price Request'},
       {m:'action_request_refund',l:'Cancel & Refund'}] },
   // Commission
   'M53-ledger': { empty: 'Commission ledger entries are written from the sales, service and referral events that earn them; they are not typed in.', kind: 'model_list', model: 'fix.commission.ledger', create: false,
@@ -161,14 +162,16 @@ export const SCREENS = {
     cols: ['name','obligation_type','plan','method','value','tolerance_pct','effective_from','effective_to','state'],
     stateField: 'state',
     actions: [{m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve (Accounting Administrator, not the submitter)'},
+      /* owner decision 4: Submit routes it to the approver's M63 inbox; the submitter may recall it */
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       {m:'action_reject',l:'Reject',ask:'Why the price is rejected',kwarg:'reason'}] },
   'M53-modifications': { kind: 'model_list', model: 'fix.contract.modification',
     empty: 'No contract modification yet. A change to a scheduled contract is requested here and applied when a second person approves it.',
     cols: ['name','subscription_id','modification_date','nature','treatment','new_contract_value','catchup_amount','state'],
     stateField: 'state',
     actions: [{m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve and Apply (Accounting Administrator, not the requester)'},
+      /* owner decision 4: Submit routes it to the approver's M63 inbox; the submitter may recall it */
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       {m:'action_reject',l:'Reject',ask:'Why the modification is rejected',kwarg:'reason'}] },
   /* what each approved modification did to each obligation: the previous
    * schedule version is kept, the new one recognises the remainder */

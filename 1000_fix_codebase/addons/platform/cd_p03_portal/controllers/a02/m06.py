@@ -50,8 +50,12 @@ SURFACES = {
             "action_recovered",
             "action_mark_unrecoverable",
             "action_handover",
-            # A02 ERP audit M06-F1: hand-over without a paid invoice
-            "action_approve_credit",
+            # A02 ERP audit M06-F1: hand-over without a paid invoice. ERP
+            # readiness (owner decision 4): the credit is REQUESTED here and
+            # decided from the Accounting Administrator's M63 inbox
+            # (action_request_approval / action_recall_approval).
+            "action_request_approval",
+            "action_recall_approval",
             "action_waive_charge",
             "action_purge",
             "action_close",
@@ -157,7 +161,8 @@ SURFACES = {
         "order": "id desc",
         "limit": 200,
         "caller_scoped": True,
-        "actions": {"action_approve", "action_reject", "action_release"},
+        # owner decision 4: decided from the M63 inbox; the screen requests/recalls
+        "actions": {"action_request_approval", "action_recall_approval", "action_release"},
     },
     "fix.data.recovered.inventory": {
         "order": "id desc",

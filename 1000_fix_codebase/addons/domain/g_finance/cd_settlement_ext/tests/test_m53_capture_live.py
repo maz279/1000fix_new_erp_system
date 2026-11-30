@@ -52,18 +52,25 @@ def _ssp(c, user, **kw):
 def _approved_ssp(c, **kw):
     ssp = _ssp(c, c.acct, **kw)
     ssp.with_user(c.acct).action_submit()
-    ssp.with_user(c.mgr).action_approve()
+    inbox_approve(c, ssp, c.mgr)
     return ssp
+
+
+def _assert_not_asked(record, user):
+    """Owner decision 4: Submit routed the record to the M63 inbox; `user`
+    (an Accountant, or the submitter) is never asked to decide it."""
+    assert user not in record.approval_request_id.task_ids.mapped("assigned_user_id")
+    with pytest.raises(UserError, match="inbox"):
+        record.with_user(user).action_approve()
 
 
 def test_ssp_is_approved_by_another_administrator_then_frozen(c):
     ssp = _ssp(c, c.acct)
     ssp.with_user(c.acct).action_submit()
-    with pytest.raises(REFUSED):
-        ssp.with_user(c.acct2).action_approve()  # an accountant does not approve
+    _assert_not_asked(ssp, c.acct2)  # an accountant does not approve
     with pytest.raises(REFUSED):
         ssp.with_user(c.mgr).action_reject(reason="")  # a rejection states why
-    ssp.with_user(c.mgr).action_approve()
+    inbox_approve(c, ssp, c.mgr)
     assert ssp.state == "active" and ssp.approved_by_id == c.mgr
     with pytest.raises(UserError):
         ssp.with_user(c.mgr).write({"value": 1.0})
@@ -71,8 +78,7 @@ def test_ssp_is_approved_by_another_administrator_then_frozen(c):
         ssp.with_user(c.mgr).unlink()
     mine = _ssp(c, c.mgr, obligation_type="parts")
     mine.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError):
-        mine.with_user(c.mgr).action_approve()  # not the submitter
+    _assert_not_asked(mine, c.mgr)  # not the submitter
 
 
 def test_a_new_ssp_supersedes_the_old_from_its_date(c):
@@ -85,7 +91,7 @@ def test_a_new_ssp_supersedes_the_old_from_its_date(c):
     earlier = _ssp(c, c.acct, effective_from=TODAY - timedelta(days=60))
     earlier.with_user(c.acct).action_submit()
     with pytest.raises(UserError, match="takes effect after it"):
-        earlier.with_user(c.mgr).action_approve()
+        inbox_approve(c, earlier, c.mgr)
 
 
 def test_ssp_stamps_cannot_be_typed(c):
@@ -184,9 +190,8 @@ def test_prospective_modification_versions_the_schedules(c):
     m = _mod(c, c.acct, s)
     assert m.name.startswith("CMOD/")
     m.with_user(c.acct).action_submit()
-    with pytest.raises(REFUSED):
-        m.with_user(c.acct2).action_approve()  # an accountant does not approve
-    m.with_user(c.mgr).action_approve()
+    _assert_not_asked(m, c.acct2)  # an accountant does not approve
+    inbox_approve(c, m, c.mgr)
     assert m.state == "applied" and m.approved_by_id == c.mgr
     # the old versions are closed and KEPT with what they recognised
     assert set(old.mapped("state")) == {"cancelled"}
@@ -211,8 +216,7 @@ def test_the_requester_does_not_approve_and_stamps_are_not_typed(c):
     s = _scheduled(c)
     m = _mod(c, c.mgr, s)
     m.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError, match="Segregation"):
-        m.with_user(c.mgr).action_approve()
+    _assert_not_asked(m, c.mgr)  # the requester never decides it
     with pytest.raises(UserError):
         m.with_user(c.mgr2).write({"new_contract_value": 99999.0})  # submitted: frozen
     with pytest.raises(UserError):
@@ -225,7 +229,7 @@ def test_cumulative_catchup_goes_to_the_cfo_as_a_manual_schedule(c):
     s = _scheduled(c)
     m = _mod(c, c.acct, s, treatment="cumulative_catchup", new_contract_value=18000.0)
     m.with_user(c.acct).action_submit()
-    m.with_user(c.mgr).action_approve()
+    inbox_approve(c, m, c.mgr)
     catch = m.catchup_schedule_id
     assert m.catchup_amount > 0 and catch.state == "draft" and catch.source_model == "manual"
     assert abs(catch.total_amount - m.catchup_amount) < 0.005
@@ -249,13 +253,13 @@ def test_modification_guards(c):
     # a price below what is already recognised is a reversal, not a modification
     low = _mod(c, c.acct, s, new_contract_value=100.0)
     low.with_user(c.acct).action_submit()
-    with pytest.raises(UserError, match="reversal"):
-        low.with_user(c.mgr).action_approve()
+    with pytest.raises(UserError, match="reversal"), c.env.cr.savepoint():
+        inbox_approve(c, low, c.mgr)
     # no revenue is recognised ahead of time
     future = _mod(c, c.acct, s, modification_date=TODAY + timedelta(days=5))
     future.with_user(c.acct).action_submit()
-    with pytest.raises(UserError, match="on or after"):
-        future.with_user(c.mgr).action_approve()
+    with pytest.raises(UserError, match="on or after"), c.env.cr.savepoint():
+        inbox_approve(c, future, c.mgr)
     # added scope is a separate contract, and only it is
     with pytest.raises(ValidationError):
         _mod(c, c.acct, s, nature="scope")
@@ -272,7 +276,7 @@ def test_modification_guards(c):
         separate_subscription_id=other.id,
     )
     sep.with_user(c.acct).action_submit()
-    sep.with_user(c.mgr).action_approve()
+    inbox_approve(c, sep, c.mgr)
     assert sep.state == "applied" and not sep.line_ids
     # a contract with nothing scheduled changes its price the old way
     fresh = sub(c, c.acct, contract_value=5000.0)

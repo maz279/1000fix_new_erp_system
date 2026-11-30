@@ -29,6 +29,9 @@ SURFACES = {
         # A04 ERP audit (2026-11-21) M39-F9: a cycle is billed only by a
         # reviewed billing run (BRU-SUB-17), never by a button on one
         # subscription - action_generate_charge needs the run's token.
+        # owner decision 4 (ERP readiness): action_approve_contract_value is
+        # decided from the M63 inbox;
+        # the screen requests / recalls it
         "actions": {
             "action_trigger_dunning",
             "action_reinstate",
@@ -36,7 +39,7 @@ SURFACES = {
             "action_allocate_price",
             "action_generate_revrec_schedule",
             "action_request_contract_value",
-            "action_approve_contract_value",
+            "action_recall_approval",
         },
         # A04 hand-off closure (2026-11-05): what the subscription form may
         # set through /p03/model/write. The state, dunning ladder and refund
@@ -128,12 +131,24 @@ SURFACES = {
     "fix.ssp": {
         "order": "obligation_type, effective_from desc, id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_submit",
+            "action_reject",
+            "action_recall_approval",
+        },
     },
     "fix.contract.modification": {
         "order": "modification_date desc, id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_submit",
+            "action_reject",
+            "action_recall_approval",
+        },
     },
     "fix.contract.modification.line": {"order": "id desc", "limit": 200, "actions": set()},
     "fix.revenue.presentation": {

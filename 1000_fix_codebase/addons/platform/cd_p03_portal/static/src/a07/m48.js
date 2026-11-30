@@ -213,7 +213,8 @@ export const SCREENS = {
     cols: ['name', 'device_id', 'site_id', 'date_from', 'date_to', 'reason', 'state', 'requested_by', 'approved_by', 'suppressed_count'],
     actions: [
       { m: 'action_request', l: 'Request Approval' },
-      { m: 'action_approve', l: 'Approve Window (IoT Manager)' },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_cancel', l: 'Cancel Window', ask: 'Why is this window cancelled?', kwarg: 'reason' }
     ] },
 

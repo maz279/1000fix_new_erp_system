@@ -190,7 +190,9 @@ export const SCREENS = {
   'M09-writeoffs': { kind: 'model_list', model: 'fix.claim.writeoff', stateField: 'state',
     cols: ['name', 'claim_id', 'brand_id', 'amount', 'requested_by_id', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve Write-off', states: ['requested'] },
+      /* owner decision 4: decided from the approver's M63 inbox; the screen requests / recalls */
+      { m: 'action_request_approval', l: 'Request Approval', states: ['requested'], ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['requested'] },
       { m: 'action_refuse', l: 'Refuse Write-off', ask: 'Why the write-off is refused', kwarg: 'note', states: ['requested'] }
     ],
     empty: 'No write-off requested. A Finance Manager who neither raised the claim nor asked for the write-off decides it (BRU-WTY-07).' },
@@ -317,7 +319,9 @@ export const SCREENS = {
     // A04 audit M09-9: approved by an officer who did not record it, then
     // effected (the device changes owner through M17).
     actions: [
-      { m: 'action_approve', l: 'Approve Transfer', states: ['draft'] },
+      /* owner decision 4: approved from a Warranty Officer's M63 inbox (never the recorder) */
+      { m: 'action_request_approval', l: 'Request Transfer Approval', states: ['draft'], ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['draft'] },
       { m: 'action_effect', l: 'Effect Transfer', states: ['approved'] },
       { m: 'action_void', l: 'Void Transfer', states: ['draft', 'approved'] }
     ] },

@@ -106,7 +106,11 @@ def test_accessory_and_stewardship_lists_carry_their_actions(m17):
     lists = {x["id"]: x for s in m17["subs"] for x in s["lists"]}
     assert {"action_return", "action_report_missing"} <= set(lists["M17-accessories"]["actions"])
     assert {"action_start", "action_resolve"} <= set(lists["M17-quality-issues"]["actions"])
-    assert {"action_request", "action_approve", "action_reject"} <= set(lists["M17-eol"]["actions"])
+    # owner decision 4 (integration item 4): the route is approved from the M63
+    # inbox; the list requests, recalls or rejects
+    assert {"action_request", "action_recall_approval", "action_reject"} <= set(
+        lists["M17-eol"]["actions"]
+    )
 
 
 def _surfaces():
@@ -134,7 +138,7 @@ def test_actions_offered_on_the_lists_are_whitelisted():
         "action_return",
         "action_report_missing",
         "action_request",
-        "action_approve",
+        "action_recall_approval",
         "action_reject",
         "action_start",
         "action_resolve",

@@ -40,6 +40,11 @@ from libs.py.fix_events import publish
 _logger = logging.getLogger(__name__)
 
 TASK_KEY = "fix_approval_task"
+# The inbox decision's free-text comment, handed to the record's apply method
+# (ERP readiness integration: a review note recorded on the record itself).
+# Read only through _approval_decision_comment(), which honours it only next
+# to a deciding task: a caller can put this key in any context, never the task.
+DECISION_COMMENT_KEY = "fix_approval_decision_comment"
 
 # The recorded interventions on a request belong to the DoA Administrator
 # (A11 audit F09), like every other governance act in this module.
@@ -556,6 +561,15 @@ class FixApprovableMixin(models.AbstractModel):
     def _approval_on_rejected(self, comment):
         """Hook: what a rejection does to the record beyond its approval state."""
         return None
+
+    def _approval_decision_comment(self) -> str:
+        """Inside _approval_apply() run from an inbox decision: the approver's
+        comment ('' when none). Outside a task decision it is always ''.
+        Backward compatible: _approval_apply() keeps its signature, and a
+        model that does not ask for the comment is unaffected."""
+        if not self._approval_task():
+            return ""
+        return str(self.env.context.get(DECISION_COMMENT_KEY) or "").strip()
 
     def _approval_check_vote(self):
         """A vote that does not yet complete the request (policy 'all', other
@@ -1944,7 +1958,9 @@ class FixWorkflowTask(models.Model):
                 # A11 audit E4 (M63-3): it is APPLIED only by the vote that
                 # completes the request; an earlier vote under 'all' is a dry
                 # run of the same checks.
-                record = record.with_context(**{TASK_KEY: task})
+                record = record.with_context(
+                    **{TASK_KEY: task, DECISION_COMMENT_KEY: (comment or "").strip()}
+                )
                 if req._completed_by(task):
                     record._approval_apply()
                 else:

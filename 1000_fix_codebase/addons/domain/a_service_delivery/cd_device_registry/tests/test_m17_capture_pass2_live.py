@@ -559,7 +559,9 @@ def test_an_end_of_life_route_needs_the_instruction_and_another_approver(c, ui):
     # the requester cannot approve; a clerk cannot; another Branch Manager can
     # (owner decision 4: from the M63 inbox, never handed to the requester)
     assert c.bm not in assigned(eol)
-    assert "inbox" in _err(
+    # integration item 4 (owner decision 4): the screen no longer offers a direct
+    # Approve on this routed model; the endpoint refuses the press outright
+    assert "not available" in _err(
         ui.action(
             c.bm, model="fix.device.eol.decision", ids=[eol.id], method="action_approve", kwargs={}
         )

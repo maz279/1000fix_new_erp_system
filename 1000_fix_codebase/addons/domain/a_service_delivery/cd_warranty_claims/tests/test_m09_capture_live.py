@@ -9,6 +9,7 @@ import base64
 from datetime import timedelta
 
 from odoo import Command
+from odoo.addons.cd_gl_ext.tests.routing_helpers import approve_routed, assert_maker_refused
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, AccessError, ValidationError)
@@ -457,14 +458,16 @@ def test_a_write_off_is_decided_by_a_finance_manager_who_raised_nothing(wc):
     with wc.refused(ValidationError, "up to the 6000.00"):
         W.create({"claim_id": claim.id, "amount": 6500.0, "reason": "brand cap"})
     wo = W.create({"claim_id": claim.id, "amount": 6000.0, "reason": "Brand will not pay"})
-    with wc.refused(AccessError):
+    # owner decision 4 (fin routing): the write-off is decided from a finance
+    # manager's M63 inbox, never by a press on the record
+    with wc.refused(UserError, "approver's inbox"):
         _as(wo, wc.officer).action_approve()
-    # the clerk who submitted the claim, even holding the finance role, may not
+    # the clerk who submitted the claim, even holding the finance role, is
+    # never routed it
     wc.clerk.group_ids = [Command.link(wc.env.ref(FINANCE).id)]
-    with wc.refused(AccessError, "BRU-WTY-07"):
-        _as(wo, wc.clerk).action_approve()
     finance = wc.user("m09_finance", FINANCE)
-    _as(wo, finance).action_approve()
+    approve_routed(wo, finance, requester=wc.clerk)
+    assert wc.clerk not in wo.approval_request_id.task_ids.mapped("assigned_user_id")
     assert (wo.state, claim.state, claim.written_off_amount) == ("approved", "written_off", 6000.0)
     assert wo.ar_writeoff_id.state == "posted" and invoice.state == "written_off"
     event = wc.env["fix.event.outbox"].search(
@@ -479,8 +482,8 @@ def test_the_requester_of_a_write_off_cannot_approve_it(wc):
     wo = _as(wc.env["fix.claim.writeoff"], both).create(
         {"claim_id": claim.id, "amount": 3000.0, "reason": "Brand insolvent"}
     )
-    with wc.refused(AccessError, "Segregation of duties"):
-        _as(wo, both).action_approve()
+    # owner decision 4 (fin routing): the requester is never routed it
+    assert_maker_refused(wo, both, requester=both)
 
 
 def test_the_period_statement_is_computed_and_signed_by_another(wc):

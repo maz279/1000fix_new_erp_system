@@ -10,7 +10,7 @@
 # single-tier path (the coded `_approval_group`) decides who is asked.
 from odoo import fields, models
 
-from .fix_m65_capture import PLATFORM_ADMIN_GROUP, STEWARD_GROUP, SYSTEM_GROUP
+from .fix_m65_capture import MIN_NOTE, PLATFORM_ADMIN_GROUP, STEWARD_GROUP, SYSTEM_GROUP
 
 
 class FixTranslationEntryRouted(models.Model):
@@ -43,14 +43,20 @@ class FixTranslationEntryRouted(models.Model):
         return users
 
     def _approval_apply(self):
-        """The inbox decision carries no free-text note to this method, so the
-        review note records that the reviewer approved it in the inbox, with
-        the request's justification (what the translator asked them to check)."""
+        """The review note is the reviewer's own inbox comment (the engine
+        hands it over: _approval_decision_comment) when it says what was
+        checked (MIN_NOTE characters). Otherwise it records that the reviewer
+        approved it in the inbox, with the request's justification (what the
+        translator asked them to check) and any short comment they gave."""
+        comment = self._approval_decision_comment()
+        if len(comment) >= MIN_NOTE:
+            return self.action_approve(note=comment[:250])
         req = self.sudo().approval_request_id
-        note = "Native-speaker review approved by %s in the approval inbox (%s)%s" % (
+        note = "Native-speaker review approved by %s in the approval inbox (%s)%s%s" % (
             self.env.user.name,
             req.name or "M63",
             (": %s" % req.justification) if req.justification else "",
+            (" - reviewer: %s" % comment) if comment else "",
         )
         return self.action_approve(note=note[:250])
 

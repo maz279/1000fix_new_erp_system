@@ -103,7 +103,13 @@ SURFACES = {
     "fix.iot.maintenance.window": {
         "order": "date_from desc, id desc",
         "limit": 300,
-        "actions": {"action_request", "action_approve", "action_cancel"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_request",
+            "action_cancel",
+            "action_recall_approval",
+        },
         "pickers": {"device_id": [("decommissioned", "=", False)]},
     },
     # FR-IOT-042: the parts grid of a prescriptive action.

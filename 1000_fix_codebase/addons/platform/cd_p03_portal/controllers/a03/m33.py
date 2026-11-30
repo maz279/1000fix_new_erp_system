@@ -162,7 +162,14 @@ SURFACES = {
     "fix.credit.limit.change": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_reject", "action_cancel"},
+        # owner decision 4 (ERP readiness): action_approve is decided from the M63 inbox;
+        # the screen requests / recalls it
+        "actions": {
+            "action_reject",
+            "action_cancel",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     # PDPA record of processing (FR-CPM-044, BRU-CPM-15): append-only; the
     # Data Protection Officer records an activity, consent capture and

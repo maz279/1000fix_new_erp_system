@@ -145,7 +145,10 @@ export const SCREENS = {
       { m: 'action_request_handover_otp', l: 'Send Handover Code' },
       { m: 'action_mark_unrecoverable', l: 'Mark Unrecoverable', ask: 'Reason (no data, no fee)', kwarg: 'reason' },
       /* A02 ERP audit M06-F1: hand-over needs the case's paid M20 invoice, or one of these */
-      { m: 'action_approve_credit', l: 'Approve Hand-over on Credit (Finance)', ask: 'Why the customer may pay on account', kwarg: 'note' },
+      /* ERP readiness (owner decision 4): hand-over on credit is decided by an Accounting
+       * Administrator from the M63 inbox; the screen requests it (and may recall it) */
+      { m: 'action_request_approval', l: 'Request Hand-over on Credit (Finance)', ask: 'Why the customer may pay on account', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Credit Request' },
       { m: 'action_waive_charge', l: 'Waive Charge (Lab Manager)', ask: 'Why the charge is waived', kwarg: 'note' },
       { m: 'action_handover', l: 'Secure Handover', ask: 'Recipient one-time code or ID number', kwarg: 'verification' },
       { m: 'action_purge', l: 'Purge (Lab Purge Certificate)', ask: "Purge certificate reference (blank = this case's verified purge certificate)", kwarg: 'certificate' },
@@ -215,7 +218,10 @@ export const SCREENS = {
       { m: 'action_confirm_target_serial', l: 'Confirm Target Drive Serial', ask: 'Serial read off the target drive', kwarg: 'serial' },
       { m: 'action_request_handover_otp', l: 'Send Handover Code' },
       /* A02 ERP audit M06-F1: hand-over needs the case's paid M20 invoice, or one of these */
-      { m: 'action_approve_credit', l: 'Approve Hand-over on Credit (Finance)', ask: 'Why the customer may pay on account', kwarg: 'note' },
+      /* ERP readiness (owner decision 4): hand-over on credit is decided by an Accounting
+       * Administrator from the M63 inbox; the screen requests it (and may recall it) */
+      { m: 'action_request_approval', l: 'Request Hand-over on Credit (Finance)', ask: 'Why the customer may pay on account', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Credit Request' },
       { m: 'action_waive_charge', l: 'Waive Charge (Lab Manager)', ask: 'Why the charge is waived', kwarg: 'note' },
       { m: 'action_handover', l: 'Secure Handover', ask: 'Recipient one-time code or ID number', kwarg: 'verification' },
       { m: 'action_purge', l: 'Purge (Lab Purge Certificate)', ask: "Purge certificate reference (blank = this case's verified purge certificate)", kwarg: 'certificate' },
@@ -965,8 +971,10 @@ Object.assign(SCREENS, {
     cols: ['case_id', 'reason_type', 'retention_until', 'hold_until', 'state', 'requested_by_id', 'decided_by_id'],
     stateField: 'state',
     actions: [
-      { m: 'action_approve', l: 'Approve Hold' },
-      { m: 'action_reject', l: 'Refuse Hold', ask: 'Why the hold is refused', kwarg: 'note' },
+      /* owner decision 4: raising a hold routes it to another lab manager's M63
+       * inbox, where it is approved or refused; the screen re-requests or recalls */
+      { m: 'action_request_approval', l: 'Request Approval', ask: 'Justification for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_release', l: 'Release Hold' }
     ] },
   /* page 8 */

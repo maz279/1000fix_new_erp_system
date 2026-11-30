@@ -175,6 +175,8 @@ export const SCREENS = {
       { m: 'action_send_delivery_otp', l: 'Send Handover OTP', states: ['ready'] },
       { m: 'action_verify_delivery_otp', l: 'Verify Handover OTP', states: ['ready'], ask: 'Code from the customer\'s phone', kwarg: 'code' },
       { m: 'action_verify_collector_id', l: 'Verify Collector ID', states: ['ready'] },
+      /* ERP readiness (cx D4): the customer's loyalty points settle the order's issued bill */
+      { m: 'action_redeem_loyalty_points', l: 'Redeem Points', states: ['ready'], asks: [{ kwarg: 'points', label: 'Points the customer is spending', number: true }] },
       { m: 'action_deliver', l: 'Release Device', states: ['ready'] },
       /* A02 pass 2 M04-06: the customer rates on their own page (tablet / phone) */
       { m: 'action_request_counter_rating', l: 'Ask the Customer to Rate', states: ['ready', 'delivered'] }
