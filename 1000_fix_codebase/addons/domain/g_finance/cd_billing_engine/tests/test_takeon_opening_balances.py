@@ -224,7 +224,10 @@ def test_the_ageing_snapshot_captures_the_takeon(c):  # noqa: F811
     snap = as_(c, c.acct)["fix.ar.aging.snapshot"].create({"company_id": c.company.id})
     snap.action_capture(as_of=date(2026, 11, 12))
     line = snap.line_ids.filtered(lambda ln: ln.customer_id == c.customer2)
-    assert (line.current, line.d1_30, snap.total_open) == (0.0, 5000.0, 5000.0)
+    # ERP readiness D11: take-on loaded with no legacy due date (due on the
+    # take-on date) is not aged as fresh 1-30 day debt; it stands in its own
+    # "Take-on (age unknown)" bucket.
+    assert (line.current, line.d1_30, line.takeon, snap.total_open) == (0.0, 0.0, 5000.0, 5000.0)
 
 
 def test_the_live_ageing_grid_lists_the_takeon(c):  # noqa: F811

@@ -26,6 +26,6 @@
          work those receipts too. Redefines cd_billing_engine's rule (this
          module loads after it and depends on cd_field_service). -->
     <record id="cd_billing_engine.rule_erprdy_read_scope_fix_ar_receipt" model="ir.rule">
-        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_field_service.group_fix_field_service_manager')) else [('create_uid', '=', user.id)]</field>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer') or user.has_group('cd_field_service.group_fix_field_service_manager')) else [('create_uid', '=', user.id)]</field>
     </record>
 </odoo>
