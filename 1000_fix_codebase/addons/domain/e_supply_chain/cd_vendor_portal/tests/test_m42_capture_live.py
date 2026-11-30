@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide, inbox_reject
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 _spec = importlib.util.spec_from_file_location(
@@ -113,9 +113,12 @@ def test_segment_review_needs_a_change_and_reject_needs_a_reason(c):
         .create({"supplier_id": s.id, "to_segment": "preferred", "reason": "growth"})
     )
     r.with_user(c.steward).action_propose()
+    # owner decision 4 (30 Nov): the proposal is in the approvers' inbox; the
+    # rejection is decided there, and the inbox asks the reason too
     with pytest.raises(UserError, match="why"):
-        r.with_user(c.approver).action_reject(reason=" ")
-    r.with_user(c.approver).action_reject(reason="spend not sustained")
+        inbox_reject(r, c.approver, " ")
+    inbox_reject(r, c.approver, "spend not sustained")
+    assert r.reject_reason == "spend not sustained"
     assert r.state == "rejected" and s.segment == "transactional"
 
 
@@ -241,9 +244,11 @@ def test_price_change_reject_needs_reason(c):
         )
     )
     ch.with_user(c.steward).action_submit()
+    # owner decision 4 (30 Nov): rejected from the approvers' inbox
     with pytest.raises(UserError, match="why"):
-        ch.with_user(c.approver).action_reject(reason="")
-    ch.with_user(c.approver).action_reject(reason="not justified")
+        inbox_reject(ch, c.approver, "")
+    inbox_reject(ch, c.approver, "not justified")
+    assert ch.decision_note == "not justified"
     assert ch.state == "rejected" and p.price == 1000.0
 
 

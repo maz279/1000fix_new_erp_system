@@ -583,6 +583,13 @@ def _bids(p03, user, rec):
     return out["rows"]
 
 
+def _refused_read(p03, user, model):
+    """ERP readiness 30 Nov, owner decision 2: a plain employee reads no
+    procurement office record (bids, awards) at all."""
+    out = p03(user, "model_records", model=model, cols=["id"], domain=[])
+    assert "error" in out and not out.get("rows"), out
+
+
 def _bid_form(p03, user, bid):
     return p03(
         user,
@@ -595,10 +602,13 @@ def _bid_form(p03, user, bid):
 
 def test_a3_an_open_rfqs_bids_are_hidden_from_a_plain_user_and_another_buyer(world, rfq, p03):
     rec, bid = rfq
+    # owner decision 2 (30 Nov): the plain employee is refused bids outright;
+    # another buyer reads bids but not an open RFQ's (the sealed-bid rule)
+    _refused_read(p03, world.plain, "fix.procurement.bid")
     for user in (world.plain, world.buyer2):
-        assert _bids(p03, user, rec) == []
         form = _bid_form(p03, user, bid)
         assert "error" in form and not form.get("record")
+    assert _bids(p03, world.buyer2, rec) == []
 
 
 def test_a3_the_buyer_who_recorded_a_bid_sees_only_that_bid_while_open(world, rfq, p03):
@@ -619,7 +629,10 @@ def test_a3_the_buyer_who_recorded_a_bid_sees_only_that_bid_while_open(world, rf
 def test_a3_after_close_the_comparison_is_open_to_all(world, rfq, p03):
     rec, bid = rfq
     rec.with_user(world.buyer).action_close()
-    for user in (world.plain, world.buyer, world.buyer2):
+    # open to every procurement role; owner decision 2 (30 Nov): no longer to
+    # a plain employee, who reads no bid
+    _refused_read(p03, world.plain, "fix.procurement.bid")
+    for user in (world.buyer, world.buyer2):
         rows = _bids(p03, user, rec)
         assert [r["id"] for r in rows] == [bid.id] and rows[0]["unit_price"] == 777.0
         assert _bid_form(p03, user, bid)["record"]["unit_price"] == 777.0
@@ -627,14 +640,18 @@ def test_a3_after_close_the_comparison_is_open_to_all(world, rfq, p03):
 
 def test_a3_pickers_and_reports_show_no_price_or_vendor_while_open(world, rfq, p03):
     rec, bid = rfq
-    choices = form_choices(p03, world.plain, "fix.procurement.award", "bid_id")
+    # owner decision 2 (30 Nov): a plain employee reads no award or bid at all;
+    # the sealed-bid rule is asserted for another buyer, who reads both
+    _refused_read(p03, world.plain, "fix.procurement.award")
+    choices = form_choices(p03, world.buyer2, "fix.procurement.award", "bid_id")
     assert "777" not in str(choices.get(bid.id, "")) and "Bidder" not in str(
         choices.get(bid.id, "")
     )
     for report in a06.m16.REPORTS:
-        out = p03(world.plain, "model_report", module="M16", report=report)
-        text = str(out)
-        assert "777" not in text and "A06 Final Bidder" not in text, report
+        for user in (world.plain, world.buyer2):
+            out = p03(user, "model_report", module="M16", report=report)
+            text = str(out)
+            assert "777" not in text and "A06 Final Bidder" not in text, (report, user.login)
     assert "bid" not in str(p03(world.plain, "model_report", module="M16", report="three_way"))
 
 
