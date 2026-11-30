@@ -1,7 +1,14 @@
 # fix.role — 53 reconciled roles (P03-M02-T02).
 # Mapped to Keycloak realm roles AND Odoo res.groups.
+import logging
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools import convert_file
+
+_logger = logging.getLogger(__name__)
+
+ROLE_GROUP_MAP = "data/fix_role_group_map.xml"
 
 
 class FixRole(models.Model):
@@ -71,6 +78,38 @@ class FixRole(models.Model):
         for rec in self:
             if not rec.code.startswith("R-"):
                 raise ValidationError(f"Role code must be R-nn format, got {rec.code}")
+
+    def _register_hook(self):
+        """ERP readiness 30 Nov 2026: re-apply the reviewed role -> group map
+        after every install or upgrade run.
+
+        The map names groups of ~40 addons that load AFTER this one; its refs
+        resolve with raise_if_not_found=False so a from-scratch install still
+        installs. But on a from-scratch install those addons are not there yet
+        when this module's data loads, and nothing loaded the map again: a clean
+        install of all 83 addons left 20 roles (R-11 ... R-53) mapped to NO
+        group and R-33 without its integration-admin seat, so a role grant was
+        refused ("Role R-13 has no Odoo group mapped") and the SoD pairs could
+        not be measured, until someone happened to upgrade cd_rbac_ext. The
+        estates were right only because they had been upgraded. When the
+        registry finishes loading after an install or upgrade, every group the
+        map names exists, so the map is applied once more (idempotent: it SETS
+        each role's groups to the reviewed baseline)."""
+        result = super()._register_hook()
+        if self.pool.updated_modules:
+            self._fix_reapply_role_group_map()
+        return result
+
+    @api.model
+    def _fix_reapply_role_group_map(self):
+        """Load data/fix_role_group_map.xml again; never blocks a registry load."""
+        try:
+            with self.env.cr.savepoint():
+                convert_file(self.env(su=True), "cd_rbac_ext", ROLE_GROUP_MAP, {}, mode="update")
+        except Exception:
+            _logger.exception("cd_rbac_ext: re-applying the role -> group map failed")
+            return False
+        return True
 
     @api.onchange("group_id")
     def _onchange_group(self):
