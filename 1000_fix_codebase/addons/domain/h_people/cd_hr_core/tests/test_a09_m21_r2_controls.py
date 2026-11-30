@@ -33,6 +33,25 @@ BRN = "20001234567890123"
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "19.0.0.3.0" / "post-migrate.py"
 
 
+@pytest.fixture(autouse=True)
+def _legacy_column_cache_is_per_test(odoo_env, monkeypatch):
+    """The migration tests stand the pre-residency clear columns back up
+    (ALTER TABLE ... ADD COLUMN) and the move refreshes the registry's
+    legacy-column cache. DDL is transactional, so the test's rollback drops
+    the columns again - but the cache lives on the registry, outside the
+    transaction, and every later test in the process then read a column that
+    no longer exists (SELECT "nid_number" / "passport_number" FROM hr_employee:
+    the M21 synthetic-store test and the M58 hire tests of the 1 Dec regression).
+    Each test gets its own copy of the cache; the registry keeps the original."""
+    pool = odoo_env.registry
+    monkeypatch.setattr(
+        pool,
+        "_fix_identity_legacy_cols",
+        dict(getattr(pool, "_fix_identity_legacy_cols", None) or {}),
+        raising=False,
+    )
+
+
 class FakeRequest:
     def __init__(self, env):
         self.env = env

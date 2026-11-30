@@ -309,6 +309,8 @@ def test_recording_locks_the_answers_and_feeds_attrition_by_reason(w, call):
     pack = call(w.env(user=w.hro.id), "model_report", module="M21", report="attrition_analysis")
     note = next(n for n in pack["notes"] if "Main reason for leaving" in n)
     assert "Career Growth" in note, note
-    # a caller who cannot read interviews gets the rate without the reasons
+    # owner decision 2 (30 Nov 2026): the attrition pack aggregates the whole
+    # company, so a plain employee is refused it - neither rate nor reasons
     pack = call(w.env(user=w.plain.id), "model_report", module="M21", report="attrition_analysis")
-    assert not pack.get("error") and not any("Main reason" in n for n in pack["notes"])
+    assert "roles that work M21" in pack.get("error", ""), pack
+    assert not pack.get("rows") and not pack.get("notes")
