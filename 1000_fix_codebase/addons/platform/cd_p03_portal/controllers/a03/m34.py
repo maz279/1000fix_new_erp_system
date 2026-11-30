@@ -548,7 +548,16 @@ def complaint_escalation(env, date_from=None, date_to=None, **params):
         rows,
         [
             "Open = not closed or declined. Age is calendar days since creation; "
-            "escalation follows severity, with age as the tie-breaker."
+            "escalation follows severity, with age as the tie-breaker.",
+            # ERP readiness D11: a severity with no SLA promise is said plainly
+            *(
+                "READINESS: " + text
+                for text in (
+                    env["fix.complaint"].readiness_warnings()
+                    if hasattr(env["fix.complaint"], "readiness_warnings")
+                    else []
+                )
+            ),
         ],
         empty="No open complaints — the queue is clear.",
     )

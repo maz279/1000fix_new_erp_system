@@ -19,3 +19,12 @@ from . import fix_complaint_taxonomy
 # anomaly investigation, conversation rating, loop escalation, complaint
 # updates and intake channel, tiered SLA, journeys and VoC themes.
 from . import fix_cx_capture3
+
+# ERP readiness D9: the customer 360 (complaints / surveys / conversations on
+# the party, the service order and the AR invoice). Extends fix.complaint
+# after the intake file that defines its conversation_id.
+from . import fix_cx_360
+
+# ERP readiness D11: the configurable fallback SLA policy and its readiness
+# warning (extends fix.complaint's SLA resolution).
+from . import fix_complaint_sla_fallback
