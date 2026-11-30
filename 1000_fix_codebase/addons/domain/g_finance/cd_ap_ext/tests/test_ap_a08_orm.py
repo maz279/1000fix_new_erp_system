@@ -12,6 +12,11 @@ from datetime import date
 
 import pytest
 from odoo.addons.cd_ap_ext.tests.p2p_fixtures import register_supplier
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import UserError, ValidationError
 
 pytestmark = [pytest.mark.financial, pytest.mark.tax]
@@ -290,9 +295,9 @@ class TestVendorTaxProfile:
         stranger = a08["env"]["res.partner"].create({"name": "No Profile Traders"})
         none = _bill(a08, 10000.0, vendor_id=stranger.id, tds_category="service_general")
         # A08 M52-10: no PSR and no TIN are two ITA 2023 defaults (s.142,
-        # s.143/163), the rule M51's withholding line enforces; this asserted
-        # 1,500 while the certificate said 2,250.
-        assert (none.tds_amount, none.line_ids.tds_multiplier) == (2250.0, 2.25)
+        # s.143/163); owner decision 3 (30 Nov 2026, ERP readiness D7): they
+        # take ONE 50% uplift, the same figure on the bill and the certificate.
+        assert (none.tds_amount, none.line_ids.tds_multiplier) == (1500.0, 1.5)
         a08["profile"].write({"psr_valid_until": date(2099, 6, 30), "psr_attachment_ids": False})
         # a valid-dated reference without its proof is no PSR
         typed = _bill(a08, 10000.0, tds_category="service_general")
@@ -437,9 +442,8 @@ class TestVendorNotes:
             "Mushak 6.7 67-0042 (%s)" % bill.invoice_ref,
             -2300.0,
         )
-        with pytest.raises(UserError, match="creator cannot approve"), env.cr.savepoint():
-            note.with_user(a08["acc1"]).action_approve()
-        note.with_user(a08["acc2"]).action_approve()
+        assert_maker_refused(note, a08["acc1"])
+        approve_routed(note, a08["acc2"])
         assert note.state == "approved" and note.move_id.state == "posted"
         adj = note.input_credit_id
         assert (adj.adjustment_type, adj.signed_vat, adj.state) == ("decrease", -300.0, "eligible")
@@ -461,7 +465,7 @@ class TestPaymentRun:
         note = env["fix.vendor.note"].create(
             {"invoice_id": bill.id, "mushak_ref": "67-77", "amount": 10000.0}
         )
-        note.with_user(a08["acc2"]).action_approve()
+        approve_routed(note, a08["acc2"])
         # PO-type, no PO: refused at submission (G3-06), and never paid even when
         # approved and posted, as a bill approved before that gate is (system
         # code sets the state; the other bill's entry stands in for its own)
@@ -500,9 +504,8 @@ class TestPaymentRun:
         run.with_user(a08["acc1"]).action_propose()
         assert run.line_ids.state == "proposed" and not run.line_ids.skip_reason
         run.with_user(a08["acc1"]).action_submit()
-        with pytest.raises(UserError, match="accounting manager"), env.cr.savepoint():
-            run.with_user(a08["acc2"]).action_approve()
-        run.with_user(a08["mgr"]).action_approve()
+        assert_not_routed_to(run, a08["acc2"])
+        approve_routed(run, a08["mgr"])
         # BRU-APE-06: the preparer (acc1) does not release; a third person does
         with pytest.raises(UserError, match="BRU-APE-06"), env.cr.savepoint():
             run.with_user(a08["acc1"]).action_release()
@@ -707,9 +710,9 @@ class TestEmployeeExpense:
         )
         claim.with_user(staff["acc1"]).action_submit()
         assert claim.state == "submitted"
-        with pytest.raises(UserError, match="Segregation of duties"), env.cr.savepoint():
-            claim.with_user(staff["acc1"]).action_approve()
-        claim.with_user(staff["acc2"]).action_approve()
+        # ERP readiness (owner decision 4): decided from the M63 inbox
+        assert_maker_refused(claim, staff["acc1"], requester=staff["acc1"])
+        approve_routed(claim, staff["acc2"], requester=staff["acc1"])
         assert claim.state == "approved" and claim.move_id.state == "posted"
         credit = claim.move_id.line_ids.filtered(lambda line: line.credit)
         assert (credit.account_id, credit.credit) == (staff["accounts"]["employee_payable"], 3500.0)
@@ -729,9 +732,8 @@ class TestEmployeeExpense:
                 }
             )
         )
-        with pytest.raises(UserError, match="Segregation of duties"), env.cr.savepoint():
-            advance.with_user(staff["acc1"]).action_approve()
-        advance.with_user(staff["acc2"]).action_approve()
+        assert_maker_refused(advance, staff["acc1"])
+        approve_routed(advance, staff["acc2"])
         execution = advance.execution_id.sudo()
         assert execution.amount == 5000.0
         assert execution.source_posts_gl and execution.journal_id == staff["bank"]
@@ -748,7 +750,7 @@ class TestEmployeeExpense:
             staff, [{"category_id": other.id, "unit_amount": 3000.0}], advance_id=advance.id
         )
         claim.with_user(staff["acc1"]).action_submit()
-        claim.with_user(staff["acc2"]).action_approve()
+        approve_routed(claim, staff["acc2"], requester=staff["acc1"])
         assert _events(env, "payment.requested", claim.id) == []  # settled via the advance
         advance.action_settle()
         assert (advance.settled_amount, advance.balance, advance.state) == (

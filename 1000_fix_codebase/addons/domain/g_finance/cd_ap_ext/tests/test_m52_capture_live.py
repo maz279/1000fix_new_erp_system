@@ -18,6 +18,11 @@ from odoo.addons.cd_ap_ext.models.fix_ap_capture import (
     takeon_open_at,
 )
 from odoo.addons.cd_ap_ext.tests import test_a08_m52_operability as _ops
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import test_a08_m52_controls as _base
@@ -76,7 +81,7 @@ def _tolerance(c, user, **kw):
 def _active_tolerance(c, **kw):
     t = _tolerance(c, c.acc1, **kw)
     t.with_user(c.acc1).action_submit()
-    t.with_user(c.mgr).action_approve()
+    approve_routed(t, c.mgr)
     return t
 
 
@@ -90,15 +95,13 @@ def test_without_a_tolerance_the_match_stays_exact(c):
 def test_a_tolerance_is_approved_by_a_second_administrator_and_frozen(c):
     t = _tolerance(c, c.mgr, price_pct=5.0)
     t.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError):
-        t.with_user(c.acc2).action_approve()  # an accountant does not approve
-    with pytest.raises(UserError):
-        t.with_user(c.mgr).action_approve()  # nor the requester
+    assert_not_routed_to(t, c.acc2)
+    assert_maker_refused(t, c.mgr)
     with pytest.raises(UserError):
         t.with_user(c.mgr).write({"price_pct": 50.0})  # submitted: frozen
     with pytest.raises(UserError):
         t.with_user(c.acc1).write({"state": "active"})
-    t.with_user(c.mgr2).action_approve()
+    approve_routed(t, c.mgr2)
     assert t.state == "active" and t.approved_by_id == c.mgr2
     with pytest.raises(UserError):
         t.with_user(c.mgr2).unlink()
@@ -131,7 +134,7 @@ def test_a_new_version_supersedes_the_active_row(c):
     new = _tolerance(c, c.acc1, price_pct=1.0)
     new.with_user(c.acc1).action_submit()
     assert new.supersedes_id == old
-    new.with_user(c.mgr).action_approve()
+    approve_routed(new, c.mgr)
     assert old.state == "superseded" and new.state == "active"
     assert _po_bill(c, 104.0).match_state == "blocked"
 
@@ -269,14 +272,14 @@ def test_a_vendor_statement_is_compared_explained_and_signed_by_a_second_person(
     s.with_user(c.acc1).action_compare()
     assert s.ledger_balance == pytest.approx(b.total_payable)
     assert s.difference == pytest.approx(500.0) and s.open_bill_count == 1
-    with pytest.raises(UserError):
-        s.with_user(c.acc2).action_sign_off()  # a difference needs its items
+    # a difference needs its reconciling items before the sign-off
+    with pytest.raises(UserError, match="reconciling items"), c.env.cr.savepoint():
+        approve_routed(s, c.acc2)
     with pytest.raises(UserError):
         s.with_user(c.acc1).write({"ledger_balance": s.statement_balance})
     s.with_user(c.acc1).write({"reconciling_items": "Bill INV-778 dated 30 Sep not received"})
-    with pytest.raises(UserError):
-        s.with_user(c.acc1).action_sign_off()  # the preparer
-    s.with_user(c.acc2).action_sign_off()
+    assert_maker_refused(s, c.acc1)
+    approve_routed(s, c.acc2)
     assert s.state == "signed" and s.signed_by_id == c.acc2
     with pytest.raises(UserError):
         s.with_user(c.acc1).write({"statement_balance": 1.0})
@@ -365,7 +368,7 @@ def _paid_by_run(c, b, payment_date=None):
     )
     r.with_user(c.acc1).action_propose()
     r.with_user(c.acc1).action_submit()
-    r.with_user(c.mgr).action_approve()
+    approve_routed(r, c.mgr)
     r.with_user(c.acc2).action_release()
     return r
 
@@ -459,7 +462,7 @@ def test_f5_a_note_netted_after_the_as_of_date_still_counts_on_it(c):
             }
         )
     )
-    note.with_user(c.acc2).action_approve()
+    approve_routed(note, c.acc2)
     assert note.signed_total == -5000.0
     assert _owed(c, before) == 13000.0
     r = _paid_by_run(c, b)  # the run nets the note; the bank has not paid yet
@@ -670,7 +673,7 @@ def test_f5_d_the_ageing_ties_to_the_payable_controls_at_every_step(c):
             }
         )
     )
-    note.with_user(c.acc2).action_approve()
+    approve_routed(note, c.acc2)
     assert ties() == 27000.0
     r = _paid_by_run(c, b1)  # one line: both bills and the note
     assert r.line_ids.amount == 22000.0 and b1.payment_state == "in_run"
@@ -922,11 +925,10 @@ def test_card_spend_is_explained_and_approved_by_finance_never_the_holder(c):
         }
     )
     txn.with_user(c.acc2).action_explain()
-    with pytest.raises(UserError):
-        txn.with_user(c.acc2).action_approve()  # the cardholder
+    assert_maker_refused(txn, c.acc2)
     with pytest.raises(UserError):
         txn.with_user(c.acc2).write({"amount": 32.0})  # as the issuer printed it
-    txn.with_user(c.mgr).action_approve()
+    approve_routed(txn, c.mgr)
     assert txn.state == "approved" and txn.approved_by_id == c.mgr
     with pytest.raises(UserError):
         txn.with_user(c.acc1).write({"cost_centre": "JOB-1"})
@@ -935,16 +937,18 @@ def test_card_spend_is_explained_and_approved_by_finance_never_the_holder(c):
     assert (
         _refused(
             c.env,
-            lambda: c.env["fix.expense.card.transaction"]
-            .with_user(c.acc1)
-            .create(
-                {
-                    "card_id": card.id,
-                    "txn_date": "2026-11-02",
-                    "merchant": "again",
-                    "amount": 1.0,
-                    "statement_ref": "PO-STMT-11-0007",
-                }
+            lambda: (
+                c.env["fix.expense.card.transaction"]
+                .with_user(c.acc1)
+                .create(
+                    {
+                        "card_id": card.id,
+                        "txn_date": "2026-11-02",
+                        "merchant": "again",
+                        "amount": 1.0,
+                        "statement_ref": "PO-STMT-11-0007",
+                    }
+                )
             ),
         )
         is not None

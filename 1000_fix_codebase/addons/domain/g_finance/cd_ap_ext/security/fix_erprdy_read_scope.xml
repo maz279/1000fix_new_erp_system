@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness wave (30 Nov 2026), fin stream D9, owner decision 2: read scope
+  is role-based. Every internal user could read these finance records (vendor
+  bills, payee bank instructions, receipts, invoices...) through a
+  base.group_user ACL row. The roles that work them still see them all (subject
+  to the company / operating-unit rules); any other employee sees only the
+  records they raised themselves (and, for expense claims and advances, their
+  own and their direct reports'). Portal users keep their own rules.
+
+  GLOBAL rules on purpose: a group rule for base.group_user would be OR-ed with
+  the operating-unit rule of the same group and restrict nothing.
+-->
+<odoo>
+    <record id="rule_erprdy_read_scope_fix_vendor_invoice" model="ir.rule">
+        <field name="name">fix.vendor.invoice: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_vendor_invoice"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager')) else [('create_uid', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_vendor_invoice_line" model="ir.rule">
+        <field name="name">fix.vendor.invoice.line: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_vendor_invoice_line"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager')) else ['|', ('create_uid', '=', user.id), ('invoice_id.create_uid', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_expense_claim" model="ir.rule">
+        <field name="name">fix.expense.claim: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_expense_claim"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager')) else ['|', '|', ('create_uid', '=', user.id), ('employee_id.user_id', '=', user.id), ('employee_id.parent_id.user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_expense_claim_line" model="ir.rule">
+        <field name="name">fix.expense.claim.line: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_expense_claim_line"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager')) else ['|', '|', ('create_uid', '=', user.id), ('claim_id.employee_id.user_id', '=', user.id), ('claim_id.employee_id.parent_id.user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_employee_advance" model="ir.rule">
+        <field name="name">fix.employee.advance: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_employee_advance"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager')) else ['|', '|', ('create_uid', '=', user.id), ('employee_id.user_id', '=', user.id), ('employee_id.parent_id.user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_purchase_advance_application" model="ir.rule">
+        <field name="name">fix.purchase.advance.application: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_purchase_advance_application"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager')) else [('create_uid', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_ap_lc_advance_application" model="ir.rule">
+        <field name="name">fix.ap.lc.advance.application: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_ap_lc_advance_application"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager')) else [('create_uid', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_erprdy_read_scope_fix_ap_retention" model="ir.rule">
+        <field name="name">fix.ap.retention: read scope by role (D9)</field>
+        <field name="model_id" ref="model_fix_ap_retention"/>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager')) else [('create_uid', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

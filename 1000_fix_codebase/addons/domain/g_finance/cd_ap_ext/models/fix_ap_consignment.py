@@ -36,8 +36,22 @@ class FixApConsignmentSettlement(models.Model):
 
     _name = "fix.ap.consignment.settlement"
     _description = "Brand Consignment Settlement"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.finance.routed.mixin"]
     _order = "period_end desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox, by a member
+    # of the highest AP approval-matrix level the amount reaches.
+    _approval_domain = "fin_consignment_settlement"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "total_payable"
+    _fin_maker_fields = ("submitted_by",)
+
+    def _fin_groups_for(self, tier):
+        if not self:
+            return super()._fin_groups_for(tier)
+        self.ensure_one()
+        levels = self.sudo()._fix_approval_levels()
+        return levels[-1].group_id if levels else self.env["res.groups"]
 
     _one_per_brand_period = models.UniqueIndex(
         "(company_id, brand_id, period_start, period_end) WHERE state != 'cancelled'",
@@ -585,6 +599,7 @@ class FixApConsignmentSettlement(models.Model):
         """A member of the highest AP-matrix level this amount reaches, who is
         not the submitter or creator, approves; the approval posts the
         settlement (Dr expense/consumption + input VAT / Cr AP control)."""
+        self._fin_check_routed_decision()
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Settlement %s is not awaiting approval." % rec.name)

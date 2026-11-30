@@ -16,6 +16,12 @@ from datetime import date
 import pytest
 from odoo import fields
 from odoo.addons.cd_ap_ext.tests.p2p_fixtures import register_supplier
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_not_routed_to,
+    assigned,
+    request,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 pytestmark = [pytest.mark.financial]
@@ -344,7 +350,7 @@ def approved_run(c, b=None, preparer=None):
     r = run(c, by=preparer)
     r.with_user(preparer or c.acc1).action_propose()
     r.with_user(preparer or c.acc1).action_submit()
-    r.with_user(c.mgr).action_approve()
+    approve_routed(r, c.mgr)
     return r
 
 
@@ -374,7 +380,7 @@ def advance(c, by, employee, amount=5000.0, **vals):
 
 def disbursed_advance(c, amount=5000.0, **vals):
     adv = advance(c, c.acc2, c.emp_plain, amount, **vals)
-    adv.with_user(c.acc1).action_approve()
+    approve_routed(adv, c.acc1)
     treasury_execute(c, adv.execution_id)
     adv.with_user(c.acc1).action_confirm_disbursement()
     return adv
@@ -670,9 +676,10 @@ def test_m52_12_tds_gl_equals_withholding_line_no_tin(c):
     b = approve(c, bill(c, 10000.0, vendor=v))
     gl_tds = -balance(c.env, c.a["tds_payable"])
     w = b.withholding_line_ids.filtered(lambda w: w.tax_kind == "tds")
-    # no PSR (s.142) and no TIN (s.143/163): 10% x 1.5 x 1.5, on BOTH records
-    assert (b.tds_amount, w.amount, w.multiplier) == (2250.0, 2250.0, 2.25)
-    assert gl_tds == 2250.0 and w.statutory_shortfall == 0.0
+    # no PSR (s.142) and no TIN (s.143/163): ONE 50% uplift (owner decision 3,
+    # 30 Nov 2026, ERP readiness D7; this asserted 1.5 x 1.5), on BOTH records
+    assert (b.tds_amount, w.amount, w.multiplier) == (1500.0, 1500.0, 1.5)
+    assert gl_tds == 1500.0 and w.statutory_shortfall == 0.0
 
 
 def test_m52_14_typed_psr_without_evidence_is_no_psr(c):
@@ -785,7 +792,7 @@ def test_m52_21_preparer_cannot_be_rewritten_or_approve(c):
     r.with_user(c.mgr).action_submit()
     assert refused(c.env, lambda: r.with_user(c.mgr).write({"prepared_by": c.acc1.id}))
     assert refused(c.env, lambda: r.with_user(c.mgr).action_approve())
-    r.with_user(c.mgr2).action_approve()
+    approve_routed(r, c.mgr2)
     assert r.approved_by == c.mgr2
 
 
@@ -942,7 +949,7 @@ def test_executions_only_through_the_treasury_contract(c):
     """B1: an execution is requested through _fix_request_payment; a direct
     create by a finance user is refused."""
     adv = advance(c, c.acc2, c.emp_plain, 5000.0)
-    adv.with_user(c.acc1).action_approve()
+    approve_routed(adv, c.acc1)
     ex = adv.execution_id.sudo()
     assert (ex.source_model, ex.source_id, ex.amount, ex.state) == (
         "fix.employee.advance",
@@ -996,7 +1003,7 @@ def test_m52_27_vendor_note_creator_cannot_be_forged(c):
     assert refused(c.env, lambda: note.with_user(c.acc1).write({"created_by": c.acc2.id}))
     assert refused(c.env, lambda: note.with_user(c.acc1).action_approve())
     assert refused(c.env, lambda: note.with_user(c.acc1).write({"state": "approved"}))
-    note.with_user(c.acc2).action_approve()
+    approve_routed(note, c.acc2)
     assert note.state == "approved" and note.move_id.state == "posted"
     assert refused(c.env, lambda: note.with_user(c.acc2).write({"amount": 1.0}))
 
@@ -1103,10 +1110,13 @@ def test_m52_43_split_claims_are_summed_for_the_threshold(c):
     ]
     for cl in cls:
         cl.with_user(c.plain).action_submit()
-    err = refused(c.env, lambda: cls[1].with_user(c.acc1).action_approve())
-    assert err and "40000.00" in str(err)
-    cls[0].with_user(c.mgr).action_approve()
-    cls[1].with_user(c.mgr).action_approve()
+    # ERP readiness (owner decision 4): decided from the M63 inbox
+    # the split window is above the manager threshold: only an accounting
+    # manager is asked, never the Accountant
+    assert cls[1]._fin_tier_amount() == 40000.0 and cls[1]._approval_tier() == "tier_2"
+    assert_not_routed_to(cls[1], c.acc1, requester=c.plain)
+    approve_routed(cls[0], c.mgr, requester=c.plain)
+    approve_routed(cls[1], c.mgr, requester=c.plain)
     assert [cl.state for cl in cls] == ["approved", "approved"]
 
 
@@ -1135,7 +1145,7 @@ def test_m52_45_claim_amount_cannot_be_raised(c):
         advance_id=adv.id,
     )
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, c.acc1)
     assert refused(c.env, lambda: cl.with_user(c.plain).write({"amount": 5000.0}))
     assert refused(c.env, lambda: cl.line_ids.with_user(c.plain).write({"unit_amount": 5000.0}))
     adv.invalidate_recordset()
@@ -1179,7 +1189,7 @@ def test_m52_48_accountant_cannot_approve_a_claim_he_raised(c):
     cl.with_user(c.acc1).action_submit()
     assert refused(c.env, lambda: cl.with_user(c.acc1).write({"submitted_by": c.acc2.id}))
     assert refused(c.env, lambda: cl.with_user(c.acc1).action_approve())
-    cl.with_user(c.acc2).action_approve()
+    approve_routed(cl, c.acc2)
     assert cl.approved_by == c.acc2
 
 
@@ -1189,11 +1199,13 @@ def test_m52_48b_line_manager_approves_before_finance(c):
     c.emp_p2.parent_id = boss
     cl = claim(c, c.p2, c.emp_p2, [{"category_id": c.other.id, "unit_amount": 700.0, "date": D}])
     cl.with_user(c.p2).action_submit()
-    err = refused(c.env, lambda: cl.with_user(c.acc1).action_approve())
-    assert err and "line manager" in str(err)
+    # ERP readiness (owner decision 4): decided from the M63 inbox
+    # the request goes to the line manager first, never to finance
+    request(cl, c.p2)
+    assert assigned(cl) == lm and cl._fin_manager_stage()
     assert refused(c.env, lambda: cl.with_user(c.p2).action_manager_approve())
-    cl.with_user(lm).action_manager_approve()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, lm)
+    approve_routed(cl, c.acc1)
     assert (cl.manager_approved_by, cl.approved_by, cl.state) == (lm, c.acc1, "approved")
 
 
@@ -1215,7 +1227,7 @@ def test_m52_49_same_receipt_claimed_once(c):
             ],
         )
         cl.with_user(c.plain).action_submit()
-        cl.with_user(c.acc1).action_approve()
+        approve_routed(cl, c.acc1)
         return cl
 
     first = one()
@@ -1239,7 +1251,7 @@ def test_m52_51_advance_requester_cannot_be_forged(c):
 
 def test_m52_52_advance_amount_pinned_after_approval(c):
     adv = advance(c, c.acc2, c.emp_plain, 5000.0)
-    adv.with_user(c.acc1).action_approve()
+    approve_routed(adv, c.acc1)
     assert adv.approved_amount == 5000.0 and adv.execution_id.sudo().amount == 5000.0
     assert refused(c.env, lambda: adv.with_user(c.acc1).write({"amount": 50000.0}))
     treasury_execute(c, adv.execution_id)
@@ -1249,7 +1261,7 @@ def test_m52_52_advance_amount_pinned_after_approval(c):
 
 def test_m52_53_advance_state_cannot_be_forged_disbursed(c):
     adv = advance(c, c.acc2, c.emp_plain, 30000.0)
-    adv.with_user(c.acc1).action_approve()
+    approve_routed(adv, c.acc1)
     assert refused(c.env, lambda: adv.with_user(c.acc1).write({"state": "disbursed"}))
     assert refused(c.env, lambda: adv.with_user(c.acc1).action_confirm_disbursement())
     assert adv.state == "approved" and not adv.disbursement_move_id
@@ -1265,7 +1277,7 @@ def test_m52_54_advance_settles_once(c):
         advance_id=adv.id,
     )
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, c.acc1)
     adv.with_user(c.acc1).action_settle()
     assert refused(c.env, lambda: adv.with_user(c.acc1).action_settle())
     assert balance(c.env, c.a["employee_advance"]) == 2000.0
@@ -1275,9 +1287,9 @@ def test_m52_54_advance_settles_once(c):
 
 def test_m52_55_second_advance_blocked_while_first_open(c):
     a1 = advance(c, c.acc2, c.emp_plain, 5000.0)
-    a1.with_user(c.acc1).action_approve()
+    approve_routed(a1, c.acc1)
     a2 = advance(c, c.acc2, c.emp_plain, 5000.0)
-    err = refused(c.env, lambda: a2.with_user(c.acc1).action_approve())
+    err = refused(c.env, lambda: approve_routed(a2, c.acc1))
     assert err and a1.name in str(err)
 
 
@@ -1360,7 +1372,7 @@ def test_m52_f8_the_employee_sees_their_own_advance_balance(c):
     mine = c.env["fix.employee.advance"].with_user(c.plain).browse(adv.id)
     assert (mine.balance, mine.state) == (5000.0, "disbursed")
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, c.acc1)
     adv.with_user(c.acc1).action_settle()
     mine.invalidate_recordset()
     assert (mine.balance, mine.settled_amount, mine.state) == (2000.0, 3000.0, "disbursed")
@@ -1374,7 +1386,7 @@ def test_m52_60_payment_requested_reaches_treasury(c):
         c, c.plain, c.emp_plain, [{"category_id": c.other.id, "unit_amount": 700.0, "date": D}]
     )
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, c.acc1)
     Outbox = c.env["fix.event.outbox"].sudo()
     event = Outbox.search(
         [
@@ -1543,7 +1555,7 @@ def test_b5_vendor_note_credit_links_the_original_6_3_credit(c):
             }
         )
     )
-    note.with_user(c.acc2).action_approve()
+    approve_routed(note, c.acc2)
     assert note.input_credit_id.original_credit_id == b.input_credit_id
 
 

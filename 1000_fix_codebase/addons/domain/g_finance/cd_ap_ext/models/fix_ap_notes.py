@@ -44,8 +44,17 @@ NOTE_TERMS = {
 class FixVendorNote(models.Model):
     _name = "fix.vendor.note"
     _description = "Vendor Debit / Credit Note (Mushak 6.7 / 6.8)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "note_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_vendor_note"
+    _approval_apply_method = "action_approve"
+    _approval_group = "account.group_account_user"
+    _fin_route_groups = ("account.group_account_user", "account.group_account_manager")
+    _fin_amount_field = "total"
+    _fin_await_states = ("draft",)
+    _fin_maker_fields = ("created_by",)
 
     name = fields.Char(compute="_compute_name", store=True)
     company_id = fields.Many2one(
@@ -196,6 +205,7 @@ class FixVendorNote(models.Model):
 
     def action_approve(self):
         """Approve and post. SoD: the approver did not create the note."""
+        self._fin_check_routed_decision()
         require_finance(self.env, "Approving a vendor note")
         for note in self:
             if note.state != "draft":

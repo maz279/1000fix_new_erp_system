@@ -46,7 +46,14 @@ SURFACES = {
     "fix.expense.claim": {
         "order": "expense_date desc, id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_manager_approve", "action_approve", "action_reject"},
+        "actions": {
+            "action_submit",
+            "action_manager_approve",
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.ap.approval.rule": {"order": "level", "limit": 50, "actions": set()},
     "fix.payment.run": {
@@ -59,12 +66,20 @@ SURFACES = {
             "action_release",
             "action_sync_bank_status",
             "action_cancel",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.vendor.note": {
         "order": "note_date desc, id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_cancel"},
+        "actions": {
+            "action_approve",
+            "action_cancel",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.employee.advance": {
         "order": "request_date desc, id desc",
@@ -77,6 +92,9 @@ SURFACES = {
             "action_record_recovery",
             "action_confirm_payroll_recovery",
             "action_cancel",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.expense.rate": {"order": "rate_type, date_from desc", "limit": 200, "actions": set()},
@@ -101,7 +119,13 @@ SURFACES = {
     "fix.ap.match.tolerance": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.ap.match.exception": {"order": "id desc", "limit": 300, "actions": {"action_resolve"}},
     "fix.ap.dispute": {
@@ -112,7 +136,12 @@ SURFACES = {
     "fix.ap.vendor.statement": {
         "order": "statement_date desc, id desc",
         "limit": 300,
-        "actions": {"action_compare", "action_sign_off"},
+        "actions": {
+            "action_compare",
+            "action_sign_off",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.ap.ageing.snapshot": {"order": "as_of desc, id desc", "limit": 200, "actions": set()},
     "fix.ap.ageing.snapshot.line": {"order": "id desc", "limit": 1000, "actions": set()},
@@ -139,6 +168,9 @@ SURFACES = {
             "action_reject",
             "action_reset_draft",
             "action_cancel",
+            # routed approval: requested here, decided in the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.ap.consignment.settlement.line": {
@@ -150,7 +182,14 @@ SURFACES = {
     "fix.expense.card.transaction": {
         "order": "txn_date desc, id desc",
         "limit": 500,
-        "actions": {"action_explain", "action_approve", "action_dispute", "action_reopen"},
+        "actions": {
+            "action_explain",
+            "action_approve",
+            "action_dispute",
+            "action_reopen",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     # A08 M52-7: a line's receipt is attached on the line's own form. Read as the
     # caller: a plain user sees the lines of their own claims only.

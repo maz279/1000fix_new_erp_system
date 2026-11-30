@@ -224,3 +224,30 @@ def post_ap_move(
     }
     move, _attached = post_with_dimensions(env, move_vals, dims, source="ap_subledger")
     return move
+
+
+def reconcile_payables(env, payment_moves, document_moves):
+    """ERP readiness D2 (P1): a settlement clears the bills it pays.
+
+    Reconcile the open payable lines of `payment_moves` (a payment-run
+    payment, an external settlement) with the open payable lines of the
+    documents they settle (`document_moves`: the bills' entries and the debit /
+    credit notes netted with them), account by account. A partial settlement
+    leaves the residual open, so the AP proof (residual of the bills' payable
+    lines) and the GL agree. Lines on a non-reconcilable account are left
+    alone (Odoo cannot reconcile them). Runs as the superuser: the
+    reconciliation is the posting's consequence, not a separate permission."""
+    moves = (payment_moves | document_moves).sudo().filtered(lambda m: m.state == "posted")
+    payable_accounts = (payment_moves.sudo().line_ids.mapped("account_id")).filtered(
+        lambda a: a.account_type == "liability_payable" and a.reconcile
+    )
+    for account in payable_accounts:
+        lines = moves.line_ids.filtered(
+            lambda line, acc=account: line.account_id == acc
+            and not line.reconciled
+            and abs(line.amount_residual) > 0.005
+        )
+        if lines.filtered(lambda line: line.balance > 0) and lines.filtered(
+            lambda line: line.balance < 0
+        ):
+            lines.reconcile()

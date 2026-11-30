@@ -88,7 +88,7 @@ export const MODULE = {
      * keeps the period-end accrual; cards sit with advances. */
     ['2', 'Matching', 11, { model: 'fix.ap.match.exception', cols: ['name', 'invoice_id', 'vendor_id', 'exception_type', 'responsible_party', 'owner_id', 'due_date', 'state'], screens: ['M52-match', 'M52-match-cases', 'M52-tolerances'], reports: ['GRNI Reconciliation'], forms: ['Match Exception Case', 'Match Tolerance'], create: 'M52-form-matchcase' }],
     ['3', 'Approval', 8, { model: 'fix.vendor.invoice', cols: ['vendor_id', 'invoice_ref', 'gross_amount', 'approval_level', 'approval_state'], screens: ['M52-approval', 'M52-matrix', 'M52-matrix-change'], reports: [], forms: ['Matrix Change Request'], create: 'M52-form-matrix-change', domain: [['approval_state', '!=', 'draft']] }],
-    ['4', 'Payable Ledger', 8, { model: 'fix.vendor.invoice', cols: ['vendor_id', 'invoice_ref', 'due_date', 'total_payable', 'payment_state'], screens: ['M52-aging', 'M52-notes', 'M52-disputes', 'M52-vstatements', 'M52-ageing-snapshots', 'M52-ap-takeon', 'M52-ap-takeon-lines'], reports: ['AP Ageing'], forms: ['Debit Note', 'Vendor Dispute', 'Vendor Statement Reconciliation', 'Ageing Snapshot', 'Legacy AP Register Take-on'], create: 'M52-form-note', domain: [['payment_state', '!=', 'paid']] }],
+    ['4', 'Payable Ledger', 8, { model: 'fix.vendor.invoice', cols: ['vendor_id', 'invoice_ref', 'due_date', 'total_payable', 'payment_state'], screens: ['M52-aging', 'M52-notes', 'M52-disputes', 'M52-vstatements', 'M52-ageing-snapshots', 'M52-ap-takeon', 'M52-ap-takeon-lines', 'M52-retention', 'M52-consignment'], reports: ['AP Ageing'], forms: ['Debit Note', 'Vendor Dispute', 'Vendor Statement Reconciliation', 'Ageing Snapshot', 'Legacy AP Register Take-on'], create: 'M52-form-note', domain: [['payment_state', '!=', 'paid']] }],
     ['5', 'Payment Runs', 9, { model: 'fix.payment.run', cols: ['name', 'rail', 'payment_date', 'total_amount', 'state'], screens: ['M52-runs', 'M52-bank-queue', 'M52-bank-changes'], reports: ['Payment Run Summary'], forms: ['Payment Run', 'Payee Bank Change'] }],
     ['6', 'TDS/VDS', 9, { model: 'fix.withholding.line', cols: ['document_date', 'tax_kind', 'partner_id', 'amount', 'state'], screens: ['M52-tds', 'M52-taxprofile'], reports: ['TDS Deduction Register'], forms: ['Vendor Tax Profile'], create: 'M52-form-taxprofile' }],
     ['7', 'Employee Expenses', 14, { model: 'fix.expense.claim', cols: ['employee_id', 'description', 'expense_date', 'amount', 'state'], screens: ['M52-claims', 'M52-claim-lines', 'M52-policy', 'M52-perdiem', 'M52-expense-category', 'M52-expense-grade', 'M52-expcat'], reports: ['Expense by Category'], forms: ['Expense Claim', 'Expense Policy Limit', 'Per-Diem / Mileage Rate', 'Expense Category', 'Expense Grade'] }],
@@ -129,20 +129,20 @@ export const SCREENS = {
   'M52-runs': { kind: 'model_list', model: 'fix.payment.run',
     cols: ['name','rail','payment_date','due_by','bill_count','total_tds','total_vds','total_amount','prepared_by','approved_by','state'],
     stateField: 'state',
-    actions: [{m:'action_propose',l:'Build Proposal'},{m:'action_submit',l:'Submit'},{m:'action_approve',l:'Approve'},{m:'action_release',l:'Release to Bank'},{m:'action_sync_bank_status',l:'Read Bank Status'},{m:'action_cancel',l:'Cancel'}] },
+    actions: [{m:'action_propose',l:'Build Proposal'},{m:'action_submit',l:'Submit'},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_release',l:'Release to Bank'},{m:'action_sync_bank_status',l:'Read Bank Status'},{m:'action_cancel',l:'Cancel'}] },
   'M52-tds': { empty: 'Withholding lines are calculated when a vendor bill is approved; they are not typed in.', kind: 'model_list', model: 'fix.withholding.line', create: false,
     cols: ['document_date','tax_kind','partner_id','section','base_amount','rate','multiplier','amount','source_ref','challan_no','state'],
     stateField: 'state', actions: [{m:'action_issue_certificate',l:'Issue Certificate'}] },
   'M52-notes': { kind: 'model_list', model: 'fix.vendor.note',
     cols: ['name','vendor_id','note_type','mushak_ref','note_date','amount','vat_amount','tds_amount','signed_total','state'],
-    stateField: 'state', actions: [{m:'action_approve',l:'Approve & Post'},{m:'action_cancel',l:'Cancel'}] },
+    stateField: 'state', actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_cancel',l:'Cancel'}] },
   'M52-claims': { kind: 'model_list', model: 'fix.expense.claim',
     cols: ['employee_id','description','expense_date','amount','advance_id','payment_failure','state'],
-    stateField: 'state', actions: [{m:'action_submit',l:'Submit'},{m:'action_manager_approve',l:'Line Manager Approve'},{m:'action_approve',l:'Finance Approve'},{m:'action_reject',l:'Reject'}] },
+    stateField: 'state', actions: [{m:'action_submit',l:'Submit'},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_reject',l:'Reject'}] },
   'M52-advances': { kind: 'model_list', model: 'fix.employee.advance',
     cols: ['name','employee_id','advance_type','purpose','amount','settled_amount','recovered_amount','balance','recovery_state','state'],
     stateField: 'state',
-    actions: [{m:'action_approve',l:'Approve'},{m:'action_confirm_disbursement',l:'Confirm Disbursement'},{m:'action_sync_disbursement',l:'Read Bank Status'},{m:'action_settle',l:'Settle Against Claims'},{m:'action_record_recovery',l:'Recover Balance'},
+    actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_confirm_disbursement',l:'Confirm Disbursement'},{m:'action_sync_disbursement',l:'Read Bank Status'},{m:'action_settle',l:'Settle Against Claims'},{m:'action_record_recovery',l:'Recover Balance'},
       {m:'action_confirm_payroll_recovery',l:'Confirm Payroll Deduction',asks:[{label:'Amount payroll deducted',kwarg:'amount',number:true},{label:'Payslip or payroll run reference',kwarg:'reference'}]},
       {m:'action_cancel',l:'Cancel',ask:'Why is this advance cancelled?',kwarg:'reason'}] },
   'M52-claim-lines': { empty: 'Claim lines are entered on their expense claim.', kind: 'model_list', model: 'fix.expense.claim.line', create: false,
@@ -254,6 +254,7 @@ export const SCREENS = {
         { name: 'tds_category', label: 'TDS Category' },
         { name: 'tds_category_assumed', label: 'Category Defaulted (review)', readonly: true },
         { name: 'tds_exempt', label: 'TDS Exempt' },
+        { name: 'account_id', label: 'Expense Account (service / expense lines: rent, utilities, repairs)' },
         { name: 'cwip_id', label: 'CWIP Project (capital purchase)' }
       ]
     }
@@ -627,7 +628,7 @@ export const SCREENS = {
     cols: ['name','category_id','amount_from','qty_pct','price_pct','price_abs','effective_from','requested_by_id','approved_by_id','state'],
     stateField: 'state',
     empty: 'No match tolerance: purchase-order bills match exactly (quantity) and to 0.01 (price).',
-    actions: [{m:'action_submit',l:'Submit',states:['draft']},{m:'action_approve',l:'Approve (second person)',states:['submitted']},{m:'action_reject',l:'Reject',states:['submitted']}] },
+    actions: [{m:'action_submit',l:'Submit',states:['draft']},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification',states:['submitted']},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_reject',l:'Reject',states:['submitted']}] },
   'M52-disputes': { kind: 'model_list', model: 'fix.ap.dispute',
     cols: ['name','invoice_id','vendor_id','disputed_amount','reason_code','owner_id','raised_by_id','outcome','note_id','state'],
     stateField: 'state',
@@ -635,14 +636,14 @@ export const SCREENS = {
   'M52-vstatements': { kind: 'model_list', model: 'fix.ap.vendor.statement',
     cols: ['name','partner_id','statement_date','statement_balance','ledger_balance','difference','open_bill_count','prepared_by_id','signed_by_id','state'],
     stateField: 'state',
-    actions: [{m:'action_compare',l:'Compare with Ledger',states:['draft','compared']},{m:'action_sign_off',l:'Sign Off (second person)',states:['compared']}] },
+    actions: [{m:'action_compare',l:'Compare with Ledger',states:['draft','compared']},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification',states:['compared']},{m:'action_recall_approval',l:'Recall Approval Request'}] },
   'M52-ageing-snapshots': { kind: 'model_list', model: 'fix.ap.ageing.snapshot',
     cols: ['name','as_of','note','current','d1_30','d31_60','d61_90','d90','total','vendor_count','taken_by_id','taken_at'],
     empty: 'No ageing snapshot kept yet. Take one at each period close: it is never changed afterwards.' },
   /* A08 wave 5 (M52-F4): money withheld from vendor bills, released only by a
    * different manager once the retention condition (schedule or certificate)
    * is met — the aged payable runs on the NET. */
-  'M52-retention': { kind: 'model_list', model: 'fix.ap.retention',
+  'M52-retention': { kind: 'model_list', model: 'fix.ap.retention', create: false,
     cols: ['name','invoice_id','vendor_id','withheld_amount','released_amount','balance','release_due_date','release_condition','certificate_ref','state'],
     stateField: 'state',
     actions: [{m:'action_request_release',l:'Request Release'},{m:'action_release',l:'Release (2nd person)'},{m:'action_reject_release',l:'Reject Release'}],
@@ -650,10 +651,11 @@ export const SCREENS = {
   /* A08 wave 5 (M52-F3, spec P0): settle consignment stock consumed per the
    * partner agreement — gathers M15 consumptions, prices them, posts Dr expense
    * / Cr AP through the approval matrix. */
-  'M52-consignment': { kind: 'model_list', model: 'fix.ap.consignment.settlement',
+  // no capture form exists yet for a settlement (gap reported 30 Nov): the list does not offer + New
+  'M52-consignment': { kind: 'model_list', model: 'fix.ap.consignment.settlement', create: false,
     cols: ['name','partner_id','brand_id','period_start','period_end','line_count','quantity_total','value_untaxed','state'],
     stateField: 'state',
-    actions: [{m:'action_gather',l:'Gather Consumptions'},{m:'action_submit',l:'Submit'},{m:'action_approve',l:'Approve (2nd person)'},{m:'action_reject',l:'Reject'},{m:'action_cancel',l:'Cancel'}],
+    actions: [{m:'action_gather',l:'Gather Consumptions'},{m:'action_submit',l:'Submit'},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_reject',l:'Reject'},{m:'action_cancel',l:'Cancel'}],
     empty: 'A settlement gathers the period\'s consumed consignment stock for one partner; nothing already on another live settlement is taken twice.' },
   'M52-grni-accruals': { kind: 'model_list', model: 'fix.ap.grni.accrual',
     cols: ['name','period_end','line_count','grni_total','clearing_balance','unrecorded_estimate','computed_by_id','confirmed_by_id','state'],
@@ -664,7 +666,7 @@ export const SCREENS = {
   'M52-card-lines': { kind: 'model_list', model: 'fix.expense.card.transaction',
     cols: ['card_id','holder_id','txn_date','merchant','amount','statement_ref','category_id','cost_centre','approved_by_id','state'],
     stateField: 'state',
-    actions: [{m:'action_explain',l:'Explained (receipt + coding)',states:['unexplained','explained']},{m:'action_approve',l:'Approve (finance)',states:['explained']},{m:'action_dispute',l:'Dispute with Issuer',states:['unexplained','explained']},{m:'action_reopen',l:'Reopen',states:['explained','disputed']}] },
+    actions: [{m:'action_explain',l:'Explained (receipt + coding)',states:['unexplained','explained']},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification',states:['explained']},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_dispute',l:'Dispute with Issuer',states:['unexplained','explained']},{m:'action_reopen',l:'Reopen',states:['explained','disputed']}] },
 
   'M52-form-matchcase': {
     kind: 'model_form', model: 'fix.ap.match.exception',

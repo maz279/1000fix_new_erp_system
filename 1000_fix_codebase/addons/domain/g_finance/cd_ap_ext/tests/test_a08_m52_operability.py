@@ -38,6 +38,9 @@ from odoo.addons.cd_ap_ext.tests.test_a08_m52_controls import (
     treasury_fail,
 )
 from odoo.addons.cd_cash_position.models.treasury_common import post_treasury_move
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.addons.cd_p03_portal.controllers.form_fields import editable_by_model
 from odoo.exceptions import UserError
 
@@ -556,8 +559,9 @@ def test_bru_ape_16_cost_centre_refused_when_missing_and_carried_to_the_gl(c, m5
     assert err and "cost centre" in str(err)
     cl.line_ids.with_user(c.plain).write({"cost_centre": "DHK-FIELD"})
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
-    expense_item = cl.move_id.line_ids.filtered(lambda ml: ml.debit > 0)
+    approve_routed(cl, c.acc1)  # decided from the M63 inbox (owner decision 4)
+    # read back as the system: the claimant holds no accounting read
+    expense_item = cl.sudo().move_id.line_ids.filtered(lambda ml: ml.debit > 0)
     dimension = (
         c.env["fix.journal.dimension"].sudo().search([("move_line_id", "=", expense_item.id)])
     )
@@ -643,7 +647,7 @@ def _approved_claim(c, amount=700.0):  # noqa: F811
         c, c.plain, c.emp_plain, [{"category_id": c.other.id, "unit_amount": amount, "date": D}]
     )
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, c.acc1)  # decided from the M63 inbox (owner decision 4)
     relay(c, "payment.requested", "fix.expense.claim", cl.id)
     return cl, execution_of(c, cl._name, cl.id)
 
@@ -705,7 +709,7 @@ def test_m52_9_settling_an_advance_pays_its_claims(c):  # noqa: F811
         advance_id=adv.id,
     )
     cl.with_user(c.plain).action_submit()
-    cl.with_user(c.acc1).action_approve()
+    approve_routed(cl, c.acc1)
     assert cl.state == "approved"
     adv.with_user(c.acc1).action_settle()
     assert (adv.state, cl.state) == ("settled", "paid")
@@ -763,7 +767,7 @@ def test_m52_8_salary_payable_has_a_default_account(c):  # noqa: F811
 def test_m52_8_cancel_unsticks_a_failed_advance(c, ui, m52_js):  # noqa: F811
     assert actions(m52_js, "M52-advances")["action_cancel"]["kwarg"] == "reason"
     stuck = advance(c, c.acc2, c.emp_plain)
-    stuck.with_user(c.acc1).action_approve()
+    approve_routed(stuck, c.acc1)
     treasury_fail(c, stuck.execution_id)
     # it blocks the employee's next advance
     fresh = advance(c, c.acc2, c.emp_plain, 1000.0)
@@ -784,7 +788,7 @@ def test_m52_8_cancel_unsticks_a_failed_advance(c, ui, m52_js):  # noqa: F811
     assert res["success"], res
     assert stuck.state == "cancelled" and stuck.cancel_reason == "Bank rejected, trip cancelled"
     assert stuck.execution_id.sudo().state == "cancelled"
-    fresh.with_user(c.acc1).action_approve()
+    approve_routed(fresh, c.acc1)
     assert fresh.state == "approved"
 
 
@@ -792,7 +796,7 @@ def test_m52_8_cancel_refused_once_the_money_moved(c):  # noqa: F811
     paid = disbursed_advance(c)
     assert refused(c.env, lambda: paid.with_user(c.acc1).action_cancel(reason="x"))
     with_bank = advance(c, c.acc2, c.emp_nouser)
-    with_bank.with_user(c.acc1).action_approve()
+    approve_routed(with_bank, c.acc1)
     treasury_execute(c, with_bank.execution_id)
     err = refused(c.env, lambda: with_bank.with_user(c.acc1).action_cancel(reason="x"))
     assert err and "treasury" in str(err).lower()
