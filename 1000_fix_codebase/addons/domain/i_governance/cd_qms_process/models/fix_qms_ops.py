@@ -66,6 +66,14 @@ class FixQmsPolicy(models.Model):
         self.ensure_one()
         return self.state == "draft"
 
+    def action_request_approval(self, justification=None):
+        """Owner decision 4: ask a Quality Manager (not the maker) to approve,
+        through the M63 inbox."""
+        return super().action_request_approval(justification=justification)
+
+    def action_recall_approval(self):
+        return super().action_recall_approval()
+
     name = fields.Char(required=True)
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company

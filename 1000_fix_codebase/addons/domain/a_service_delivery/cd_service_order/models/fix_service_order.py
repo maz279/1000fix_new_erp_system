@@ -274,7 +274,7 @@ class FixServiceOrder(models.Model):
     _order = "create_date desc"
 
     _approval_domain = "service_order_entitlement"
-    _approval_apply_method = "action_approve"
+    _approval_apply_method = "action_approve_entitlement"
     _approval_group = GROUP_COMMERCIAL_APPROVER
     _approval_routed = True
 
@@ -2092,19 +2092,26 @@ class FixServiceOrder(models.Model):
         return self.state == "awaiting_approval" and bool(self._fix_unrouted_entitlement())
 
     def action_approve(self):
+        # owner decision 4: free work no routed decision covers is approved
+        # from a Service Commercial Approver's M63 inbox (Request Approval,
+        # decided by action_approve_entitlement); every other approval is the
+        # state move its estimate / waiver / verified warranty already decided.
         for order in self:
-            # owner decision 4: free work no routed decision covers is
-            # approved from a Service Commercial Approver's M63 inbox
-            # (Request Approval); every other approval is the state move
-            # its estimate / waiver / verified warranty already decided.
-            if self.env.su or not order._fix_unrouted_entitlement():
-                continue
-            order._approval_assert_routed()
+            if not self.env.su and order._fix_unrouted_entitlement():
+                order._approval_assert_routed()
+        self._fix_advance("approved")
+
+    def action_approve_entitlement(self):
+        """The engine's apply method: a Service Commercial Approver (not the
+        order's creator, excluded by the engine) approves free work on an
+        unverified entitlement, from the M63 inbox only."""
+        self._approval_assert_routed()
+        for order in self:
             authority = order._approval_authority_user()
-            if not authority.has_group(GROUP_COMMERCIAL_APPROVER):
+            if not (self.env.su or authority.has_group(GROUP_COMMERCIAL_APPROVER)):
                 raise UserError(
                     "Order %s is free work on %s: a Service Commercial Approver approves it."
-                    % (order.name, order._fix_unrouted_entitlement())
+                    % (order.name, order._fix_unrouted_entitlement() or "an entitlement")
                 )
         self._fix_advance("approved")
 
