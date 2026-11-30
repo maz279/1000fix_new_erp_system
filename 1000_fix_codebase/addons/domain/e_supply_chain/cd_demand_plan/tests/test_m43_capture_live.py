@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
@@ -147,7 +148,7 @@ def test_page3_an_active_driver_shows_on_the_forecast_and_an_override_cites_it(m
             "override_driver_id": drv.id,
         }
     )
-    fc.with_user(m43.approver).action_approve()
+    inbox_decide(fc, m43.approver)
     _refused(m43.env, fc.with_user(m43.planner).write, {"override_driver_id": False})
 
 
@@ -253,14 +254,14 @@ def test_page7_new_part_recommendation(m43):
         "rationale": "Launch of model X",
     }
     bare = Npi.create(vals)
-    _refused(m43.env, bare.with_user(m43.approver).action_approve, match="nothing it is based on")
+    _refused(m43.env, lambda: inbox_decide(bare, m43.approver), match="nothing it is based on")
     npi = Npi.create(dict(vals, installed_base_ref="M17: 1,200 units sold"))
-    _refused(m43.env, npi.with_user(m43.planner).action_approve, match="Approver")
-    npi.with_user(m43.approver).action_approve()
+    _refused(m43.env, lambda: inbox_decide(npi, m43.planner), match="Approver|not routed")
+    inbox_decide(npi, m43.approver)
     assert npi.state == "approved" and npi.approved_by_id == m43.approver
     _history(m43, 6, 6, 6)
     late = Npi.create(dict(vals, installed_base_ref="x"))
-    _refused(m43.env, late.with_user(m43.approver).action_approve, match="already has M15 history")
+    _refused(m43.env, lambda: inbox_decide(late, m43.approver), match="already has M15 history")
 
 
 def _eol(m43, qty, user=None):
@@ -282,25 +283,25 @@ def _eol(m43, qty, user=None):
 def test_page7_last_time_buy_needs_the_cfo_above_the_threshold(m43):
     m43.part.sudo().write({"unit_cost": 1000.0})
     small = _eol(m43, 10)  # 10,000 BDT
-    small.with_user(m43.approver).action_approve()
+    inbox_decide(small, m43.approver)
     assert small.state == "approved" and not small.needs_cfo
 
     big = _eol(m43, 1000)  # 1,000,000 BDT
     assert big.needs_cfo and big.last_time_buy_value == pytest.approx(1_000_000)
-    big.with_user(m43.approver).action_approve()
+    inbox_decide(big, m43.approver)
     assert big.state == "cfo"
-    _refused(m43.env, big.with_user(m43.approver2).action_approve_cfo, match="CFO|Tier|role")
+    _refused(m43.env, lambda: inbox_decide(big, m43.approver2), match="CFO|Tier|role|not routed")
     cfo_and_approver = m43.user("cfoappr", [CFO])
     m43.approver.sudo().write({"group_ids": [(4, m43.env.ref(CFO).id)]})
-    _refused(m43.env, big.with_user(m43.approver).action_approve_cfo, match="segregation")
-    big.with_user(cfo_and_approver).action_approve_cfo()
+    _refused(m43.env, lambda: inbox_decide(big, m43.approver), match="segregation|not routed")
+    inbox_decide(big, cfo_and_approver)
     assert big.state == "approved" and big.cfo_approved_by_id == cfo_and_approver
 
 
 def test_page7_last_time_buy_rules(m43):
     m43.part.sudo().write({"unit_cost": 0.0})
     plan = _eol(m43, 5)
-    _refused(m43.env, plan.with_user(m43.approver).action_approve, match="standard cost")
+    _refused(m43.env, lambda: inbox_decide(plan, m43.approver), match="standard cost")
     _refused(m43.env, plan.with_user(m43.approver).action_reject, match="why")
     plan.with_user(m43.approver).action_reject(reason="Successor ready")
     assert plan.state == "rejected"
@@ -322,8 +323,8 @@ def _network(m43, user=None, **kw):
 
 def test_page8_network_policy_refuses_a_policy_where_the_part_is_not_held(m43):
     net = _network(m43)
-    _refused(m43.env, net.with_user(m43.planner).action_approve, match="Approver")
-    net.with_user(m43.approver).action_approve()
+    _refused(m43.env, lambda: inbox_decide(net, m43.planner), match="Approver|not routed")
+    inbox_decide(net, m43.approver)
     m43.segment(abc="c")
     # a branch store the policy does not list (m43.loc is a central store,
     # which this policy holds)
@@ -349,13 +350,13 @@ def test_page8_van_par_is_computed_approved_and_published_to_m15(m43):
         m43.consume(1, today - timedelta(days=back), loc=van)
     par = _van_par(m43, van)
     assert par.technician_id == m43.tech
-    _refused(m43.env, par.with_user(m43.approver).action_approve, match="compute it first")
+    _refused(m43.env, lambda: inbox_decide(par, m43.approver), match="compute it first")
     par.with_user(m43.planner).action_compute()
     assert par.suggested_min > 0 and par.suggested_max > par.suggested_min
     assert (par.min_qty, par.max_qty) == (par.suggested_min, par.suggested_max)
     _refused(m43.env, par.with_user(m43.planner).write, {"suggested_min": 1})
-    _refused(m43.env, par.with_user(m43.planner).action_approve, match="Approver")
-    par.with_user(m43.approver).action_approve()
+    _refused(m43.env, lambda: inbox_decide(par, m43.planner), match="Approver|not routed")
+    inbox_decide(par, m43.approver)
     assert par.state == "applied" and par.published_rule_id
     rule = par.published_rule_id.sudo()
     assert rule.location_id == van and rule.min_qty == pytest.approx(par.min_qty)
@@ -368,10 +369,10 @@ def test_page8_van_par_deviation_network_and_two_persons(m43):
     par = _van_par(m43, van)
     par.with_user(m43.planner).action_compute()
     par.with_user(m43.planner).write({"max_qty": par.suggested_max + 5})
-    _refused(m43.env, par.with_user(m43.approver).action_approve, match="record why")
+    _refused(m43.env, lambda: inbox_decide(par, m43.approver), match="record why")
     par.with_user(m43.planner).write({"deviation_reason": "First-time-fix campaign"})
-    _network(m43).with_user(m43.approver).action_approve()  # van_stock False
-    _refused(m43.env, par.with_user(m43.approver).action_approve, match="does not hold")
+    inbox_decide(_network(m43), m43.approver)  # van_stock False
+    _refused(m43.env, lambda: inbox_decide(par, m43.approver), match="does not hold")
     _refused(m43.env, _van_par, m43, m43.loc, match="van stock location")
     both = m43.user(
         "both8",
@@ -379,7 +380,7 @@ def test_page8_van_par_deviation_network_and_two_persons(m43):
     )
     own = _van_par(m43, van, user=both)
     own.with_user(both).action_compute()
-    _refused(m43.env, own.with_user(both).action_approve, match="segregation")
+    _refused(m43.env, lambda: inbox_decide(own, both), match="segregation|not routed")
 
 
 # ============================================================ the P03 endpoints

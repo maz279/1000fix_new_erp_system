@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import UserError
 from psycopg2 import IntegrityError
 
@@ -26,10 +27,10 @@ def test_forecast_variance_from_m15_and_workflow(m43):
     assert forecast.abs_error_pct == pytest.approx(11.1)
     zero = m43.forecast(0, period=m43.period, state="draft")
     with pytest.raises(UserError, match="positive"), m43.env.cr.savepoint():
-        zero.with_user(m43.approver).action_approve()
+        inbox_decide(zero, m43.approver)
     with pytest.raises(UserError, match="approved"), m43.env.cr.savepoint():
         forecast.with_user(m43.planner).action_publish()
-    forecast.with_user(m43.approver).action_approve()
+    inbox_decide(forecast, m43.approver)
     forecast.with_user(m43.planner).action_publish()
     assert forecast.state == "published"
 
@@ -93,10 +94,10 @@ def test_rebalance_value_and_guards(m43):
     )
     assert proposal.stock_value == pytest.approx(10_000.0)
     assert proposal.source_branch == m43.branch.name  # the M15 location's branch
-    proposal.with_user(m43.approver).action_approve()
+    inbox_decide(proposal, m43.approver)
     assert proposal.state == "approved" and proposal.transfer_id.state == "draft"
-    with pytest.raises(UserError, match="proposed"), m43.env.cr.savepoint():
-        proposal.with_user(m43.approver).action_approve()
+    with pytest.raises(UserError, match="proposed|needs no approval"), m43.env.cr.savepoint():
+        inbox_decide(proposal, m43.approver)
 
 
 def test_scenario_projection_uses_demand_and_lead_time(m43):
@@ -116,7 +117,7 @@ def test_plan_generates_a_draft_requisition_with_an_operating_unit(m43):
     plan = m43.ready_plan()
     with pytest.raises(UserError, match="Approve the plan"), m43.env.cr.savepoint():
         plan.with_user(m43.planner).action_generate_pr()
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     assert plan.approved_order_qty > 0
     plan.with_user(m43.planner).action_generate_pr()
     requisition = plan.sudo().pr_requisition_id

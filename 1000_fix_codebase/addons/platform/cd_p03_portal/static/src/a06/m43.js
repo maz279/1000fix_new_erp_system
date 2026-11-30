@@ -82,7 +82,7 @@ export const SCREENS = {
     cols: ['name', 'product_id', 'part_id', 'period', 'window_months', 'statistical_qty', 'forecast_qty', 'method', 'source', 'state'],
     actions: [
       { m: 'action_compute_forecast', l: 'Compute from History' },
-      { m: 'action_approve', l: 'Approve' },
+      { m: 'action_request_approval', l: 'Request Approval' },
       { m: 'action_reset_draft', l: 'Re-open' },
       { m: 'action_publish', l: 'Publish' }
     ] },
@@ -94,7 +94,7 @@ export const SCREENS = {
     cols: ['name', 'version', 'product_id', 'location_id', 'avg_daily_demand', 'demand_stddev', 'provisional_state', 'lead_time_days', 'lead_time_source', 'service_level_pct', 'safety_stock', 'reorder_point', 'target_level', 'state'],
     actions: [
       { m: 'action_refresh_from_history', l: 'Refresh from History' },
-      { m: 'action_approve_provisional', l: 'Approve Provisional Demand' },
+      { m: 'action_request_approval', l: 'Request Provisional Demand Approval' },
       { m: 'action_activate', l: 'Activate / Approve' },
       { m: 'action_revise', l: 'Revise (new version)' },
       { m: 'action_pause', l: 'Pause Policy' },
@@ -104,7 +104,7 @@ export const SCREENS = {
   'M43-planned': { kind: 'model_list', model: 'fix.demand.plan', stateField: 'state',
     cols: ['name', 'product_id', 'location_id', 'period_start', 'forecast_quantity', 'current_stock', 'on_order_qty', 'reorder_point', 'target_level', 'recommended_order', 'approved_order_qty', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve Plan' },
+      { m: 'action_request_approval', l: 'Request Plan Approval' },
       { m: 'action_generate_pr', l: 'Publish Min/Max to M15' },
       { m: 'action_reopen', l: 'Reopen (PR rejected or cancelled)', ask: 'Why the plan is reopened', kwarg: 'reason' }
     ] },
@@ -114,7 +114,7 @@ export const SCREENS = {
   'M43-rebalance': { kind: 'model_list', model: 'fix.demand.rebalance', stateField: 'state',
     cols: ['name', 'product_id', 'source_location_id', 'target_location_id', 'qty', 'stock_value', 'transfer_cost', 'benefit_value', 'net_benefit', 'transfer_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (create M15 transfer)' },
+      { m: 'action_request_approval', l: 'Request Approval (creates the M15 transfer when approved)' },
       { m: 'action_reject', l: 'Reject' }
     ] },
   'M43-vanpar': { kind: 'table_report', module: 'M43', report: 'van_par', title: 'Van-Stock Par Calculation', period: false },
@@ -144,26 +144,25 @@ export const SCREENS = {
   'M43-npi': { kind: 'model_list', model: 'fix.demand.npi', stateField: 'state',
     cols: ['name', 'product_id', 'part_id', 'analogy_part_id', 'recommended_initial_qty', 'confidence', 'prepared_by_id', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve' },
+      { m: 'action_request_approval', l: 'Request Approval' },
       { m: 'action_reject', l: 'Reject' }
     ] },
   'M43-eol': { kind: 'model_list', model: 'fix.demand.eol', stateField: 'state',
     cols: ['name', 'part_id', 'successor_part_id', 'run_down_start', 'last_buy_date', 'projected_remaining_demand', 'last_time_buy_qty', 'last_time_buy_value', 'needs_cfo', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve' },
-      { m: 'action_approve_cfo', l: 'CFO Approve' },
+      { m: 'action_request_approval', l: 'Request Approval (the CFO key follows above the threshold)' },
       { m: 'action_reject', l: 'Reject', ask: 'Why the plan is rejected', kwarg: 'reason' }
     ] },
   'M43-vanpars': { kind: 'model_list', model: 'fix.demand.van.par', stateField: 'state',
     cols: ['name', 'van_location_id', 'technician_id', 'part_id', 'suggested_min', 'suggested_max', 'min_qty', 'max_qty', 'approved_by_id', 'state'],
     actions: [
       { m: 'action_compute', l: 'Compute from Van Use' },
-      { m: 'action_approve', l: 'Approve & Apply to M15' },
+      { m: 'action_request_approval', l: 'Request Approval (applies to M15 when approved)' },
       { m: 'action_reject', l: 'Reject' }
     ] },
   'M43-network': { kind: 'model_list', model: 'fix.demand.network.policy', stateField: 'state',
     cols: ['name', 'part_id', 'central_stock', 'location_ids', 'van_stock', 'prepared_by_id', 'approved_by_id', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve' }] },
+    actions: [{ m: 'action_request_approval', l: 'Request Approval' }] },
 
   /* Report chips -> their own computed pack */
   'M43-rpt-class': { kind: 'table_report', module: 'M43', report: 'accuracy_by_class', title: 'Forecast Accuracy by Class', period: false },

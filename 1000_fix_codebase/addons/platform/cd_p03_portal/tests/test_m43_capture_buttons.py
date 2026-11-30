@@ -209,6 +209,15 @@ def _model_methods():
                 ):
                     names.add(stmt.value.value)
             methods = {f.name for f in cls.body if isinstance(f, ast.FunctionDef)}
+            # ERP readiness 30 Nov (owner decision 4): a routed model gets
+            # Request / Recall Approval from the M63 engine's mixin
+            if any(
+                isinstance(stmt, ast.Assign)
+                and isinstance(stmt.targets[0], ast.Name)
+                and stmt.targets[0].id == "_approval_apply_method"
+                for stmt in cls.body
+            ):
+                methods |= {"action_request_approval", "action_recall_approval"}
             for name in names:
                 out.setdefault(name, set()).update(methods)
     return out
@@ -315,10 +324,13 @@ def test_new_models_are_secured():
         xmlid = "model_" + model.replace(".", "_")
         rows = [r.split(",") for r in acl.splitlines() if (",%s," % xmlid) in r]
         assert rows, model
-        # nobody deletes; a plain employee only reads
+        # nobody deletes; ERP readiness 30 Nov, owner decision 2: a plain
+        # employee no longer reads them; the planners and approvers do
         assert all(r[-1].strip() == "0" for r in rows), model
         plain = [r for r in rows if r[3] == "base.group_user"]
-        assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
+        assert not plain, "%s is readable by every employee again" % model
+        readers = {r[3] for r in rows if r[4] == "1"}
+        assert {"group_fix_demand_planner", "group_fix_demand_approver"} <= readers, model
         assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
 
 

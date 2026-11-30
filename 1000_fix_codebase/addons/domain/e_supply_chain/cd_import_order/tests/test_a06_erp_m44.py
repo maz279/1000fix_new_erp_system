@@ -28,13 +28,14 @@ from odoo.addons.cd_import_order.tests.test_a06_m44_controls import (
     stage_received,
     stage_shipped,
 )
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import UserError
 
 
 def _usd_lc_open(c, amount=10000.0, margin=10.0):
     stage_proforma(c)
     letter = lc(c, amount=amount, currency_id=c.usd.id, margin_pct=margin)
-    lca(c, letter).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter), c.approver)
     letter.with_user(c.officer).action_apply()
     approve_via_inbox(letter, c.approver, requester=c.officer, justification="LCD panels")
     letter.with_user(c.officer).action_open()
@@ -183,7 +184,7 @@ def test_erp_m44_22_23_amendment_sets_amended_and_rechecks_the_lca(c):
     approve_via_inbox(amend, c.approver, requester=c.officer, justification="more units")
     # the LCA covers 9000 only
     _refused(amend.with_user(c.officer).action_apply_amendment, match="LCA")
-    lca(c, letter, amount=9500.0, lca_no="LCA2-%s" % c.tag).with_user(c.approver).action_approve()
+    inbox_decide(lca(c, letter, amount=9500.0, lca_no="LCA2-%s" % c.tag), c.approver)
     amend.with_user(c.officer).action_apply_amendment()
     assert letter.state == "amended" and letter.amount == pytest.approx(9500.0)
     # an amended LC still takes payments

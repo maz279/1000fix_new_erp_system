@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 import pytest
 from odoo.addons.cd_requisition.tests.p2p_fixtures import qualify_categories
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide, inbox_reject
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -133,7 +134,7 @@ def _proforma(c, po, amount=None, user=None, **kw):
 def _approved_proforma(c, po=None):
     po = po or _po(c)
     pi = _proforma(c, po)
-    pi.with_user(c.approver).action_approve()
+    inbox_decide(pi, c.approver)
     assert pi.state == "approved"
     return pi
 
@@ -151,16 +152,20 @@ def test_a_local_proforma_is_recorded_and_approved_by_another_person(c):
     assert pi.name.startswith("SPI/")
     assert pi.vendor_id == c.vendor and pi.currency_id == po.currency_id
     assert pi.recorded_by_id == c.buyer
-    pi.with_user(c.approver).action_approve()
+    inbox_decide(pi, c.approver)
     assert pi.state == "approved" and pi.decided_by_id == c.approver
-    assert pi in po.proforma_ids
+    # ERP readiness 30 Nov, owner decision 2: the buyer reads the order's
+    # proformas; the requester who raised the order no longer does
+    assert pi in po.with_user(c.buyer).proforma_ids
+    with pytest.raises(AccessError):
+        po.with_user(c.requester).proforma_ids
 
 
 def test_the_recorder_never_approves_their_own_proforma(c):
     po = _po(c)
     pi = _proforma(c, po, user=c.buyer_approver)
-    with pytest.raises(UserError, match="other than you"):
-        pi.with_user(c.buyer_approver).action_approve()
+    with pytest.raises(UserError, match="other than you|not routed"):
+        inbox_decide(pi, c.buyer_approver)
 
 
 def test_a_proforma_that_does_not_reconcile_to_the_order_is_refused(c):
@@ -184,9 +189,9 @@ def test_a_proforma_that_does_not_reconcile_to_the_order_is_refused(c):
         ],
     )
     with pytest.raises(UserError, match="does not reconcile"):
-        pi.with_user(c.approver).action_approve()
+        inbox_decide(pi, c.approver)
     c.env["ir.config_parameter"].sudo().set_param("cd_requisition.proforma_tolerance_pct", "5")
-    pi.with_user(c.approver).action_approve()
+    inbox_decide(pi, c.approver)
     assert pi.state == "approved"
 
 
@@ -204,11 +209,11 @@ def test_vat_and_charges_sit_beside_the_goods_and_must_add_up(c):
     vat = round(po.amount_total * 0.15, 2)
     pi = _proforma(c, po, amount=po.amount_total + vat, vat_amount=vat, pi_filename="PI.pdf")
     assert pi.computed_total == pytest.approx(po.amount_total + vat)
-    pi.with_user(c.approver).action_approve()
+    inbox_decide(pi, c.approver)
     assert pi.state == "approved"
     short = _proforma(c, _po(c), proforma_no="PI-SHORT", vat_amount=100.0)
     with pytest.raises(UserError, match="does not add up"):
-        short.with_user(c.approver).action_approve()
+        inbox_decide(short, c.approver)
 
 
 def test_a_proforma_lists_only_the_order_products_and_never_more(c):
@@ -224,7 +229,7 @@ def test_a_proforma_lists_only_the_order_products_and_never_more(c):
         ],
     )
     with pytest.raises(UserError, match="not on purchase order"):
-        stray.with_user(c.approver).action_approve()
+        inbox_decide(stray, c.approver)
     more = _proforma(
         c,
         po,
@@ -242,7 +247,7 @@ def test_a_proforma_lists_only_the_order_products_and_never_more(c):
         ],
     )
     with pytest.raises(UserError, match="asks for"):
-        more.with_user(c.approver).action_approve()
+        inbox_decide(more, c.approver)
 
 
 def test_an_import_purchase_order_takes_no_local_proforma(c):
@@ -266,7 +271,7 @@ def test_a_proforma_on_an_unsent_order_waits_for_the_order(c):
     po = _po(c, send=False)
     pi = _proforma(c, po)
     with pytest.raises(UserError, match="sent to the supplier"):
-        pi.with_user(c.approver).action_approve()
+        inbox_decide(pi, c.approver)
 
 
 def test_an_expired_proforma_is_not_approved(c):
@@ -278,7 +283,7 @@ def test_an_expired_proforma_is_not_approved(c):
         valid_until=date.today() - timedelta(days=1),
     )
     with pytest.raises(UserError, match="expired"):
-        pi.with_user(c.approver).action_approve()
+        inbox_decide(pi, c.approver)
 
 
 def test_the_same_supplier_proforma_number_is_recorded_once(c):
@@ -299,9 +304,11 @@ def test_a_decided_proforma_is_final_and_its_state_moves_only_by_action(c):
 
 def test_rejecting_a_proforma_needs_a_reason_and_a_plain_user_records_none(c):
     pi = _proforma(c, _po(c))
+    # ERP readiness 30 Nov (owner decision 4): rejected from the inbox, which
+    # asks the reason too, and records it on the proforma
     with pytest.raises(UserError, match="why"):
-        pi.with_user(c.approver).action_reject(reason="  ")
-    pi.with_user(c.approver).action_reject(reason="Wrong price on line 1")
+        inbox_reject(pi, c.approver, "  ")
+    inbox_reject(pi, c.approver, "Wrong price on line 1")
     assert pi.state == "rejected" and pi.rejection_reason == "Wrong price on line 1"
     with pytest.raises(AccessError):
         _proforma(c, _po(c), user=c.clerk, proforma_no="PI-CLERK")
@@ -312,7 +319,7 @@ def test_a_second_approved_proforma_on_one_order_is_refused(c):
     _approved_proforma(c, po)
     second = _proforma(c, po, proforma_no="PI-SECOND")
     with pytest.raises(UserError, match="already has an approved proforma"):
-        second.with_user(c.approver).action_approve()
+        inbox_decide(second, c.approver)
 
 
 # ---- advance -----------------------------------------------------------------------
@@ -322,11 +329,16 @@ def test_an_advance_against_an_approved_proforma_is_approved_by_another_person(c
     assert adv.purchase_order_id == pi.purchase_order_id and adv.name.startswith("SADV/")
     adv.with_user(c.buyer).action_request()
     assert adv.state == "requested" and adv.requested_by_id == c.buyer
-    # the default cap is 0 %: every advance is explained
+    # the default cap is 0 %: every advance is explained - from the inbox,
+    # by the justification the request was raised with
     with pytest.raises(UserError, match="state why"):
-        adv.with_user(c.approver).action_approve()
-    adv.with_user(c.approver).action_approve(reason="Supplier terms: 50% before dispatch")
+        inbox_decide(adv, c.approver)
+    adv.with_user(c.buyer).action_recall_approval()
+    inbox_decide(
+        adv, c.approver, requester=c.buyer, justification="Supplier terms: 50% before dispatch"
+    )
     assert adv.state == "approved" and adv.above_cap
+    assert adv.decision_reason == "Supplier terms: 50% before dispatch"
     assert pi.purchase_order_id.advance_approved_total == pytest.approx(pi.amount / 2)
 
 
@@ -335,27 +347,27 @@ def test_an_advance_within_the_cap_needs_no_reason(c):
     pi = _approved_proforma(c)
     adv = _advance(c, pi, pi.amount / 2)
     adv.with_user(c.buyer).action_request()
-    adv.with_user(c.approver).action_approve()
+    inbox_decide(adv, c.approver)
     assert adv.state == "approved" and not adv.above_cap
 
 
 def test_the_requester_never_approves_their_own_advance(c):
     pi = _approved_proforma(c)
     adv = _advance(c, pi, 100.0, user=c.buyer_approver)
-    adv.with_user(c.buyer_approver).action_request()
-    with pytest.raises(UserError, match="other than you"):
-        adv.with_user(c.buyer_approver).action_approve(reason="x")
+    adv.with_user(c.buyer_approver).action_request(justification="x")
+    with pytest.raises(UserError, match="other than you|not routed"):
+        inbox_decide(adv, c.buyer_approver)
 
 
 def test_advances_never_exceed_the_proforma(c):
     pi = _approved_proforma(c)
     first = _advance(c, pi, pi.amount * 0.8)
-    first.with_user(c.buyer).action_request()
-    first.with_user(c.approver).action_approve(reason="agreed terms")
+    first.with_user(c.buyer).action_request(justification="agreed terms")
+    inbox_decide(first, c.approver)
     second = _advance(c, pi, pi.amount * 0.3)
-    second.with_user(c.buyer).action_request()
+    second.with_user(c.buyer).action_request(justification="more")
     with pytest.raises(UserError, match="above proforma"):
-        second.with_user(c.approver).action_approve(reason="more")
+        inbox_decide(second, c.approver)
 
 
 def test_an_advance_needs_an_approved_proforma_of_its_own_order(c):
@@ -376,8 +388,8 @@ def test_a_requested_advance_is_fixed_and_rejection_is_explained(c):
     with pytest.raises(UserError, match="fixed"):
         adv.with_user(c.buyer).write({"amount": 50.0})
     with pytest.raises(UserError, match="why"):
-        adv.with_user(c.approver).action_reject(reason="")
-    adv.with_user(c.approver).action_reject(reason="No security cheque received")
+        inbox_reject(adv, c.approver, "")
+    inbox_reject(adv, c.approver, "No security cheque received")
     assert adv.state == "rejected"
     with pytest.raises(UserError, match="changes only through its workflow"):
         _advance(c, pi, 10.0).with_user(c.buyer).write({"state": "approved"})

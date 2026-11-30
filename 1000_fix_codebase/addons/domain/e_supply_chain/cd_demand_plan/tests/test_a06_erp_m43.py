@@ -13,6 +13,7 @@ from statistics import NormalDist
 
 import pytest
 from odoo.addons.cd_demand_plan.models import fix_demand_common as common
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import UserError, ValidationError
 
 
@@ -21,7 +22,7 @@ def _z(level):
 
 
 def _approve(m43, plan):
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     return plan
 
 
@@ -161,7 +162,7 @@ def test_erp_m43_06_order_compares_inventory_position_with_rop(m43):
     assert plan.inventory_position == pytest.approx(25.0)
     assert plan.recommended_order == 0.0
     with pytest.raises(UserError, match="inventory position"):
-        plan.with_user(m43.approver).action_approve()
+        inbox_decide(plan, m43.approver)
     m43.env["fix.stock.onhand"].search([("part_id", "=", m43.part.id)]).sudo().write({"qty": 15})
     plan.invalidate_recordset()
     assert plan.recommended_order == pytest.approx(80.0 - 15.0)

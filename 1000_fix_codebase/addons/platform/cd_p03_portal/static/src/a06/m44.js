@@ -90,7 +90,7 @@ export const SCREENS = {
      * not be saved: a proforma belongs to a draft import order (12 Nov 2026) */
     empty: 'No proforma yet. A proforma is recorded against a draft import order: create the order first (+ Import Order), then use Record Proforma on it, or + New here and choose the order. A purchase from a local supplier records its proforma in M16 (Supplier Proformas).',
     actions: [
-      { m: 'action_approve', l: 'Approve Proforma', states: ['received'] },
+      { m: 'action_request_approval', l: 'Request Approval', states: ['received'] },
       { m: 'action_reject', l: 'Reject', ask: 'Why the proforma is rejected', kwarg: 'reason', states: ['received'] }
     ] },
   'M44-lc': { kind: 'model_list', model: 'fix.import.lc', stateField: 'state',
@@ -118,8 +118,8 @@ export const SCREENS = {
   'M44-advance': { kind: 'model_list', model: 'fix.import.advance', stateField: 'state',
     cols: ['name', 'order_id', 'amount', 'bank', 'guarantee_ref', 'requested_by_id', 'decided_by_id', 'state'],
     actions: [
-      { m: 'action_request', l: 'Request Approval' },
-      { m: 'action_approve', l: 'Approve', ask: 'Why it is approved (required above the cap)', kwarg: 'reason' },
+      { m: 'action_request', l: 'Request Approval', ask: 'Justification (required above the advance cap)', kwarg: 'justification' },
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'Justification (required above the advance cap)', kwarg: 'justification' },
       { m: 'action_reject', l: 'Reject', ask: 'Why the advance is rejected', kwarg: 'reason' },
       { m: 'action_cancel', l: 'Cancel' }
     ] },
@@ -145,7 +145,7 @@ export const SCREENS = {
   'M44-lca': { kind: 'model_list', model: 'fix.import.lca', stateField: 'state',
     cols: ['lca_no', 'lc_id', 'bank', 'amount', 'decided_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve LCA' },
+      { m: 'action_request_approval', l: 'Request Approval' },
       { m: 'action_reject', l: 'Reject', ask: 'Why the LCA is rejected', kwarg: 'reason' }
     ] },
   'M44-docs': { kind: 'model_list', model: 'fix.import.shipdoc', stateField: 'state',
@@ -667,7 +667,7 @@ export const SCREENS = {
   'M44-agent': { kind: 'model_list', model: 'fix.import.cnf.agent', stateField: 'state',
     cols: ['name', 'supplier_id', 'licence_no', 'licence_expiry', 'is_usable', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve' },
+      { m: 'action_request_approval', l: 'Request Approval' },
       { m: 'action_block', l: 'Block', ask: 'Why the agent is blocked', kwarg: 'reason' },
       { m: 'action_unblock', l: 'Unblock' }
     ] },

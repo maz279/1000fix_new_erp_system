@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 from odoo.addons.cd_requisition.tests.p2p_fixtures import close_rfq
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 _spec = importlib.util.spec_from_file_location(
@@ -90,12 +91,12 @@ def test_B01_only_a_buyer_proposes_a_source(c):
 def test_B02_a_second_approver_approves_then_terms_are_fixed(c):
     src = _source(c)
     with pytest.raises(REFUSED):
-        src.with_user(c.buyer).action_approve()
+        inbox_decide(src, c.buyer)
     both = _user(c.env, "a06m16p2_buyer_appr", [GB, GA])
     own = _source(c, vendor=c.vendor4, user=both)
-    with pytest.raises(UserError, match="Segregation"):
-        own.with_user(both).action_approve()
-    src.with_user(c.papprover).action_approve()
+    with pytest.raises(UserError, match="Segregation|not routed"):
+        inbox_decide(own, both)
+    inbox_decide(src, c.papprover)
     assert src.state == "approved" and src.approved_by_id == c.papprover
     with pytest.raises(UserError, match="fixed"):
         src.with_user(c.buyer).write({"agreed_price": 1})
@@ -108,18 +109,19 @@ def test_B02_a_second_approver_approves_then_terms_are_fixed(c):
 def test_B03_inactive_supplier_and_twin_source_refused(c):
     unreg = _source(c, vendor=c.vendor3)
     with pytest.raises(UserError, match="BRU-PRO-02"):
-        unreg.with_user(c.papprover).action_approve()
+        inbox_decide(unreg, c.papprover)
     first = _source(c)
-    first.with_user(c.papprover).action_approve()
+    inbox_decide(first, c.papprover)
     twin = _source(c, priority=2)
     with pytest.raises(UserError, match="already an approved source"):
-        twin.with_user(c.papprover).action_approve()
+        inbox_decide(twin, c.papprover)
 
 
 def test_B04_requisition_without_vendor_buys_from_first_source(c):
     second = _source(c, vendor=c.vendor4, priority=2)
     first = _source(c, vendor=c.vendor5, priority=1)
-    (second | first).with_user(c.papprover).action_approve()
+    inbox_decide(second, c.papprover)
+    inbox_decide(first, c.papprover)
     req = _approved_req(c, vendor_id=False)
     # filled in at submission, so the approver decided it with its vendor
     assert req.vendor_id == c.vendor5
@@ -187,7 +189,7 @@ def test_C05_invite_approved_sources(c):
     with pytest.raises(UserError, match="no approved source"):
         r.with_user(c.buyer).action_invite_approved_sources()
     src = _source(c, vendor=c.vendor4)
-    src.with_user(c.papprover).action_approve()
+    inbox_decide(src, c.papprover)
     r.with_user(c.buyer).action_invite_approved_sources()
     assert r.invited_vendor_ids == c.vendor4
     r.with_user(c.buyer).action_open()

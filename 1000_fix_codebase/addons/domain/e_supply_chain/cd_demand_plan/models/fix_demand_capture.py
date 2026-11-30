@@ -805,7 +805,9 @@ class FixDemandLeadTime(models.Model):
 class FixDemandNpi(models.Model):
     _name = "fix.demand.npi"
     _description = "New-Part Introduction Recommendation"
-    _inherit = ["fix.demand.capture.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    _inherit = ["fix.demand.routed.mixin", "fix.demand.capture.mixin"]
+    _approval_apply_method = "action_approve"
     _order = "id desc"
     _sequence_code = "fix.demand.npi"
     _sequence_fallback = "DNPI/New"
@@ -886,6 +888,7 @@ class FixDemandNpi(models.Model):
                 raise ValidationError("A part is not its own analogy.")
 
     def action_approve(self):
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a new-part recommendation")
         for rec in self:
             if rec.state != "draft":
@@ -908,7 +911,11 @@ class FixDemandNpi(models.Model):
             )
         return True
 
+    def _routed_apply_reject(self, comment):
+        return self.action_reject()
+
     def action_reject(self):
+        self._routed_refuse_pending()
         require_role(self.env, APPROVER, what="Rejecting a new-part recommendation")
         for rec in self:
             if rec.state != "draft":
@@ -925,7 +932,10 @@ class FixDemandNpi(models.Model):
 class FixDemandEol(models.Model):
     _name = "fix.demand.eol"
     _description = "End-of-Life / Last-Time-Buy Plan"
-    _inherit = ["fix.demand.capture.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): both keys come from the M63 inbox
+    _inherit = ["fix.demand.routed.mixin", "fix.demand.capture.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_open_states = ("draft", "cfo")
     _order = "run_down_start desc, id desc"
     _sequence_code = "fix.demand.eol"
     _sequence_fallback = "DEOL/New"
@@ -1009,9 +1019,43 @@ class FixDemandEol(models.Model):
             if not (rec.rationale or "").strip():
                 raise ValidationError("State why the part runs down and how the quantity is set.")
 
+    # ---- the M63 route ----------------------------------------------------
+    def _approval_amount(self) -> float:
+        return self.last_time_buy_value or 0.0
+
+    def _approval_tier(self):
+        # BRU-DPL-14: the second key is the CFO authority (DOFA Tier 4)
+        return "tier_4" if self.state == "cfo" else False
+
+    def _approval_excluded(self):
+        excluded = super()._approval_excluded()
+        return (excluded | self.approved_by_id).sudo() if self.state == "cfo" else excluded
+
+    def _approval_apply(self):
+        """The first key, then - above the value threshold - the CFO's, each a
+        request of its own: the first approval opens the CFO request."""
+        if self.state == "cfo":
+            return self.action_approve_cfo()
+        result = self.action_approve()
+        if self.state == "cfo":
+            self._guarded().write({"approval_state": "none", "approval_request_id": False})
+            if self._approval_resolve(self._approval_rule(), self._approval_tier()):
+                self.action_request_approval(
+                    justification="BRU-DPL-14: last-time buy of %.2f is above the CFO threshold"
+                    % (self.last_time_buy_value or 0.0)
+                )
+            # else: nobody holds the CFO tier yet (it ships empty). The first key
+            # stands and the plan waits at "Awaiting CFO" until the CFO request
+            # is raised (Request Approval) once a Tier 4 holder is appointed.
+        return result
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
+
     def action_approve(self):
         """BRU-DPL-14: a Demand Plan Approver who did not prepare it; above
         the value threshold it then waits for the CFO."""
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a last-time buy")
         for rec in self:
             if rec.state != "draft":
@@ -1032,6 +1076,7 @@ class FixDemandEol(models.Model):
         return True
 
     def action_approve_cfo(self):
+        self._approval_assert_routed()
         require_role(self.env, CFO, what="Approving a last-time buy above the value threshold")
         for rec in self:
             if rec.state != "cfo":
@@ -1047,6 +1092,7 @@ class FixDemandEol(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         if not (reason or "").strip():
             raise UserError("State why the plan is rejected.")
         for rec in self:
@@ -1066,7 +1112,9 @@ class FixDemandEol(models.Model):
 class FixDemandNetworkPolicy(models.Model):
     _name = "fix.demand.network.policy"
     _description = "Network Stocking Policy"
-    _inherit = ["fix.demand.capture.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    _inherit = ["fix.demand.routed.mixin", "fix.demand.capture.mixin"]
+    _approval_apply_method = "action_approve"
     _order = "part_id, id desc"
     _sequence_code = "fix.demand.network.policy"
     _sequence_fallback = "DNET/New"
@@ -1113,6 +1161,7 @@ class FixDemandNetworkPolicy(models.Model):
                 )
 
     def action_approve(self):
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a network stocking policy")
         for rec in self:
             if rec.state != "draft":
@@ -1172,7 +1221,12 @@ class FixDemandNetworkPolicy(models.Model):
 class FixDemandVanPar(models.Model):
     _name = "fix.demand.van.par"
     _description = "Van Par Recommendation"
-    _inherit = ["fix.demand.capture.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    _inherit = ["fix.demand.routed.mixin", "fix.demand.capture.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_open_states = ("proposed",)
+    # with the inputs: the computed suggestion the approver weighs the par against
+    _approval_terms = frozenset({"suggested_min", "suggested_max", "computed_on"})
     _order = "id desc"
     _sequence_code = "fix.demand.van.par"
     _sequence_fallback = "DVPR/New"
@@ -1309,9 +1363,13 @@ class FixDemandVanPar(models.Model):
                 rec._guarded().write({"min_qty": float(low), "max_qty": float(high)})
         return True
 
+    def _routed_apply_reject(self, comment):
+        return self.action_reject()
+
     def action_approve(self):
         """BRU-DPL-12: computed by M43, approved by someone other than its
         author, then enforced by M15 as the van's reorder rule."""
+        self._approval_assert_routed()
         require_role(self.env, APPROVER, what="Approving a van par")
         for rec in self:
             if rec.state != "proposed":
@@ -1349,6 +1407,7 @@ class FixDemandVanPar(models.Model):
         return True
 
     def action_reject(self):
+        self._routed_refuse_pending()
         require_role(self.env, APPROVER, what="Rejecting a van par")
         for rec in self:
             if rec.state != "proposed":

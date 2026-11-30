@@ -17,7 +17,7 @@ P05 W3 slice (roadmap P06-M09-T01/T02/T03):
 - The R2 Bootstrap SCSS bundle and vendor onboarding (EO content, T04) land
   with the Next.js completion; this is the Odoo-native R3 slice
 """,
-    "version": "19.0.1.3.1",
+    "version": "19.0.1.3.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Purchase/Portal",
@@ -33,6 +33,8 @@ P05 W3 slice (roadmap P06-M09-T01/T02/T03):
         # vendor-ledger satellites on the M33 party import batch (2026-11-09
         # readiness report §7A): fix.supplier register + tax profiles
         "cd_party_master",
+        # ERP readiness 30 Nov (owner decision 4): the approvals are M63 requests
+        "cd_workflow_engine",
     ],
     "data": [
         "security/fix_vendor_portal_groups.xml",

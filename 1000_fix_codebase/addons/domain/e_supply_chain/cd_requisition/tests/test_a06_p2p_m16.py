@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -320,11 +321,17 @@ def test_p11_post_receipt_price_amendment_is_versioned_and_reapproved(c):
     amd.with_user(c.buyer).action_submit()
     # the buyer holds the tier the amended value needs: only SoD refuses them
     c.buyer.write({"group_ids": [(4, c.env.ref(T[2]).id)]})
-    with pytest.raises(UserError, match="Segregation of duties"), c.env.cr.savepoint():
-        amd.with_user(c.buyer).action_approve()
-    with pytest.raises(UserError, match="needs tier 2 approval"), c.env.cr.savepoint():
-        amd.with_user(c.colleague).action_approve()
-    amd.with_user(c.t2).action_approve()
+    # ERP readiness 30 Nov (owner decision 4): submitting routed it on the
+    # procurement ladder; the buyer (proposer) and a colleague without the
+    # tier are not routed it, and nobody presses Approve on the record
+    assert amd.approval_state == "pending" and amd.approval_request_id.tier == "tier_2"
+    with pytest.raises(UserError, match="approver's inbox"), c.env.cr.savepoint():
+        amd.with_user(c.t2).action_approve()
+    with pytest.raises(UserError, match="Segregation of duties|not routed"), c.env.cr.savepoint():
+        inbox_decide(amd, c.buyer)
+    with pytest.raises(UserError, match="needs tier 2 approval|not routed"), c.env.cr.savepoint():
+        inbox_decide(amd, c.colleague)
+    inbox_decide(amd, c.t2)
     assert (amd.state, amd.version, line.approved_unit_price) == ("approved", 1, 12000.0)
     events = c.env["fix.event.outbox"].search(
         [("event_type", "=", "po.amended"), ("aggregate_id", "=", po.id)]

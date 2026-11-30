@@ -9,20 +9,21 @@
 # (closed months only); plan figures are the computed position; rebalancing
 # reports the stock value moved and the transfer cost, and claims no savings.
 # Every workflow transition the screens offer is declared below; the models
-# enforce the roles and the segregation of duties.
+# enforce the roles and the segregation of duties. ERP readiness 30 Nov (owner
+# decision 4): approvals are requested here and decided in the M63 inbox.
 
 SURFACES = {
     "fix.demand.plan": {
         "order": "period_start desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_generate_pr", "action_reopen"},
+        "actions": {"action_request_approval", "action_generate_pr", "action_reopen"},
     },
     "fix.demand.forecast": {
         "order": "period desc, id desc",
         "limit": 300,
         "actions": {
             "action_compute_forecast",
-            "action_approve",
+            "action_request_approval",
             "action_reset_draft",
             "action_publish",
         },
@@ -33,7 +34,7 @@ SURFACES = {
         "limit": 300,
         "actions": {
             "action_refresh_from_history",
-            "action_approve_provisional",
+            "action_request_approval",
             "action_activate",
             "action_revise",
             "action_pause",
@@ -48,7 +49,7 @@ SURFACES = {
     "fix.demand.rebalance": {
         "order": "proposed_on desc, id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_reject"},
     },
     "fix.demand.scenario": {
         "order": "create_date desc, id desc",
@@ -79,22 +80,22 @@ SURFACES = {
     "fix.demand.npi": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_reject"},
     },
     "fix.demand.eol": {
         "order": "run_down_start desc, id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_approve_cfo", "action_reject"},
+        "actions": {"action_request_approval", "action_reject"},
     },
     "fix.demand.van.par": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_compute", "action_approve", "action_reject"},
+        "actions": {"action_compute", "action_request_approval", "action_reject"},
     },
     "fix.demand.network.policy": {
         "order": "part_id, id desc",
         "limit": 300,
-        "actions": {"action_approve"},
+        "actions": {"action_request_approval"},
     },
 }
 

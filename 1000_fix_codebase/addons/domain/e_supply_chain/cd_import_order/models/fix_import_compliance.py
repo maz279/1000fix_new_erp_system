@@ -282,7 +282,11 @@ class FixImportCnfAgent(models.Model):
     _name = "fix.import.cnf.agent"
     _description = "C&F Agent"
     _order = "name"
-    _inherit = ["fix.guarded.mixin", "mail.thread"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.scm.routed.mixin", "mail.thread"]
+    _approval_apply_method = "action_approve"
+    _approval_group = APPROVER
 
     name = fields.Char(required=True)
     company_id = fields.Many2one(
@@ -316,6 +320,7 @@ class FixImportCnfAgent(models.Model):
     is_usable = fields.Boolean(string="Can Be Instructed", compute="_compute_usable")
 
     _FROZEN = ("company_id", "supplier_id", "licence_no", "licence_authority", "licence_expiry")
+    _approval_terms = frozenset(_FROZEN)
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
@@ -383,6 +388,7 @@ class FixImportCnfAgent(models.Model):
             )
 
     def action_approve(self):
+        self._approval_assert_routed()
         require_group(self.env, APPROVER, "Approving a C&F agent")
         for rec in self:
             if rec.state != "draft":

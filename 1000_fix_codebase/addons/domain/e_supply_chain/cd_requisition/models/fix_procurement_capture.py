@@ -222,7 +222,11 @@ class FixProcurementApprovedSource(models.Model):
 
     _name = "fix.procurement.approved.source"
     _description = "Approved Source"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["mail.thread", "fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
     _order = "product_id, priority, agreed_price, id"
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
@@ -265,6 +269,7 @@ class FixProcurementApprovedSource(models.Model):
         "valid_to",
         "company_id",
     )
+    _approval_terms = frozenset(SOURCE_TERMS)
 
     _priority_positive = models.Constraint("CHECK (priority >= 1)", "Priority starts at 1")
     _price_not_negative = models.Constraint(
@@ -319,7 +324,12 @@ class FixProcurementApprovedSource(models.Model):
             raise UserError("An approved or withdrawn source is a record; it cannot be deleted.")
         return super().unlink()
 
+    def _approval_amount(self) -> float:
+        # the agreed unit price the approval covers: whoever set it never decides it
+        return self._approval_amount_bdt(self.agreed_price, self.currency_id)
+
     def action_approve(self):
+        self._approval_assert_routed()
         Order = self.env["fix.purchase.order"]
         for rec in self:
             require_role(self.env, GROUP_APPROVER, "Approving a source")

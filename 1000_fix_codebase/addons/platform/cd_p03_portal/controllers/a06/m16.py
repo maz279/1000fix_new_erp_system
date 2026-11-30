@@ -57,7 +57,8 @@ SURFACES = {
     "fix.purchase.proforma": {
         "order": "issued_on desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject", "action_cancel"},
+        # ERP readiness 30 Nov (owner decision 4): approved in the M63 inbox
+        "actions": {"action_request_approval", "action_reject", "action_cancel"},
         "rules": True,
     },
     "fix.purchase.advance": {
@@ -67,7 +68,7 @@ SURFACES = {
         # advance (cd_ap_ext fix_ap_supplier_advance)
         "actions": {
             "action_request",
-            "action_approve",
+            "action_request_approval",
             "action_reject",
             "action_cancel",
             "action_request_payment",
@@ -84,7 +85,7 @@ SURFACES = {
     "fix.procurement.approved.source": {
         "order": "product_id, priority, agreed_price, id",
         "limit": 300,
-        "actions": {"action_approve", "action_withdraw"},
+        "actions": {"action_request_approval", "action_withdraw"},
     },
     # FR-PRO-037 / BRU-PRO-19 (19 Nov 2026): a service or non-stock line is
     # confirmed by its requester, which posts the receipt the match reads
@@ -120,7 +121,7 @@ SURFACES = {
     "fix.purchase.price.amendment": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {"action_submit", "action_request_approval", "action_reject"},
     },
     "fix.procurement.inspection": {
         "order": "inspected_on desc, id desc",

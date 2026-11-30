@@ -165,7 +165,15 @@ class FixSupplierSegmentReview(models.Model):
 
     _name = "fix.supplier.segment.review"
     _description = "Supplier Segment Review"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): Propose requests the approval;
+    # it is decided from the M63 inbox (the routed mixin brings the guard)
+    _inherit = ["fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
+    _approval_open_states = ("proposed",)
+    _approval_terms = frozenset(
+        {"supplier_id", "to_segment", "annual_spend", "criticality", "risk_tier", "reason"}
+    )
     _order = "create_date desc, id desc"
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
@@ -265,9 +273,16 @@ class FixSupplierSegmentReview(models.Model):
                     "proposed_by_id": self.env.uid,
                 }
             )
-        return True
+        return self._routed_request()
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.proposed_by_id).sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
 
     def action_approve(self):
+        self._approval_assert_routed()
         _require(self.env, "Approving a segment change", GROUP_APPROVER)
         for rec in self:
             if rec.state != "proposed":
@@ -303,6 +318,7 @@ class FixSupplierSegmentReview(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         _require(self.env, "Rejecting a segment change", GROUP_APPROVER)
         for rec in self:
             if rec.state != "proposed":
@@ -426,6 +442,7 @@ class FixSupplierQualificationTemplate(models.Model):
         return problems
 
     def action_approve(self):
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "in_review":
                 continue  # the base method refuses it with its own message
@@ -718,7 +735,11 @@ class FixSupplierPriceList(models.Model):
 
     _name = "fix.supplier.price.list"
     _description = "Agreed Supplier Price"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
     _order = "supplier_id, product_id, valid_from desc, id desc"
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
@@ -747,6 +768,7 @@ class FixSupplierPriceList(models.Model):
     source_change_id = fields.Many2one("fix.supplier.price.change", readonly=True, copy=False)
 
     PRICE_TERMS = ("agreement_id", "product_id", "price", "valid_from", "valid_to")
+    _approval_terms = frozenset(PRICE_TERMS)
 
     _price_positive = models.Constraint("CHECK (price > 0)", "An agreed price is positive")
 
@@ -808,7 +830,12 @@ class FixSupplierPriceList(models.Model):
             domain.append(("valid_from", "<=", self.valid_to))
         return self.sudo().search(domain)
 
+    def _approval_amount(self) -> float:
+        # the agreed unit price the approval covers: whoever set it never decides it
+        return self._approval_amount_bdt(self.price, self.currency_id)
+
     def action_approve(self):
+        self._approval_assert_routed()
         _require(self.env, "Approving an agreed price", GROUP_APPROVER)
         for rec in self:
             if rec.state != "draft":
@@ -888,7 +915,12 @@ class FixSupplierPriceChange(models.Model):
 
     _name = "fix.supplier.price.change"
     _description = "Supplier Price Change"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): Submit requests the approval;
+    # it is decided from the M63 inbox (the routed mixin brings the guard)
+    _inherit = ["fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
+    _approval_open_states = ("submitted",)
     _order = "create_date desc, id desc"
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
@@ -925,6 +957,7 @@ class FixSupplierPriceChange(models.Model):
     new_price_id = fields.Many2one("fix.supplier.price.list", readonly=True, copy=False)
 
     CHANGE_TERMS = ("price_list_id", "proposed_price", "justification", "effective_from")
+    _approval_terms = frozenset(CHANGE_TERMS)
 
     _proposed_positive = models.Constraint(
         "CHECK (proposed_price > 0)", "A proposed price is positive"
@@ -992,9 +1025,19 @@ class FixSupplierPriceChange(models.Model):
             rec._guarded().write(
                 {"state": "submitted", "old_price": line.price, "requested_by_id": self.env.uid}
             )
-        return True
+        return self._routed_request()
+
+    def _approval_amount(self) -> float:
+        return self._approval_amount_bdt(self.proposed_price, self.currency_id)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_id).sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
 
     def action_approve(self):
+        self._approval_assert_routed()
         _require(self.env, "Approving a price change", GROUP_APPROVER)
         for rec in self:
             if rec.state != "submitted":
@@ -1062,6 +1105,7 @@ class FixSupplierPriceChange(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         _require(self.env, "Rejecting a price change", GROUP_APPROVER)
         for rec in self:
             if rec.state != "submitted":

@@ -23,7 +23,7 @@ SURFACES = {
             "action_suspend",
             "action_block",
             "action_request_reinstatement",
-            "action_approve_reinstatement",
+            "action_request_approval",
         },
     },
     "fix.supplier.document": {
@@ -34,7 +34,8 @@ SURFACES = {
     "fix.supplier.qualification": {
         "order": "create_date desc, id desc",
         "limit": 300,
-        "actions": {"action_start", "action_approve", "action_reject"},
+        # ERP readiness 30 Nov (owner decision 4): approved in the M63 inbox
+        "actions": {"action_start", "action_request_approval", "action_reject"},
     },
     "fix.supplier.activation": {
         "order": "create_date desc, id desc",
@@ -76,7 +77,7 @@ SURFACES = {
     "fix.supplier.segment.review": {
         "order": "create_date desc, id desc",
         "limit": 200,
-        "actions": {"action_propose", "action_approve", "action_reject"},
+        "actions": {"action_propose", "action_request_approval", "action_reject"},
     },
     "fix.qualification.questionnaire": {"order": "name, version desc", "limit": 200},
     "fix.supplier.agreement": {
@@ -87,12 +88,12 @@ SURFACES = {
     "fix.supplier.price.list": {
         "order": "supplier_id, product_id, valid_from desc, id desc",
         "limit": 500,
-        "actions": {"action_approve", "action_withdraw"},
+        "actions": {"action_request_approval", "action_withdraw"},
     },
     "fix.supplier.price.change": {
         "order": "create_date desc, id desc",
         "limit": 300,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {"action_submit", "action_request_approval", "action_reject"},
     },
 }
 

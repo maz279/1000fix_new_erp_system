@@ -14,6 +14,7 @@ from statistics import NormalDist
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
@@ -24,7 +25,7 @@ REFUSED = (UserError, ValidationError, AccessError, IntegrityError)
 
 
 def _approve(m43, plan):
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     return plan
 
 
@@ -51,9 +52,13 @@ def test_m43_roles_shipped(m43):
         assert env["ir.config_parameter"].sudo().get_param(key), key
 
 
-def test_m43_plain_user_reads_but_cannot_create(m43):
+def test_m43_plain_user_neither_reads_nor_creates(m43):
     m43.plan(user=m43.planner)
-    assert m43.env["fix.demand.plan"].with_user(m43.clerk).search_count([]) >= 1
+    # ERP readiness 30 Nov, owner decision 2: the plans are read by the roles
+    # that work them; a plain employee no longer reads them (it read them before)
+    with pytest.raises(AccessError), m43.env.cr.savepoint():
+        m43.env["fix.demand.plan"].with_user(m43.clerk).search_count([])
+    assert m43.env["fix.demand.plan"].with_user(m43.approver).search_count([]) >= 1
     with pytest.raises(AccessError), m43.env.cr.savepoint():
         m43.plan(user=m43.clerk)
     with pytest.raises(AccessError), m43.env.cr.savepoint():
@@ -110,7 +115,7 @@ def test_m43_01b_plan_without_forecast_for_every_month_not_approved(m43):
     m43.stock(1)
     plan = m43.plan()
     with pytest.raises(UserError, match="no approved forecast"), m43.env.cr.savepoint():
-        plan.with_user(m43.approver).action_approve()
+        inbox_decide(plan, m43.approver)
 
 
 def test_m43_02_current_stock_from_m15_owned_onhand(m43):
@@ -181,16 +186,16 @@ def test_m43_06_plan_approval_role_and_sod(m43):
     plan = m43.ready_plan()
     for user in (m43.clerk, m43.planner, m43.planner2):
         with pytest.raises(REFUSED), m43.env.cr.savepoint():
-            plan.with_user(user).action_approve()
+            inbox_decide(plan, user)
     # an approver who prepared (changed) the plan cannot approve it either
     m43.env.ref(PLANNER).sudo().write({"user_ids": [(4, m43.approver2.id)]})
     plan.with_user(m43.approver2).write({"name": "renamed"})  # name is not an input
     plan.with_user(m43.approver2).write({"location_id": m43.loc2.id})
     plan.with_user(m43.approver2).write({"location_id": m43.loc.id})
     assert plan.prepared_by_id == m43.approver2
-    with pytest.raises(UserError, match="segregation"), m43.env.cr.savepoint():
-        plan.with_user(m43.approver2).action_approve()
-    plan.with_user(m43.approver).action_approve()
+    with pytest.raises(UserError, match="segregation|not routed"), m43.env.cr.savepoint():
+        inbox_decide(plan, m43.approver2)
+    inbox_decide(plan, m43.approver)
     assert plan.state == "approved" and plan.approved_by_id == m43.approver
 
 
@@ -216,7 +221,7 @@ def test_m43_08_plan_state_forged_via_p03(m43, p03):
 def test_m43_09_refused_plan_cannot_be_forced(m43):
     plan = m43.ready_plan(forecast=5, stock=50)
     with pytest.raises(UserError, match="Nothing to replenish"), m43.env.cr.savepoint():
-        plan.with_user(m43.approver).action_approve()
+        inbox_decide(plan, m43.approver)
     with pytest.raises(REFUSED), m43.env.cr.savepoint():
         plan.with_user(m43.planner).write({"state": "approved", "forecast_quantity": 5000})
     with pytest.raises(UserError), m43.env.cr.savepoint():
@@ -241,7 +246,7 @@ def test_m43_10_approval_pinned_and_voided_on_change(m43):
         plan.with_user(m43.planner2).action_generate_pr()
     # back to the reviewed location, re-approved, released at the pinned figure
     plan.with_user(m43.planner2).write({"location_id": m43.loc.id})
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     plan.with_user(m43.planner).action_generate_pr()
     # D7: the pinned min/max reach M15; its sweep orders on today's stock
     rule = (
@@ -295,16 +300,20 @@ def test_m43_13_no_po_from_unapproved_requisition(m43):
 def test_m43_14_p03_actions_need_the_roles(m43, p03):
     plan = m43.ready_plan(forecast=1000, stock=10, avg=2, std=0, lead=10)
     p03.as_user(m43.clerk)
-    a = p03.action(model="fix.demand.plan", ids=[plan.id], method="action_approve")
+    a = p03.action(model="fix.demand.plan", ids=[plan.id], method="action_request_approval")
     b = p03.action(model="fix.demand.plan", ids=[plan.id], method="action_generate_pr")
     assert not a["success"] and not b["success"]
-    p03.as_user(m43.planner)
+    # ERP readiness 30 Nov (owner decision 4): the screen requests the approval
+    # and the approver decides it in the M63 inbox; no screen approves directly
+    p03.as_user(m43.approver)
     assert not p03.action(model="fix.demand.plan", ids=[plan.id], method="action_approve")[
         "success"
     ]
-    p03.as_user(m43.approver)
-    assert p03.action(model="fix.demand.plan", ids=[plan.id], method="action_approve")["success"]
     p03.as_user(m43.planner)
+    assert p03.action(model="fix.demand.plan", ids=[plan.id], method="action_request_approval")[
+        "success"
+    ]
+    inbox_decide(plan, m43.approver)
     out = p03.action(model="fix.demand.plan", ids=[plan.id], method="action_generate_pr")
     assert out["success"], out
     req = plan.sudo().pr_requisition_id
@@ -342,7 +351,7 @@ def test_m43_16b_unsourced_plan_refused(m43):
     plan = m43.ready_plan()
     plan.with_user(m43.planner).write({"part_id": False})
     with pytest.raises(UserError, match="spare part"), m43.env.cr.savepoint():
-        plan.with_user(m43.approver).action_approve()
+        inbox_decide(plan, m43.approver)
 
 
 def test_m43_17_one_pr_per_plan(m43):
@@ -480,11 +489,11 @@ def test_m43_23_actual_from_m15_and_mape_not_suppressible(m43):
     assert f.abs_error_pct == pytest.approx(150.0)
     with pytest.raises(REFUSED), m43.env.cr.savepoint():
         f.with_user(m43.planner).write({"actual_qty": 100})
-    measured = m43_api._measured(m43.env(user=m43.clerk.id))
+    measured = m43_api._measured(m43.env(user=m43.approver.id))
     assert f in measured
     rows = [
         r
-        for r in m43_api.accuracy_bias(m43.env(user=m43.clerk.id))["rows"]
+        for r in m43_api.accuracy_bias(m43.env(user=m43.approver.id))["rows"]
         if r["period"] == m43.last_period and r["product"] == m43.prod.display_name
     ]
     assert rows and rows[0]["abs_error_pct"] == pytest.approx(150.0)
@@ -496,8 +505,8 @@ def test_m43_24_forecast_approval_role_and_sod(m43):
     f.with_user(m43.planner).action_compute_forecast()
     for user in (m43.clerk, m43.planner, m43.planner2):
         with pytest.raises(REFUSED), m43.env.cr.savepoint():
-            f.with_user(user).action_approve()
-    f.with_user(m43.approver).action_approve()
+            inbox_decide(f, user)
+    inbox_decide(f, m43.approver)
     assert f.state == "approved" and f.approved_by_id == m43.approver
     f.with_user(m43.planner).action_publish()
     assert f.state == "published"
@@ -522,7 +531,7 @@ def test_m43_27_published_forecast_frozen(m43):
     _history(m43, 10, 20, 30)
     f = _draft_forecast(m43)
     f.with_user(m43.planner).action_compute_forecast()
-    f.with_user(m43.approver).action_approve()
+    inbox_decide(f, m43.approver)
     f.with_user(m43.planner).action_publish()
     for vals in (
         {"has_override": True, "override_qty": 5000, "override_rationale": "x"},
@@ -572,8 +581,13 @@ def test_m43_31_policy_statistics_from_m15_history(m43):
     )
     with pytest.raises(REFUSED), m43.env.cr.savepoint():
         pol.with_user(m43.planner).write({"demand_stddev": 0, "avg_daily_demand": 40})
-    first = fields.Date.today() - timedelta(days=10)
-    for i in range(0, 10, 2):  # 2 units on 5 of the 10 days
+    # A06 ERP audit M43-21: the history window is the last N Dhaka business
+    # days, so the test's days are Dhaka days too. Counted from the UTC date
+    # it lost its first day after 18:00 UTC (Dhaka past midnight) and read 0.8.
+    from odoo.addons.cd_demand_plan.models.fix_demand_common import dhaka_today
+
+    first = dhaka_today() - timedelta(days=10)
+    for i in range(0, 10, 2):  # 2 units on 5 of the 10 days (06:00 Dhaka)
         m43.consume(2, datetime.combine(first + timedelta(days=i), datetime.min.time()))
     pol.with_user(m43.planner).action_refresh_from_history()
     assert pol.avg_daily_demand == pytest.approx(1.0)
@@ -626,7 +640,7 @@ def test_m43_34_a_class_parameter_change_needs_approval_and_versions(m43, monkey
         v2.with_user(m43.planner).action_activate()
     m43.env.ref(PLANNER).sudo().write({"user_ids": [(4, m43.approver2.id)]})
     v2.with_user(m43.approver2).write({"review_period_days": 31})
-    with pytest.raises(UserError, match="segregation"), m43.env.cr.savepoint():
+    with pytest.raises(UserError, match="segregation|not routed"), m43.env.cr.savepoint():
         v2.with_user(m43.approver2).action_activate()
     v2.with_user(m43.approver).action_activate()
     assert (v1.state, v2.state) == ("superseded", "active")
@@ -722,19 +736,19 @@ def test_m43_39_rebalance_approval_role_and_sod(m43):
     r = _rebalance(m43)
     for user in (m43.clerk, m43.planner):
         with pytest.raises(REFUSED), m43.env.cr.savepoint():
-            r.with_user(user).action_approve()
+            inbox_decide(r, user)
     m43.env.ref(PLANNER).sudo().write({"user_ids": [(4, m43.approver2.id)]})
     r.with_user(m43.approver2).write({"qty": 6})
-    with pytest.raises(UserError, match="segregation"), m43.env.cr.savepoint():
-        r.with_user(m43.approver2).action_approve()
-    r.with_user(m43.approver).action_approve()
+    with pytest.raises(UserError, match="segregation|not routed"), m43.env.cr.savepoint():
+        inbox_decide(r, m43.approver2)
+    inbox_decide(r, m43.approver)
     assert r.state == "approved"
 
 
 def test_m43_40_approved_rebalance_creates_draft_m15_transfer(m43):
     m43.stock(50)
     r = _rebalance(m43)
-    r.with_user(m43.approver).action_approve()
+    inbox_decide(r, m43.approver)
     t = r.transfer_id
     assert t and t.state == "draft"
     assert (t.from_location_id, t.to_location_id) == (m43.loc, m43.loc2)
@@ -744,7 +758,7 @@ def test_m43_40_approved_rebalance_creates_draft_m15_transfer(m43):
         m43.env.flush_all()
     big = _rebalance(m43, qty=500)
     with pytest.raises(UserError, match="available"), m43.env.cr.savepoint():
-        big.with_user(m43.approver).action_approve()
+        inbox_decide(big, m43.approver)
 
 
 def test_m43_41_no_flat_savings_claim(m43):
@@ -759,7 +773,7 @@ def test_m43_41_no_flat_savings_claim(m43):
 def test_m43_42_rebalance_decisions_are_final(m43):
     m43.stock(50)
     r = _rebalance(m43)
-    r.with_user(m43.approver).action_approve()
+    inbox_decide(r, m43.approver)
     with pytest.raises(UserError), m43.env.cr.savepoint():
         r.with_user(m43.approver2).action_reject()
     with pytest.raises(REFUSED), m43.env.cr.savepoint():
@@ -770,11 +784,11 @@ def test_m43_42_rebalance_decisions_are_final(m43):
 def test_m43_43_rebalance_state_forged_and_kpi(m43):
     from odoo.addons.cd_p03_portal.controllers.a06 import m43 as m43_api
 
-    before = m43_api.kpis(m43.env(user=m43.clerk.id))["rebalance_value_moved"]
+    before = m43_api.kpis(m43.env(user=m43.approver.id))["rebalance_value_moved"]
     r = _rebalance(m43, qty=100_000)
     with pytest.raises(REFUSED), m43.env.cr.savepoint():
         r.with_user(m43.planner).write({"state": "approved"})
-    after = m43_api.kpis(m43.env(user=m43.clerk.id))["rebalance_value_moved"]
+    after = m43_api.kpis(m43.env(user=m43.approver.id))["rebalance_value_moved"]
     assert r.state == "proposed" and after == before
 
 
@@ -847,7 +861,7 @@ def test_m43_48_van_par_is_the_van_policy_target(m43):
     m43.stock(10, loc=van)
     rows = [
         r
-        for r in m43_api.van_par(m43.env(user=m43.clerk.id))["rows"]
+        for r in m43_api.van_par(m43.env(user=m43.approver.id))["rows"]
         if r["van"] == van.display_name
     ]
     assert rows
@@ -929,11 +943,15 @@ def test_m43_kpis_read_as_the_caller(m43):
     from odoo.addons.cd_p03_portal.controllers.a06 import m43 as m43_api
 
     plan = _approve(m43, m43.ready_plan())
-    k = m43_api.kpis(m43.env(user=m43.clerk.id))
+    # ERP readiness 30 Nov, owner decision 2: the packs read as the caller, and
+    # the caller is a demand role; a plain employee reads no demand record now
+    with pytest.raises(AccessError):
+        m43_api.kpis(m43.env(user=m43.clerk.id))
+    k = m43_api.kpis(m43.env(user=m43.approver.id))
     assert k["planned_orders"] >= 1
     assert plan.state == "approved"
     for name, fn in m43_api.REPORTS.items():
-        pack = fn(m43.env(user=m43.clerk.id))
+        pack = fn(m43.env(user=m43.approver.id))
         assert "rows" in pack, name
 
 
@@ -1037,7 +1055,7 @@ def test_m43_04c_moq_and_pack_size_applied(m43):
     m43.stock(5, loc=other)
     plan2 = m43.plan(name="pack only", location_id=other.id)
     assert plan2.recommended_order == pytest.approx(80.0)  # 75 -> 4 packs of 20
-    plan.with_user(m43.approver).action_approve()
+    inbox_decide(plan, m43.approver)
     assert plan.approved_order_qty == pytest.approx(108.0)
     with pytest.raises(ValidationError), m43.env.cr.savepoint():
         m43.policy(2, 0, 10, state="draft", pack_size=-1, loc=other)
@@ -1091,7 +1109,7 @@ def test_m43_16c_budget_check(m43):
     second = m43.plan(name="second", location_id=m43.loc2.id, product_id=other.id)
     m43.policy(2, 0, 10, loc=m43.loc2)
     m43.forecast(10, loc=m43.loc2)
-    second.with_user(m43.approver).action_approve()
+    inbox_decide(second, m43.approver)
     m43.env["ir.config_parameter"].sudo().set_param("cd_demand_plan.enforce_budget", "1")
     with pytest.raises(UserError, match="Over budget"), m43.env.cr.savepoint():
         second.with_user(m43.planner).action_generate_pr()

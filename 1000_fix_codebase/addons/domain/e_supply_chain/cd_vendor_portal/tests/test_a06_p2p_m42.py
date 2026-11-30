@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.addons.cd_vendor_portal.controllers import vendor_api
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -151,7 +152,7 @@ def test_p08_categories_come_from_an_approved_qualification(m):
         .create({"supplier_id": m.sup.id, "score": 90, "category_ids": [(6, 0, m.other_categ.ids)]})
     )
     qual.with_user(m.steward).action_start()
-    qual.with_user(m.approver).action_approve()
+    inbox_decide(qual, m.approver)
     assert m.other_categ in m.sup.approved_category_ids
 
 

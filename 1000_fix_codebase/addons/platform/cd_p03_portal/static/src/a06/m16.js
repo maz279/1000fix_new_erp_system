@@ -177,7 +177,7 @@ export const SCREENS = {
     cols: ['name', 'proforma_no', 'vendor_id', 'purchase_order_id', 'amount', 'order_total', 'issued_on', 'valid_until', 'advance_approved', 'decided_by_id', 'state'],
     empty: 'No supplier proforma yet. Open a purchase order and use Record Supplier Proforma, or + New here and choose the order.',
     actions: [
-      { m: 'action_approve', l: 'Approve Proforma (approver)', states: ['received'] },
+      { m: 'action_request_approval', l: 'Request Approval', states: ['received'] },
       { m: 'action_reject', l: 'Reject', ask: 'Why the proforma is rejected', kwarg: 'reason', states: ['received'] },
       { m: 'action_cancel', l: 'Cancel', states: ['received'] },
       { m: '__request_advance', l: 'Request Advance', form: 'M16-form-advance', prefill: 'proforma_id', states: ['approved'] }
@@ -186,8 +186,8 @@ export const SCREENS = {
     cols: ['name', 'purchase_order_id', 'vendor_id', 'proforma_id', 'amount', 'remaining_amount', 'purpose', 'requested_by_id', 'decided_by_id', 'above_cap', 'state'],
     empty: 'No supplier advance yet. An advance is requested against an approved supplier proforma (Request Advance on the proforma).',
     actions: [
-      { m: 'action_request', l: 'Request Approval', states: ['draft'] },
-      { m: 'action_approve', l: 'Approve Advance (approver)', ask: 'Reason (needed when the advances pass the advance cap)', kwarg: 'reason', states: ['requested'] },
+      { m: 'action_request', l: 'Request Approval', ask: 'Justification (needed when the advances pass the advance cap)', kwarg: 'justification', states: ['draft'] },
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'Justification (needed when the advances pass the advance cap)', kwarg: 'justification', states: ['requested'] },
       { m: 'action_reject', l: 'Reject', ask: 'Why the advance is rejected', kwarg: 'reason', states: ['requested'] },
       { m: 'action_cancel', l: 'Cancel', states: ['draft', 'requested'] },
       /* treasury (M50) pays it; the supplier's bill takes it back (M52) */
@@ -207,7 +207,7 @@ export const SCREENS = {
     cols: ['name', 'purchase_order_id', 'product_id', 'old_price', 'new_price', 'version', 'required_tier', 'state'],
     actions: [
       { m: 'action_submit', l: 'Submit for Approval', states: ['draft'] },
-      { m: 'action_approve', l: 'Approve', ask: 'Approval note (optional)', kwarg: 'note', states: ['submitted'] },
+      { m: 'action_request_approval', l: 'Request Approval Again', states: ['submitted'] },
       { m: 'action_reject', l: 'Reject', ask: 'Why the amendment is rejected', kwarg: 'note', states: ['submitted'] }
     ] },
   'M16-expedite': { kind: 'model_list', model: 'fix.procurement.expedite', stateField: 'state',
@@ -243,7 +243,7 @@ export const SCREENS = {
     cols: ['name', 'product_id', 'vendor_id', 'priority', 'agreed_price', 'currency_id', 'moq', 'lead_time_days', 'valid_from', 'valid_to', 'approved_by_id', 'state'],
     empty: 'No approved source yet. + New proposes a supplier for a part with its priority, agreed price, MOQ and lead time; another Procurement Approver approves it.',
     actions: [
-      { m: 'action_approve', l: 'Approve (second approver)', states: ['draft'] },
+      { m: 'action_request_approval', l: 'Request Approval', states: ['draft'] },
       { m: 'action_withdraw', l: 'Withdraw', ask: 'Why the supplier is no longer an approved source', kwarg: 'reason', states: ['approved'] }
     ] },
   'M16-match': { kind: 'table_report', module: 'M16', report: 'three_way', title: '3-Way Match Workbench', period: false },

@@ -20,12 +20,13 @@ SURFACES = {
     "fix.import.advance": {
         "order": "create_date desc, id desc",
         "limit": 200,
-        "actions": {"action_request", "action_approve", "action_reject", "action_cancel"},
+        # ERP readiness 30 Nov (owner decision 4): approved in the M63 inbox
+        "actions": {"action_request", "action_request_approval", "action_reject", "action_cancel"},
     },
     "fix.import.proforma": {
         "order": "issued_on desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_reject"},
     },
     "fix.import.lc": {
         "order": "create_date desc, id desc",
@@ -41,7 +42,7 @@ SURFACES = {
     "fix.import.lca": {
         "order": "create_date desc, id desc",
         "limit": 200,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_reject"},
     },
     "fix.import.hs": {
         "order": "hs_code",
@@ -113,7 +114,7 @@ SURFACES = {
     "fix.import.cnf.agent": {
         "order": "name",
         "limit": 200,
-        "actions": {"action_approve", "action_block", "action_unblock"},
+        "actions": {"action_request_approval", "action_block", "action_unblock"},
     },
     "fix.import.insurance": {
         "order": "cover_to desc, id desc",

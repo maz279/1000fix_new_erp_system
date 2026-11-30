@@ -34,6 +34,15 @@ PARAM_ADVANCE_CAP = "cd_requisition.advance_cap_pct"
 
 # A proforma may be recorded while the order is still being prepared or is
 # out with the supplier; it is approved only once the order is issued.
+# who reads a supplier's proformas and advances (owner decision 2, 30 Nov)
+PROFORMA_READERS = ",".join(
+    (
+        "cd_requisition.group_fix_procurement_buyer",
+        "cd_requisition.group_fix_procurement_approver",
+        "account.group_account_user",
+    )
+)
+
 OPEN_PO_STATES = ("draft", "sent", "acknowledged", "partially_received")
 ADVANCE_PO_STATES = ("sent", "acknowledged", "partially_received")
 
@@ -72,7 +81,13 @@ class FixPurchaseProforma(models.Model):
     _description = "Supplier Proforma Invoice"
     _rec_name = "display_label"
     _order = "issued_on desc, id desc"
-    _inherit = ["fix.guarded.mixin", "mail.thread"]
+    # ERP readiness 30 Nov (owner decision 4): approved from the M63 inbox
+    # (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.scm.routed.mixin", "mail.thread"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
+    _approval_open_states = ("received",)
+    _approval_terms = frozenset(PROFORMA_TERMS)
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
     purchase_order_id = fields.Many2one(
@@ -276,8 +291,19 @@ class FixPurchaseProforma(models.Model):
         )
         return super().write(vals)
 
+    # ---- the M63 route ---------------------------------------------------------------
+    def _approval_amount(self) -> float:
+        return self._approval_amount_bdt(self.amount, self.currency_id)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.recorded_by_id).sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
+
     # ---- transitions ---------------------------------------------------------------
     def action_approve(self):
+        self._approval_assert_routed()
         require_role(self.env, GROUP_APPROVER, "Approving a supplier proforma")
         tol = max(float_param(self.env, PARAM_PROFORMA_TOLERANCE, 0.0), 0.0)
         today = fields.Date.context_today(self)
@@ -371,6 +397,7 @@ class FixPurchaseProforma(models.Model):
                 )
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         require_role(self.env, GROUP_APPROVER, "Rejecting a supplier proforma")
         why = (reason or "").strip()
         if not why:
@@ -396,6 +423,7 @@ class FixPurchaseProforma(models.Model):
                     "Only an undecided proforma is cancelled (%s is %s)." % (rec.name, rec.state)
                 )
             rec._guarded().write({"state": "cancelled"})
+        self._routed_withdraw("the proforma was cancelled")
         return True
 
 
@@ -403,7 +431,13 @@ class FixPurchaseAdvance(models.Model):
     _name = "fix.purchase.advance"
     _description = "Supplier Advance Payment"
     _order = "create_date desc, id desc"
-    _inherit = ["fix.guarded.mixin", "mail.thread"]
+    # ERP readiness 30 Nov (owner decision 4): requested by the buyer, approved
+    # from the M63 inbox (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["fix.scm.routed.mixin", "mail.thread"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
+    _approval_open_states = ("requested",)
+    _approval_terms = frozenset(ADVANCE_TERMS)
 
     name = fields.Char(required=True, default="New", copy=False, readonly=True)
     purchase_order_id = fields.Many2one(
@@ -535,8 +569,21 @@ class FixPurchaseAdvance(models.Model):
         )
         return sum(others.mapped("amount")) + (self.amount or 0.0)
 
+    # ---- the M63 route ---------------------------------------------------------------
+    def _approval_amount(self) -> float:
+        return self._approval_amount_bdt(self.amount, self.currency_id)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_id).sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject(reason=comment)
+
     # ---- transitions ---------------------------------------------------------------
-    def action_request(self):
+    def action_request(self, justification=None):
+        """Request the advance; the approval request goes to the approvers'
+        inbox with it. The justification is the reason an above-cap advance
+        is approved for."""
         require_role(self.env, GROUP_BUYER, "Requesting a supplier advance")
         for rec in self:
             if rec.state != "draft":
@@ -559,13 +606,15 @@ class FixPurchaseAdvance(models.Model):
                     "requested_on": fields.Datetime.now(),
                 }
             )
-        return True
+        return self._routed_request(justification=justification)
 
     def action_approve(self, reason=None):
+        self._approval_assert_routed()
         require_role(self.env, GROUP_APPROVER, "Approving a supplier advance")
         pct = max(float_param(self.env, PARAM_ADVANCE_CAP, 0.0), 0.0)
-        why = (reason or "").strip()
         for rec in self:
+            # from the inbox, the reason is the one the request was raised with
+            why = (reason or "").strip() or rec._routed_justification()
             if rec.state != "requested":
                 raise UserError("Approve a requested advance (%s is %s)." % (rec.name, rec.state))
             if not rec.env.su and rec.requested_by_id == rec.env.user:
@@ -611,6 +660,7 @@ class FixPurchaseAdvance(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        self._routed_refuse_pending()
         require_role(self.env, GROUP_APPROVER, "Rejecting a supplier advance")
         why = (reason or "").strip()
         if not why:
@@ -636,22 +686,33 @@ class FixPurchaseAdvance(models.Model):
                     "Only an undecided advance is cancelled (%s is %s)." % (rec.name, rec.state)
                 )
             rec._guarded().write({"state": "cancelled"})
+        self._routed_withdraw("the advance was cancelled")
         return True
 
 
 class FixPurchaseOrderProforma(models.Model):
     _inherit = "fix.purchase.order"
 
+    # ERP readiness 30 Nov, owner decision 2: the supplier's proformas and the
+    # advances paid on them are read by the procurement roles and Finance; the
+    # requester who follows the order does not see them
     proforma_ids = fields.One2many(
-        "fix.purchase.proforma", "purchase_order_id", string="Supplier Proformas"
+        "fix.purchase.proforma",
+        "purchase_order_id",
+        string="Supplier Proformas",
+        groups=PROFORMA_READERS,
     )
     advance_ids = fields.One2many(
-        "fix.purchase.advance", "purchase_order_id", string="Supplier Advances"
+        "fix.purchase.advance",
+        "purchase_order_id",
+        string="Supplier Advances",
+        groups=PROFORMA_READERS,
     )
     advance_approved_total = fields.Monetary(
         string="Advances Approved",
         currency_field="currency_id",
         compute="_compute_advance_approved_total",
+        compute_sudo=True,
     )
 
     @api.depends("advance_ids.state", "advance_ids.amount")
@@ -692,7 +753,7 @@ class FixPurchaseOrderProforma(models.Model):
         if "purchase_type" in vals:
             for order in self:
                 if order.purchase_type != vals["purchase_type"] and (
-                    order.state != "draft" or order.proforma_ids
+                    order.state != "draft" or order.sudo().proforma_ids
                 ):
                     raise UserError(
                         "Purchase order %s is %s or has a proforma: its purchase type is fixed."

@@ -118,7 +118,11 @@ def _not_by(env, users, what):
 class FixSupplier(models.Model):
     _name = "fix.supplier"
     _description = "Supplier"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): a reinstatement is approved from
+    # the M63 inbox (fix.scm.routed.mixin brings the guard with the engine)
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve_reinstatement"
+    _approval_group = GROUP_APPROVER
     _order = "name"
 
     name = fields.Char(required=True)
@@ -446,6 +450,31 @@ class FixSupplier(models.Model):
             rec.sudo()._a06_set_status("deactivated", reason.strip())
         return True
 
+    # ---- the M63 route: the reinstatement only ------------------------------
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.status in ("suspended", "deactivated") and bool(
+            self.reinstatement_requested_by_id
+        )
+
+    def _approval_pinned_fields(self) -> set:
+        # the request covers the reinstatement asked for, not the register's
+        # other fields (they have their own controls)
+        return {"reinstatement_reason", "reinstatement_requested_by_id", "status"}
+
+    def _approval_tier(self):
+        # BRU-SRM2-16: a blocked supplier is reinstated by the CFO authority
+        return "tier_4" if self.status == "deactivated" else False
+
+    def _approval_holders(self, group):
+        # the CFO tier holder must also be a Supplier Approver (the method
+        # checks both)
+        users = super()._approval_holders(group)
+        return users & self.env.ref(GROUP_APPROVER).sudo().all_user_ids
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.reinstatement_requested_by_id).sudo()
+
     def action_request_reinstatement(self, reason=None):
         _require(self.env, "Requesting a reinstatement", GROUP_STEWARD)
         for rec in self:
@@ -464,12 +493,13 @@ class FixSupplier(models.Model):
                 }
             )
             rec.message_post(body="Reinstatement requested: %s" % reason.strip())
-        return True
+        return self._routed_request(justification=(reason or "").strip())
 
     def action_approve_reinstatement(self):
         """A Supplier Approver other than the requester reinstates; a blocked
         supplier also needs the CFO authority (BRU-SRM2-16). The gate's
         compliance checks apply again."""
+        self._approval_assert_routed()
         _require(self.env, "Approving a reinstatement", GROUP_APPROVER)
         for rec in self:
             if rec.status not in ("suspended", "deactivated"):
@@ -825,7 +855,16 @@ class FixSupplierDocument(models.Model):
 class FixSupplierQualification(models.Model):
     _name = "fix.supplier.qualification"
     _description = "Supplier Qualification"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): Start Review requests the
+    # approval; it is decided from the M63 inbox (the routed mixin brings the
+    # guard with the engine)
+    _inherit = ["fix.scm.routed.mixin"]
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_APPROVER
+    _approval_open_states = ("in_review",)
+    _approval_terms = frozenset(
+        {"supplier_id", "score", "stage", "auditor_id", "submitted_on", "category_ids"}
+    )
     _order = "create_date desc, id desc"
 
     name = fields.Char(required=True, default="New")
@@ -968,16 +1007,39 @@ class FixSupplierQualification(models.Model):
         tiers = [by_risk[k] for k in keys if k in by_risk]
         return max(tiers) if tiers else False
 
+    # ---- the M63 route --------------------------------------------------------
+    def _approval_tier(self):
+        # the configured qualification authority by risk (PARAM_QUAL_TIERS),
+        # none by default
+        return self._a06_required_tier() or False
+
+    def _approval_holders(self, group):
+        # a tier holder must also be a Supplier Approver (the method checks both)
+        users = super()._approval_holders(group)
+        return users & self.env.ref(GROUP_APPROVER).sudo().all_user_ids
+
+    def _approval_excluded(self):
+        """Nor whoever scored or audited it, nor the supplier's buyer: the
+        approve method refuses them (M42-4)."""
+        excluded = super()._approval_excluded()
+        excluded |= self.scored_by_id | self.auditor_id.user_id | self.supplier_id.buyer_id.user_id
+        return excluded.sudo()
+
+    def _routed_apply_reject(self, comment):
+        return self.action_reject()
+
     def action_start(self):
         _require(self.env, "Starting a qualification review", GROUP_STEWARD)
         for rec in self:
             if rec.state != "draft":
                 raise UserError("Start a draft qualification")
             rec._guarded().write({"state": "in_review"})
+        return self._routed_request()
 
     def action_approve(self):
         """A Supplier Approver who neither scored nor audited the supplier,
         and is not its buyer, approves a score at or above the threshold."""
+        self._approval_assert_routed()
         _require(self.env, "Approving a qualification", GROUP_APPROVER)
         min_score = _param(self.env, PARAM_MIN_SCORE, DEFAULT_MIN_SCORE)
         for rec in self:
@@ -1021,6 +1083,7 @@ class FixSupplierQualification(models.Model):
                 )
 
     def action_reject(self):
+        self._routed_refuse_pending()
         _require(self.env, "Rejecting a qualification", GROUP_APPROVER, GROUP_STEWARD)
         for rec in self:
             if rec.state not in ("draft", "in_review"):

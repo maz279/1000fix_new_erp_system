@@ -12,6 +12,7 @@ from datetime import timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_requisition.tests.scm_routing_helpers import inbox_decide
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 try:
@@ -114,7 +115,7 @@ def qual(c, s, score=80, approve=True):
     )
     if approve:
         q.with_user(c.steward).action_start()
-        q.with_user(c.approver).action_approve()
+        inbox_decide(q, c.approver)
     return q
 
 
@@ -249,14 +250,14 @@ def test_m42_G04_one_user_cannot_create_qualify_and_activate(c):
     zero = qual(c, s, score=0, approve=False)
     zero.with_user(c.steward).action_start()
     with pytest.raises(UserError, match="threshold"):
-        zero.with_user(c.approver2).action_approve()
+        inbox_decide(zero, c.approver2)
     q = qual(c, s, approve=False)
     q.with_user(c.steward).action_start()
-    with pytest.raises(UserError, match=r"Qualification|role"):
-        q.with_user(c.steward).action_approve()
-    with pytest.raises(UserError, match="Segregation"):
-        q.with_user(c.approver).action_approve()  # the supplier's own buyer
-    q.with_user(c.approver2).action_approve()
+    with pytest.raises(UserError, match=r"Qualification|role|not routed"):
+        inbox_decide(q, c.steward)
+    with pytest.raises(UserError, match="Segregation|not routed"):
+        inbox_decide(q, c.approver)  # the supplier's own buyer
+    inbox_decide(q, c.approver2)
     g = gate(c, s, q)
     with pytest.raises(UserError, match="Segregation"):
         g.with_user(c.approver).action_activate()  # its buyer
@@ -314,22 +315,22 @@ def test_m42_G07_blocked_or_suspended_not_reactivated_through_the_gate(c):
 def test_m42_G07b_reinstatement_needs_a_second_person_and_cfo_for_blocked(c):
     s = active_supplier(c)
     s.with_user(c.steward).action_suspend(reason="late deliveries")
-    with pytest.raises(UserError, match="No reinstatement"):
-        s.with_user(c.approver).action_approve_reinstatement()
+    with pytest.raises(UserError, match="No reinstatement|needs no approval"):
+        inbox_decide(s, c.approver)
     requester = _user(c.env, "a06m42t_req_appr", [GS, GSA])
     s.with_user(requester).action_request_reinstatement(reason="CAR closed and verified")
-    with pytest.raises(UserError, match="Segregation"):
-        s.with_user(requester).action_approve_reinstatement()
-    s.with_user(c.approver).action_approve_reinstatement()
+    with pytest.raises(UserError, match="Segregation|not routed"):
+        inbox_decide(s, requester)
+    inbox_decide(s, c.approver)
     assert s.status == "active"
     with pytest.raises(UserError, match="Blocking a supplier needs"):
         s.with_user(c.steward).action_block(reason="counterfeit parts")
     assert s.status == "active"
     s.with_user(c.cfo_approver).action_block(reason="counterfeit parts")
     s.with_user(c.steward).action_request_reinstatement(reason="court ruling 2026-11")
-    with pytest.raises(UserError, match="CFO"):
-        s.with_user(c.approver).action_approve_reinstatement()
-    s.with_user(c.cfo_approver).action_approve_reinstatement()
+    with pytest.raises(UserError, match="CFO|not routed"):
+        inbox_decide(s, c.approver)
+    inbox_decide(s, c.cfo_approver)
     assert s.status == "active"
 
 
@@ -860,8 +861,10 @@ def test_m42_W01_supplier_actions_declared_and_forms_offer_no_guarded_field(c):
         "action_suspend",
         "action_block",
         "action_request_reinstatement",
-        "action_approve_reinstatement",
+        # ERP readiness 30 Nov (owner decision 4): decided in the M63 inbox
+        "action_request_approval",
     } <= set(surf.SURFACES["fix.supplier"]["actions"])
+    assert "action_approve_reinstatement" not in surf.SURFACES["fix.supplier"]["actions"]
     editable = form_fields.editable_by_model()
     for model in surf.SURFACES:
         guarded = c.env[model].browse()._fix_guarded_fields()
@@ -918,10 +921,14 @@ def test_m42_W04_kpis_read_as_the_caller(c):
     from odoo.addons.cd_p03_portal.controllers.a06 import m42 as surf
 
     active_supplier(c)
-    out = surf.kpis(c.env(user=c.plain.id))
+    # ERP readiness 30 Nov, owner decision 2: the register is read by the
+    # supplier roles; a plain employee's caller-scoped read is refused
+    with pytest.raises(AccessError):
+        surf.kpis(c.env(user=c.plain.id))
+    out = surf.kpis(c.env(user=c.approver.id))
     assert out["active_suppliers"] >= 1
     for name, fn in surf.REPORTS.items():
-        assert "rows" in fn(c.env(user=c.plain.id)), name
+        assert "rows" in fn(c.env(user=c.approver.id)), name
 
 
 # =================================================================== proper path
