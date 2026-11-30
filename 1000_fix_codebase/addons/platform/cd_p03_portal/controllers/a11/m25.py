@@ -31,6 +31,9 @@ from ..p03_service_order_api import _require_internal
 _logger = logging.getLogger(__name__)
 
 SURFACES = {
+    # A04 round 3: one append-only pricing fact per price book / promotion
+    # coming into force (M11 events); read-only.
+    "fix.bi.pricing.fact": {"order": "fact_date desc, id desc", "limit": 200, "actions": set()},
     "fix.bi.sync.config": {
         "order": "sequence, id",
         "limit": 50,

@@ -12,7 +12,7 @@
     " dashboard certification lifecycle (author != steward, through M63),"
     " the entitlement-re-checking distribution worker and the append-only"
     " export log (BRU-BID-11).",
-    "version": "19.0.0.4.1",
+    "version": "19.0.0.4.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Data Platform & Governance",
@@ -22,6 +22,7 @@
         "cd_service_order",
         "cd_billing_engine",
         "cd_workflow_engine",
+        "cd_event_outbox",
         "mail",
     ],
     "data": [
@@ -29,7 +30,9 @@
         "security/bi_security.xml",
         "security/ir.model.access.csv",
         "security/bi_capture_rules.xml",
+        "security/fix_bi_pricing_fact_rules.xml",
         "data/bi_crons.xml",
+        "data/fix_bi_pricing_consumers.xml",
     ],
     "installable": True,
     "application": False,

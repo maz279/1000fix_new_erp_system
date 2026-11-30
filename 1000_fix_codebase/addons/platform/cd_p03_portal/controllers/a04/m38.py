@@ -132,7 +132,14 @@ SURFACES = {
     # grid). Units and the order line are typed while the return is
     # requested; what each costs, the credit and the restock are the system's.
     "fix.storefront.return.line": {
-        "order": "return_id, id",
+        "order": "return_id, rma_id, id",
+        "limit": 500,
+        "actions": set(),
+    },
+    # A04 ERP round 3: what each storefront order spent of each M11 promotion
+    # (written by the server only; read-only here).
+    "fix.storefront.promotion.use": {
+        "order": "order_id, id",
         "limit": 500,
         "actions": set(),
     },

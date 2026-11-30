@@ -10,6 +10,7 @@
 # are decided by someone other than the author through the M63 approval
 # engine, and the Pricing Officer / Price-Book Releaser roles do the work.
 import json
+import math
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -667,6 +668,9 @@ PROMOTION_STATES = [
     ("active", "Active"),
     ("ended", "Ended"),
 ]
+# Why a promotion ends once its budget or usage cap is spent; a release (a
+# cancelled or refunded sale) reopens only a promotion ended for this reason.
+PROMOTION_SPENT_REASON = "budget or usage cap reached"
 PROMOTION_FROZEN = frozenset(
     {
         "code",
@@ -917,12 +921,22 @@ class FixPromotion(models.Model):
 
     def discount_on(self, base_price):
         """The discount this promotion gives on `base_price` (never more than
-        the price, never more than what is left of its budget)."""
+        the price, never more than what is left of its budget).
+
+        A04 ERP round 3: a selling line of several units passes its quantity
+        as the context key `fix_promotion_qty`; each unit then gets at most
+        its share of the budget left (rounded down to the paisa), so the
+        line as a whole never prices more discount than the budget holds."""
         self.ensure_one()
         base = max(base_price or 0.0, 0.0)
         raw = base * self.value / 100.0 if self.discount_type == "percent" else self.value
         if self.budget_amount:
-            raw = min(raw, max(self.budget_amount - self.budget_used, 0.0))
+            left = max(self.budget_amount - self.budget_used, 0.0)
+            try:
+                qty = max(float(self.env.context.get("fix_promotion_qty") or 1.0), 1.0)
+            except (TypeError, ValueError):
+                qty = 1.0
+            raw = min(raw, math.floor(left / qty * 100.0 + 1e-6) / 100.0)
         return money(min(raw, base))
 
     @api.model
@@ -942,24 +956,80 @@ class FixPromotion(models.Model):
             return stack, money(stack_total)
         return (best_ex or self.browse()), money(ex_total)
 
+    def _fix_lock_budget(self):
+        """A04 ERP round 3: take the row lock (SELECT ... FOR UPDATE, in id
+        order so two sellers never deadlock) on these promotions, then re-read
+        their counters. Two orders spending the same promotion queue here,
+        and the second sees what the first spent: the budget and the usage
+        cap are never overspent."""
+        if not self.ids:
+            return
+        counters = ["use_count", "budget_used", "state", "active", "ended_reason"]
+        self.env["fix.promotion"].flush_model(counters)
+        self.env.cr.execute(
+            "SELECT id FROM fix_promotion WHERE id IN %s ORDER BY id FOR UPDATE",
+            [tuple(sorted(self.ids))],
+        )
+        self.invalidate_recordset(counters)
+
     def consume(self, amount):
         """Record one use giving `amount` of discount; refused once the budget
         or the usage cap is spent. A service method: the selling document
-        calls it, not the user."""
+        calls it, not the user. The counters are read under the row lock
+        (_fix_lock_budget), so concurrent sales cannot both pass the check."""
         self.ensure_one()
         rec = self.sudo()
+        rec._fix_lock_budget()
+        amount = money(amount or 0.0)
+        if amount < 0.0:
+            raise UserError(
+                "Promotion %s is consumed by a discount, not a negative one." % rec.code
+            )
         if not rec._usable_on():
             raise UserError("Promotion %s is not usable now." % rec.code)
         if rec.budget_amount and rec.budget_used + amount > rec.budget_amount + 0.005:
             raise UserError("Promotion %s has not enough budget left." % rec.code)
         rec._guarded().write(
-            {"use_count": rec.use_count + 1, "budget_used": rec.budget_used + amount}
+            {"use_count": rec.use_count + 1, "budget_used": money(rec.budget_used + amount)}
         )
         exhausted = (rec.max_uses and rec.use_count >= rec.max_uses) or (
             rec.budget_amount and rec.budget_used >= rec.budget_amount - 0.005
         )
         if exhausted:
-            rec._end("budget or usage cap reached")
+            rec._end(PROMOTION_SPENT_REASON)
+        return True
+
+    def release(self, amount, uses=0):
+        """A04 ERP round 3: give back what a cancelled or refunded sale
+        consumed - `amount` of budget and `uses` uses, never more than was
+        spent. A promotion that ended only because its budget or cap was
+        spent is active again while its validity window is still open.
+        A service method (the selling document calls it), under the row lock."""
+        self.ensure_one()
+        rec = self.sudo()
+        rec._fix_lock_budget()
+        amount = money(min(max(amount or 0.0, 0.0), rec.budget_used or 0.0))
+        uses = min(max(int(uses or 0), 0), rec.use_count or 0)
+        if amount <= 0.0 and not uses:
+            return False
+        rec._guarded().write(
+            {"budget_used": money(rec.budget_used - amount), "use_count": rec.use_count - uses}
+        )
+        today = fields.Date.context_today(rec)
+        reopen = (
+            rec.state == "ended"
+            and rec.ended_reason == PROMOTION_SPENT_REASON
+            and rec.active
+            and (not rec.valid_until or rec.valid_until >= today)
+            and (not rec.max_uses or rec.use_count < rec.max_uses)
+            and (not rec.budget_amount or rec.budget_used < rec.budget_amount - 0.005)
+        )
+        if reopen:
+            rec._guarded().write({"state": "active", "ended_reason": False})
+            rec.message_post(
+                body="Active again: a cancelled or refunded sale gave back BDT %.2f and %d "
+                "use(s)." % (amount, uses)
+            )
         return True
 
     @api.model
@@ -976,7 +1046,7 @@ class FixPromotion(models.Model):
             lambda p: (p.max_uses and p.use_count >= p.max_uses)
             or (p.budget_amount and p.budget_used >= p.budget_amount - 0.005)
         )
-        spent._end("budget or usage cap reached")
+        spent._end(PROMOTION_SPENT_REASON)
         return len(starting) + len(ending) + len(spent)
 
 

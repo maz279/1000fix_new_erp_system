@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A04 ERP round 3 (30 Nov 2026, R3-1): M25 records the M11 pricing events it
+     reports on (M11 spec 12.3) as append-only pricing facts, one per event
+     (a replay adds nothing); the snapshot engine carries the month's counts. -->
+<odoo>
+    <data noupdate="1">
+        <record id="consumer_r3_bi_book_activated" model="fix.event.consumer">
+            <field name="name">M25: a price-book version in force is a pricing fact</field>
+            <field name="event_type">pricing.book_activated</field>
+            <field name="model">fix.bi.pricing.fact</field>
+            <field name="method">consume_pricing_book_activated</field>
+            <field name="module">cd_bi_reporting</field>
+        </record>
+        <record id="consumer_r3_bi_promotion_activated" model="fix.event.consumer">
+            <field name="name">M25: a started promotion is a pricing fact</field>
+            <field name="event_type">pricing.promotion_activated</field>
+            <field name="model">fix.bi.pricing.fact</field>
+            <field name="method">consume_pricing_promotion_activated</field>
+            <field name="module">cd_bi_reporting</field>
+        </record>
+    </data>
+</odoo>

@@ -44,3 +44,5 @@ access_fix_bi_embedded_surface_system,fix.bi.embedded.surface.system,model_fix_b
 access_fix_bi_embed_token_system,fix.bi.embed.token.system,model_fix_bi_embed_token,base.group_system,1,0,0,0
 access_fix_bi_content_usage_certifier,fix.bi.content.usage.certifier,model_fix_bi_content_usage,group_bi_certifier,1,0,0,0
 access_fix_bi_content_usage_system,fix.bi.content.usage.system,model_fix_bi_content_usage,base.group_system,1,0,0,0
+access_fix_bi_pricing_fact_user,fix.bi.pricing.fact.user,model_fix_bi_pricing_fact,base.group_user,1,0,0,0
+access_fix_bi_pricing_fact_system,fix.bi.pricing.fact.system,model_fix_bi_pricing_fact,base.group_system,1,0,0,0

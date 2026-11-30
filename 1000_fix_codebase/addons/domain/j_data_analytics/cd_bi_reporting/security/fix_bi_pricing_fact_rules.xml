@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A04 ERP round 3 (R3-1): pricing facts are read within the user's allowed
+     companies (a company's M11 events are its own). -->
+<odoo>
+    <record id="rule_fix_bi_pricing_fact_company" model="ir.rule">
+        <field name="name">fix.bi.pricing.fact: allowed companies</field>
+        <field name="model_id" ref="model_fix_bi_pricing_fact"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

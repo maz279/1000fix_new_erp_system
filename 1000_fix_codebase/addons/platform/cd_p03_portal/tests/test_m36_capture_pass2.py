@@ -236,4 +236,16 @@ def test_the_new_model_file_loads_after_the_models_it_extends():
     init = (QUOTATION / "models" / "__init__.py").read_text(encoding="utf-8")
     tree = ast.parse(init)
     order = [a.name for node in tree.body if isinstance(node, ast.ImportFrom) for a in node.names]
-    assert order[-2:] == ["fix_quote_capture2", "fix_quote_capture3"], order
+    # Later files (M24 e-sign, round 3 price events) may follow, but both
+    # capture passes must load after every base file they extend.
+    bases = [
+        "fix_quotation",
+        "fix_quote_scope",
+        "fix_quote_supply",
+        "fix_quote_template",
+        "fix_tender",
+        "fix_tender_boq",
+        "fix_a04_quote_money",
+    ]
+    for cap in ("fix_quote_capture2", "fix_quote_capture3"):
+        assert all(order.index(cap) > order.index(b) for b in bases), order

@@ -48,6 +48,10 @@ SURFACES = {
             "action_import_estate",
             "action_record_version_comparison",
             "action_send_approval_link",
+            # A04 round 3 (M36 pricing consumers): an M11 price event flags an
+            # open quotation; the user re-prices or re-checks it.
+            "action_reprice",
+            "action_recheck_prices",
         },
     },
     # A04 ERP audit M36-F10 (20 Nov 2026): the entitlements a contract

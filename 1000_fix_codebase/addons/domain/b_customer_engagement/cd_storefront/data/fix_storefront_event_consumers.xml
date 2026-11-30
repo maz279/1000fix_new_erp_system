@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A04 ERP round 3 (30 Nov 2026), item 4 for M38: M11 spec 12.3 and M37 spec
+  12.3 name M38 a consumer of these events, and nothing consumed them. The
+  relay (cd_event_outbox) hands each event to these methods once; each
+  re-reads the records and is idempotent (fix_storefront_consumers.py):
+    pricing.book_activated / pricing.promotion_activated / pricing.price_changed
+      the open carts' M11 price lock is re-priced, a line no longer priceable
+      is flagged, and the touched catalogue items are re-checked;
+    catalogue.item_activated
+      the item is checked against the storefront (AUT-CAT-02): ready to
+      publish, or its gaps, each with a task.
+-->
+<odoo>
+    <data noupdate="1">
+        <record id="consumer_storefront_book_activated" model="fix.event.consumer">
+            <field name="name">M38: re-price open carts when a price book version goes live</field>
+            <field name="event_type">pricing.book_activated</field>
+            <field name="model">fix.storefront.event.consumers</field>
+            <field name="method">consume_pricing_book_activated</field>
+            <field name="module">cd_storefront</field>
+        </record>
+        <record id="consumer_storefront_promotion_activated" model="fix.event.consumer">
+            <field name="name">M38: re-price open carts when a promotion goes live</field>
+            <field name="event_type">pricing.promotion_activated</field>
+            <field name="model">fix.storefront.event.consumers</field>
+            <field name="method">consume_pricing_promotion_activated</field>
+            <field name="module">cd_storefront</field>
+        </record>
+        <record id="consumer_storefront_price_changed" model="fix.event.consumer">
+            <field name="name">M38: re-price carts and re-check the item when its price changes</field>
+            <field name="event_type">pricing.price_changed</field>
+            <field name="model">fix.storefront.event.consumers</field>
+            <field name="method">consume_pricing_price_changed</field>
+            <field name="module">cd_storefront</field>
+        </record>
+        <record id="consumer_storefront_item_activated" model="fix.event.consumer">
+            <field name="name">M38: check an activated catalogue item for the storefront</field>
+            <field name="event_type">catalogue.item_activated</field>
+            <field name="model">fix.storefront.event.consumers</field>
+            <field name="method">consume_catalogue_item_activated</field>
+            <field name="module">cd_storefront</field>
+        </record>
+    </data>
+</odoo>

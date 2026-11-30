@@ -5,7 +5,7 @@
     "description": """
 CD-M12-01 (P10) — Marketplace & Seller Ecosystem.
 """,
-    "version": "19.0.0.4.3",
+    "version": "19.0.0.4.4",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Marketplace & Seller Ecosystem",
@@ -37,6 +37,7 @@ CD-M12-01 (P10) — Marketplace & Seller Ecosystem.
         "data/ir_cron.xml",
         "data/ir_sequence_data.xml",
         "data/fix_marketplace_consumers.xml",
+        "data/fix_marketplace_price_consumers.xml",
         "views/cd_marketplace_views.xml",
     ],
     "installable": True,

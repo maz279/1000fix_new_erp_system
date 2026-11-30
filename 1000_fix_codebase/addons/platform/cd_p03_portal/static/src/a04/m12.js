@@ -127,7 +127,7 @@ export const SCREENS = {
   'M12-kyc': { kind: 'table_report', module: 'M12', report: 'kyc_queue', title: 'KYC & Approval', period: false },
   'M12-agreements': { kind: 'table_report', module: 'M12', report: 'agreements', title: 'Agreements & Tiers', period: false },
   'M12-listings': { kind: 'model_list', model: 'fix.marketplace.listing', stateField: 'state',
-    cols: ['name', 'seller_id', 'category_id', 'list_price', 'state', 'approved_by_id'],
+    cols: ['name', 'seller_id', 'category_id', 'list_price', 'state', 'approved_by_id', 'price_check_state', 'price_check_note'],
     // A04 audit M12-10: a listing goes live only on a compliance reviewer's
     // approval (M63 inbox), for a verified, CFO-approved seller.
     actions: [
@@ -362,7 +362,10 @@ export const SCREENS = {
         { name: 'approved_by_id', label: 'Approved By', readonly: true }
       ] },
       { tab: 'commercial', title: '2. Commercial', fields: [
-        { name: 'list_price', label: 'List Price' }
+        { name: 'list_price', label: 'List Price' },
+        /* A04 round 3: an M11 floor or promotion event re-checks the listing; below the floor it is paused */
+        { name: 'price_check_state', label: 'M11 Price Check', readonly: true },
+        { name: 'price_check_note', label: 'Price Check Note', readonly: true }
       ] },
       { tab: 'relations', title: '4. Links', fields: [
         { name: 'seller_id', label: 'Seller', required: true },

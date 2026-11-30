@@ -24,7 +24,6 @@ from . import fix_a04_quote_money
 # M36 capture pass 2 (19 Nov 2026): extends fix.quotation, fix.tender and
 # fix.estimate after every file above defines them.
 # isort: split
-from . import fix_quote_capture2, fix_quote_capture3
-
 # A10 deep audit (2026-11-23, D-A10-4): the M24 envelope route for quote e-sign.
-from . import fix_quote_m24_esign
+# A04 ERP round 3 (30 Nov 2026, R3-1): M36 consumes the M11 / M37 price events.
+from . import fix_a04_r3_price_events, fix_quote_capture2, fix_quote_capture3, fix_quote_m24_esign

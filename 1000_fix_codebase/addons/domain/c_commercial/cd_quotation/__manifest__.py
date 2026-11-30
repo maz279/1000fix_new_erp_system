@@ -21,7 +21,7 @@ CD-M36-02/03: quotation and estimation.
   guarantees with routed DOFA release / claim and an expiry cron; roles
   (Quotation Author, Bid Coordinator, Tender Committee, Commercial Manager)
 """,
-    "version": "19.0.1.6.0",
+    "version": "19.0.1.6.1",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Sales/Quotations",
@@ -59,6 +59,7 @@ CD-M36-02/03: quotation and estimation.
         # envelope completion consumer.
         "report/fix_quotation_report.xml",
         "data/fix_quotation_m24_consumers.xml",
+        "data/fix_a04_r3_price_consumers.xml",
         "views/fix_quotation_views.xml",
     ],
     "installable": True,

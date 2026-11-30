@@ -1506,6 +1506,7 @@ WRITABLE = {
             "reason",
         }
     ),
+    "fix.storefront.promotion.use": frozenset(),
     "fix.storefront.recovery.attempt": frozenset(
         {
             "cart_id",
@@ -1542,6 +1543,7 @@ WRITABLE = {
         {
             "customer_id",
             "dofa_justification",
+            "line_ids",
             "note",
             "order_id",
             "reason",

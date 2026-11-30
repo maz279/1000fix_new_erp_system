@@ -16,3 +16,6 @@ from . import fix_msp_uplift_billing
 
 # A04 ERP round 2 (21 Nov 2026): price notice, usage, service gate, one billing engine.
 from . import fix_a04_r2_subscription
+
+# A04 ERP round 3 (30 Nov 2026): FR-SUB-025 late usage re-rated into the next open period.
+from . import fix_a04_r3_late_usage
