@@ -637,13 +637,12 @@ class FixCcQaCalibrationLine(models.Model):
     score = fields.Integer(required=True)
     note = fields.Char()
 
-    _sql_constraints = [
-        (
-            "evaluator_once",
-            "unique(session_id, evaluator_id)",
-            "Each evaluator scores a session once.",
-        )
-    ]
+    # ERP readiness (30 Nov 2026): Odoo 19 ignores _sql_constraints, so the
+    # rule was never in the database. No stored row violates it.
+    _evaluator_once = models.Constraint(
+        "UNIQUE (session_id, evaluator_id)",
+        "Each evaluator scores a session once.",
+    )
 
     @api.constrains("score", "evaluator_id")
     def _check_line(self):
@@ -966,13 +965,14 @@ class FixCcChannelPreference(models.Model):
     recorded_by_id = fields.Many2one("res.users", default=lambda self: self.env.user, readonly=True)
     active = fields.Boolean(default=True)
 
-    _sql_constraints = [
-        (
-            "one_per_category",
-            "unique(partner_id, category, active)",
-            "The customer already has a preference for that category: change it.",
-        )
-    ]
+    # ERP readiness (30 Nov 2026): the ignored _sql_constraints is now a real
+    # index. One ACTIVE preference per customer and category; archived ones
+    # are history and may repeat (the old tuple also capped archived rows at
+    # one). No stored row violates it.
+    _one_per_category = models.UniqueIndex(
+        "(partner_id, category) WHERE active",
+        "The customer already has a preference for that category: change it.",
+    )
 
     @api.depends("partner_id", "category", "opted_out", "preferred_channel")
     def _compute_name(self):

@@ -5,7 +5,10 @@ access_fix_partner_portal,fix.partner,model_fix_partner,group_fix_partner_portal
 access_fix_referral_portal,fix.referral,model_fix_referral,group_fix_partner_portal,1,0,0,0
 access_fix_partner_authorisation,fix.partner.authorisation,model_fix_partner_authorisation,base.group_user,1,0,0,0
 access_fix_partner_deal,fix.partner.deal,model_fix_partner_deal,base.group_user,1,0,0,0
-access_fix_partner_rebate,fix.partner.rebate,model_fix_partner_rebate,base.group_user,1,0,0,0
+access_fix_partner_rebate_read_officer,fix.partner.rebate read officer,model_fix_partner_rebate,group_fix_channel_officer,1,0,0,0
+access_fix_partner_rebate_read_kyc,fix.partner.rebate read kyc,model_fix_partner_rebate,group_fix_channel_kyc_officer,1,0,0,0
+access_fix_partner_rebate_read_rebapprover,fix.partner.rebate read rebapprover,model_fix_partner_rebate,group_fix_rebate_approver,1,0,0,0
+access_fix_partner_rebate_read_finance,fix.partner.rebate read finance,model_fix_partner_rebate,account.group_account_invoice,1,0,0,0
 access_fix_partner_franchise,fix.partner.franchise,model_fix_partner_franchise,base.group_user,1,0,0,0
 access_fix_partner_conflict,fix.partner.conflict,model_fix_partner_conflict,base.group_user,1,1,1,0
 access_fix_partner_audit,fix.partner.audit,model_fix_partner_audit,base.group_user,1,0,0,0
@@ -49,14 +52,29 @@ access_fix_reseller_allocation_user,fix.reseller.allocation user,model_fix_resel
 access_fix_reseller_allocation_officer,fix.reseller.allocation officer,model_fix_reseller_allocation,group_fix_channel_officer,1,1,1,0
 access_fix_franchise_territory_user,fix.franchise.territory user,model_fix_franchise_territory,base.group_user,1,0,0,0
 access_fix_franchise_territory_officer,fix.franchise.territory officer,model_fix_franchise_territory,group_fix_channel_officer,1,1,1,0
-access_fix_franchise_royalty_user,fix.franchise.royalty user,model_fix_franchise_royalty,base.group_user,1,0,0,0
+access_fix_franchise_royalty_read_officer,fix.franchise.royalty read officer,model_fix_franchise_royalty,group_fix_channel_officer,1,0,0,0
+access_fix_franchise_royalty_read_kyc,fix.franchise.royalty read kyc,model_fix_franchise_royalty,group_fix_channel_kyc_officer,1,0,0,0
+access_fix_franchise_royalty_read_rebapprover,fix.franchise.royalty read rebapprover,model_fix_franchise_royalty,group_fix_rebate_approver,1,0,0,0
+access_fix_franchise_royalty_read_finance,fix.franchise.royalty read finance,model_fix_franchise_royalty,account.group_account_invoice,1,0,0,0
 access_fix_franchise_royalty_officer,fix.franchise.royalty officer,model_fix_franchise_royalty,group_fix_channel_officer,1,1,1,0
-access_fix_mdf_fund_user,fix.mdf.fund user,model_fix_mdf_fund,base.group_user,1,0,0,0
+access_fix_mdf_fund_read_officer,fix.mdf.fund read officer,model_fix_mdf_fund,group_fix_channel_officer,1,0,0,0
+access_fix_mdf_fund_read_kyc,fix.mdf.fund read kyc,model_fix_mdf_fund,group_fix_channel_kyc_officer,1,0,0,0
+access_fix_mdf_fund_read_rebapprover,fix.mdf.fund read rebapprover,model_fix_mdf_fund,group_fix_rebate_approver,1,0,0,0
+access_fix_mdf_fund_read_finance,fix.mdf.fund read finance,model_fix_mdf_fund,account.group_account_invoice,1,0,0,0
 access_fix_mdf_fund_officer,fix.mdf.fund officer,model_fix_mdf_fund,group_fix_channel_officer,1,1,1,0
-access_fix_mdf_claim_user,fix.mdf.claim user,model_fix_mdf_claim,base.group_user,1,0,0,0
+access_fix_mdf_claim_read_officer,fix.mdf.claim read officer,model_fix_mdf_claim,group_fix_channel_officer,1,0,0,0
+access_fix_mdf_claim_read_kyc,fix.mdf.claim read kyc,model_fix_mdf_claim,group_fix_channel_kyc_officer,1,0,0,0
+access_fix_mdf_claim_read_rebapprover,fix.mdf.claim read rebapprover,model_fix_mdf_claim,group_fix_rebate_approver,1,0,0,0
+access_fix_mdf_claim_read_finance,fix.mdf.claim read finance,model_fix_mdf_claim,account.group_account_invoice,1,0,0,0
 access_fix_mdf_claim_officer,fix.mdf.claim officer,model_fix_mdf_claim,group_fix_channel_officer,1,1,1,0
 access_fix_referral_officer,fix.referral officer,model_fix_referral,group_fix_channel_officer,1,1,1,0
-access_fix_partner_rate_change_user,fix.partner.rate.change user,model_fix_partner_rate_change,base.group_user,1,0,0,0
+access_fix_partner_rate_change_read_officer,fix.partner.rate.change read officer,model_fix_partner_rate_change,group_fix_channel_officer,1,0,0,0
+access_fix_partner_rate_change_read_kyc,fix.partner.rate.change read kyc,model_fix_partner_rate_change,group_fix_channel_kyc_officer,1,0,0,0
+access_fix_partner_rate_change_read_rebapprover,fix.partner.rate.change read rebapprover,model_fix_partner_rate_change,group_fix_rebate_approver,1,0,0,0
+access_fix_partner_rate_change_read_finance,fix.partner.rate.change read finance,model_fix_partner_rate_change,account.group_account_invoice,1,0,0,0
 access_fix_partner_rate_change_manager,fix.partner.rate.change manager,model_fix_partner_rate_change,group_fix_channel_manager,1,1,1,0
-access_fix_reseller_draw_user,fix.reseller.draw user,model_fix_reseller_draw,base.group_user,1,0,0,0
+access_fix_reseller_draw_read_officer,fix.reseller.draw read officer,model_fix_reseller_draw,group_fix_channel_officer,1,0,0,0
+access_fix_reseller_draw_read_kyc,fix.reseller.draw read kyc,model_fix_reseller_draw,group_fix_channel_kyc_officer,1,0,0,0
+access_fix_reseller_draw_read_rebapprover,fix.reseller.draw read rebapprover,model_fix_reseller_draw,group_fix_rebate_approver,1,0,0,0
+access_fix_reseller_draw_read_finance,fix.reseller.draw read finance,model_fix_reseller_draw,account.group_account_invoice,1,0,0,0
 access_fix_partner_rate_change_tier3,fix.partner.rate.change tier 3,model_fix_partner_rate_change,cd_entity_config.group_dofa_tier_3,1,1,0,0

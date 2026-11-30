@@ -41,3 +41,6 @@ access_fix_loyalty_referral_event,fix.loyalty.referral.event,model_fix_loyalty_r
 access_fix_loyalty_referral_event_admin,fix.loyalty.referral.event.admin,model_fix_loyalty_referral_event,base.group_system,1,1,1,1
 access_fix_loyalty_liability_run,fix.loyalty.liability.run,model_fix_loyalty_liability_run,base.group_user,1,1,1,0
 access_fix_loyalty_liability_run_admin,fix.loyalty.liability.run.admin,model_fix_loyalty_liability_run,base.group_system,1,1,1,1
+access_fix_loyalty_bill_redemption_billing,fix.loyalty.bill.redemption billing,model_fix_loyalty_bill_redemption,account.group_account_invoice,1,0,0,0
+access_fix_loyalty_bill_redemption_sup,fix.loyalty.bill.redemption supervisor,model_fix_loyalty_bill_redemption,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_loyalty_bill_redemption_admin,fix.loyalty.bill.redemption admin,model_fix_loyalty_bill_redemption,base.group_system,1,0,0,0

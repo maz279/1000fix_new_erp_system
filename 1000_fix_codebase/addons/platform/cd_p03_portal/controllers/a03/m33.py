@@ -213,6 +213,31 @@ def _r(value):
     return round(value or 0.0, 1)
 
 
+def _readable(env, model):
+    return model in env and env[model].has_access("read")
+
+
+def _count_by(env, model, field, ids):
+    """{party id: count} of `model` rows the viewer can see, or None when the
+    viewer may not read the register at all."""
+    if not _readable(env, model):
+        return None
+    if not ids:
+        return {}
+    groups = env[model]._read_group([(field, "in", ids)], [field], ["__count"])
+    return {rec.id: count for rec, count in groups}
+
+
+def _loyalty_points(env, ids):
+    """{party id: spendable points} over the party's loyalty accounts."""
+    if not _readable(env, "fix.loyalty.account"):
+        return None
+    out = {}
+    for acc in env["fix.loyalty.account"].search([("partner_id", "in", ids)]):
+        out[acc.partner_id.id] = out.get(acc.partner_id.id, 0) + (acc.points_balance or 0)
+    return out
+
+
 def party_360(env, limit=50, **_kw):
     """The 360 summary board: per party — roles, consent currency, identity,
     quality, credit hold. Assembled from live reads, never literals. All
@@ -225,7 +250,40 @@ def party_360(env, limit=50, **_kw):
     )
     # The credit profile model of record lives in cd_billing_engine (loads
     # after the party module) — reach it by search, not a one2many.
-    credit_by_customer = {p.customer_id.id: p for p in env["fix.credit.profile"].search([])}
+    # ERP readiness D7: a seller or contact-centre agent cannot read
+    # fix.credit.profile, and the whole board raised AccessError for them. The
+    # board shows only whether the party is ON HOLD (never the limit), read
+    # as the system for the parties on the page.
+    hold_ids = set()
+    if "fix.credit.profile" in env:
+        hold_ids = set(
+            env["fix.credit.profile"]
+            .sudo()
+            .search([("customer_id", "in", partners.ids), ("credit_hold", "=", True)])
+            .mapped("customer_id")
+            .ids
+        )
+        profiled = set(
+            env["fix.credit.profile"]
+            .sudo()
+            .search([("customer_id", "in", partners.ids)])
+            .mapped("customer_id")
+            .ids
+        )
+    else:
+        profiled = set()
+    # D9: the customer 360 counts, each read in the viewer's own rights (a
+    # register the viewer may not read shows "—", never raises).
+    counts = {
+        key: _count_by(env, model, field, partners.ids)
+        for key, model, field in (
+            ("complaints", "fix.complaint", "customer_id"),
+            ("surveys", "fix.survey", "customer_id"),
+            ("conversations", "fix.conversation", "customer_id"),
+            ("orders", "fix.service.order", "customer_id"),
+        )
+    }
+    points = _loyalty_points(env, partners.ids)
 
     # label maps straight off the models' own selection definitions
     def sel_labels(model, field):
@@ -238,7 +296,6 @@ def party_360(env, limit=50, **_kw):
     rows = []
     for p in partners:
         latest = p.consent_ids.filtered(lambda c: c.state in ("granted", "withdrawn"))[:1]
-        credit = credit_by_customer.get(p.id)
         rows.append(
             {
                 "party": p.name,
@@ -250,12 +307,30 @@ def party_360(env, limit=50, **_kw):
                 "identity_docs": len(p.identity_document_ids),
                 "consent": (consent_lbl.get(latest.state, latest.state) if latest else "none"),
                 "quality": next((q.composite for q in p.quality_ids), None),
-                "credit_hold": ("hold" if credit and credit.credit_hold else "none")
-                if credit
+                "credit_hold": ("hold" if p.id in hold_ids else "none")
+                if p.id in profiled
                 else "—",
+                **{
+                    key: (found.get(p.id, 0) if found is not None else "—")
+                    for key, found in counts.items()
+                },
+                "loyalty_points": points.get(p.id, 0) if points is not None else "—",
             }
         )
-    cols = ["party", "status", "roles", "identity_docs", "consent", "quality", "credit_hold"]
+    cols = [
+        "party",
+        "status",
+        "roles",
+        "identity_docs",
+        "consent",
+        "quality",
+        "credit_hold",
+        "orders",
+        "complaints",
+        "surveys",
+        "conversations",
+        "loyalty_points",
+    ]
     return {
         "title": "Party 360 (top %d by activity)" % len(partners),
         "cols": cols,
@@ -267,6 +342,11 @@ def party_360(env, limit=50, **_kw):
             "consent": "Consent (latest)",
             "quality": "Quality %",
             "credit_hold": "Credit Hold",
+            "orders": "Service Orders",
+            "complaints": "Complaints",
+            "surveys": "Surveys",
+            "conversations": "Conversations",
+            "loyalty_points": "Loyalty Points",
         },
         "rows": rows,
         "notes": [

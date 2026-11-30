@@ -152,3 +152,37 @@ def paid_invoice(env, party, amount, on_date=None, company=None, ou=None):
 
 
 CONSENT = {"consent_given": True, "consent_method": "written"}
+
+
+def inbox_approve(record, approver, requester=None, justification=None):
+    """ERP readiness (owner decision 4, 30 Nov 2026): the technical audit, the
+    deal registration and the MDF claim are approved from the approver's M63
+    inbox, never by calling the approve method. Request the approval (as
+    `requester`, default the record's creator) unless one is pending, then
+    decide the approver's task. A user the engine did not route the request to
+    (the auditor, the registrant, the fund allocator / claim submitter, the
+    creator, or someone without the authority) holds no task, and is refused
+    like any other segregation-of-duties breach. Returns the record's
+    outcome: {"conflict": ...} for a deal held for a channel-conflict
+    ruling, else True."""
+    from odoo.exceptions import UserError
+
+    rec = record.sudo()
+    if rec.approval_state != "pending":
+        who = requester or rec.create_uid
+        if justification and "dofa_justification" in rec._fields:
+            rec.with_user(who).write({"dofa_justification": justification})
+        record.with_user(who).action_request_approval(justification=justification)
+    task = rec.approval_request_id.task_ids.filtered(
+        lambda t: t.assigned_user_id == approver and t.state == "pending"
+    )
+    if not task:
+        raise UserError(
+            "Segregation of duties / authority: %s holds no inbox task for %s (not routed "
+            "to them)." % (approver.name, rec.display_name)
+        )
+    task.with_user(approver).action_approve()
+    rec.invalidate_recordset()
+    if rec._name == "fix.partner.deal" and rec.state == "conflict":
+        return {"conflict": {rec.id: rec.conflict_id.name}}
+    return True

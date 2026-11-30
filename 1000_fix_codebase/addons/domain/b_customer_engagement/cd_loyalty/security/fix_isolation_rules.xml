@@ -29,6 +29,11 @@
         <field name="model_id" ref="model_fix_loyalty_benefit"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="rule_fix_loyalty_bill_redemption_company" model="ir.rule">
+        <field name="name">fix.loyalty.bill.redemption: allowed companies</field>
+        <field name="model_id" ref="model_fix_loyalty_bill_redemption"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
     <record id="rule_fix_loyalty_campaign_hook_company" model="ir.rule">
         <field name="name">fix.loyalty.campaign.hook: allowed companies</field>
         <field name="model_id" ref="model_fix_loyalty_campaign_hook"/>

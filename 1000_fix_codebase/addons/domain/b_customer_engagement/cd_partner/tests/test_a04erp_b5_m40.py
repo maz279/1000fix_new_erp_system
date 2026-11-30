@@ -23,6 +23,7 @@ from odoo.addons.cd_partner.tests.m40_fixtures import (
     configure_payout_accounts,
     ensure_account,
     guarded_write,
+    inbox_approve,
     make_onboardable,
     paid_invoice,
 )
@@ -54,7 +55,16 @@ def w(odoo_env):
     x.officer = _mk(env, "b5_officer", PA + "officer")
     x.kyc = _mk(env, "b5_kyc", PA + "kyc_officer")
     x.manager = _mk(env, "b5_manager", PA + "manager")
-    x.manager2 = _mk(env, "b5_manager2", PA + "manager")
+    # ERP readiness (owner decision 4): an MDF claim is a routed DOFA decision,
+    # so the deciding channel manager holds the tiers of the claim amounts.
+    x.manager2 = _mk(
+        env,
+        "b5_manager2",
+        PA + "manager",
+        "cd_entity_config.group_dofa_tier_2",
+        "cd_entity_config.group_dofa_tier_3",
+        "cd_entity_config.group_dofa_tier_4",
+    )
     x.cco = _mk(env, "b5_cco", TIER % 2, TIER % 3)
     x.approver = _mk(
         env, "b5_approver", "cd_partner.group_fix_rebate_approver", TIER % 2, TIER % 3, TIER % 4
@@ -287,10 +297,10 @@ def _mdf_claim(w):
 def test_f3_an_mdf_claim_accrues_and_pays_through_m50(w):
     p, claim = _mdf_claim(w)
     with pytest.raises(UserError, match="partner_mdf_expense"), w.env.cr.savepoint():
-        claim.with_user(w.manager2).action_approve()
+        inbox_approve(claim, w.manager2, justification="fair executed")
     configure_payout_accounts(w.env)
     _scheme(w, tds=0.10, ptype="reseller")
-    claim.with_user(w.manager2).action_approve()
+    inbox_approve(claim, w.manager2, justification="fair executed")
     result = _relay(w, "partner.mdf_claim_approved", claim)
     pay = w.env["fix.payment.execution"].sudo().browse(result["id"])
     move = w.env["account.move"].sudo().browse(result["move_id"])
@@ -350,7 +360,7 @@ def test_f13_an_approved_rebate_accrues_with_tds_fail_closed(w):
     )
     audit.with_user(w.officer).write({"evidence_attachment_id": _doc(w, audit).id})
     audit.with_user(w.officer).action_submit()
-    audit.with_user(w.manager).action_approve()
+    inbox_approve(audit, w.manager)
     r = _rebate(w, p)
     r.with_user(w.officer).action_accrue()
     r.with_user(w.officer).action_request_approval(justification="Q3 volume")

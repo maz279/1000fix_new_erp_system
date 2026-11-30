@@ -411,6 +411,15 @@ def _program_liability(env):
     return out
 
 
+def _gl_readiness_notes(env):
+    """ERP readiness D3: say plainly when a published run cannot reach the GL."""
+    try:
+        from odoo.addons.cd_loyalty.models.fix_loyalty_gl import readiness_warnings
+    except ImportError:  # cd_loyalty not installed
+        return []
+    return ["READINESS: " + text for text in readiness_warnings(env)]
+
+
 def points_liability(env, date_from=None, date_to=None, **params):
     data = _program_liability(env)
     rows = [
@@ -466,6 +475,7 @@ def points_liability(env, date_from=None, date_to=None, **params):
             "Finance rules on it, so the liability is then the full gross figure.",
             "Realised breakage = points earned but neither redeemed nor still outstanding, "
             "over lifetime earned.",
+            *_gl_readiness_notes(env),
         ],
         totals=totals if rows else None,
         empty="No loyalty accounts yet — liability is zero until members enrol.",

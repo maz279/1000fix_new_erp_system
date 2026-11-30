@@ -31,6 +31,22 @@ class FixLoyaltyLedger(models.Model):
         (10000.0, "tier_3"),
         (float("inf"), "tier_4"),
     ]
+    # ERP readiness D4: a manual DEBIT takes points off a customer with no bill
+    # behind it. It was free up to 500 points; now a supervisor (Tier 1)
+    # approves the smallest one, and the REQ-10.3 tiers apply above that.
+    _DOFA_MANUAL_DEBIT_THRESHOLDS = [
+        (500.0, "tier_1"),
+        (2000.0, "tier_2"),
+        (10000.0, "tier_3"),
+        (float("inf"), "tier_4"),
+    ]
+
+    def _fix_is_manual_debit(self) -> bool:
+        """A person taking points off with nothing behind it. The reversal
+        of a posted line corrects that line (it is linked to it and keeps
+        the REQ-10.3 tiers), so it is not an off-bill deduction."""
+        self.ensure_one()
+        return (self.points or 0) < 0 and not self.system_generated and not self.reversal_of_id
 
     def _dofa_amount(self) -> float:
         """Manual adjustments, and manual credits of any type, carry authority.
@@ -41,7 +57,7 @@ class FixLoyaltyLedger(models.Model):
         redemption) are flagged system_generated and are governed where that
         path is configured. A redemption is already balance-checked."""
         self.ensure_one()
-        if self.transaction_type == "adjustment":
+        if self.transaction_type == "adjustment" or self._fix_is_manual_debit():
             return abs(self.points or 0)
         # Any credit a person keys in mints points, whatever type it is
         # labelled: a positive 'redemption' line used to post at tier_0.
@@ -52,6 +68,8 @@ class FixLoyaltyLedger(models.Model):
         return 0.0
 
     def _dofa_thresholds(self):
+        if len(self) == 1 and self._fix_is_manual_debit():
+            return self._DOFA_MANUAL_DEBIT_THRESHOLDS
         return self._DOFA_POINT_THRESHOLDS
 
     def _dofa_amount_label(self) -> str:
@@ -59,7 +77,7 @@ class FixLoyaltyLedger(models.Model):
         direction = "credit" if (self.points or 0) >= 0 else "debit"
         return "a manual %s of %d points" % (direction, abs(self.points or 0))
 
-    @api.depends("points", "transaction_type", "system_generated")
+    @api.depends("points", "transaction_type", "system_generated", "reversal_of_id")
     def _compute_dofa_tier_required(self):
         return super()._compute_dofa_tier_required()
 
@@ -100,6 +118,16 @@ class FixLoyaltyLedger(models.Model):
         if self.env.su:
             for vals in vals_list:
                 vals.setdefault("system_generated", True)
+        else:
+            # ERP readiness D4: points are spent on a bill (Redeem Points on the
+            # issued invoice), which settles it. A hand-keyed 'redemption'
+            # took points off the customer with nothing in return.
+            if any(vals.get("transaction_type") == "redemption" for vals in vals_list):
+                raise UserError(
+                    "Points are redeemed against the customer's bill: use Redeem Points on "
+                    "the issued invoice, which settles it. To correct a balance, raise a "
+                    "Customer Care Adjustment for approval."
+                )
         return super().create(vals_list)
 
     def write(self, vals):

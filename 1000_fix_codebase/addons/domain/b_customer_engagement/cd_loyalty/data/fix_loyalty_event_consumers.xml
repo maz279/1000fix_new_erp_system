@@ -24,5 +24,14 @@
             <field name="method">consume_party_merged</field>
             <field name="module">cd_loyalty</field>
         </record>
+        <!-- ERP readiness D3: a published points liability posts to the GL
+             (true-up against what the loyalty sub-ledger already carries). -->
+        <record id="event_consumer_liability_published" model="fix.event.consumer">
+            <field name="name">M10 Loyalty: post the published points liability to M19</field>
+            <field name="event_type">loyalty.liability_published</field>
+            <field name="model">fix.loyalty.liability.run</field>
+            <field name="method">consume_liability_published</field>
+            <field name="module">cd_loyalty</field>
+        </record>
     </data>
 </odoo>

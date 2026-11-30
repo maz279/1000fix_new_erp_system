@@ -269,11 +269,21 @@ def test_a12f_e2_field_off_the_register_is_refused(w):
 
 
 def test_a12f_e2_registered_partner_and_product_attributes_apply(w):
-    tmpl = w.env["product.template"].create({"name": "F64 Part", "list_price": 10.0})
-    cr = _approved(w, _cr(w, target=tmpl, changes={"list_price": 99.0}))
+    # ERP readiness (30 Nov 2026): the product attribute was list_price, which
+    # became an M11 rate-card decision (cd_rate_card refuses any other price
+    # write) and left the governed register; the internal reference is still
+    # an MDM attribute.
+    tmpl = w.env["product.template"].create({"name": "F64 Part", "default_code": "F64-OLD"})
+    cr = _approved(w, _cr(w, target=tmpl, changes={"default_code": "F64-NEW"}))
     cr.with_user(w.steward_b).action_apply()
     tmpl.invalidate_recordset()
-    assert tmpl.list_price == 99.0
+    assert tmpl.default_code == "F64-NEW"
+
+
+def test_erprdy_list_price_is_not_an_mdm_attribute(w):
+    tmpl = w.env["product.template"].create({"name": "F64 Priced", "list_price": 10.0})
+    err = _refused(w.env, lambda: _cr(w, target=tmpl, changes={"list_price": 99.0}))
+    assert err and "register" in err
 
 
 def test_a12f_e2_apply_rechecks_the_register(w):

@@ -4,10 +4,14 @@
 # masters. This extension carries the kernel's Bengali-first fields, the
 # language default the dispatcher and reports read, and the party status
 # lifecycle (spec §8.1) with its hard exits.
+import json
 import logging
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+
+from .fix_party_security import STEWARD_GROUP
+from .fix_phone import match_key, normalise_bd_phone, phone_digits
 
 _logger = logging.getLogger(__name__)
 
@@ -37,6 +41,13 @@ _UNUSABLE_STATUSES = {
 # statuses above or an unregistered dealer / corporate / government party.
 DRAFT_POLICY_PARAM = "cd_party_master.draft_party_policy"
 DRAFT_POLICIES = ("allow", "warn", "refuse")
+
+# D1 (ERP readiness, FR-CPM-026 / BRU-CPM-03): who may create a party the
+# entry-time duplicate check matched, stating why it is a different party.
+DEDUP_OVERRIDE_GROUPS = (STEWARD_GROUP, "cd_party_master.group_party_registration_admin")
+# A block of name-only candidates larger than this is not compared at entry
+# (the batch job's own ceiling): the rule is too loose to decide on.
+_ENTRY_NAME_BLOCK = 400
 
 
 class ResPartner(models.Model):
@@ -112,6 +123,17 @@ class ResPartner(models.Model):
     hierarchy_child_ids = fields.One2many(
         "fix.party.hierarchy", "parent_id", string="Related Parties (as parent)"
     )
+    # D1: an authorised creation over a matched duplicate keeps its reason.
+    dedup_override_reason = fields.Char(
+        string="Duplicate Override Reason",
+        copy=False,
+        help="Why this party was created although the duplicate check matched an "
+        "existing one (FR-CPM-026). Only a data steward or registration "
+        "administrator may give it; the pair goes to the steward queue.",
+    )
+    dedup_override_by_id = fields.Many2one(
+        "res.users", string="Duplicate Override By", readonly=True, copy=False
+    )
     legacy_reference = fields.Char(
         string="Legacy Reference",
         index=True,
@@ -142,6 +164,10 @@ class ResPartner(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        # D6: a person's phone entry is a BD number, stored normalised.
+        if not self.env.su:
+            for vals in vals_list:
+                self._fix_normalise_phone_vals(vals)
         # The create path skipped the status rules: a party could be BORN
         # 'active' or 'pending_approval' with no decision behind it.
         if not self._fix_guard_has_token():
@@ -155,8 +181,167 @@ class ResPartner(models.Model):
                         "registration approval or 'Reactivate Party'." % status
                     )
         partners = super().create(vals_list)
+        if not self.env.su:
+            # D1: the same match rules the batch dedup job runs, at entry.
+            partners._fix_check_entry_duplicates()
         partners._fix_open_registration()
         return partners
+
+    # --- D6: Bangladesh phone validation -----------------------------------
+    @api.model
+    def _fix_is_organisation_vals(self, vals, partner=None) -> bool:
+        is_company = vals.get("is_company", partner.is_company if partner else False)
+        party_class = vals.get("party_class", partner.party_class if partner else "individual")
+        if bool(is_company) or party_class in REGISTERED_CLASSES:
+            return True
+        # a contact person / site of an organisation may carry its fixed line
+        parent_id = vals.get("parent_id", partner.parent_id.id if partner else False)
+        if parent_id:
+            parent = self.sudo().browse(parent_id).commercial_partner_id
+            return bool(parent.is_company) or parent.party_class in REGISTERED_CLASSES
+        return False
+
+    @api.model
+    def _fix_normalise_phone_vals(self, vals, partner=None):
+        """Normalise vals['phone'] to the BD national form, or refuse it.
+
+        A mobile is 01[3-9]XXXXXXXX (+880 / 880 forms accepted). An
+        organisation may also hold a BD fixed / IP line. Clearing the phone
+        is allowed."""
+        if "phone" not in vals or not (vals.get("phone") or "").strip():
+            return vals
+        is_org = self._fix_is_organisation_vals(vals, partner)
+        stored = normalise_bd_phone(vals["phone"], allow_fixed=is_org)
+        if not stored:
+            raise ValidationError(
+                "%s is not a Bangladesh %s (a mobile is 11 digits starting 013-019, "
+                "e.g. 01711000000 or +8801711000000)."
+                % (vals["phone"], "phone number" if is_org else "mobile number")
+            )
+        vals["phone"] = stored
+        return vals
+
+    # --- D1: entry-time duplicate check (FR-CPM-026, BRU-CPM-03) -----------
+    @api.model
+    def _fix_search_by_phone(self, phone, domain=None, limit=None):
+        """Parties whose stored phone is the same number as `phone`, however
+        either was typed (+880 / 880 / spaces / dashes). Reads in the caller's
+        environment (record rules apply); the digit comparison is SQL so the
+        whole party table is not loaded into Python."""
+        key = match_key(phone)
+        if not key:
+            return self.browse()
+        self.flush_model(["phone"])
+        tail = key[1:] if key.startswith("0") else key
+        self.env.cr.execute(
+            "SELECT id, phone FROM res_partner WHERE phone IS NOT NULL "
+            "AND right(regexp_replace(phone, '[^0-9]', '', 'g'), %s) = %s",
+            (len(tail), tail),
+        )
+        ids = [pid for pid, stored in self.env.cr.fetchall() if phone_digits(stored) == key]
+        if not ids:
+            return self.browse()
+        return self.search([("id", "in", ids), *(domain or [])], limit=limit, order="id")
+
+    def _fix_dedup_rules(self):
+        rules = self.env["fix.dedup.rule"].sudo().search([("active", "=", True)])
+        return rules.filtered(lambda r: r.model_id.model == "res.partner")
+
+    def _fix_entry_candidates(self, changed=None):
+        """[(candidate, rule, score)] for this party against the active
+        res.partner dedup rules. Phone rules compare the normalised number; a
+        name-only rule (the corporate fuzzy-name rule) is applied to
+        organisations, within a name block, as the batch job blocks it.
+        Contacts of the same company and merged tombstones are not
+        candidates."""
+        self.ensure_one()
+        Job = self.env["fix.dedup.job"]
+        Partner = self.sudo().with_context(active_test=True)
+        me = self.sudo()
+        own = me.commercial_partner_id
+        exclude = [("id", "!=", me.id), ("party_status", "!=", "merged")]
+        found = []
+        for rule in self._fix_dedup_rules():
+            names = [f.strip() for f in (rule.match_fields or "").split(",") if f.strip()]
+            usable = [f for f in names if f in Partner._fields]
+            if not usable or any(not me[f] for f in usable):
+                continue
+            if changed is not None and not set(usable) & set(changed):
+                continue
+            if "phone" in usable:
+                pool = Partner._fix_search_by_phone(me.phone, exclude)
+            elif usable == ["name"]:
+                if not self._fix_is_organisation_vals({}, me):
+                    continue
+                prefix = (me.name or "").strip()[:4]
+                if len(prefix) < 2:
+                    continue
+                pool = Partner.search(
+                    [
+                        *exclude,
+                        ("name", "=ilike", prefix + "%"),
+                        "|",
+                        ("is_company", "=", True),
+                        ("party_class", "in", REGISTERED_CLASSES),
+                    ],
+                    limit=_ENTRY_NAME_BLOCK + 1,
+                )
+                if len(pool) > _ENTRY_NAME_BLOCK:
+                    continue
+            else:
+                continue
+            for other in pool:
+                if own and other.commercial_partner_id == own:
+                    continue
+                score = Job._similarity(me, other, usable, rule)
+                if score is not None:
+                    found.append((other, rule, score))
+        return found
+
+    def _fix_check_entry_duplicates(self, changed=None):
+        """Refuse a party the dedup rules match to an existing one, listing
+        the candidates. A data steward / registration administrator may
+        create it anyway with a written reason: the pair then goes to the
+        steward's duplicate queue to be confirmed or dismissed."""
+        for partner in self:
+            candidates = partner._fix_entry_candidates(changed)
+            if not candidates:
+                continue
+            blocking = [c for c in candidates if c[1].action == "block"]
+            reason = (partner.dedup_override_reason or "").strip()
+            may_override = any(self.env.user.has_group(g) for g in DEDUP_OVERRIDE_GROUPS)
+            if blocking or not (reason and may_override):
+                listed = [
+                    "%s (id %s, phone %s) - rule '%s', score %.0f"
+                    % (other.display_name, other.id, other.phone or "-", rule.name, score)
+                    for other, rule, score in sorted(candidates, key=lambda c: -c[2])[:5]
+                ]
+                if blocking:
+                    hint = "A blocking dedup rule matched: use the existing party."
+                elif reason:
+                    hint = (
+                        "Only a data steward or registration administrator may create it "
+                        "over the match."
+                    )
+                else:
+                    hint = (
+                        "Use the existing party. If it really is a different party, a data "
+                        "steward creates it with a Duplicate Override Reason, and the pair "
+                        "goes to the steward queue."
+                    )
+                raise UserError(
+                    "%s looks like a party that already exists (FR-CPM-026): %s. %s"
+                    % (partner.display_name, "; ".join(listed), hint)
+                )
+            partner._guarded().write({"dedup_override_by_id": self.env.uid})
+            Duplicate = self.env["fix.party.duplicate"].sudo()
+            Job = self.env["fix.dedup.job"]
+            for other, rule, score in candidates:
+                Job._record_candidate(Duplicate, partner, other, rule, score)
+            partner.message_post(
+                body="Created over a duplicate match by %s. Reason: %s. Candidates: %s"
+                % (self.env.user.name, reason, json.dumps([c[0].id for c in candidates]))
+            )
 
     def _fix_refuse_pending_approval(self):
         raise UserError(
@@ -168,6 +353,22 @@ class ResPartner(models.Model):
         if self._fix_guard_has_token():
             # A transition (approval, merge, reversal) owns this write.
             return super().write(vals)
+        if (
+            not self.env.su
+            and (vals.get("phone") or "").strip()
+            and any((p.phone or "") != vals["phone"] for p in self)
+        ):
+            # D6: one stored form for every party being written. A save that
+            # repeats a party's stored phone (a full-form save) is not a change.
+            stored = {p._fix_normalise_phone_vals(dict(vals), p)["phone"] for p in self}
+            if len(stored) > 1:
+                raise ValidationError("Change one party's phone at a time.")
+            vals = dict(vals, phone=stored.pop() if stored else vals["phone"])
+        renumbered = self.browse()
+        if not self.env.su and (vals.get("phone") or "").strip():
+            renumbered = self.filtered(
+                lambda p: phone_digits(p.phone) != phone_digits(vals["phone"])
+            )
         if vals.get("party_status") == "pending_approval" and any(
             p.party_status != "pending_approval" for p in self
         ):
@@ -184,6 +385,9 @@ class ResPartner(models.Model):
                         % partner.display_name
                     )
         result = self._fix_write_status_rules(vals)
+        if renumbered:
+            # a new number that is another party's is the same duplicate
+            renumbered._fix_check_entry_duplicates(changed=("phone",))
         class_changed._fix_open_registration()
         return result
 

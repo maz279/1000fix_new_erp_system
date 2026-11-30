@@ -97,11 +97,11 @@
             <field name="field_name">default_code</field>
             <field name="category">product</field>
         </record>
-        <record id="gov_product_list_price" model="fix.mdm.governed.attribute">
-            <field name="model_name">product.template</field>
-            <field name="field_name">list_price</field>
-            <field name="category">product</field>
-        </record>
+        <!-- ERP readiness (30 Nov 2026): list_price is no longer here. A
+             product's price is an M11 rate card released by a Price-Book
+             Releaser (cd_rate_card refuses any other write), so a change
+             request for it could be approved but never applied. Existing
+             rows are archived by migrations/19.0.1.3.1. -->
         <record id="gov_product_category" model="fix.mdm.governed.attribute">
             <field name="model_name">product.template</field>
             <field name="field_name">categ_id</field>

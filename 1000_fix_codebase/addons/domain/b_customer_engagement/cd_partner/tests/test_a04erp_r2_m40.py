@@ -26,6 +26,7 @@ from odoo.addons.cd_partner.tests.m40_fixtures import (
     configure_payout_accounts,
     ensure_account,
     guarded_write,
+    inbox_approve,
     make_onboardable,
 )
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -57,7 +58,16 @@ def w(odoo_env):
     x = types.SimpleNamespace(env=env, n=0)
     x.officer = _mk(env, "r24_officer", PA + "officer")
     x.manager = _mk(env, "r24_manager", PA + "manager")
-    x.manager2 = _mk(env, "r24_manager2", PA + "manager")
+    # ERP readiness (owner decision 4): an MDF claim is a routed DOFA decision,
+    # so the deciding channel manager holds the tiers of the claim amounts.
+    x.manager2 = _mk(
+        env,
+        "r24_manager2",
+        PA + "manager",
+        "cd_entity_config.group_dofa_tier_2",
+        "cd_entity_config.group_dofa_tier_3",
+        "cd_entity_config.group_dofa_tier_4",
+    )
     x.cco = _mk(env, "r24_cco", TIER % 2, TIER % 3)
     x.seller = _mk(env, "r24_seller", "sales_team.group_sale_salesman_all_leads")
     x.today = fields.Date.context_today(env.user)
@@ -142,7 +152,7 @@ def test_f23_an_earlier_registration_of_another_partner_is_a_clash(w):
     p, q = _partner(w), _partner(w)
     _deal(w, q, customer, registered_on=w.today - timedelta(days=2))
     late = _deal(w, p, customer)
-    result = late.with_user(w.manager).action_approve()
+    result = inbox_approve(late, w.manager)
     assert late.state == "conflict" and late.conflict_id
     assert result == {"conflict": {late.id: late.conflict_id.name}}
     conflict = late.conflict_id.sudo()
@@ -155,7 +165,7 @@ def test_f23_another_partners_open_lead_is_a_clash(w):
     p, q = _partner(w), _partner(w)
     _lead(w, q, customer)
     deal = _deal(w, p, customer)
-    deal.with_user(w.manager).action_approve()
+    inbox_approve(deal, w.manager)
     assert deal.state == "conflict"
     conflict = deal.conflict_id.sudo()
     assert conflict.partner_a_id == q and "Open lead" in conflict.description
@@ -168,7 +178,7 @@ def test_f23_a_direct_m07_opportunity_is_a_clash_ruled_by_tier3(w):
     )
     p = _partner(w)
     deal = _deal(w, p, customer)
-    deal.with_user(w.manager).action_approve()
+    inbox_approve(deal, w.manager)
     assert deal.state == "conflict"
     conflict = deal.conflict_id.sudo()
     # a direct clash: the partner is A, there is no partner B
@@ -176,14 +186,14 @@ def test_f23_a_direct_m07_opportunity_is_a_clash_ruled_by_tier3(w):
     assert "direct sale" in conflict.description
     conflict.with_user(w.cco).action_rule_direct(notes="Key account stays direct")
     with pytest.raises(UserError, match="ruled for the other partner"):
-        deal.with_user(w.manager).action_approve()
+        inbox_approve(deal, w.manager)
 
 
 def test_f23_a_won_deal_is_handed_to_m07_with_its_attribution(w):
     customer = _party(w, "R24 won customer")
     p = _partner(w)
     deal = _deal(w, p, customer, value=80000.0)
-    assert deal.with_user(w.manager).action_approve() is True
+    assert inbox_approve(deal, w.manager) is True
     deal.with_user(w.officer).action_mark_won()
     opp = deal.opportunity_id.sudo()
     assert deal.state == "won" and opp
@@ -194,7 +204,7 @@ def test_f23_a_won_deal_is_handed_to_m07_with_its_attribution(w):
     assert deal._fix_handoff_opportunity() == deal.opportunity_id
     # the partner's own hand-off never clashes with its next deal on the customer
     again = _deal(w, p, customer)
-    assert again.with_user(w.manager2).action_approve() is True
+    assert inbox_approve(again, w.manager2) is True
     assert again.state == "approved"
 
 
@@ -202,7 +212,7 @@ def test_f23_the_hand_off_attribution_is_guarded_on_m07(w):
     customer = _party(w, "R24 guard customer")
     p, q = _partner(w), _partner(w)
     deal = _deal(w, p, customer)
-    deal.with_user(w.manager).action_approve()
+    inbox_approve(deal, w.manager)
     deal.with_user(w.officer).action_mark_won()
     opp = deal.opportunity_id.with_user(w.seller)
     with pytest.raises(UserError, match="cannot be set directly"), w.env.cr.savepoint():
@@ -463,7 +473,7 @@ def _approved_claim(w, partner, amount=100000.0):
     )
     claim.with_user(w.officer).write({"evidence_attachment_id": _doc(w, claim).id})
     claim.with_user(w.officer).action_submit()
-    claim.with_user(w.manager2).action_approve()
+    inbox_approve(claim, w.manager2, justification="trade fair executed")
     return claim
 
 

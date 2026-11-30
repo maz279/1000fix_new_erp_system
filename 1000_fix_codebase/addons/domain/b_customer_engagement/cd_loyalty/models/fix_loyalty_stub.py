@@ -181,6 +181,27 @@ class FixLoyaltyRedemptionStub(models.Model):
         draft M20 invoice. The invoice is validated FIRST; the posted ledger
         line and the invoice offset are written in the same transaction, so
         points are never deducted without the discount landing."""
+        # ERP readiness D4: a service invoice is born issued, so the draft
+        # offset below was never reachable. An issued invoice is SETTLED by
+        # the points (fix.loyalty.bill.redemption: Dr liability / Cr AR).
+        issued = self.env["fix.ar.invoice"].sudo().browse(invoice_id or 0).exists()
+        if issued and issued.state == "issued":
+            if issued.customer_id.id != partner_id:
+                raise UserError("Invoice %s belongs to another customer" % issued.display_name)
+            redemption = self.env["fix.loyalty.bill.redemption"].redeem(issued, points_to_redeem)
+            redemption = redemption.sudo()
+            return {
+                "status": "settled",
+                "redemption": redemption.name,
+                "partner_id": partner_id,
+                "points_redeemed": redemption.points,
+                "discount_bdt": redemption.amount,
+                "account_balance_after": redemption.account_id.points_balance,
+                "invoice_id": issued.id,
+                "invoice_residual": issued.amount_residual,
+                "receipt_id": redemption.receipt_id.id,
+                "ledger_id": redemption.ledger_id.id,
+            }
         eligibility = self.check_redemption_eligibility(partner_id, order_id, points_to_redeem)
         if not eligibility.get("eligible"):
             raise UserError(eligibility.get("reason", "Loyalty redemption not eligible"))
@@ -190,18 +211,24 @@ class FixLoyaltyRedemptionStub(models.Model):
         invoice = self._redeemable_invoice(partner_id, invoice_id, discount_bdt)
 
         # Post immutable audit ledger line (action_post updates account points and emits event)
-        ledger_line = self.env["fix.loyalty.ledger"].create(
-            {
-                "account_id": account.id,
-                "company_id": account.company_id.id,
-                "operating_unit_id": account.operating_unit_id.id,
-                "transaction_type": "redemption",
-                "points": -abs(points_to_redeem),
-                "service_order_id": order_id if order_id else False,
-                "order_amount_bdt": discount_bdt,
-                "notes": f"Redeemed {points_to_redeem} pts (BDT {discount_bdt:.2f}) "
-                f"on Invoice {invoice.display_name}",
-            }
+        # A system line (sudo): only this path and the bill settlement may
+        # raise a redemption, never a person keying one (ERP readiness D4).
+        ledger_line = (
+            self.env["fix.loyalty.ledger"]
+            .sudo()
+            .create(
+                {
+                    "account_id": account.id,
+                    "company_id": account.company_id.id,
+                    "operating_unit_id": account.operating_unit_id.id,
+                    "transaction_type": "redemption",
+                    "points": -abs(points_to_redeem),
+                    "service_order_id": order_id if order_id else False,
+                    "order_amount_bdt": discount_bdt,
+                    "notes": f"Redeemed {points_to_redeem} pts (BDT {discount_bdt:.2f}) "
+                    f"on Invoice {invoice.display_name}",
+                }
+            )
         )
         ledger_line.action_post()
 
