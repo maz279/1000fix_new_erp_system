@@ -378,7 +378,23 @@ class FixProtectionClaimMoney(models.Model):
 
 
 class FixClaimWriteoffPosting(models.Model):
-    _inherit = "fix.claim.writeoff"
+    _name = "fix.claim.writeoff"
+    # the routed mixin FIRST: the base model already ends with the guard mixin,
+    # which the routed mixin must precede for a consistent method order
+    _inherit = ["fix.finance.routed.mixin", "fix.claim.writeoff"]
+
+    # ERP readiness (owner decision 4): a Finance Manager decides the
+    # write-off from the M63 inbox; the tier follows the amount written off.
+    _approval_domain = "fin_claim_writeoff"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "amount"
+    _fin_await_states = ("requested",)
+    _fin_maker_fields = ("requested_by_id",)
+
+    def _fin_maker_users(self):
+        # BRU-WTY-07: neither who raised nor who submitted the claim decides
+        claim = self.sudo().claim_id
+        return claim.create_uid | claim.submitted_by_id
 
     ar_writeoff_id = fields.Many2one(
         "fix.ar.writeoff", string="AR Write-off (M20)", readonly=True, copy=False
@@ -388,6 +404,7 @@ class FixClaimWriteoffPosting(models.Model):
         return super()._fix_guarded_fields() | {"ar_writeoff_id"}
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         self._decide()  # the role and BRU-WTY-07 segregation checks first
         for rec in self:
             claim = rec.claim_id.sudo()

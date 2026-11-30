@@ -205,8 +205,56 @@ class FixExpenseClaim(models.Model):
 
     _name = "fix.expense.claim"
     _description = "Expense Claim"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "expense_date desc, id desc"
+
+    # ERP readiness (owner decision 4): both steps are decided from the M63 inbox.
+    # A claim that needs its line manager goes to that manager first; finance
+    # then decides: a Finance Officer up to the manager threshold (read on the
+    # split window, as the approve method reads it), an Accounting
+    # Administrator above it.
+    _approval_domain = "fin_expense_claim"
+    _approval_apply_method = "action_approve"
+    _fin_route_groups = ("account.group_account_manager",)
+    _fin_amount_field = "amount"
+    _fin_direct_param = PARAM_CLAIM_MANAGER_THRESHOLD
+    _fin_direct_default = DEFAULT_CLAIM_MANAGER_THRESHOLD
+
+    def _fin_manager_stage(self) -> bool:
+        self.ensure_one()
+        return bool(
+            self.state == "submitted"
+            and self._manager_step_needed()
+            and not self.manager_approved_by
+        )
+
+    def _fin_tier_amount(self) -> float:
+        return self._window_total()
+
+    def _approval_tier(self):
+        if self and self._fin_manager_stage():
+            return False
+        return super()._approval_tier()
+
+    def _fin_groups_for(self, tier):
+        if self and self._fin_manager_stage():
+            # the line manager decides as the claimant's manager, not by a role
+            return self.env["res.groups"]
+        return super()._fin_groups_for(tier)
+
+    def _fin_route_holders(self, rule, tier):
+        if self._fin_manager_stage():
+            return self.sudo()._line_manager_user() - self._approval_excluded()
+        return super()._fin_route_holders(rule, tier)
+
+    def _fin_maker_users(self):
+        # the line manager who approved does not also verify for finance
+        return self._makers() | self.sudo().manager_approved_by
+
+    def _approval_apply(self):
+        if self._fin_manager_stage():
+            return self.action_manager_approve()
+        return self.action_approve()
 
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
@@ -516,6 +564,7 @@ class FixExpenseClaim(models.Model):
 
     def action_manager_approve(self):
         """The line manager approves before finance (spec M52 §8.2)."""
+        self._fin_check_routed_decision()
         for claim in self:
             if claim.state != "submitted":
                 raise UserError("Only a submitted claim is approved by the line manager.")
@@ -543,6 +592,7 @@ class FixExpenseClaim(models.Model):
         split window) an accounting manager. The policy is checked again.
         Posts Dr expense / Cr employee payable; payment is requested unless
         the claim settles an advance (the advance settlement pays the rest)."""
+        self._fin_check_routed_decision()
         require_finance(self.env, "Approving an expense claim")
         user = self.env.user
         threshold = float_param(
@@ -788,8 +838,17 @@ class FixEmployeeAdvance(models.Model):
 
     _name = "fix.employee.advance"
     _description = "Employee Advance / Float"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "request_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_employee_advance"
+    _approval_apply_method = "action_approve"
+    _approval_group = "account.group_account_user"
+    _fin_route_groups = ("account.group_account_user", "account.group_account_manager")
+    _fin_amount_field = "amount"
+    _fin_await_states = ("draft",)
+    _fin_maker_fields = ("requested_by", "employee_id")
 
     name = fields.Char(readonly=True, copy=False, default="New")
     company_id = fields.Many2one(
@@ -1008,6 +1067,7 @@ class FixEmployeeAdvance(models.Model):
     def action_approve(self):
         """Approve (SoD: not the requester, the creator or the employee) and
         hand the disbursement to treasury as a pinned payment request."""
+        self._fin_check_routed_decision()
         require_finance(self.env, "Approving an employee advance")
         user = self.env.user
         for adv in self:

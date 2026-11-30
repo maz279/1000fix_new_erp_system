@@ -69,7 +69,7 @@ export const MODULE = {
   cross: ['Financial Accounting & GL', 'Enterprise Assets & Test Equipment', 'Fleet & Vehicles'],
   freg: { src: 66, sub: [
     ['1', 'Capex & Approval', 9, { model: 'fix.capex.request', cols: ['name', 'title', 'request_date', 'amount', 'state'], screens: ['M49-requests', 'M49-budget', 'M49-projects', 'M49-capex-budget'], reports: ['Capex vs Budget'], forms: ['Capex Request', 'Capex Budget', 'Capital Project'] }],
-    ['2', 'Register & Capitalisation', 11, { model: 'fix.fixed.asset', cols: ['code', 'name', 'category_id', 'gross', 'state'], screens: ['M49-register', 'M49-categories', 'M49-nbv', 'M49-leases', 'M49-lease-schedule'], reports: ['NBV by Category', 'IFRS 16 Lease Summary', 'Fixed Asset Movement Schedule'], forms: ['Asset Capitalisation', 'Asset Category', 'Lease Contract'] }],
+    ['2', 'Register & Capitalisation', 11, { model: 'fix.fixed.asset', cols: ['code', 'name', 'category_id', 'gross', 'state'], screens: ['M49-register', 'M49-categories', 'M49-nbv', 'M49-leases', 'M49-lease-schedule', 'M49-takeon', 'M49-takeon-lines', 'M49-takeon-recon'], reports: ['NBV by Category', 'IFRS 16 Lease Summary', 'Fixed Asset Movement Schedule'], forms: ['Asset Capitalisation', 'Asset Category', 'Lease Contract', 'Asset Take-on'] }],
     ['3', 'Componentisation', 5, { model: 'fix.cwip.entry', cols: ['name', 'category_id', 'life_months', 'amount', 'asset_id'], screens: ['M49-cwip', 'M49-components', 'M49-asset-components'], reports: [], forms: ['CWIP Entry', 'CWIP Component', 'Asset Component'] }],
     ['4', 'Dual-Book Depreciation', 12, { model: 'fix.asset.depreciation.run', cols: ['name', 'book', 'period_start', 'total_amount', 'state'], screens: ['M49-dep', 'M49-dep-changes', 'M49-dualbook', 'M49-schedules', 'M49-taxrates', 'M49-gl-recon'], reports: ['Depreciation (Dual Book)', 'Fixed Asset Movement Schedule'], forms: ['Depreciation Run', 'Depreciation Change'] }],
     ['5', 'Revaluation & Impairment', 7, { model: 'fix.asset.revaluation', cols: ['asset_id', 'kind', 'date', 'new_value', 'state'], screens: ['M49-impairment', 'M49-impairment-tests'], reports: [], forms: ['Revaluation / Impairment', 'Impairment Assessment'] }],
@@ -89,7 +89,7 @@ export const SCREENS = {
       {m:'action_link_purchase_order',l:'Link Purchase Order',ask:'Number of the draft purchase order this capex pays for',kwarg:'order'}] },
   'M49-budget': { kind: 'model_list', model: 'fix.capex.budget',
     cols: ['name','fiscal_year','date_from','date_to','operating_unit_id','amount','committed_amount','actual_amount','available_amount','state'],
-    stateField: 'state', actions: [{m:'action_approve',l:'Approve'},{m:'action_close',l:'Close'}] },
+    stateField: 'state', actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_close',l:'Close'}] },
   'M49-capex-budget': { kind: 'table_report', module: 'M49', report: 'capex_vs_budget' },
   // Register
   'M49-register': { kind: 'model_list', model: 'fix.fixed.asset',
@@ -230,20 +230,20 @@ export const SCREENS = {
   // Capture audit 2026-11-17 (cd_fixed_asset_ext models/fix_asset_capture.py)
   'M49-projects': { kind: 'model_list', model: 'fix.capital.project',
     cols: ['reference','name','kind','operating_unit_id','owner_id','total_budget','committed_amount','actual_cost','review_due_date','review_overdue','state'],
-    stateField: 'state', actions: [{m:'action_approve',l:'Approve Project'},{m:'action_complete',l:'Record Completion'},
+    stateField: 'state', actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_complete',l:'Record Completion'},
       {m:'action_record_review',l:'Record Post-Implementation Review'},{m:'action_cancel',l:'Cancel'}] },
   'M49-components': { kind: 'model_list', model: 'fix.cwip.component',
     cols: ['cwip_id','sequence','name','category_id','share_percent','life_months','salvage_percent','asset_id','cwip_state'] },
   'M49-dep-changes': { kind: 'model_list', model: 'fix.asset.depreciation.change',
     cols: ['name','asset_id','kind','new_life_months','new_salvage','requested_by_id','applied_from','approved_by_id','state'],
-    stateField: 'state', actions: [{m:'action_submit',l:'Submit for Approval'},{m:'action_approve',l:'Approve and Apply'},
+    stateField: 'state', actions: [{m:'action_submit',l:'Submit for Approval'},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Reject',ask:'Reason for the rejection',kwarg:'reason'},{m:'action_cancel',l:'Cancel'}] },
   'M49-impairment-tests': { kind: 'model_list', model: 'fix.asset.impairment.assessment',
     cols: ['name','assessment_date','scope','asset_id','operating_unit_id','trigger','conclusion','carrying_amount','recoverable_amount','impairment_loss','revaluation_id','state'],
     stateField: 'state', actions: [{m:'action_confirm',l:'Confirm Assessment'},{m:'action_cancel',l:'Cancel'}] },
   'M49-variances': { kind: 'model_list', model: 'fix.asset.verification.variance',
     cols: ['name','campaign_id','asset_id','variance_type','scanned_tag','proposed_action','proposed_by_id','approved_by_id','transfer_id','disposal_id','state'],
-    stateField: 'state', actions: [{m:'action_propose',l:'Propose Correction'},{m:'action_approve',l:'Approve and Apply'},
+    stateField: 'state', actions: [{m:'action_propose',l:'Propose Correction'},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Reject',ask:'Reason for the rejection',kwarg:'reason'}] },
   // the two gaps left by the capture audit (models/fix_asset_gaps.py)
   'M49-asset-components': { kind: 'model_list', model: 'fix.asset.component',
@@ -412,6 +412,7 @@ export const FORM_MODELS = {
   'M49:Verification Variance': 'fix.asset.verification.variance',
   'M49:Asset Component': 'fix.asset.component',
   'M49:Insurance Policy': 'fix.asset.insurance',
+  'M49:Asset Take-on': 'fix.asset.takeon.batch',
 };
 
 /* ============ D365 IN-WORKSPACE FORM SCREENS (M49 re-audit v2) ========

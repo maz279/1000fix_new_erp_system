@@ -31,7 +31,7 @@ from odoo.exceptions import UserError, ValidationError
 
 from libs.py.fix_events import publish  # FF-28
 
-from .ap_gl import ap_account, ap_journal, post_ap_move
+from .ap_gl import ap_account, ap_journal, post_ap_move, reconcile_payables
 from .fix_ap_controls import GROUP_MANAGER, require_finance
 from .fix_ap_ext import PAYABLE_MATCH_STATES, _q
 from .fix_ap_payee_bank import _norm
@@ -71,8 +71,15 @@ FAILED_EXECUTION_STATES = ("failed", "cancelled")
 class FixPaymentRun(models.Model):
     _name = "fix.payment.run"
     _description = "AP Payment Run"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "payment_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_payment_run"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "total_amount"
+    _fin_await_states = ("to_approve",)
+    _fin_maker_fields = ("prepared_by",)
 
     name = fields.Char(readonly=True, copy=False, default="New")
     company_id = fields.Many2one(
@@ -340,6 +347,7 @@ class FixPaymentRun(models.Model):
     def action_approve(self):
         """Approve (finance manager). SoD: neither the run's creator nor its
         preparer approves. The approval is a snapshot of what is paid."""
+        self._fin_check_routed_decision()
         for run in self:
             if run.state != "to_approve":
                 raise UserError("Run %s is not awaiting approval" % run.name)
@@ -754,6 +762,11 @@ class FixPaymentRunLine(models.Model):
                 (journal.default_account_id, label, 0.0, self.amount, self.partner_id),
             ],
             self.operating_unit_id,
+        )
+        # ERP readiness D2 (P1): the payment clears the bills (and the notes
+        # netted with them) it pays, partially when it pays part.
+        reconcile_payables(
+            env, move, self.bill_ids.mapped("move_id") | self.note_ids.mapped("move_id")
         )
         self.bill_ids._guarded().write({"payment_state": "paid"})
         self._guarded().write({"state": "paid", "move_id": move.id})

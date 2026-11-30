@@ -15,6 +15,9 @@ from datetime import date
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 from odoo.exceptions import UserError, ValidationError
 
@@ -115,7 +118,7 @@ class TestCapex:
         budget = self._budget(m49)
         with pytest.raises(UserError, match="segregation of duties"), env.cr.savepoint():
             budget.with_user(users["accountant"]).sudo().action_approve()
-        budget.with_user(users["manager"]).action_approve()
+        approve_routed(budget, users["manager"], requester=users["accountant"])
         assert budget.approved_by_id == users["manager"]
 
         req = (
@@ -164,7 +167,7 @@ class TestCapex:
     def test_approval_refused_above_available_budget(self, m49):
         env, users = m49["env"], m49["users"]
         budget = self._budget(m49, amount=100000.0)
-        budget.with_user(users["manager"]).action_approve()
+        approve_routed(budget, users["manager"], requester=users["accountant"])
         req = env["fix.capex.request"].create(
             {
                 "title": "Van",

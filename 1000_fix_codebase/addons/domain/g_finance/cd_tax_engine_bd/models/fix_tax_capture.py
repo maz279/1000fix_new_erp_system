@@ -213,8 +213,15 @@ class FixVatReturnAmendment(models.Model):
 
     _name = "fix.vat.return.amendment"
     _description = "Mushak 9.1 Amendment"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_vat_amendment"
+    _approval_apply_method = "action_approve"
+    _approval_group = "cd_tax_engine_bd.group_tax_filing_approver"
+    _fin_amount_field = "difference"
+    _fin_maker_fields = ("prepared_by_id",)
 
     name = fields.Char(readonly=True, copy=False, default="New", index=True)
     return_id = fields.Many2one(
@@ -406,6 +413,7 @@ class FixVatReturnAmendment(models.Model):
         return True
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         _require_cfo(self.env, "Approving a 9.1 amendment")
         for a in self:
             if a.state != "submitted":

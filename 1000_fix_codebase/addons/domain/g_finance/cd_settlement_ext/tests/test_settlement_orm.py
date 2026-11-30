@@ -684,13 +684,19 @@ def api(book, monkeypatch):
 
 class TestSettlementApi:
     def test_back_office_reads_any_seller(self, book, api):
-        staff = _user(book.env, "settlement_desk_nila", "base.group_user")
+        # ERP readiness (owner decision 2, 30 Nov 2026): the back office that
+        # reads any seller's statement is a finance role; a basic employee
+        # (base.group_user only) no longer reads other people's ledgers.
+        staff = _user(book.env, "settlement_desk_nila", "account.group_account_readonly")
         result = api(staff, partner_id=str(book.seller_a.id))
         lines = result["settlements"]["lines"]
         assert [line["ref"] for line in lines] == [book.c2.name, book.c1.name]  # newest first
+        # the seller-portal release (ea79460d) added the statement date and the
+        # marketplace order as the source reference: compared, not dropped
         assert lines[1] == {
             "ref": book.c1.name,
-            "source_ref": "",
+            "source_ref": book.c1.source_ref or (book.c1.marketplace_order_id.name or ""),
+            "date": str(book.c1.create_date or ""),
             "gross_bdt": "10,000.00",
             "commission_bdt": "1,000.00",
             "tds_bdt": "450.00",
@@ -698,6 +704,12 @@ class TestSettlementApi:
             "state": "earned",
         }
         assert result["settlements"]["net_total_bdt"] == "10,800.45"  # 8,550.00 + 2,250.45
+
+    def test_basic_employee_reads_no_sellers_ledger(self, book, api):
+        """Owner decision 2: read scope is role-based."""
+        plain = _user(book.env, "settlement_plain_rafi", "base.group_user")
+        result = api(plain, partner_id=str(book.seller_a.id))
+        assert result["settlements"]["lines"] == []
 
     def test_session_partner_by_default(self, book, api):
         staff = _user(book.env, "settlement_desk_nila", "base.group_user")

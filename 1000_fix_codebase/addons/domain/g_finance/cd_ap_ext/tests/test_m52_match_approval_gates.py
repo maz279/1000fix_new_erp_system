@@ -17,6 +17,9 @@ from odoo.addons.cd_ap_ext.tests.test_a08_m52_controls import (
     issued_po,
     refused,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.exceptions import UserError, ValidationError
 
 pytestmark = [pytest.mark.financial]
@@ -197,14 +200,14 @@ def test_increase_note_needs_the_matrix_level_of_its_amount(c):  # noqa: F811
     20,000 bill was approved by one accountant."""
     b = approve(c, bill(c, 20000.0))
     note = _note(c, b, 600000.0)
-    err = refused(c.env, lambda: note.with_user(c.acc2).action_approve())
+    err = refused(c.env, lambda: approve_routed(note, c.acc2))
     assert err and "approval matrix" in str(err), "approved: %s, GL %s" % (
         note.state,
         note.move_id.name,
     )
     assert note.state == "draft" and not note.move_id
     assert refused(c.env, lambda: note.with_user(c.acc1).action_approve())  # still not the maker
-    note.with_user(c.mgr).action_approve()
+    approve_routed(note, c.mgr)
     assert note.state == "approved" and note.move_id.state == "posted"
 
 
@@ -213,19 +216,19 @@ def test_increase_notes_on_one_bill_are_summed_for_the_matrix(c):  # noqa: F811
     b = approve(c, bill(c, 20000.0))
     one = _note(c, b, 300000.0, mushak_ref="68-G1-A")
     two = _note(c, b, 300000.0, mushak_ref="68-G1-B")
-    one.with_user(c.acc2).action_approve()  # 300,000: level 1
+    approve_routed(one, c.acc2)
     assert one.state == "approved"
     assert refused(c.env, lambda: two.with_user(c.acc2).action_approve())
-    two.with_user(c.mgr).action_approve()
+    approve_routed(two, c.mgr)
     assert two.state == "approved"
 
 
 def test_small_increase_note_and_credit_note_keep_their_route(c):  # noqa: F811
     b = approve(c, bill(c, 20000.0))
     up = _note(c, b, 15000.0)
-    up.with_user(c.acc2).action_approve()
+    approve_routed(up, c.acc2)
     down = _note(c, b, 20000.0, note_type="decrease", mushak_ref="67-G1")
-    down.with_user(c.acc2).action_approve()
+    approve_routed(down, c.acc2)
     assert (up.state, down.state) == ("approved", "approved")
 
 
@@ -236,11 +239,11 @@ def test_increase_note_cannot_lift_a_po_bill_above_the_po(c):  # noqa: F811
     b = approve(c, bill(c, 900.0, qty=10.0, po=po))  # 9,000 billed, PO value 10,000
     assert b.match_state == "matched"
     over = _note(c, b, 5000.0)
-    err = refused(c.env, lambda: over.with_user(c.acc2).action_approve())
+    err = refused(c.env, lambda: approve_routed(over, c.acc2))
     assert err and "purchase order" in str(err), "approved: %s" % over.state
     assert over.state == "draft" and not over.move_id
     within = _note(c, b, 1000.0, mushak_ref="68-G1-OK")  # up to the PO price
-    within.with_user(c.acc2).action_approve()
+    approve_routed(within, c.acc2)
     assert within.state == "approved"
     more = _note(c, b, 1.0, mushak_ref="68-G1-MORE")
     assert refused(c.env, lambda: more.with_user(c.acc2).action_approve())
@@ -259,7 +262,7 @@ def test_claim_line_cannot_be_moved_into_an_approved_claim(c):  # noqa: F811
         advance_id=adv.id,
     )
     approved.with_user(c.plain).action_submit()
-    approved.with_user(c.acc1).action_approve()
+    approve_routed(approved, c.acc1)  # decided from the M63 inbox (owner decision 4)
     draft = claim(
         c, c.plain, c.emp_plain, [{"category_id": c.other.id, "unit_amount": 3000.0, "date": D}]
     )

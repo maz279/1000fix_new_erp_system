@@ -168,8 +168,20 @@ class FixImprestFund(models.Model):
 class FixImprestVoucher(models.Model):
     _name = "fix.imprest.voucher"
     _description = "Petty Cash Voucher"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "voucher_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_imprest_voucher"
+    _approval_apply_method = "action_approve"
+    _approval_group = "account.group_account_user"
+    _fin_route_groups = ("account.group_account_user", "account.group_account_manager")
+    _fin_amount_field = "amount"
+    _fin_maker_fields = ("submitted_by_id",)
+
+    def _fin_maker_users(self):
+        # the fund's custodian never approves its vouchers
+        return self.sudo().fund_id.custodian_id.user_id
 
     name = fields.Char(string="Voucher No", readonly=True, copy=False, index=True)
     fund_id = fields.Many2one("fix.imprest.fund", required=True, index=True, ondelete="restrict")
@@ -266,6 +278,7 @@ class FixImprestVoucher(models.Model):
         return True
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ACCOUNTANT, "Approving a petty cash voucher")
         for v in self:
             if v.state != "submitted":
@@ -332,8 +345,15 @@ class FixImprestVoucher(models.Model):
 class FixImprestTopup(models.Model):
     _name = "fix.imprest.topup"
     _description = "Petty Cash Top-Up"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_imprest_topup"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "amount"
+    _fin_await_states = ("requested",)
+    _fin_maker_fields = ("requested_by_id",)
 
     name = fields.Char(string="Top-Up Ref", readonly=True, copy=False, index=True)
     fund_id = fields.Many2one("fix.imprest.fund", required=True, index=True, ondelete="restrict")
@@ -429,6 +449,7 @@ class FixImprestTopup(models.Model):
                 )
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         for t in self:
             if t.state != "requested":
                 raise UserError("Only a requested top-up is approved.")

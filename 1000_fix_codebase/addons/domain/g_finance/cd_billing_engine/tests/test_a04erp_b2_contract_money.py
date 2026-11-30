@@ -233,11 +233,19 @@ def test_a_suspension_is_not_back_billed_on_resume(m):
     manager = m.env.ref("cd_contract_core.group_contract_manager")
     m.officer.sudo().write({"group_ids": [(4, manager.id)]})
     contract.with_user(m.officer).action_resume(treatment="forfeit", note="resumed")
-    assert _walk(m) == 1
+    # The month of the resume is also due when the walk runs on its last day
+    # (in arrears a period is due on its end date): the suite failed only on
+    # 30 Nov 2026 for that reason (ERP readiness regression; calendar, not
+    # product). It then bills the resumed days only, checked below.
+    resume_month_due = m.today == first + relativedelta(months=4) - timedelta(days=1)
+    assert _walk(m) == (2 if resume_month_due else 1)
     # the month before the suspension is billed in full; the two suspended
     # months are never billed (the probe back-billed 69,041 on resume)
-    (period,) = _periods(m, contract)
+    period = _periods(m, contract)[0]
     assert period.period_start == first and period.amount == 10000.0
+    later = _periods(m, contract)[1:]
+    assert all(p.period_start >= first + relativedelta(months=3) for p in later)
+    assert all(0.0 < p.amount < 10000.0 for p in later)
     rows = contract._fix_billing_schedule()
     assert [r["amount"] for r in rows[1:3]] == [0.0, 0.0]
     # the month of the resume bills only from the resume day

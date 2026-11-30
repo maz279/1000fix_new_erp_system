@@ -27,6 +27,7 @@ from datetime import date
 
 from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
+from odoo.addons.cd_gl_ext.models.fix_ledger_takeon import TAKEON_JOURNAL_CODE
 from odoo.exceptions import UserError, ValidationError
 
 from .treasury_common import (
@@ -296,6 +297,12 @@ class FixBankReconciliation(models.Model):
                     ("parent_state", "=", "posted"),
                     ("date", "<=", end),
                     ("move_id", "not in", moves.ids),
+                    # ERP readiness D6: the legacy take-on (opening balance and
+                    # row-level history loaded through the MIG journal) is the
+                    # position the imported statements start from, already in
+                    # the bank's balance. It is not an outstanding book item:
+                    # counting it showed the whole opening as unreconciled.
+                    ("journal_id.code", "!=", TAKEON_JOURNAL_CODE),
                 ],
                 order="date, id",
             )

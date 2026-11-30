@@ -22,7 +22,7 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from .ap_gl import ap_account
+from .ap_gl import ap_account, reconcile_payables
 
 PARAM_SUPPLIER_ADVANCE = "cd_ap_ext.account_code.supplier_advance"
 # D6: the legacy chart's 10255 Advance for Purchase. Set once when nobody has
@@ -213,6 +213,10 @@ class FixApLcSettlement(models.Model):
 
     def _fix_attach_move(self, move):
         self.sudo().write({"move_id": move.id or False})
+        # ERP readiness D2: the remittance clears the bills it settles
+        bills = self.sudo().filtered(lambda r: r.kind == "bill").mapped("bill_id")
+        if move and bills:
+            reconcile_payables(self.env, move, bills.mapped("move_id"))
 
     @api.model
     def _fix_default_params(self):

@@ -20,6 +20,11 @@ from datetime import date
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -207,7 +212,7 @@ def budget(c, amount=1000000.0, by=None, approve_by=None):
         }
     )
     if approve_by:
-        b.with_user(approve_by).action_approve()
+        approve_routed(b, approve_by)
     return b
 
 
@@ -491,11 +496,11 @@ def test_m49_04_accountant_cannot_forge_budget_approval(c):
         }
     )
     _refused(b.with_user(c.acc1).write, {"state": "approved", "amount": 10000000.0})
-    _refused(b.with_user(c.acc1).action_approve, match="accounting manager")
+    assert_not_routed_to(b, c.acc1)
     _refused(b.with_user(c.acc1).write, {"prepared_by_id": c.mgr.id})
     b2 = budget(c, by=c.mgr)
-    _refused(b2.with_user(c.mgr).action_approve, match="segregation")
-    b2.with_user(c.mgr2).action_approve()
+    assert_maker_refused(b2, c.mgr)
+    approve_routed(b2, c.mgr2)
     _refused(b2.with_user(c.mgr2).write, {"amount": 99999999.0}, match="frozen")
 
 

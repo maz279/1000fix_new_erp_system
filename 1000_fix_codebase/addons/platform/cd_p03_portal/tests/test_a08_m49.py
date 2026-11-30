@@ -15,6 +15,9 @@ import subprocess
 from unittest import mock
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
 from odoo.addons.cd_p03_portal.controllers.a08 import m49
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
@@ -295,7 +298,7 @@ def m49_data(odoo_env):
             }
         )
     )
-    budget.with_user(users[1]).action_approve()
+    approve_routed(budget, users[1])
     req = (
         env["fix.capex.request"]
         .with_user(users[0])

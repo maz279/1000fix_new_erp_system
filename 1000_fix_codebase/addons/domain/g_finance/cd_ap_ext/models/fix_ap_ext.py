@@ -19,11 +19,12 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from odoo import api, fields, models
 from odoo.addons.cd_requisition.models.fix_requisition import bdt_rate, float_param
+from odoo.addons.cd_tax_engine_bd.models.fix_tax_master import statutory_uplift
 from odoo.exceptions import UserError, ValidationError
 
 from libs.py.fix_events import publish  # FF-28
 
-from .ap_gl import ap_account, ap_journal, post_ap_move
+from .ap_gl import ap_account, ap_journal, post_ap_move, reconcile_payables
 from .fix_ap_controls import PARAM_HIGHER_SIGNS_LOWER, bool_param, require_finance
 
 TWO = Decimal("0.01")
@@ -1105,6 +1106,7 @@ class FixVendorInvoice(models.Model):
             inv._compute_totals()
             inv._check_tds_exemptions()
             inv._check_capital_lines()
+            inv._check_expense_accounts()
             levels = inv._ap_levels()
             if not levels:
                 raise UserError(
@@ -1313,18 +1315,52 @@ class FixVendorInvoice(models.Model):
 
     def _expense_account(self, line):
         """A capital line debits its CWIP project's account (M49 hand-off);
-        else GRNI clearing for PO-received goods, else the product's expense
-        account, else the configured default expense role."""
+        else GRNI clearing for PO-received goods, else the line's own expense
+        account, else the product's expense account, else the configured
+        default expense role.
+
+        ERP readiness D8: the product's account is usually its CATEGORY's, and
+        on fix_real the category's is COGS 600001, so office rent billed with
+        a generic service product posted to cost of goods sold. A service or
+        expense line (not stock bought for resale) is refused a direct-cost
+        account it did not name itself: the line states its expense account."""
         if line.cwip_id:
             return line.cwip_id.sudo()._fix_cwip_account()
         if self._fix_clears_grni(line):
             return ap_account(self.env, self.company_id, "grni")
+        if line.account_id:
+            return line.account_id
         account = (
             line.product_id.product_tmpl_id.with_company(self.company_id)
             ._get_product_accounts()
             .get("expense")
         )
-        return account or ap_account(self.env, self.company_id, "expense")
+        account = account or ap_account(self.env, self.company_id, "expense")
+        if account.account_type == "expense_direct_cost" and line._fix_is_expense_line():
+            raise UserError(
+                "Bill %s line '%s' is a service / expense, but its product %s would post it "
+                "to the cost-of-goods account %s. Choose the line's expense account "
+                "(e.g. rent, utilities, repairs) before the bill is posted."
+                % (
+                    self.invoice_ref,
+                    line.description or line.product_id.display_name,
+                    line.product_id.display_name,
+                    account.display_name,
+                )
+            )
+        return account
+
+    def _check_expense_accounts(self):
+        """D8 at submission: a service / expense line that would post to a
+        cost-of-goods account names its expense account first (the approver
+        approves the posting it will make)."""
+        self.ensure_one()
+        for line in self.line_ids.filtered(
+            lambda ln: not ln.cwip_id and not ln.account_id and ln._fix_is_expense_line()
+        ):
+            if self._fix_clears_grni(line):
+                continue
+            self._expense_account(line)
 
     def _fix_grni_source_lines(self, line):
         """Hook (A06 X11): [(unit receipt value in BDT, qty)] of a received
@@ -1889,6 +1925,8 @@ class FixVendorInvoice(models.Model):
                 "state": "paid",
             }
         )
+        # ERP readiness D2: the settlement clears the bill's payable line
+        reconcile_payables(self.env, move, self.move_id | self.note_ids.mapped("move_id"))
         self._guarded().write({"payment_state": "paid", "payment_move_id": move.id})
         self.message_post(body="Settled by %s (%s): BDT %.2f." % (ref, source, amount_bdt))
         return move
@@ -1980,6 +2018,17 @@ class FixVendorInvoiceLine(models.Model):
     tds_rate_id = fields.Many2one(
         "fix.tax.rate", string="TDS Rate Row", compute="_compute_tds", store=True
     )
+    # ERP readiness D8: the expense account a service / expense line posts
+    # to (rent, utilities, repairs...). Empty: the product's, refused when that
+    # is a cost-of-goods account and the line is not stock.
+    account_id = fields.Many2one(
+        "account.account",
+        string="Expense Account",
+        domain="[('account_type', 'in', ('expense', 'expense_depreciation', "
+        "'expense_direct_cost', 'asset_current', 'asset_prepayments'))]",
+        help="The account this line debits. Leave empty to use the product's expense "
+        "account; a service bill that would land on cost of goods sold must name one.",
+    )
     cwip_id = fields.Many2one(
         "fix.cwip.entry",
         string="CWIP Project (capital)",
@@ -2035,7 +2084,6 @@ class FixVendorInvoiceLine(models.Model):
         valid proof of return (PSR) on the invoice date suffers the
         non-filer multiplier where the rate row says it applies."""
         Rate = self.env["fix.tax.rate"]
-        Param = self.env["fix.tax.parameter"]
         Profile = self.env["fix.vendor.tax.profile"]
         for line in self:
             inv = line.invoice_id
@@ -2062,9 +2110,10 @@ class FixVendorInvoiceLine(models.Model):
             )
             multiplier = 1.0
             if rate.non_filer_applies:
-                # ITA 2023 defaults, one uplift each (the rule M51's withholding
-                # line enforces): no valid, evidenced PSR (s.142), no TIN
-                # (s.143/163), and payment not by bank (BRU-APE-08).
+                # ITA 2023 defaults: no valid, evidenced PSR (s.142), no TIN
+                # (s.143/163), and payment not by bank (BRU-APE-08). ERP
+                # readiness D7 (owner decision 3): ONE 50% uplift whatever the
+                # number of defaults, the rule M51's withholding line applies.
                 defaults = 0
                 if not (profile and profile.is_filer_on(inv.invoice_date)):
                     defaults += 1
@@ -2073,8 +2122,7 @@ class FixVendorInvoiceLine(models.Model):
                 if inv.payment_channel == "non_bank":
                     defaults += 1
                 if defaults:
-                    uplift = Param.get_value("non_filer_multiplier", inv.invoice_date, company)
-                    multiplier = round(uplift**defaults, 3)
+                    multiplier = statutory_uplift(self.env, defaults, inv.invoice_date, company)
             exempt = (
                 line.tds_exempt and bool(profile) and profile.is_tds_exempt_on(inv.invoice_date)
             )
@@ -2089,6 +2137,18 @@ class FixVendorInvoiceLine(models.Model):
                     "tds_amount": amount,
                 }
             )
+
+    def _fix_is_expense_line(self) -> bool:
+        """D8: a line that bills a service or an expense rather than stock
+        bought for resale or repair: a service product, or a consumable that
+        is not tracked in stock."""
+        self.ensure_one()
+        product = self.product_id
+        if not product:
+            return True
+        if product.type == "service":
+            return True
+        return product.type == "consu" and not getattr(product, "is_storable", False)
 
     def _check_parent_editable(self):
         # Only a transition may touch the lines of a submitted bill (not even

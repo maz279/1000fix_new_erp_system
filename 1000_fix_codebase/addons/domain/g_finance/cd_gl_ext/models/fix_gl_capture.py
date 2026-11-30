@@ -270,9 +270,15 @@ class FixGlPostingRule(models.Model):
 
     _name = "fix.gl.posting.rule"
     _description = "GL Posting Rule (versioned)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "source, version desc"
     _rec_name = "code"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_posting_rule"
+    _approval_apply_method = "action_approve"
+    _fin_await_states = ("tested",)
+    _fin_maker_fields = ("last_edited_by_id",)
 
     code = fields.Char(string="Rule Version", compute="_compute_code", store=True)
     name = fields.Char(string="Description", required=True)
@@ -474,6 +480,7 @@ class FixGlPostingRule(models.Model):
     def action_approve(self):
         """Approve and activate (BRU-FIN-17). The previous active version of
         the source is superseded — kept, since earlier postings name it."""
+        self._fin_check_routed_decision()
         _require_manager(self.env, "Approving a posting rule")
         for rule in self:
             if rule.state != "tested":
@@ -683,8 +690,13 @@ class FixCurrencyRateEntry(models.Model):
 
     _name = "fix.currency.rate.entry"
     _description = "Exchange Rate (approved)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "rate_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_currency_rate"
+    _approval_apply_method = "action_approve"
+    _fin_maker_fields = ("entered_by_id",)
 
     name = fields.Char(compute="_compute_name", store=True)
     company_id = fields.Many2one(
@@ -803,6 +815,7 @@ class FixCurrencyRateEntry(models.Model):
         return True
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         _require_manager(self.env, "Approving an exchange rate")
         for r in self:
             if r.state != "submitted":

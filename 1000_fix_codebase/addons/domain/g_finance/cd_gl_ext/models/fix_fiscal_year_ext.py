@@ -277,9 +277,21 @@ def compute_cash_flow(env, company, date_from, date_to) -> dict:
         ("date", "<=", date_to),
     ]
     lines = env["account.move.line"].search(domain)
+    # ERP readiness D12: a take-on (legacy MIG journal) or the company's
+    # opening entry brings the opening position onto the ledger; it is not a
+    # cash flow of the period. It joins the opening line, so closing cash
+    # still equals the GL.
+    from .fix_ledger_takeon import TAKEON_JOURNAL_CODE
+
+    opening_moves = lines.mapped("move_id").filtered(
+        lambda m: m.journal_id.code == TAKEON_JOURNAL_CODE or m == company.account_opening_move_id
+    )
+    takeon_in_window = round(sum(ln.balance for ln in lines if ln.move_id in opening_moves), 2)
+    lines = lines.filtered(lambda ln: ln.move_id not in opening_moves)
+    opening = round(opening + takeon_in_window, 2)
     categories: dict[str, float] = {}
     basis = "posted cash/bank account.move.line (direct method)"
-    if lines:
+    if lines or opening_moves:
         for move in lines.mapped("move_id"):
             category = _cash_flow_category(move, cash_ids)
             movement = round(
@@ -314,6 +326,7 @@ def compute_cash_flow(env, company, date_from, date_to) -> dict:
         "basis": basis,
         "categories": [{"category": c, "amount": a} for c, a in sorted(categories.items())],
         "opening_cash": opening,
+        "takeon_in_window": takeon_in_window,
         "net_movement": net,
         "closing_cash": round(opening + net, 2),
     }

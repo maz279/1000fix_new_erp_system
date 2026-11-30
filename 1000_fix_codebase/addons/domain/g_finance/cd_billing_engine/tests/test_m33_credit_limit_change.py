@@ -9,6 +9,11 @@
 from pathlib import Path
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 ACCOUNTANT = "account.group_account_user"
@@ -88,11 +93,11 @@ def test_another_finance_manager_approves_and_the_limit_applies(odoo_env, make_u
     _refused(
         odoo_env, UserError, "workflow", lambda: req.with_user(mgr).write({"state": "approved"})
     )
-    _refused(
-        odoo_env, UserError, "group|role|Accounting", lambda: req.with_user(acct).action_approve()
-    )
-    _refused(odoo_env, UserError, "SOD-04", lambda: req.with_user(mgr).action_approve())
-    req.with_user(mgr2).action_approve(note="Within policy")
+    # ERP readiness (owner decision 4): decided from the M63 inbox; an
+    # Accountant and the requester (SOD-04) are never routed it
+    assert_not_routed_to(req, acct, requester=mgr)
+    assert_maker_refused(req, mgr, requester=mgr)
+    approve_routed(req, mgr2, requester=mgr)
     assert req.state == "approved" and req.decided_by == mgr2 and req.applied_at
     assert profile.credit_limit == 75000
     _refused(odoo_env, UserError, "already", lambda: req.with_user(mgr2).action_reject("late"))
@@ -129,7 +134,9 @@ def test_a_rejection_needs_a_reason_and_a_stale_request_is_not_applied(odoo_env,
     stale = same.create({"profile_id": profile.id, "proposed_limit": 20000, "reason": "Second try"})
     # the limit moved underneath it (a migration, as the superuser)
     profile.sudo().write({"credit_limit": 5000})
-    _refused(odoo_env, UserError, "changed since", lambda: stale.with_user(mgr2).action_approve())
+    _refused(
+        odoo_env, UserError, "changed since", lambda: approve_routed(stale, mgr2, requester=acct)
+    )
     assert profile.credit_limit == 5000
 
     _refused(odoo_env, UserError, "requester", lambda: stale.with_user(mgr).action_cancel())
@@ -222,7 +229,7 @@ def test_a_non_finance_requester_can_still_raise_the_ladder(odoo_env, make_user)
         .create({"profile_id": profile.id, "proposed_limit": 5000, "reason": "Branch asked"})
     )
     assert req.current_limit == 0 and req.requested_by == plain
-    req.with_user(mgr).action_approve(note="Within policy")
+    approve_routed(req, mgr, requester=plain, justification="Within policy")
     assert profile.sudo().credit_limit == 5000
 
 
@@ -242,8 +249,9 @@ def test_the_customer_creator_never_decides_their_limit(odoo_env, make_user):
         .with_user(acct)
         .create({"profile_id": profile.id, "proposed_limit": 20000, "reason": "Growth plan"})
     )
-    _refused(odoo_env, UserError, "SOD-08", lambda: req.with_user(maker).action_approve())
+    # SOD-08: the customer's creator is never routed it, nor may decide it
+    assert_maker_refused(req, maker, requester=acct)
     # the refusal left the request untouched for a different manager
     assert req.state == "submitted" and profile.credit_limit == 0
-    req.with_user(other).action_approve(note="Checked references")
+    approve_routed(req, other, requester=acct, justification="Checked references")
     assert req.state == "approved" and profile.credit_limit == 20000

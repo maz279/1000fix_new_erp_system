@@ -63,8 +63,13 @@ class FixRevenuePresentation(models.Model):
 
     _name = "fix.revenue.presentation"
     _description = "Principal / Agent Position (IFRS 15, D-03)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "arrangement, effective_from desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_revenue_presentation"
+    _approval_apply_method = "action_approve"
+    _fin_maker_fields = ("requested_by_id",)
 
     name = fields.Char(compute="_compute_name", store=True)
     company_id = fields.Many2one(
@@ -168,6 +173,7 @@ class FixRevenuePresentation(models.Model):
         """BRU-REV-09: declared once, with its basis, by an Accounting
         Administrator who did not request it (the CFO tier until a CFO group
         exists); the position in force before it ends the day before."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ADMINISTRATOR, "Approving a principal / agent position")
         now = fields.Datetime.now()
         for p in self:

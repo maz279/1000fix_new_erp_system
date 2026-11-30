@@ -21,6 +21,9 @@ from datetime import timedelta
 
 import pytest
 from odoo import Command, fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -313,7 +316,8 @@ def test_a_cancelled_paid_order_raises_a_pending_treasury_refund(so):
 
     # authorised by an accountant, it is a pending treasury instruction that
     # clears the customer's AR (Dr AR control / Cr cash)
-    refund.with_user(so.accountant).action_authorise()
+    # ERP readiness (owner decision 4): authorised from the M63 inbox
+    approve_routed(refund, so.accountant)
     (pay,) = _executions(so.env, refund)
     assert (pay.state, pay.amount) == ("pending", 3450.0)
     assert pay.debit_account_id == _account(so.env, "121000")
@@ -349,16 +353,18 @@ def test_a_refund_instruction_is_pinned_to_its_source(so):
     other = _paid_order(so)
     err = _attempt(
         so.env,
-        lambda: so.env["fix.payment.execution"]
-        .with_user(so.clerk)
-        .create(
-            {
-                "source_model": "fix.service.order",
-                "source_id": other.id,
-                "payee": "Mallory",
-                "amount": 1.0,
-                "operating_unit_id": pay.operating_unit_id.id,
-            }
+        lambda: (
+            so.env["fix.payment.execution"]
+            .with_user(so.clerk)
+            .create(
+                {
+                    "source_model": "fix.service.order",
+                    "source_id": other.id,
+                    "payee": "Mallory",
+                    "amount": 1.0,
+                    "operating_unit_id": pay.operating_unit_id.id,
+                }
+            )
         ),
     )
     assert "event relay" in err
@@ -457,17 +463,19 @@ def test_the_consumers_refuse_a_non_superuser(so):
     invoice = _invoice(so.env, _paid_order(so), 1000.0)
     err = _attempt(
         so.env,
-        lambda: so.env["fix.credit.note"]
-        .with_user(so.accountant)
-        .create(
-            {
-                "operating_unit_id": invoice.operating_unit_id.id,
-                "invoice_id": invoice.id,
-                "amount": 100.0,
-                "reason_code": "order_cancelled",
-                "source_model": "fix.service.order",
-                "source_id": o.id,
-            }
+        lambda: (
+            so.env["fix.credit.note"]
+            .with_user(so.accountant)
+            .create(
+                {
+                    "operating_unit_id": invoice.operating_unit_id.id,
+                    "invoice_id": invoice.id,
+                    "amount": 100.0,
+                    "reason_code": "order_cancelled",
+                    "source_model": "fix.service.order",
+                    "source_id": o.id,
+                }
+            )
         ),
     )
     assert "event relay" in err
@@ -588,15 +596,17 @@ def test_a_settled_claim_raises_the_payout_and_the_courier_recovery(dc):
     assert "cannot exceed" in err
     err = _attempt(
         dc.env,
-        lambda: dc.env["fix.ar.invoice"]
-        .with_user(dc.accountant)
-        .create(
-            {
-                "operating_unit_id": dc.ou.id,
-                "customer_id": dc.courier_partner.id,
-                "source_model": "fix.damage.claim",
-                "source_id": claim.id + 1,
-            }
+        lambda: (
+            dc.env["fix.ar.invoice"]
+            .with_user(dc.accountant)
+            .create(
+                {
+                    "operating_unit_id": dc.ou.id,
+                    "customer_id": dc.courier_partner.id,
+                    "source_model": "fix.damage.claim",
+                    "source_id": claim.id + 1,
+                }
+            )
         ),
     )
     assert "event relay" in err

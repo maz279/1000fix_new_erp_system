@@ -408,8 +408,13 @@ class FixApMatchTolerance(models.Model):
 
     _name = "fix.ap.match.tolerance"
     _description = "AP Three-Way Match Tolerance"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.finance.routed.mixin"]
     _order = "company_id, category_id, amount_from desc, effective_from desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_match_tolerance"
+    _approval_apply_method = "action_approve"
+    _fin_maker_fields = ("requested_by_id",)
 
     name = fields.Char(compute="_compute_name", store=True)
     company_id = fields.Many2one(
@@ -566,6 +571,7 @@ class FixApMatchTolerance(models.Model):
         return True
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         require_finance(self.env, "Approving a match tolerance", manager=True)
         for t in self:
             if t.state != "submitted":
@@ -1198,8 +1204,17 @@ class FixApVendorStatement(models.Model):
 
     _name = "fix.ap.vendor.statement"
     _description = "AP Vendor Statement Reconciliation"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.finance.routed.mixin"]
     _order = "statement_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_vendor_statement"
+    _approval_apply_method = "action_sign_off"
+    _approval_group = "account.group_account_user"
+    _fin_route_groups = ("account.group_account_user", "account.group_account_manager")
+    _fin_amount_field = "difference"
+    _fin_await_states = ("compared",)
+    _fin_maker_fields = ("prepared_by_id",)
 
     name = fields.Char(readonly=True, copy=False, default="New")
     company_id = fields.Many2one(
@@ -1342,6 +1357,7 @@ class FixApVendorStatement(models.Model):
         return True
 
     def action_sign_off(self):
+        self._fin_check_routed_decision()
         require_finance(self.env, "Signing off a vendor statement")
         for s in self:
             if s.state != "compared":
@@ -2007,8 +2023,17 @@ class FixExpenseCardTransaction(models.Model):
 
     _name = "fix.expense.card.transaction"
     _description = "Card Statement Line"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.finance.routed.mixin"]
     _order = "txn_date desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_card_transaction"
+    _approval_apply_method = "action_approve"
+    _approval_group = "account.group_account_user"
+    _fin_route_groups = ("account.group_account_user", "account.group_account_manager")
+    _fin_amount_field = "amount"
+    _fin_await_states = ("explained",)
+    _fin_maker_fields = ("explained_by_id", "holder_id")
 
     _one_line_per_statement_ref = models.Constraint(
         "UNIQUE(card_id, statement_ref)", "This statement line is already recorded for the card."
@@ -2120,6 +2145,7 @@ class FixExpenseCardTransaction(models.Model):
         return True
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         require_finance(self.env, "Approving card spend")
         for t in self:
             if t.state != "explained":

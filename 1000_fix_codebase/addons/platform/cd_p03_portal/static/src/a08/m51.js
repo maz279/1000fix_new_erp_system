@@ -83,8 +83,7 @@ export const MODULE = {
 /* A08 M51-6 (BRU-TAX-22): the adviser's written confirmation, then the CFO. */
 const MASTER_ACTIONS = [
   {m:'action_record_adviser_verification',l:'Record Adviser Confirmation',ask:'Reference of the adviser\'s written confirmation',kwarg:'reference'},
-  {m:'action_cfo_signoff',l:'CFO Sign-Off (Row in Force)'},
-  {m:'action_activate',l:'Activate Proposal (CFO)'},
+  {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
   {m:'action_reject_proposal',l:'Reject Proposal'}
 ];
 /* A08 M51-4/-8: one person asks with a reason, a different Accounting
@@ -93,7 +92,7 @@ const DEDUCTION_ACTIONS = [
   {m:'action_issue_certificate',l:'Issue Certificate'},
   {m:'action_request_void',l:'Request Void (Duplicate)',ask:'Why is this deduction the wrong copy?',kwarg:'reason'},
   {m:'action_request_reopen',l:'Request Reopen',ask:'Why does this deduction go back to withheld?',kwarg:'reason'},
-  {m:'action_approve_correction',l:'Apply Correction (2nd Person)'},
+  {m:'action_request_approval',l:'Request Correction Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
   {m:'action_reject_correction',l:'Reject Correction',ask:'Why is the correction rejected?',kwarg:'reason'},
   {m:'action_clear_duplicate',l:'Not a Duplicate',ask:'Why are both deductions genuine?',kwarg:'reason'}
 ];
@@ -115,7 +114,7 @@ export const SCREENS = {
   'M51-corrections': { kind: 'model_list', model: 'fix.mushak.correction',
     cols: ['register_id','current_line','correction_type','treatment','taxable_amount','vat_amount','reason','requested_by_id','state','decided_by_id','note_id','rejection_reason'],
     stateField: 'state',
-    actions: [{m:'action_approve',l:'Approve & Apply (2nd Person)'},{m:'action_reject',l:'Reject',ask:'Why is it rejected?',kwarg:'reason'}] },
+    actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_reject',l:'Reject',ask:'Why is it rejected?',kwarg:'reason'}] },
   'M51-vat91': { kind: 'model_list', model: 'fix.vat.return',
     cols: ['period','total_taxable','output_vat','input_vat','vds_received_credit','net_payable','net_payable_after_vds','due_date','subledger_status','classification_notes','state','filed_at','nbr_confirmation'],
     stateField: 'state',
@@ -459,7 +458,7 @@ Object.assign(SCREENS, {
     stateField: 'state',
     actions: [
       {m:'action_submit',l:'Submit to CFO'},
-      {m:'action_approve',l:'Approve (CFO, 2nd Person)'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Reject',ask:'Why is the amendment rejected?',kwarg:'reason'},
       {m:'action_mark_filed',l:'Record NBR Filing',ask:'NBR acknowledgement reference of the amended return',kwarg:'reference'}
     ] },

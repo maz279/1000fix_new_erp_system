@@ -10,6 +10,12 @@ from datetime import timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_cannot_approve,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import test_a08_m50_controls as _base
@@ -42,11 +48,9 @@ def _mandate(c, user, **kw):
 def test_mandate_is_approved_by_a_second_administrator_and_then_frozen(c):
     m = _mandate(c, c.mgr)
     m.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError):
-        m.with_user(c.acct).action_approve()  # an accountant does not approve
-    with pytest.raises(UserError):
-        m.with_user(c.mgr).action_approve()  # nor the requester
-    m.with_user(c.mgr2).action_approve()
+    assert_not_routed_to(m, c.acct)
+    assert_maker_refused(m, c.mgr)
+    approve_routed(m, c.mgr2)
     assert m.state == "active" and m.approved_by_id == c.mgr2
     with pytest.raises(UserError):
         m.with_user(c.mgr2).write({"limit_amount": 9_000_000.0})
@@ -58,10 +62,10 @@ def test_mandate_is_approved_by_a_second_administrator_and_then_frozen(c):
 def test_a_change_is_a_new_mandate_that_supersedes_and_keeps_history(c):
     old = _mandate(c, c.acct)
     old.with_user(c.acct).action_submit()
-    old.with_user(c.mgr).action_approve()
+    approve_routed(old, c.mgr)
     new = _mandate(c, c.acct, limit_amount=750000.0, supersedes_id=old.id)
     new.with_user(c.acct).action_submit()
-    new.with_user(c.mgr).action_approve()
+    approve_routed(new, c.mgr)
     assert old.state == "superseded" and old.ended_by_id == c.mgr
     assert new.state == "active"
     assert "750000.00" in c.bank.fix_active_signatories
@@ -105,9 +109,8 @@ def _rule(c, user, **kw):
 def _approved(c, **kw):
     rule = _rule(c, c.acct, **kw)
     rule.with_user(c.acct).action_submit()
-    with pytest.raises(UserError):
-        rule.with_user(c.acct).action_approve()
-    rule.with_user(c.mgr).action_approve()
+    assert_cannot_approve(rule, c.acct)
+    approve_routed(rule, c.mgr)
     return rule
 
 
@@ -181,7 +184,7 @@ def test_a_rule_is_frozen_once_submitted_and_changes_by_version(c):
     assert draft.state == "draft" and draft.version == 2
     draft.with_user(c.acct).write({"keywords": "SMS CHG, SMS FEE"})
     draft.with_user(c.acct).action_submit()
-    draft.with_user(c.mgr2).action_approve()
+    approve_routed(draft, c.mgr2)
     assert rule.state == "retired" and draft.state == "approved"
     with pytest.raises(UserError):
         rule.with_user(c.acct).write({"state": "approved"})
@@ -224,11 +227,10 @@ def test_an_exception_case_has_a_named_owner_and_a_second_person_resolves_it(c):
     case.with_user(c.mgr).action_propose(
         resolution="provider_corrected", note="Corrected report v2"
     )
-    with pytest.raises(UserError):
-        case.with_user(c.mgr).action_approve()  # not the proposer
+    assert_maker_refused(case, c.mgr)  # not the proposer
     with pytest.raises(UserError):
         case.with_user(c.acct).write({"owner_id": c.acct2.id})  # frozen once proposed
-    case.with_user(c.mgr2).action_approve()
+    approve_routed(case, c.mgr2)
     assert case.state == "resolved" and case.resolved_by_id == c.mgr2
 
 
@@ -321,9 +323,8 @@ def test_fx_conversion_posts_the_realised_difference_after_a_second_approval(c):
     conv.with_user(c.acct).action_submit()
     with pytest.raises(UserError):
         conv.with_user(c.acct).write({"amount_to": 2000.0})
-    with pytest.raises(UserError):
-        conv.with_user(c.acct).action_approve()
-    conv.with_user(c.mgr).action_approve()
+    assert_cannot_approve(conv, c.acct)
+    approve_routed(conv, c.mgr)
     assert conv.state == "posted" and conv.move_id.state == "posted"
     assert round(conv.book_rate, 2) == 118.0
     assert round(conv.realised_difference, 2) == -2000.0  # paid 120,000 for 118,000 of USD
@@ -377,9 +378,8 @@ def test_new_records_refuse_a_plain_user(c):
 def test_an_administrator_does_not_approve_their_own_rule(c):
     rule = _rule(c, c.mgr)
     rule.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError):
-        rule.with_user(c.mgr).action_approve()
-    rule.with_user(c.mgr2).action_approve()
+    assert_cannot_approve(rule, c.mgr)
+    approve_routed(rule, c.mgr2)
     assert rule.state == "approved" and rule.approved_by_id == c.mgr2
 
 
@@ -400,8 +400,7 @@ def test_an_administrator_does_not_approve_their_own_conversion(c):
         )
     )
     conv.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError):
-        conv.with_user(c.mgr).action_approve()
-    conv.with_user(c.mgr2).action_approve()
+    assert_cannot_approve(conv, c.mgr)
+    approve_routed(conv, c.mgr2)
     # sold 500 at 120 against a book rate of 118: a 1,000 gain
     assert round(conv.realised_difference, 2) == 1000.0

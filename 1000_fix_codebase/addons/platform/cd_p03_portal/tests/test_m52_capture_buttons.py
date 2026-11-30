@@ -402,6 +402,9 @@ def test_every_served_action_exists_on_its_model():
         if model not in classes:
             continue  # served models defined outside cd_ap_ext (take-on, cd_gl_ext)
         missing = acts - classes[model][1] - (PRINT_ACTIONS if model in printed else set())
+        # the routed approvals inherit Request / Recall from the M63 mixin
+        # (ERP readiness, owner decision 4)
+        missing -= {"action_request_approval", "action_recall_approval"}
         assert not missing, "%s serves %s, which the model lacks" % (model, sorted(missing))
 
 

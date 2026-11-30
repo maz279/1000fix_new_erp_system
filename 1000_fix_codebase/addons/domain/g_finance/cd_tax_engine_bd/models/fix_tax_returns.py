@@ -664,6 +664,11 @@ class FixVatReturn(models.Model):
         start, next_start = _period_bounds(self.period)
         MoveLine = self.env["account.move.line"]
         balances: dict[int, Decimal] = {}
+        # ERP readiness D4: the period's VAT is what its supplies and purchases
+        # booked; a settlement of a return (the VAT challan, the VDS claim, the
+        # input-against-output offset) moves the balance, not the period's VAT.
+        # Counting it made a period's 9.1 unfileable once its VAT was paid.
+        settlements = self._fix_vat_settlement_moves(self.company_id)
         for account in (out_acc, in_acc):
             lines = MoveLine.search(
                 [
@@ -672,10 +677,49 @@ class FixVatReturn(models.Model):
                     ("parent_state", "=", "posted"),
                     ("date", ">=", start),
                     ("date", "<", next_start),
+                    ("move_id", "not in", settlements.ids),
                 ]
             )
             balances[account.id] = sum((Decimal(str(line.balance)) for line in lines), Decimal("0"))
         return -balances[out_acc.id], balances[in_acc.id]
+
+    @api.model
+    def _fix_vat_settlement_moves(self, company):
+        """The posted entries that SETTLE Mushak 9.1 returns rather than book
+        VAT: VAT challans; extended with the VDS claims and the input VAT
+        offsets (fix_tax_returns_a08)."""
+        challans = (
+            self.env["fix.tax.challan"]
+            .sudo()
+            .search(
+                [
+                    ("company_id", "=", company.id),
+                    ("tax_kind", "=", "vat"),
+                    ("move_id", "!=", False),
+                ]
+            )
+        )
+        return challans.mapped("move_id").filtered(lambda m: m.state == "posted")
+
+    @api.model
+    def _fix_vat_settled(self, company, as_of=None):
+        """ERP readiness D4: what the settlements moved on the VAT accounts up
+        to `as_of`: {"output_settled": debits on the output VAT account (a
+        positive figure), "input_offset": credits on the input VAT account (a
+        positive figure)}. The AUT-FIN-08 VAT proofs subtract them."""
+        moves = self._fix_vat_settlement_moves(company)
+        if as_of:
+            moves = moves.filtered(lambda m: m.date <= fields.Date.to_date(as_of))
+        out = {"output_settled": 0.0, "input_offset": 0.0}
+        roles = (("vat_output", "output_settled", 1.0), ("vat_input", "input_offset", -1.0))
+        for role, key, sign in roles:
+            try:
+                account = tax_account(self.env, company, role)
+            except UserError:
+                continue
+            lines = moves.line_ids.filtered(lambda line, acc=account: line.account_id == acc)
+            out[key] = round(sign * sum(lines.mapped("balance")), 2)
+        return out
 
     def _gl_vat_account_codes(self) -> tuple[str | None, str | None]:
         """The codes of the VAT output / input accounts the GL side is read

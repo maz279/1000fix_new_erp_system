@@ -1691,8 +1691,18 @@ class FixArAllocationCapture(models.Model):
 class FixArRefund(models.Model):
     _name = "fix.ar.refund"
     _description = "AR Refund (on-account money)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_ar_refund"
+    _approval_apply_method = "action_authorise"
+    _fin_amount_field = "amount"
+    _fin_await_states = ("requested",)
+    _fin_maker_fields = ("requested_by_id",)
+    # up to the direct band an Accountant authorises, above it the Administrator
+    _fin_direct_param = PARAM_REFUND_DIRECT_MAX
+    _fin_direct_default = 10000.0
 
     company_id = fields.Many2one("res.company", required=True, index=True, readonly=True)
     operating_unit_id = fields.Many2one("operating.unit", index=True, readonly=True)
@@ -1812,6 +1822,7 @@ class FixArRefund(models.Model):
         """Authorised by someone other than the requester: an Accountant up to
         the direct band, the Accounting Administrator above it. Treasury (M50)
         executes it from a pending instruction (Dr receivable / Cr bank)."""
+        self._fin_check_routed_decision()
         require_role(self.env, GROUP_ACCOUNTANT, "Authorising a refund")
         direct_max = float_param(self.env, PARAM_REFUND_DIRECT_MAX, 10000.0)
         for rec in self:
@@ -1984,7 +1995,10 @@ class FixArUnbilledException(models.Model):
     def create(self, vals_list):
         if not self.env.su:
             _require_billing(self.env, "Reporting unbilled work")
-        today = fields.Date.today()
+        # ERP readiness regression: the business day is Dhaka's (UTC+6). The
+        # streams date a due period in Dhaka days, so between 18:00 and 24:00
+        # UTC a period due "today" was refused as not yet delivered.
+        today = fields.Date.context_today(self.with_context(tz="Asia/Dhaka"))
         for vals in vals_list:
             when = fields.Date.to_date(vals.get("delivered_at"))
             if when and when > today:

@@ -142,6 +142,31 @@ NON_FILER_FLOOR_PARAM = "cd_tax_engine_bd.non_filer_multiplier_floor"
 NON_FILER_FLOOR_DEFAULT = 1.5
 
 
+def statutory_uplift(env, defaults, on_date=None, company=None):
+    """ERP readiness D7, owner decision 3 (30 Nov 2026): ONE 50% uplift per
+    deduction, whatever the number of ITA 2023 defaults (no PSR s.142, no TIN,
+    payment not by bank). It used to compound (1.5 x 1.5 x 1.5 = 3.375 for a
+    cash payment to a vendor with neither PSR nor TIN). The multiplier is the
+    M51 statutory parameter non_filer_multiplier (seeded 1.5, flagged verify
+    with adviser: shown on the sign-off queue until the adviser confirms the
+    single-uplift reading); with no row in force, the statutory floor."""
+    if not defaults:
+        return 1.0
+    floor = float_param(env, NON_FILER_FLOOR_PARAM, NON_FILER_FLOOR_DEFAULT)
+    try:
+        value = env["fix.tax.parameter"].sudo().get_value("non_filer_multiplier", on_date, company)
+    except UserError:
+        value = floor
+    return round(max(value, floor), 3)
+
+
+def statutory_uplift_floor(env, defaults):
+    """The lowest multiplier a deduction with `defaults` may carry (D7)."""
+    if not defaults:
+        return 1.0
+    return round(float_param(env, NON_FILER_FLOOR_PARAM, NON_FILER_FLOOR_DEFAULT), 3)
+
+
 def float_param(env, key, default):
     raw = env["ir.config_parameter"].sudo().get_param(key)
     try:
@@ -197,8 +222,40 @@ class _MasterApproval(models.AbstractModel):
     (action_record_adviser_verification, then action_cfo_signoff)."""
 
     _name = "fix.tax.master.approval.mixin"
-    _inherit = ["fix.guarded.mixin"]
+    _inherit = ["fix.finance.routed.mixin"]
     _description = "Statutory master row: two-step activation"
+
+    # ERP readiness (owner decision 4): the CFO's step (activating a proposal,
+    # signing off a row in force) is decided from the M63 inbox.
+    _approval_domain = "fin_tax_master"
+    _approval_apply_method = "action_cfo_signoff"
+    _approval_group = CFO_GROUP
+    _fin_maker_fields = ("proposed_by_id", "adviser_verified_by_id")
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        if self.state == "proposed":
+            return not self.verify_with_adviser
+        return self.state == "active" and self.signoff_state == "cfo"
+
+    def action_request_approval(self, justification=None):
+        for rec in self:
+            if rec.verify_with_adviser and rec.state in ("proposed", "active"):
+                raise UserError(
+                    "%s is flagged verify-with-adviser: record the adviser's written "
+                    "confirmation before it goes to the CFO." % rec.display_name
+                )
+            if rec.state == "active" and rec.signoff_state == "signed":
+                raise UserError("%s is already signed off." % rec.display_name)
+            if rec.state == "retired":
+                raise UserError("%s is retired: nothing to approve." % rec.display_name)
+        return super().action_request_approval(justification=justification)
+
+    def _approval_apply(self):
+        # a proposal is activated; a row already in force is signed off
+        if self.state == "proposed":
+            return self.action_activate()
+        return self.action_cfo_signoff()
 
     state = fields.Selection(
         MASTER_STATES, string="Status", required=True, default="active", tracking=True, index=True
@@ -400,6 +457,7 @@ class _MasterApproval(models.AbstractModel):
         """Second step: the CFO, who neither proposed the row nor recorded the
         confirmation, activates it once the adviser's confirmation is recorded.
         (The CFO need not hold the accounting ACLs: the check is here.)"""
+        self._fin_check_routed_decision()
         self._fix_require_cfo("Activating a statutory master row")
         for rec in self:
             if rec.state != "proposed":
@@ -431,6 +489,7 @@ class _MasterApproval(models.AbstractModel):
     def action_cfo_signoff(self):
         """Second step for a row already in force: the CFO accepts the adviser's
         confirmation someone else recorded. Changes nothing but the sign-off."""
+        self._fin_check_routed_decision()
         self._fix_require_cfo("Signing off a statutory master row")
         for rec in self:
             if rec.state != "active":

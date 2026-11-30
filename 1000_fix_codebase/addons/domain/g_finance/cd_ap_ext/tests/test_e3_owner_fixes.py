@@ -19,6 +19,9 @@ from datetime import date
 
 import pytest
 from odoo.addons.cd_ap_ext.tests.p2p_fixtures import register_supplier
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+)
 from odoo.exceptions import AccessError, UserError
 
 pytestmark = [pytest.mark.financial]
@@ -303,7 +306,7 @@ def test_f8_approved_return_note_reverses_vat_and_the_withheld_tds(e3):
     deduction = bill.withholding_line_ids.filtered(lambda w: w.tax_kind == "tds")
     base0, tds0 = deduction.base_amount, deduction.amount
     note = bill.sudo()._fix_raise_return_note(e3["product"], 5.0, "MUSHAK-67-E3c", "RTV/E3/4")
-    note.with_user(e3["acc2"]).action_approve()
+    approve_routed(note, e3["acc2"])  # decided from the M63 inbox (owner decision 4)
     lines = note.move_id.line_ids
     acc = e3["accounts"]
 
@@ -336,7 +339,7 @@ def test_f8_a_deposited_deduction_is_not_reversed(e3):
     deduction.sudo()._guarded().write({"state": "deposited"})
     amount0 = deduction.amount
     note = bill.sudo()._fix_raise_return_note(e3["product"], 5.0, "MUSHAK-67-E3d", "RTV/E3/5")
-    note.with_user(e3["acc2"]).action_approve()
+    approve_routed(note, e3["acc2"])
     assert note.tds_amount == 0.0 and deduction.amount == amount0
     assert not note.move_id.line_ids.filtered(
         lambda ml: ml.account_id == e3["accounts"]["tds_payable"]

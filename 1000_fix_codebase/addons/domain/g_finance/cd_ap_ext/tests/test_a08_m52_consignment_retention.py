@@ -14,11 +14,15 @@ from __future__ import annotations
 
 import base64
 import itertools
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 from odoo import fields
 from odoo.addons.cd_ap_ext.models.fix_ap_capture import BUCKETS, ageing_by_vendor
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 pytestmark = [pytest.mark.financial]
@@ -33,7 +37,10 @@ D = date(2026, 10, 1)
 PERIOD_START = date(2026, 11, 1)
 PERIOD_END = date(2026, 11, 30)
 SETTLED_ON = date(2026, 11, 20)
-FUTURE_RELEASE = date(2026, 11, 30)
+# A release date still in the future whenever the suite runs: the fixed
+# 30 Nov 2026 stopped being "future" on that day and the early-release
+# refusal under test no longer applied (ERP readiness regression).
+FUTURE_RELEASE = date.today() + timedelta(days=60)
 
 
 class Ctx:
@@ -348,11 +355,11 @@ def test_consignment_settlement_rate_times_qty_posts_with_dims_and_second_person
     assert all(line.rate_source == "agreement" for line in settlement.line_ids)
 
     settlement.with_user(c.acc1).action_submit()
-    exc = refused(c.env, lambda: settlement.with_user(c.acc1).action_approve())
-    assert exc and "Segregation of duties" in str(exc)
+    # ERP readiness (owner decision 4): decided from the M63 inbox
+    assert_maker_refused(settlement, c.acc1, requester=c.acc1)
     assert settlement.state == "submitted"
 
-    settlement.with_user(c.acc2).action_approve()
+    approve_routed(settlement, c.acc2)
     assert settlement.state == "approved" and settlement.move_id.state == "posted"
     move = settlement.move_id
     lines = move.line_ids
@@ -412,7 +419,7 @@ def test_consignment_settlement_vat_follows_the_partner_profile(c):
     assert settlement.tax_profile_id == profile
 
     settlement.with_user(c.acc1).action_submit()
-    settlement.with_user(c.acc2).action_approve()
+    approve_routed(settlement, c.acc2)
     lines = settlement.move_id.line_ids
     expense = lines.filtered(lambda m: m.account_id == c.a["expense"])
     vat = lines.filtered(lambda m: m.account_id == c.a["vat_input"])
@@ -430,7 +437,7 @@ def test_consignment_settlement_missing_expense_role_fails_closed(c):
     settlement = _settlement(c, brand, partner)
     settlement.with_user(c.acc1).action_gather()
     settlement.with_user(c.acc1).action_submit()
-    exc = refused(c.env, lambda: settlement.with_user(c.acc2).action_approve())
+    exc = refused(c.env, lambda: approve_routed(settlement, c.acc2, requester=c.acc1))
     assert exc and "cd_ap_ext.account_code.expense" in str(exc)
     settlement.invalidate_recordset()
     assert settlement.state == "submitted" and not settlement.move_id

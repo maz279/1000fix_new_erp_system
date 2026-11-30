@@ -24,6 +24,11 @@ from datetime import timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_cannot_approve,
+    assert_maker_refused,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 pytestmark = [pytest.mark.financial]
@@ -735,7 +740,7 @@ def _fund(c, ceiling=10000.0, voucher_limit=5000.0, fill=True, custodian=None):
             .with_user(c.acct)
             .create({"fund_id": fund.id, "amount": ceiling, "journal_id": c.bank.id})
         )
-        t.with_user(c.mgr).action_approve()
+        approve_routed(t, c.mgr)
         t.with_user(c.acct).action_pay()
     return fund
 
@@ -759,8 +764,7 @@ def _voucher(c, fund, amount, user=None):
 def test_m50_i01_voucher_submitter_cannot_approve(c):
     v = _voucher(c, _fund(c), 500.0)
     v.with_user(c.acct).action_submit()
-    with pytest.raises(UserError, match="Segregation"):
-        v.with_user(c.acct).action_approve()
+    assert_maker_refused(v, c.acct)
 
 
 def test_m50_i02_voucher_submitter_stamp_cannot_be_rewritten(c):
@@ -768,15 +772,14 @@ def test_m50_i02_voucher_submitter_stamp_cannot_be_rewritten(c):
     v.with_user(c.acct).action_submit()
     with pytest.raises(REFUSED):
         v.with_user(c.acct).write({"submitted_by_id": c.acct2.id})
-    with pytest.raises(UserError):
-        v.with_user(c.acct).action_approve()
+    assert_cannot_approve(v, c.acct)
 
 
 def test_m50_i03_voucher_posts_the_approved_amount(c):
     fund = _fund(c)
     v = _voucher(c, fund, 500.0)
     v.with_user(c.acct).action_submit()
-    v.with_user(c.acct2).action_approve()
+    approve_routed(v, c.acct2)
     with pytest.raises(REFUSED):
         v.with_user(c.acct).write({"amount": 4900.0})
     v.with_user(c.acct).action_post()
@@ -796,15 +799,14 @@ def test_m50_i04b_custodian_cannot_approve(c):
     fund = _fund(c, custodian=custodian)
     v = _voucher(c, fund, 300.0)
     v.with_user(c.acct).action_submit()
-    with pytest.raises(UserError, match="custodian"):
-        v.with_user(c.acct2).action_approve()
+    assert_maker_refused(v, c.acct2)
 
 
 def test_m50_i05_count_includes_approved_unposted_vouchers(c):
     fund = _fund(c)
     v = _voucher(c, fund, 2000.0)
     v.with_user(c.acct).action_submit()
-    v.with_user(c.acct2).action_approve()
+    approve_routed(v, c.acct2)
     cnt = (
         c.env["fix.imprest.count"]
         .with_user(c.acct)
@@ -840,7 +842,7 @@ def test_m50_i06b_variance_recomputed_at_booking(c):
     cnt.with_user(c.acct).action_reconcile()
     v = _voucher(c, fund, 1000.0)
     v.with_user(c.acct).action_submit()
-    v.with_user(c.acct2).action_approve()  # the box changed after the count
+    approve_routed(v, c.acct2)
     with pytest.raises(UserError, match="count the box again"):
         cnt.with_user(c.mgr).action_book_variance()
 
@@ -872,15 +874,13 @@ def test_m50_i08_topup_requester_cannot_approve(c):
         .with_user(c.mgr)
         .create({"fund_id": fund.id, "amount": 1000.0, "journal_id": c.bank.id})
     )
-    with pytest.raises(UserError):
-        t.with_user(c.mgr).action_approve()
+    assert_cannot_approve(t, c.mgr)
     t2 = (
         c.env["fix.imprest.topup"]
         .with_user(c.acct)
         .create({"fund_id": fund.id, "amount": 1000.0, "journal_id": c.bank.id})
     )
-    with pytest.raises(UserError):
-        t2.with_user(c.acct2).action_approve()
+    assert_cannot_approve(t2, c.acct2)
 
 
 def test_m50_i09_topup_requester_stamp_cannot_be_rewritten(c):
@@ -896,8 +896,7 @@ def test_m50_i09_topup_requester_stamp_cannot_be_rewritten(c):
         c.env["fix.imprest.topup"].with_user(c.mgr).create(
             {"fund_id": fund.id, "amount": 1.0, "requested_by_id": c.acct.id}
         )
-    with pytest.raises(UserError):
-        t.with_user(c.mgr).action_approve()
+    assert_cannot_approve(t, c.mgr)
 
 
 def test_m50_i10_topup_state_cannot_be_forged(c):
@@ -921,7 +920,7 @@ def test_m50_i11_topup_ceiling_held_after_approval(c):
         .with_user(c.acct)
         .create({"fund_id": fund.id, "amount": 5000.0, "journal_id": c.bank.id})
     )
-    t.with_user(c.mgr).action_approve()
+    approve_routed(t, c.mgr)
     with pytest.raises(REFUSED):
         t.with_user(c.acct).write({"amount": 50000.0})
     t.with_user(c.acct).action_pay()
@@ -1277,7 +1276,9 @@ def test_m50_c03_shortage_needs_a_second_approver_and_blocks_the_rider(c):
     with pytest.raises(UserError, match="second Accounting Administrator"):
         s.with_user(c.mgr).action_settle()
     # unconfigured thresholds: the escalated tier, which states why (M50-10)
-    s.with_user(c.mgr).action_approve_shortage(note="Rider's collection stolen, FIR 88")
+    # ERP readiness (owner decision 4): the shortage is approved from the M63
+    # inbox; the reason is stated with the request
+    approve_routed(s, c.mgr, requester=c.acct, justification="Rider's collection stolen, FIR 88")
     with pytest.raises(UserError, match="Segregation"):
         s.with_user(c.mgr).action_settle()
     s.with_user(c.mgr2).action_settle()
@@ -1483,9 +1484,8 @@ def test_ref_m50_f02b_amendment_reschedules_after_second_approval(c):
     )
     with pytest.raises(REFUSED):
         am.with_user(c.acct).write({"state": "approved"})
-    with pytest.raises(UserError):
-        am.with_user(c.acct).action_approve()
-    am.with_user(c.mgr).action_approve()
+    assert_cannot_approve(am, c.acct)
+    approve_routed(am, c.mgr)
     planned = fac.repayment_ids.filtered(lambda r: r.state == "planned")
     assert len(planned) == 6 and fac.interest_rate == 10.0
     assert round(sum(planned.mapped("principal")), 2) == outstanding
@@ -1509,9 +1509,8 @@ def test_m50_f03_covenant_terms_approved_and_test_history_unforgeable(c):
     )
     with pytest.raises(UserError, match="not approved"):
         cov.with_user(c.mgr).action_test()
-    with pytest.raises(UserError):
-        cov.with_user(c.mgr).action_approve()
-    cov.with_user(c.mgr2).action_approve()
+    assert_cannot_approve(cov, c.mgr)
+    approve_routed(cov, c.mgr2)
     cov.with_user(c.acct).action_test()
     assert cov.last_result == "breach"
     with pytest.raises(REFUSED):
@@ -1663,7 +1662,7 @@ def test_m50_18_consumer_and_crons_are_registered_and_run(c):
             }
         )
     )
-    cov.with_user(c.mgr2).action_approve()
+    approve_routed(cov, c.mgr2)
     assert c.env["fix.facility.covenant"]._cron_test_covenants() >= 1
     assert cov.test_ids and cov.last_tested == c.today
     # the relay delivers a real payment.requested to the consumer

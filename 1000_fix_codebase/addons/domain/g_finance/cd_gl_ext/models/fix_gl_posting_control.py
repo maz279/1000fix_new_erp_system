@@ -152,7 +152,84 @@ class AccountMove(models.Model):
             return False
         if "stock_valuation_layer_ids" in move._fields and move.stock_valuation_layer_ids:
             return False
-        return not (move.reversed_entry_id and move._fix_is_mirror_of(move.reversed_entry_id))
+        if move.reversed_entry_id and move._fix_is_mirror_of(move.reversed_entry_id):
+            # ERP readiness D1 (P0): an exact reversal is a manual journal
+            # when what it reverses was one. It used to count as non-manual,
+            # so anyone with account.move rights posted (and re-posted) the
+            # reversal of an approved journal with no approval at all.
+            return move.reversed_entry_id._fix_is_manual_origin()
+        return True
+
+    def _fix_is_manual_origin(self) -> bool:
+        """True when this POSTED entry was a manual journal: structurally
+        manual and either decided by a fix.journal.approval, posted from a
+        manual source (workspace / template), or posted with no M19 log at
+        all (a plain Odoo posting). An entry an engine posted through the M19
+        API (allocation, FX revaluation, impairment...) is the engine's: its
+        reversal is the engine's business, not a manual journal."""
+        self.ensure_one()
+        move = self.sudo()
+        if not move._fix_is_manual_entry():
+            return False
+        if self.env["fix.journal.approval"].sudo().search_count([("move_id", "=", move.id)]):
+            return True
+        logs = self.env["fix.journal.posting.log"].sudo().search([("move_id", "=", move.id)])
+        return not logs or any(log.source in ("manual", "template") for log in logs)
+
+    def _fix_live_reversals(self):
+        """The reversals of this entry that are not cancelled."""
+        self.ensure_one()
+        return (
+            self.env["account.move"]
+            .sudo()
+            .search([("reversed_entry_id", "=", self.id), ("state", "!=", "cancel")])
+        )
+
+    def _fix_check_not_reversed(self, allow=None):
+        """D1: an entry is reversed once. A second reversal of a journal entry
+        that already has a posted or pending reversal is refused, whoever runs
+        the code (a double reversal is never a correction)."""
+        for move in self.filtered(lambda m: m.move_type == "entry"):
+            others = move._fix_live_reversals() - (allow or self.browse())
+            if others:
+                raise UserError(
+                    "%s is already reversed by %s; an entry is reversed once (BRU-FIN-12). "
+                    "Discard that reversal first if it is wrong."
+                    % (move.display_name, ", ".join(others.mapped("display_name")))
+                )
+
+    def _reverse_moves(self, default_values_list=None, cancel=False):
+        """D1 (P0): Odoo's reversal wizard and every caller of _reverse_moves.
+
+        - An entry is reversed once (refused otherwise, superuser included).
+        - The reversal of a MANUAL journal, requested by a user without the M19
+          token, is created as a DRAFT and routed to the same DOFA-tier
+          approval as a manual journal (fix.journal.approval: tier by amount,
+          preparer excluded), queued in the posting log; the approver's
+          decision posts it (and reconciles it with the original when the
+          caller asked for a cancelling reversal). Engines that reverse their
+          own postings call this with the M19 token and post it themselves."""
+        self._fix_check_not_reversed()
+        forced = bool(self.env.context.get("fix_route_reversal"))
+        routed = self.filtered(
+            lambda m: m.state == "posted"
+            and (forced or (not self.env.su and not has_m19_token(self.env)))
+            and m._fix_is_manual_origin()
+        )
+        if not routed:
+            return super()._reverse_moves(default_values_list, cancel=cancel)
+        if routed != self:
+            raise UserError(
+                "Reverse manual journal entries on their own: %s need an approval, the others "
+                "do not." % ", ".join(routed.mapped("display_name"))
+            )
+        from .fix_gl_ext import route_reversal_drafts
+
+        reversals = super()._reverse_moves(default_values_list, cancel=False)
+        route_reversal_drafts(
+            self.env, reversals, cancel=cancel, reason=self.env.context.get("fix_reversal_reason")
+        )
+        return reversals
 
     # ---- checks -------------------------------------------------------------
     def _fix_check_control_accounts(self, source=None):
@@ -248,6 +325,9 @@ class AccountMove(models.Model):
         # (the lock exception, or the env with_reopen_posting() issues)
         # admits it.
         manual_style._fix_check_not_in_closed_period()
+        # D1: a reversal posts only while it is the entry's one reversal.
+        for move in self.filtered(lambda m: m.reversed_entry_id):
+            move.reversed_entry_id._fix_check_not_reversed(allow=move)
         if token:
             # An approval covers what it was given for: the entry posted is the
             # entry that was approved.
@@ -285,6 +365,18 @@ class AccountMove(models.Model):
 
     def button_cancel(self):
         return super(AccountMove, self._fix_state_ctx()).button_cancel()
+
+    def action_fix_reverse_manual(self, reason=None):
+        """D1: reverse a posted manual journal from the workspace. The reversal
+        is drafted and routed for approval (see reverse_journal_entry)."""
+        from .fix_gl_ext import reverse_journal_entry
+
+        self.ensure_one()
+        reversal = reverse_journal_entry(self.env, self, reason=reason)
+        return {
+            "message": "Reversal %s drafted and routed for approval."
+            % (reversal.display_name or reversal.id)
+        }
 
     # ---- the documented M19 API for sub-ledgers (B4/B5 contract) -----------
     @api.model
@@ -442,6 +534,10 @@ class FixJournalApproval(models.Model):
     )
     source = fields.Char(default="manual", readonly=True)
     reason = fields.Char(string="Reason / Narrative")
+    # D1: the entry this approval's draft reverses, and whether the reversal
+    # cancels it (reconciled with the original once posted).
+    reversed_entry_id = fields.Many2one(related="move_id.reversed_entry_id", string="Reverses")
+    reversal_cancel = fields.Boolean(readonly=True, copy=False)
     state = fields.Selection(JE_APPROVAL_STATES, default="draft", required=True, tracking=True)
     lines_snapshot = fields.Text(readonly=True, copy=False)
     log_id = fields.Many2one("fix.journal.posting.log", readonly=True, ondelete="set null")
@@ -460,6 +556,7 @@ class FixJournalApproval(models.Model):
             "move_id",
             "company_id",
             "source",
+            "reversal_cancel",
         }
 
     @api.depends("move_id.name", "move_id.ref")
@@ -585,7 +682,12 @@ class FixJournalApproval(models.Model):
                 raise UserError("%s is not a draft entry." % move.display_name)
             if system and rec.state == "draft":
                 rec._guarded().write({"lines_snapshot": _move_snapshot(move)})
-            move.with_context(**m19_context(rec.source or "manual"))._post(soft=False)
+            ctx = m19_context(rec.source or "manual")
+            if move.reversed_entry_id and rec.reversal_cancel:
+                # D1: a cancelling reversal is reconciled with the original,
+                # as Odoo's own _reverse_moves(cancel=True) does.
+                ctx["move_reverse_cancel"] = True
+            move.with_context(**ctx)._post(soft=False)
             rec._guarded().write(
                 {
                     "state": "posted",

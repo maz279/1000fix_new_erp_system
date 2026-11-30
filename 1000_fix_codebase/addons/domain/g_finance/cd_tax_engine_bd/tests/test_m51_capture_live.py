@@ -10,6 +10,12 @@ import base64
 from datetime import timedelta
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_cannot_approve,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import test_a08_m51_controls as _base
@@ -61,12 +67,10 @@ def test_marketplace_model_is_declared_by_opinion_and_cfo_and_then_frozen(c):
         _proposal(c, user=c.acct)  # an accountant does not declare the position
     row = _proposal(c)
     assert row.state == "proposed" and row.basis_of_charge == "commission"
-    with pytest.raises(UserError):
-        row.with_user(c.filer).action_activate()  # not before the opinion is recorded
+    assert_cannot_approve(row, c.filer)
     row.with_user(c.mgr).action_record_adviser_verification(reference="Opinion letter 7/2026")
-    with pytest.raises(UserError):
-        row.with_user(c.mgr).action_activate()  # an administrator is not the CFO
-    row.with_user(c.filer).action_activate()
+    assert_not_routed_to(row, c.mgr)  # an administrator is not the CFO
+    approve_routed(row, c.filer)
     assert row.state == "active" and row.signoff_state == "signed"
     assert row.cfo_signed_by_id == c.filer
     got = c.cenv[MKT].determine(1000.0, 150.0, company=c.co)
@@ -79,15 +83,14 @@ def test_the_cfo_who_proposed_or_confirmed_does_not_activate(c):
     c.filer.sudo().write({"group_ids": [(4, c.env.ref(_base.MGR).id)]})
     row = _proposal(c, user=c.filer)
     row.with_user(c.mgr).action_record_adviser_verification(reference="Opinion 1")
-    with pytest.raises(UserError, match="Segregation"):
-        row.with_user(c.filer).action_activate()
+    assert_maker_refused(row, c.filer)
 
 
 def test_marketplace_activation_needs_the_opinion_file(c):
     row = _proposal(c, opinion_file=False, opinion_filename=False)
     row.with_user(c.mgr).action_record_adviser_verification(reference="Opinion 2")
     with pytest.raises(UserError, match="opinion"):
-        row.with_user(c.filer).action_activate()
+        approve_routed(row, c.filer)
 
 
 def test_the_declared_model_cannot_vary(c):
@@ -120,7 +123,7 @@ def test_the_declared_model_cannot_vary(c):
     # a change is a new proposal whose activation closes the old window
     new = _proposal(c, date_from=c.today)
     new.with_user(c.mgr).action_record_adviser_verification(reference="Opinion 3")
-    new.with_user(c.filer).action_activate()
+    approve_routed(new, c.filer)
     assert first.date_to == c.today - timedelta(days=1)
     assert c.cenv[MKT].get_declared(c.co) == new
 
@@ -176,9 +179,8 @@ def test_a_filed_return_is_amended_with_evidence_cfo_approval_and_filing(c):
     assert amd.difference == round(900.0 - net_before, 2)
     with pytest.raises(UserError):
         amd.with_user(c.acct).write({"amended_output_vat": 99.0})  # frozen once submitted
-    with pytest.raises(UserError):
-        amd.with_user(c.mgr).action_approve()  # an administrator is not the CFO
-    amd.with_user(c.filer).action_approve()
+    assert_not_routed_to(amd, c.mgr)  # an administrator is not the CFO
+    approve_routed(amd, c.filer)
     assert amd.state == "approved" and amd.approved_by_id == c.filer
     with pytest.raises(UserError, match="acknowledgement"):
         amd.with_user(c.filer).action_mark_filed(reference="IVAS-AMD-1")
@@ -204,8 +206,7 @@ def test_the_preparer_of_an_amendment_does_not_approve_it(c):
     ret = _filed_return(c)
     amd = _amendment(c, ret, user=c.filer, evidence_file=FILE)
     amd.with_user(c.filer).action_submit()
-    with pytest.raises(UserError, match="Segregation"):
-        amd.with_user(c.filer).action_approve()
+    assert_maker_refused(amd, c.filer)
     with pytest.raises(UserError, match="why"):
         amd.with_user(c.filer).action_reject(reason="")
 

@@ -50,6 +50,18 @@ class FixVatReturnA08(models.Model):
     vds_claim_move_id = fields.Many2one(
         "account.move", string="VDS Claim Entry", readonly=True, copy=False
     )
+    # ERP readiness D4 (M51 FR-TAX-018: input credit "offset against output"):
+    # on filing, the input VAT credit the return uses (this period's input
+    # plus the opening credit it consumes) is set off against the period's
+    # output VAT: Dr output VAT / Cr input VAT. What remains on the output
+    # account is the net payable the challan settles; what remains on the
+    # input account is the credit carried forward.
+    vat_offset_amount = fields.Monetary(
+        string="Input VAT Set Off", currency_field="currency_id", readonly=True, copy=False
+    )
+    vat_offset_move_id = fields.Many2one(
+        "account.move", string="Input VAT Offset Entry", readonly=True, copy=False
+    )
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
@@ -57,6 +69,8 @@ class FixVatReturnA08(models.Model):
             "net_payable_after_vds",
             "vds_certificate_ids",
             "vds_claim_move_id",
+            "vat_offset_amount",
+            "vat_offset_move_id",
         }
 
     @api.constrains("period")
@@ -137,18 +151,86 @@ class FixVatReturnA08(models.Model):
         certs.action_mark_claimed("Mushak 9.1 %s (%s)" % (self.period, self.nbr_confirmation or ""))
         self._guarded().write({"vds_claim_move_id": move.id})
 
+    @api.model
+    def _fix_vat_settlement_moves(self, company):
+        moves = super()._fix_vat_settlement_moves(company)
+        returns = self.sudo().search([("company_id", "=", company.id), ("state", "=", "filed")])
+        extra = returns.mapped("vds_claim_move_id") | returns.mapped("vat_offset_move_id")
+        return moves | extra.filtered(lambda m: m.state == "posted")
+
+    def _vat_offset_due(self):
+        """The input VAT credit this return sets off against its output VAT:
+        output less the net payable (never negative)."""
+        self.ensure_one()
+        return money(max(0.0, (self.output_vat or 0.0) - (self.net_payable or 0.0)))
+
+    def _vat_offset_accounts(self):
+        """(output VAT, input VAT, journal) for the offset entry, refused when
+        unconfigured BEFORE anything is filed."""
+        self.ensure_one()
+        company = self.company_id
+        output = tax_account(self.env, company, "vat_output")
+        input_acc = tax_account(self.env, company, "vat_input")
+        journal = self.env["account.journal"].search(
+            [("company_id", "=", company.id), ("type", "=", "general")], limit=1
+        )
+        if not journal:
+            raise UserError("No general journal in %s for the input VAT offset" % company.name)
+        return output, input_acc, journal
+
+    def _post_vat_offset(self, accounts):
+        """On filing: Dr output VAT / Cr input VAT by the credit used, once."""
+        self.ensure_one()
+        amount = self._vat_offset_due()
+        if self.vat_offset_move_id or amount <= 0.005:
+            return
+        output, input_acc, journal = accounts
+        # dated the filing day, like the VDS claim: the filed period may be
+        # closed already, and the settlement belongs to when it is made
+        label = "Input VAT set off against output, Mushak 9.1 %s" % self.period
+        move = post_tax_move(
+            self.env,
+            self.company_id,
+            journal,
+            fields.Date.context_today(self),
+            label,
+            [(output, label, amount, 0.0, False), (input_acc, label, 0.0, amount, False)],
+            self.operating_unit_id,
+        )
+        self._guarded().write({"vat_offset_move_id": move.id, "vat_offset_amount": amount})
+
+    def _vat_offset_accounts_when_fileable(self):
+        """The offset accounts, resolved only once the return passes the
+        filing gates (state, reconciliation, BIN): a filing refusal names
+        what is wrong with the return before any account configuration."""
+        self.ensure_one()
+        if self._vat_offset_due() <= 0.005:
+            return None
+        self._fix_assert_fileable()
+        self._company_bin_checked()
+        return self._vat_offset_accounts()
+
     def action_file(self, nbr_confirmation: str = ""):
+        if not self.env.su or not nbr_confirmation:
+            return super().action_file(nbr_confirmation)
         accounts = {r.id: r._vds_claim_accounts() for r in self if r._vds_claim_lines()}
+        offsets = {r.id: r._vat_offset_accounts_when_fileable() for r in self}
+        offsets = {k: v for k, v in offsets.items() if v}
         res = super().action_file(nbr_confirmation)
         for ret in self.filtered(lambda r: r.id in accounts):
             ret._claim_vds_on_filing(accounts[ret.id])
+        for ret in self.filtered(lambda r: r.id in offsets):
+            ret._post_vat_offset(offsets[ret.id])
         return res
 
     def action_file_online(self, client=None):
         accounts = self._vds_claim_accounts() if self._vds_claim_lines() else None
+        offset = self._vat_offset_accounts_when_fileable()
         res = super().action_file_online(client=client)
         if accounts:
             self._claim_vds_on_filing(accounts)
+        if offset and self.state == "filed":
+            self._post_vat_offset(offset)
         return res
 
     def action_prepare(self):

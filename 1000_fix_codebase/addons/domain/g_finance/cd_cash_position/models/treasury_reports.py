@@ -32,6 +32,40 @@ def _liquid_journals(env, company, types=LIQUID_TYPES):
     )
 
 
+# ERP readiness D5: the clearing accounts M20 receipts debit before treasury
+# settles them (fix_real: 100105 bank, 100108 cash in hand, 100111 MFS/card).
+# They hold the company's money but sit on no journal, so a position built
+# from journal accounts only left them out.
+RECEIPT_CLEARING_PARAMS = (
+    "cd_billing_engine.account_code.bank",
+    "cd_billing_engine.account_code.cash",
+    "cd_billing_engine.account_code.channel_mfs",
+)
+
+
+def _account_by_param(env, company, key):
+    code = (env["ir.config_parameter"].sudo().get_param(key) or "").strip()
+    if not code:
+        return env["account.account"].browse()
+    return (
+        env["account.account"]
+        .sudo()
+        .with_company(company)
+        .search([("code", "=", code), ("company_ids", "in", company.id)], limit=1)
+    )
+
+
+def _clearing_accounts(env, company):
+    """The receipt clearing accounts that are not a liquid journal's own."""
+    journal_accounts = _liquid_journals(env, company).mapped("default_account_id")
+    out = env["account.account"].sudo().browse()
+    for key in RECEIPT_CLEARING_PARAMS:
+        acc = _account_by_param(env, company, key)
+        if acc and acc not in journal_accounts:
+            out |= acc
+    return out
+
+
 def _has(env, model):
     return model in env
 
@@ -47,12 +81,18 @@ def liquid_position(env, company, as_of=None):
     """(bank+cash GL, drawers, petty, in transit, pending payments)."""
     as_of = as_of or fields.Date.context_today(env.user)
     journals = _liquid_journals(env, company)
-    bank_gl = gl_balance(env, journals.mapped("default_account_id"), company, date_to=as_of)
+    clearing = _clearing_accounts(env, company)
+    bank_gl = gl_balance(
+        env, journals.mapped("default_account_id") | clearing, company, date_to=as_of
+    )
     drawers = sum(
         env["fix.cash.shift"]
         .search([("company_id", "=", company.id), ("state", "in", ("open", "counting"))])
         .mapped("expected_closing")
     )
+    if _account_by_param(env, company, "cd_cash_position.account_code.branch_cash") & clearing:
+        # the drawers' cash is booked on that account already (D5): not twice
+        drawers = 0.0
     petty = sum(
         env["fix.imprest.fund"]
         .search([("company_id", "=", company.id), ("state", "=", "active")])
@@ -87,6 +127,16 @@ def daily_cash_position(env, date_from=None, date_to=None, **_kw):
                 "unmatched": Line.search_count(
                     [("journal_id", "=", journal.id), ("match_state", "=", "unmatched")]
                 ),
+            }
+        )
+    for account in _clearing_accounts(env, company):
+        rows.append(
+            {
+                "item": account.display_name,
+                "kind": "Receipt clearing",
+                "detail": "Customer receipts awaiting settlement to bank",
+                "amount": _r(gl_balance(env, account, company, date_to=as_of)),
+                "unmatched": None,
             }
         )
     _bank, drawers, petty, cit, pending = liquid_position(env, company, as_of)
@@ -134,7 +184,10 @@ def daily_cash_position(env, date_from=None, date_to=None, **_kw):
         "rows": rows,
         "totals": {"item": "Net cash position", "amount": total},
         "notes": [
-            "Bank and cash balances are the posted GL balances of each journal's account.",
+            "Bank and cash balances are the posted GL balances of each journal's account, "
+            "plus the receipt clearing accounts (bank, cash in hand, MFS/card) money sits on "
+            "before treasury settles it. Open drawers are counted once: inside the cash in "
+            "hand account when that is the drawer account.",
             "Queued / sent payments are deducted until the bank confirms them.",
         ],
     }

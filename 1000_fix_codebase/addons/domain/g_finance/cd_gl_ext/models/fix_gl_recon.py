@@ -220,24 +220,33 @@ def subledger_reconciliation_rows(env, company, period_end=None) -> list[dict]:
         configuration=builder.configuration["AR — Trade receivables"],
     )
     invoices = 0.0
-    if "fix.ar.invoice" in env:
-        domain = [
-            ("state", "not in", ("draft", "cancelled")),
-            ("company_id", "=", company.id),
-        ]
-        if period_end:
-            domain.append(("invoice_date", "<=", period_end))
-        invoices = round(
-            sum(env["fix.ar.invoice"].sudo().search(domain).mapped("amount_residual")), 2
+    if "fix.ar.invoice" in env and hasattr(env["fix.ar.invoice"], "_fix_ar_subledger"):
+        # ERP readiness D3: the AR sub-ledger is every open item on the
+        # control: invoices at their raw residual (a credit note on a paid
+        # invoice is the customer's credit balance), unapplied receipts and
+        # advances, and the take-on. Leaving the last two out made the proof
+        # refuse the close as soon as a customer overpaid or paid in advance.
+        parts = env["fix.ar.invoice"].sudo()._fix_ar_subledger(company, as_of=period_end)
+        _row(builder, "AR — Trade receivables", control, sum(parts.values()), parts)
+    else:
+        if "fix.ar.invoice" in env:
+            domain = [
+                ("state", "not in", ("draft", "cancelled")),
+                ("company_id", "=", company.id),
+            ]
+            if period_end:
+                domain.append(("invoice_date", "<=", period_end))
+            invoices = round(
+                sum(env["fix.ar.invoice"].sudo().search(domain).mapped("amount_residual")), 2
+            )
+        opening = _takeon_open(env, company, control, period_end)
+        _row(
+            builder,
+            "AR — Trade receivables",
+            control,
+            invoices + opening,
+            {"open_invoices": invoices, "takeon_open": opening},
         )
-    opening = _takeon_open(env, company, control, period_end)
-    _row(
-        builder,
-        "AR — Trade receivables",
-        control,
-        invoices + opening,
-        {"open_invoices": invoices, "takeon_open": opening},
-    )
 
     # ------------------------------------------------------------- AP control
     control = _control(
@@ -291,14 +300,25 @@ def subledger_reconciliation_rows(env, company, period_end=None) -> list[dict]:
         register_vat = round(
             sum(env["fix.mushak.register"].sudo().search(domain).mapped("vat_amount")), 2
         )
+    # ERP readiness D4: what settled the returns (VAT challans, VDS claims,
+    # the input VAT set off on filing) moved the balance; the proof subtracts
+    # it, or every period whose VAT was paid showed a variance and the close
+    # refused.
+    settled = {"output_settled": 0.0, "input_offset": 0.0}
+    if "fix.vat.return" in env and hasattr(env["fix.vat.return"], "_fix_vat_settled"):
+        settled = env["fix.vat.return"].sudo()._fix_vat_settled(company, as_of=period_end)
     # The register states output VAT as a positive liability; the GL control is
     # credit-normal (negative balance), so the sub-ledger figure is negated.
     _row(
         builder,
         "VAT output — Mushak 6.3",
         control,
-        -register_vat,
-        {"register_output_vat": register_vat, "sign": "credit-normal (negated)"},
+        -register_vat + settled["output_settled"],
+        {
+            "register_output_vat": register_vat,
+            "settled": settled["output_settled"],
+            "sign": "credit-normal (negated)",
+        },
     )
 
     # -------------------------------------------------------- VAT input control
@@ -326,8 +346,8 @@ def subledger_reconciliation_rows(env, company, period_end=None) -> list[dict]:
         builder,
         "VAT input — supplier Mushak 6.3",
         control,
-        input_vat,
-        {"supplier_input_vat": input_vat},
+        input_vat - settled["input_offset"],
+        {"supplier_input_vat": input_vat, "set_off": settled["input_offset"]},
     )
     return list(builder)
 

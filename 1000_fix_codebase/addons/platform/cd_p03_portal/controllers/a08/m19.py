@@ -29,6 +29,13 @@ def _pack(title, cols, labels, rows, notes, totals=None, empty=None, filters=Non
 
 
 SURFACES = {
+    # ERP readiness D1 (P0): posted journal entries, read-only; the one action
+    # drafts a reversal and routes it for approval (reverse_journal_entry).
+    "account.move": {
+        "order": "date desc, id desc",
+        "limit": 200,
+        "actions": {"action_fix_reverse_manual"},
+    },
     "fix.fx.revaluation": {
         "order": "rate_date desc, id desc",
         "limit": 200,
@@ -187,13 +194,26 @@ SURFACES = {
     "fix.gl.posting.rule": {
         "order": "source, version desc",
         "limit": 200,
-        "actions": {"action_run_tests", "action_approve", "action_new_version", "action_retire"},
+        "actions": {
+            "action_run_tests",
+            "action_approve",
+            "action_new_version",
+            "action_retire",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "account.fiscal.year": {"order": "date_from desc", "limit": 100, "actions": set()},
     "fix.currency.rate.entry": {
         "order": "rate_date desc, id desc",
         "limit": 300,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.auditor.access.grant": {
         "order": "valid_to desc, id desc",
@@ -594,29 +614,44 @@ def partner_ledger(env, date_from=None, date_to=None, **params):
     d_from, d_to = _parse_d(date_from), _parse_d(date_to)
     if d_to:
         domain.append(("date", "<=", d_to))
-    lines = env["account.move.line"].sudo().search(domain, order="partner_id, date, id")
-    partners = lines.mapped("partner_id").sorted(key=lambda p: p.name or "")
+    # ERP readiness (platform finding): ONE grouped read per figure instead of
+    # filtering every line once per partner (quadratic on fix_real's ledger).
+    MoveLine = env["account.move.line"].sudo()
+    agg = {}
+    for partner, balance in MoveLine._read_group(domain, ["partner_id"], ["balance:sum"]):
+        agg.setdefault(partner.id, {"opening": 0.0, "debit": 0.0, "credit": 0.0})["closing"] = (
+            balance or 0.0
+        )
+    moved_domain = domain + ([("date", ">=", d_from)] if d_from else [])
+    for partner, debit, credit in MoveLine._read_group(
+        moved_domain, ["partner_id"], ["debit:sum", "credit:sum"]
+    ):
+        slot = agg.setdefault(partner.id, {"opening": 0.0, "closing": 0.0})
+        slot["debit"], slot["credit"] = debit or 0.0, credit or 0.0
+    if d_from:
+        for partner, balance in MoveLine._read_group(
+            [*domain, ("date", "<", d_from)], ["partner_id"], ["balance:sum"]
+        ):
+            agg.setdefault(partner.id, {"debit": 0.0, "credit": 0.0, "closing": 0.0})["opening"] = (
+                balance or 0.0
+            )
+    partners = env["res.partner"].sudo().browse(list(agg)).sorted(key=lambda p: p.name or "")
     roles = {}
     if "fix.party.role" in env:
         for r in env["fix.party.role"].sudo().search([("partner_id", "in", partners.ids)]):
             roles.setdefault(r.partner_id.id, []).append(r.role_type)
     rows = []
     for p in partners:
-        plines = lines.filtered(lambda ln, _p=p: ln.partner_id.id == _p.id)
-        opening = sum(ln.balance for ln in plines if d_from and ln.date < d_from) if d_from else 0.0
-        moved = plines.filtered(lambda ln: not d_from or ln.date >= d_from)
-        debit = sum(ln.debit for ln in moved)
-        credit = sum(ln.credit for ln in moved)
-        closing = sum(ln.balance for ln in plines)
+        figures = agg[p.id]
         rows.append(
             {
                 "partner": p.name or "",
                 "legacy_reference": p.legacy_reference or "",
                 "roles": ", ".join(sorted(set(roles.get(p.id, [])))) or "—",
-                "opening": round(opening, 2),
-                "debit": round(debit, 2),
-                "credit": round(credit, 2),
-                "closing": round(closing, 2),
+                "opening": round(figures.get("opening", 0.0), 2),
+                "debit": round(figures.get("debit", 0.0), 2),
+                "credit": round(figures.get("credit", 0.0), 2),
+                "closing": round(figures.get("closing", 0.0), 2),
             }
         )
     totals = {
@@ -1008,6 +1043,14 @@ def balance_sheet(env, date_from=None, date_to=None, **_params):
 def cash_flow(env, date_from=None, date_to=None, **_params):
     data = _gl().statement_data(env, "cash_flow", date_from, date_to)
     rows = [{"line": "Opening cash and bank", "amount": data.get("opening_cash") or 0.0}]
+    if data.get("takeon_in_window"):
+        # ERP readiness D12: shown, but inside the opening, never a flow
+        rows.append(
+            {
+                "line": "  of which taken on from the legacy books in the period",
+                "amount": data["takeon_in_window"],
+            }
+        )
     rows += [{"line": c["category"], "amount": c["amount"]} for c in data.get("categories") or []]
     rows.append({"line": "Net cash movement", "amount": data.get("net_movement") or 0.0})
     rows.append({"line": "Closing cash and bank", "amount": data.get("closing_cash") or 0.0})
@@ -1019,12 +1062,12 @@ def cash_flow(env, date_from=None, date_to=None, **_params):
         "rows": rows,
         "notes": [
             "Direct method: each entry on a cash or bank account is classed as operating, "
-            "investing or financing by what it was paid or received for.",
+            "investing or financing by what it was paid or received for. Balances taken on "
+            "from the legacy books (and the opening entry) are part of the opening, not flows.",
             "No cash or bank account moved in this period, so the lines are the payments "
             "executed, by method, without a category."
             if from_execs
-            else "Entries moving money only between cash and bank accounts are internal "
-            "transfers.",
+            else "Entries moving money only between cash and bank accounts are internal transfers.",
         ],
     }
 

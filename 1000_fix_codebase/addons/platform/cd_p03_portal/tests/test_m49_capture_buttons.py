@@ -378,7 +378,9 @@ def test_every_served_action_exists_on_its_model():
     for model, acts in _surfaces().items():
         missing = acts - methods.get(model, set())
         # the routed-approval mixin (cd_workflow_engine) supplies these
-        missing -= {"action_recall_approval", "action_approve"}
+        # ERP readiness (owner decision 4): the routed finance approvals inherit
+        # Request / Recall from the M63 mixin
+        missing -= {"action_request_approval", "action_recall_approval", "action_approve"}
         assert not missing, "%s serves %s, which the model lacks" % (model, sorted(missing))
 
 

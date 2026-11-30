@@ -179,7 +179,12 @@ class TestSalesJournal:
         note.action_submit()
         note.action_approve()
         note.action_issue()
-        assert note.posted_move_id.journal_id == sales
+        # Service audit D3 (ERP readiness, 30 Nov 2026): a credit note posts
+        # on its own CRN journal and sequence, so the Sales journal's entry
+        # numbers stay the invoices' own; a cancellation still reverses the
+        # issue on the Sales journal (C11).
+        assert note.posted_move_id.journal_id.code == "CRN"
+        assert note.posted_move_id.journal_id != sales
 
         order2 = _closed_order(shop, JOB)
         invoice2 = shop.env["fix.ar.invoice"].from_closed_service_order(order2, Datetime.now())

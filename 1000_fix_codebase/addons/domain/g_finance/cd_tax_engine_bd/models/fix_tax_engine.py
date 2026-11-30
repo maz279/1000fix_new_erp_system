@@ -186,9 +186,16 @@ class FixMushakCorrection(models.Model):
 
     _name = "fix.mushak.correction"
     _description = "VAT Register Correction"
-    _inherit = ["fix.guarded.mixin", "mail.thread", "mail.activity.mixin"]
+    _inherit = ["fix.finance.routed.mixin", "mail.thread", "mail.activity.mixin"]
     _order = "id desc"
     _rec_name = "reason"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_mushak_correction"
+    _approval_apply_method = "action_approve"
+    _fin_amount_field = "vat_amount"
+    _fin_await_states = ("draft",)
+    _fin_maker_fields = ("requested_by_id",)
 
     register_id = fields.Many2one(
         "fix.mushak.register",
@@ -386,6 +393,7 @@ class FixMushakCorrection(models.Model):
                 )
 
     def action_approve(self):
+        self._fin_check_routed_decision()
         self._fix_require_decider("Approving a VAT register correction")
         for req in self:
             if req.state != "draft":

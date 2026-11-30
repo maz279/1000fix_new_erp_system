@@ -122,7 +122,7 @@ export const SCREENS = {
   'M50-ridercod': { kind: 'model_list', model: 'fix.cod.settlement',
     cols: ['name','rider_id','settlement_date','order_count','expected_amount','remitted_amount','variance','shortage_tier','recovery_state','state'],
     stateField: 'state',
-    actions: [{m:'action_load_orders',l:'Load COD Orders'},{m:'action_submit',l:'Submit'},{m:'action_approve_shortage',l:'Approve Shortage',ask:'Why is the shortage accepted? (required above the escalation threshold)',kwarg:'note'},{m:'action_settle',l:'Settle'},{m:'action_dispute',l:'Dispute',ask:'Reason for the dispute',kwarg:'reason'},{m:'action_mark_recovered',l:'Shortage Recovered',asks:[{label:'Recovery reference (cash receipt / HR deduction no.)',kwarg:'reference'},{label:'Recovered by: type cash or payroll',kwarg:'method'}]}] },
+    actions: [{m:'action_load_orders',l:'Load COD Orders'},{m:'action_submit',l:'Submit'},{m:'action_request_approval',l:'Request Approval',ask:'Why is the shortage accepted? (required above the escalation threshold)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_settle',l:'Settle'},{m:'action_dispute',l:'Dispute',ask:'Reason for the dispute',kwarg:'reason'},{m:'action_mark_recovered',l:'Shortage Recovered',asks:[{label:'Recovery reference (cash receipt / HR deduction no.)',kwarg:'reference'},{label:'Recovered by: type cash or payroll',kwarg:'method'}]}] },
   /* G10 (owner decision 12 Nov 2026): a third-party courier's COD payout,
    * net of its charges; an accountant prepares, another Accounting
    * Administrator settles. Orders are loaded by the system, never typed. */
@@ -136,11 +136,11 @@ export const SCREENS = {
   'M50-petty-vouchers': { kind: 'model_list', model: 'fix.imprest.voucher',
     cols: ['name','fund_id','voucher_date','description','amount','receipt_ref','state'],
     stateField: 'state',
-    actions: [{m:'action_submit',l:'Submit'},{m:'action_approve',l:'Approve'},{m:'action_post',l:'Pay & Post'},{m:'action_reject',l:'Reject'}] },
+    actions: [{m:'action_submit',l:'Submit'},{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_post',l:'Pay & Post'},{m:'action_reject',l:'Reject'}] },
   'M50-petty-topups': { kind: 'model_list', model: 'fix.imprest.topup',
     cols: ['name','fund_id','amount','journal_id','topup_date','state','approved_by_id'],
     stateField: 'state',
-    actions: [{m:'action_approve',l:'Approve'},{m:'action_pay',l:'Pay from Bank'},{m:'action_reject',l:'Reject'}] },
+    actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_pay',l:'Pay from Bank'},{m:'action_reject',l:'Reject'}] },
   'M50-petty-counts': { kind: 'model_list', model: 'fix.imprest.count',
     cols: ['fund_id','count_date','counted_amount','book_balance','variance','state'],
     stateField: 'state',
@@ -213,7 +213,7 @@ export const SCREENS = {
   'M50-amendments': { kind: 'model_list', model: 'fix.facility.amendment',
     cols: ['facility_id','reason','new_limit_amount','new_interest_rate','new_instalments','new_next_due_date','state','requested_by_id','approved_by_id','approved_at'],
     stateField: 'state',
-    actions: [{m:'action_approve',l:'Approve & Apply'},{m:'action_reject',l:'Reject'}] },
+    actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_reject',l:'Reject'}] },
   'M50-repayments': { empty: 'Repayment instalments are scheduled from the facility\'s terms.', kind: 'model_list', model: 'fix.facility.repayment',
     cols: ['facility_id','sequence','due_date','principal','interest','total','state','is_overdue','paid_by_id','statement_line_id'],
     stateField: 'state', create: false, actions: [
@@ -224,7 +224,7 @@ export const SCREENS = {
   'M50-covenants': { kind: 'model_list', model: 'fix.facility.covenant',
     cols: ['facility_id','name','metric','operator','threshold','state','last_value','last_result','last_tested'],
     stateField: 'state',
-    actions: [{m:'action_approve',l:'Approve Covenant'},{m:'action_test',l:'Run Test'}] },
+    actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_test',l:'Run Test'}] },
   'M50-fx': { kind: 'table_report', module: 'M50', report: 'fx_holdings', period: false },
   // ---- Reports
   'M50-rpt-position': { kind: 'table_report', module: 'M50', report: 'daily_cash_position', period: false },
@@ -241,7 +241,7 @@ export const SCREENS = {
     stateField: 'state',
     actions: [
       {m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve (Accounting Administrator, not the requester)'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Reject',ask:'Why is the mandate rejected?',kwarg:'reason'},
       {m:'action_revoke',l:'Revoke',ask:'Why is the authority withdrawn? Give the board or bank reference.',kwarg:'reason'}
     ] },
@@ -252,7 +252,7 @@ export const SCREENS = {
     actions: [
       {m:'action_test',l:'Test against Unmatched Lines'},
       {m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve (a second person)'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Return to Draft'},
       {m:'action_new_version',l:'New Version'},
       {m:'action_retire',l:'Retire'}
@@ -267,7 +267,7 @@ export const SCREENS = {
         {label:'Resolution: receipt_booked, provider_corrected, refund_confirmed or duplicate_confirmed',kwarg:'resolution'},
         {label:'Evidence (receipt number, provider reply, refund reference)',kwarg:'note'}
       ]},
-      {m:'action_approve',l:'Approve Resolution (not the proposer)'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_return',l:'Return',ask:'Why is the resolution returned?',kwarg:'reason'}
     ] },
   'M50-forecast-versions': { kind: 'model_list', model: 'fix.cash.forecast.version',
@@ -283,7 +283,7 @@ export const SCREENS = {
     stateField: 'state',
     actions: [
       {m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve & Post (not the preparer)'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_cancel',l:'Cancel',ask:'Why is the conversion cancelled?',kwarg:'reason'}
     ] },
 

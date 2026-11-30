@@ -27,6 +27,13 @@ from odoo.addons.cd_gl_ext.models.fix_gl_ext import (
     create_journal_entry_draft,
     post_with_dimensions,
 )
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_cannot_approve,
+    assert_maker_refused,
+    assert_not_routed_to,
+    inbox_task,
+)
 from odoo.addons.cd_gl_ext.tests.test_a08_m19_operability import (  # noqa: F401
     ACC_MGR,
     ACC_USER,
@@ -273,10 +280,15 @@ def test_a_posting_rule_is_tested_then_approved_by_someone_else(c, p03):  # noqa
         rule.line_ids[:1].with_user(c.acct).write({"share_percent": 50})
     with pytest.raises(UserError):
         rule.fixture_ids[:1].with_user(c.acct).unlink()
-    # the author cannot approve; another accounting manager can
+    # the author cannot approve; another accounting manager can. ERP readiness
+    # (owner decision 4): the workspace requests, the manager decides in the
+    # M63 inbox, and the author is never routed it.
     rule.write({})  # noop
     assert not _act(p03, c.acct, rule._name, rule, "action_approve").get("success")
-    assert _act(p03, c.mgr, rule._name, rule, "action_approve").get("success")
+    assert not _act(p03, c.mgr, rule._name, rule, "action_approve").get("success")
+    assert _act(p03, c.acct, rule._name, rule, "action_request_approval").get("success")
+    assert_not_routed_to(rule, c.acct)
+    inbox_task(rule, c.mgr).with_user(c.mgr).action_approve()
     assert rule.state == "active" and rule.approved_by_id == c.mgr
 
 
@@ -285,8 +297,7 @@ def test_a_failing_fixture_keeps_the_rule_in_draft(c, p03):  # noqa: F811
     rule = _posting_rule(c, p03, exp, cash, exp_dr=999.0)
     _act(p03, c.acct, rule._name, rule, "action_run_tests")
     assert rule.state == "draft" and "FAIL" in (rule.last_test_result or "")
-    with pytest.raises(UserError):
-        rule.with_user(c.mgr).action_approve()
+    assert_cannot_approve(rule, c.mgr)
 
 
 def test_an_unbalanced_rule_cannot_be_tested(c, p03):  # noqa: F811
@@ -305,7 +316,7 @@ def test_the_rule_in_force_governs_its_sources_postings(c, p03):  # noqa: F811
     )
     rule = _posting_rule(c, p03, exp, cash)
     rule.with_user(c.acct).action_run_tests()
-    rule.with_user(c.mgr).action_approve()
+    approve_routed(rule, c.mgr, requester=c.acct)
     move, _d = post_with_dimensions(c.env, _move_vals(c, exp, cash), {}, source="api")
     log = c.env["fix.journal.posting.log"].search([("move_id", "=", move.id)])
     assert log.posting_rule_id == rule, "FR-FIN-010: the entry names its rule version"
@@ -320,7 +331,7 @@ def test_a_new_version_supersedes_and_the_old_one_still_explains_old_dates(c, p0
     exp, cash, exp2 = _acc(c, "M19PE05"), _acc(c, "M19PC05", "asset_cash"), _acc(c, "M19PF05")
     v1 = _posting_rule(c, p03, exp, cash, effective=c.today - timedelta(days=60))
     v1.with_user(c.acct).action_run_tests()
-    v1.with_user(c.mgr).action_approve()
+    approve_routed(v1, c.mgr, requester=c.acct)
     res = _act(p03, c.acct, v1._name, v1, "action_new_version")
     assert res.get("success"), res
     v2 = c.env["fix.gl.posting.rule"].search(
@@ -337,9 +348,8 @@ def test_a_new_version_supersedes_and_the_old_one_still_explains_old_dates(c, p0
         {"account_id": exp2.id}
     )
     v2.with_user(c.acct2).action_run_tests()
-    with pytest.raises(UserError):
-        v2.with_user(c.acct2).action_approve()  # not a manager
-    v2.with_user(c.mgr2).action_approve()
+    assert_not_routed_to(v2, c.acct2, requester=c.acct2)  # not a manager
+    approve_routed(v2, c.mgr2, requester=c.acct2)
     assert v1.state == "superseded" and v2.state == "active" and v2.previous_version_id == v1
     old, _d = post_with_dimensions(
         c.env, _move_vals(c, exp, cash, day=c.today - timedelta(days=10)), {}, source="api"
@@ -410,9 +420,11 @@ def test_an_approved_closing_rate_becomes_the_ledger_rate(c, p03):  # noqa: F811
     # frozen once submitted
     p03.as_user(c.acct)
     assert p03.write(model=entry._name, record_id=entry.id, values={"rate_bdt": 1.0}).get("error")
-    # the entrant cannot approve
+    # the entrant cannot approve; the manager decides in the M63 inbox
     assert not _act(p03, c.acct, entry._name, entry, "action_approve").get("success")
-    assert _act(p03, c.mgr, entry._name, entry, "action_approve").get("success")
+    assert _act(p03, c.acct, entry._name, entry, "action_request_approval").get("success")
+    assert_not_routed_to(entry, c.acct)
+    inbox_task(entry, c.mgr).with_user(c.mgr).action_approve()
     assert entry.state == "approved" and entry.published_rate_id
     rate = usd._get_conversion_rate(usd, c.co.currency_id, c.co, c.today)
     assert abs(rate - 122.5) < 1e-6, rate
@@ -426,16 +438,16 @@ def test_one_approved_rate_per_type_and_day_and_closing_beats_spot(c, p03):  # n
     c.env.ref("base.USD").sudo().active = True
     first = c.env["fix.currency.rate.entry"].browse(_ok(_rate(c, p03, c.acct))["id"])
     first.with_user(c.acct).action_submit()
-    first.with_user(c.mgr).action_approve()
+    approve_routed(first, c.mgr, requester=c.acct)
     dup = c.env["fix.currency.rate.entry"].browse(_ok(_rate(c, p03, c.acct, rate_bdt=123.0))["id"])
     dup.with_user(c.acct).action_submit()
     with pytest.raises(UserError, match="already exists"):
-        dup.with_user(c.mgr).action_approve()
+        approve_routed(dup, c.mgr, requester=c.acct)
     spot = c.env["fix.currency.rate.entry"].browse(
         _ok(_rate(c, p03, c.acct, rate_type="spot", rate_bdt=121.0))["id"]
     )
     spot.with_user(c.acct).action_submit()
-    spot.with_user(c.mgr).action_approve()
+    approve_routed(spot, c.mgr, requester=c.acct)
     assert not spot.published_rate_id
     assert abs(first.published_rate_id.inverse_company_rate - 122.5) < 1e-6
 
@@ -582,15 +594,13 @@ def test_a_manager_never_approves_what_they_made(c, p03):  # noqa: F811
         )
     )
     rule.with_user(c.mgr).action_run_tests()
-    with pytest.raises(UserError, match="Segregation"):
-        rule.with_user(c.mgr).action_approve()
-    rule.with_user(c.mgr2).action_approve()
+    assert_maker_refused(rule, c.mgr, requester=c.mgr)
+    approve_routed(rule, c.mgr2, requester=c.mgr)
 
     entry = c.env["fix.currency.rate.entry"].browse(_ok(_rate(c, p03, c.mgr))["id"])
     entry.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError, match="Segregation"):
-        entry.with_user(c.mgr).action_approve()
-    entry.with_user(c.mgr2).action_approve()
+    assert_maker_refused(entry, c.mgr, requester=c.mgr)
+    approve_routed(entry, c.mgr2, requester=c.mgr)
 
     aud = _auditor(c)
     p03.as_user(c.mgr)

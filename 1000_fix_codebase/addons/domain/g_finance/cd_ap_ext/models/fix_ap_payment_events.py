@@ -15,7 +15,7 @@ from odoo import api, fields, models
 from odoo.addons.cd_cash_position.models.treasury_common import treasury_account
 from odoo.exceptions import AccessError, UserError
 
-from .ap_gl import ap_account, ap_journal, post_ap_move
+from .ap_gl import ap_account, ap_journal, post_ap_move, reconcile_payables
 from .fix_ap_ext import _q
 
 EXCESS_SOURCE = "fix.employee.advance.excess"
@@ -128,6 +128,10 @@ class FixApPaymentEvents(models.AbstractModel):
         if lock:
             lock.write({"state": "paid", "execution_id": execution.id})
         bill._guarded().write({**vals, "payment_state": "paid", "payment_failure": False})
+        # ERP readiness D2: treasury's clearing entry clears the bill
+        clearing = self.env["account.move"].browse([v for v in vals.values() if isinstance(v, int)])
+        if clearing:
+            reconcile_payables(self.env, clearing, bill.move_id | bill.note_ids.mapped("move_id"))
         if bill.payment_channel == "bank" and execution.method not in (
             "bank_transfer",
             "cheque",

@@ -21,6 +21,10 @@ from datetime import date, timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+)
 from odoo.exceptions import UserError, ValidationError
 
 pytestmark = [pytest.mark.financial]
@@ -503,9 +507,8 @@ def test_imprest_cycle(kit):
     topup_ids = fund.with_user(kit.maker).action_request_topup()["topup_ids"]
     topup = env["fix.imprest.topup"].browse(topup_ids)
     topup.journal_id = kit.bank.id
-    with pytest.raises(UserError, match="Segregation"), env.cr.savepoint():
-        topup.with_user(kit.maker).action_approve()
-    topup.with_user(kit.checker).action_approve()
+    assert_maker_refused(topup, kit.maker)
+    approve_routed(topup, kit.checker)
     topup.action_pay()
     env.invalidate_all()
     assert fund.book_balance == 10000.0
@@ -522,9 +525,8 @@ def test_imprest_cycle(kit):
         voucher.with_user(kit.maker).action_submit()
     voucher.amount = 1500.0
     voucher.with_user(kit.maker).action_submit()
-    with pytest.raises(UserError, match="Segregation"), env.cr.savepoint():
-        voucher.with_user(kit.maker).action_approve()
-    voucher.with_user(kit.checker).action_approve()
+    assert_maker_refused(voucher, kit.maker)
+    approve_routed(voucher, kit.checker)
     voucher.action_post()
     env.invalidate_all()
     assert fund.book_balance == 8500.0

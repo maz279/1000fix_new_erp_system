@@ -10,6 +10,11 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import test_a08_m53_controls as _base
@@ -320,9 +325,9 @@ def test_marketplace_commission_waits_for_the_declared_position(c):
     assert row.state == "earned" and not row.gl_move_id
     p = _position(c, c.acct)
     p.with_user(c.acct).action_submit()
-    with pytest.raises(REFUSED):
-        p.with_user(c.acct2).action_approve()
-    p.with_user(c.mgr).action_approve()
+    # ERP readiness (owner decision 4): decided from the M63 inbox
+    assert_not_routed_to(p, c.acct2, requester=c.acct)
+    approve_routed(p, c.mgr, requester=c.acct)
     assert p.state == "active"
     with pytest.raises(UserError):
         p.with_user(c.mgr).write({"position": "principal"})
@@ -334,15 +339,14 @@ def test_a_principal_declaration_is_refused_by_the_net_ledger(c):
     row = _marketplace_row(c)
     p = _position(c, c.mgr, position="principal")
     p.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError, match="Segregation"):
-        p.with_user(c.mgr).action_approve()  # not the requester
-    p.with_user(c.mgr2).action_approve()
+    assert_maker_refused(p, c.mgr, requester=c.mgr)  # not the requester
+    approve_routed(p, c.mgr2, requester=c.mgr)
     with pytest.raises(UserError, match="PRINCIPAL"):
         row.with_user(c.acct).action_post_to_gl()
     # a new AGENT declaration supersedes it from its date
     agent = _position(c, c.acct, effective_from=TODAY - timedelta(days=2))
     agent.with_user(c.acct).action_submit()
-    agent.with_user(c.mgr).action_approve()
+    approve_routed(agent, c.mgr, requester=c.acct)
     assert p.state == "superseded" and p.effective_to == TODAY - timedelta(days=3)
     row.with_user(c.acct).action_post_to_gl()
     assert row.state == "accrued"

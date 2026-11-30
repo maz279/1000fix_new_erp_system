@@ -14,6 +14,11 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.addons.cd_p03_portal.controllers import a08
 from odoo.addons.cd_p03_portal.controllers.a08 import m51
 from odoo.addons.cd_tax_engine_bd.models import tax_logic
@@ -145,7 +150,9 @@ def test_m51_1_unclassified_row_is_found_classified_and_the_period_files(c, js):
     assert not {"supplier_bin", "customer_bin"} & set(offered)
     for name in ("register_id", "correction_type", "treatment", "reason"):
         assert not offered[name].get("readonly"), name
-    _offers(js, "M51-corrections", "action_approve")
+    # ERP readiness (owner decision 4): the approval is requested here and
+    # decided in the M63 inbox
+    _offers(js, "M51-corrections", "action_request_approval")
     _offers(js, "M51-corrections", "action_reject")
 
     row = _legacy_row(c)
@@ -168,8 +175,8 @@ def test_m51_1_unclassified_row_is_found_classified_and_the_period_files(c, js):
         c.acct,
         "unclassified_rate_0",
     )
-    _refused(req.with_user(c.acct).action_approve, match="Accounting Administrator")
-    req.with_user(c.mgr).action_approve()
+    assert_not_routed_to(req, c.acct)
+    approve_routed(req, c.mgr)
     assert (req.state, req.decided_by_id) == ("approved", c.mgr)
     assert row.vat_line == "exempt" and row.supplier_bin == ZERO_BIN
     assert (row.taxable_amount, row.vat_amount) == (5000.0, 0.0)
@@ -188,13 +195,13 @@ def test_m51_1_unclassified_row_is_found_classified_and_the_period_files(c, js):
     late = c.as_(c.acct)[FIX].create(
         {"register_id": other.id, "treatment": "exempt", "reason": "Late"}
     )
-    _refused(late.with_user(c.mgr).action_approve, match="is filed")
+    _refused(lambda: approve_routed(late, c.mgr), match="is filed")
 
 
 def test_m51_2_requester_cannot_decide_and_amounts_must_fit(c):  # noqa: F811
     row = _legacy_row(c)
     mine = c.as_(c.mgr)[FIX].create({"register_id": row.id, "treatment": "exempt", "reason": "x"})
-    _refused(mine.with_user(c.mgr).action_approve, match="Segregation")
+    assert_maker_refused(mine, c.mgr)
     _refused(mine.with_user(c.mgr2).action_reject, match="why")
     mine.with_user(c.mgr2).action_reject(reason="Not exempt")
     assert mine.state == "rejected" and mine.rejection_reason == "Not exempt"
@@ -204,19 +211,19 @@ def test_m51_2_requester_cannot_decide_and_amounts_must_fit(c):  # noqa: F811
     wrong = c.as_(c.acct)[FIX].create(
         {"register_id": row.id, "treatment": "standard_15", "reason": "y"}
     )
-    _refused(wrong.with_user(c.mgr).action_approve, match="does not fit")
+    _refused(lambda: approve_routed(wrong, c.mgr), match="does not fit")
     # an unscheduled reduced rate is refused
     odd = c.as_(c.acct)[FIX].create(
         {"register_id": row.id, "treatment": "reduced", "reduced_rate": 3.0, "reason": "z"}
     )
-    _refused(odd.with_user(c.mgr).action_approve, match="scheduled")
+    _refused(lambda: approve_routed(odd, c.mgr), match="scheduled")
 
     # a row the return can already read is corrected by note, never re-classified
     good = _reg(c, 10000.0, 1500.0)
     again = c.as_(c.acct)[FIX].create(
         {"register_id": good.id, "treatment": "exempt", "reason": "w"}
     )
-    _refused(again.with_user(c.mgr).action_approve, match="note")
+    _refused(lambda: approve_routed(again, c.mgr), match="note")
     # the row itself still refuses every direct write
     _refused(row.with_user(c.mgr).write, {"treatment_summary": "x: exempt @ 0%"})
     _refused(c.as_(c.mgr)[FIX].create, {"register_id": row.id, "reason": "no treatment"})
@@ -234,7 +241,7 @@ def test_m51_2_correction_by_note_carries_the_company_bin(c):  # noqa: F811
             "reason": "Price reduction agreed",
         }
     )
-    req.with_user(c.mgr).action_approve()
+    approve_routed(req, c.mgr)
     note = req.note_id
     assert note.row_type == "credit_note" and note.original_id == row
     assert (note.taxable_amount, note.vat_amount) == (-2000.0, -300.0)
@@ -251,7 +258,7 @@ def test_m51_2_correction_by_note_carries_the_company_bin(c):  # noqa: F811
             "reason": "Undercharged",
         }
     )
-    _refused(no_line.with_user(c.mgr).action_approve, match="treatment")
+    _refused(lambda: approve_routed(no_line, c.mgr), match="treatment")
     # nor can an empty note be asked for
     _refused(
         c.as_(c.acct)[FIX].create,
@@ -264,7 +271,8 @@ def test_m51_4_duplicates_are_refused_at_the_challan_and_voided_by_a_second_pers
     c,  # noqa: F811
     js,
 ):
-    for method in ("action_request_void", "action_approve_correction", "action_clear_duplicate"):
+    # the correction is applied from the M63 inbox (owner decision 4)
+    for method in ("action_request_void", "action_request_approval", "action_clear_duplicate"):
         _offers(js, "M51-tds-lines", method)
         _offers(js, "M51-vds", method)
     # the live pair: lines 281 and 292, one series saying "Bill ..."
@@ -294,14 +302,14 @@ def test_m51_4_duplicates_are_refused_at_the_challan_and_voided_by_a_second_pers
         "requested",
         "void",
     ) and b.state == "withheld"
-    _refused(b.with_user(c.acct).action_approve_correction, match="Accounting Administrator")
+    assert_not_routed_to(b, c.acct)
     # the requester holding the higher role still cannot apply their own request
     a.with_user(c.mgr).action_request_void(reason="mgr asks")
-    _refused(a.with_user(c.mgr).action_approve_correction, match="Segregation")
+    assert_maker_refused(a, c.mgr)
     a.with_user(c.mgr2).action_reject_correction(reason="This is the right copy")
     assert a.correction_state == "rejected" and a.state == "withheld"
 
-    b.with_user(c.mgr).action_approve_correction()
+    approve_routed(b, c.mgr)
     assert b.state == "cancelled" and b.correction_decided_by_id == c.mgr
     assert not a._fix_duplicates()
 
@@ -346,7 +354,7 @@ def test_m51_8_a_void_refuses_a_row_with_real_consequences(c):  # noqa: F811
         }
     )
     twin.with_user(c.acct).write({"challan_id": ch.id})
-    _refused(twin.with_user(c.mgr).action_approve_correction, match="challan")
+    _refused(lambda: approve_routed(twin, c.mgr), match="challan")
     assert twin.state == "withheld"
 
 
@@ -365,8 +373,8 @@ def test_m51_4_phantom_certified_row_reopens_deposits_and_files(c):  # noqa: F81
     _refused(_deduction(c).with_user(c.acct).action_request_reopen, reason="r", match="deposited")
     line.with_user(c.acct).action_request_reopen(reason="Marked certified with no challan")
     assert line.state == "certified"
-    _refused(line.with_user(c.acct).action_approve_correction, match="Accounting Administrator")
-    line.with_user(c.mgr).action_approve_correction()
+    assert_not_routed_to(line, c.acct)
+    approve_routed(line, c.mgr)
     assert line.state == "withheld"
 
     others = c.cenv[WL].search(
@@ -417,7 +425,7 @@ def test_m51_6_flagged_row_keeps_working_warns_and_shows(c, js, caplog):  # noqa
     assert "rate_flagged" in screen["cols"] and "rate_flagged" in js["screens"]["M51-vds"]["cols"]
     for name in ("M51-rates", "M51-params", "M51-duerules", "M51-determination"):
         assert "signoff_state" in js["screens"][name]["cols"], name
-        _offers(js, name, "action_cfo_signoff")
+        _offers(js, name, "action_request_approval")  # the CFO decides in the inbox
         _offers(js, name, "action_record_adviser_verification")
 
     env = c.as_(c.acct)
@@ -452,15 +460,17 @@ def test_m51_6_flagged_row_keeps_working_warns_and_shows(c, js, caplog):  # noqa
 
 def test_m51_6_two_steps_adviser_then_cfo_on_a_row_in_force(c):  # noqa: F811
     row = c.rate
-    _refused(row.with_user(c.filer).action_cfo_signoff, match="adviser")
+    _refused(lambda: approve_routed(row, c.filer), match="adviser")
     _refused(row.with_user(c.acct).action_record_adviser_verification, "ADV", match="Administrator")
     row.with_user(c.mgr).action_record_adviser_verification("ADV-2026-7")
     assert row.signoff_state == "cfo" and row.state == "active"
-    _refused(row.with_user(c.mgr).action_cfo_signoff, match="Filing Approver")
-    row.with_user(c.filer).action_cfo_signoff()
+    assert_not_routed_to(row, c.mgr, requester=c.mgr)  # not a Filing Approver
+    # a global row: requested (by the Administrator who confirmed it) in the
+    # company whose CFO decides
+    approve_routed(row, c.filer, requester=c.mgr)
     assert row.signoff_state == "signed" and row.cfo_signed_by_id == c.filer
     assert row.rate == c.env["fix.tax.rate"].browse(row.id).rate
-    _refused(row.with_user(c.filer).action_cfo_signoff, match="already")
+    _refused(lambda: approve_routed(row, c.filer, requester=c.mgr), match="already")
     line = _deduction(c)
     assert not line.rate_flagged
     env = c.as_(c.acct)
@@ -470,7 +480,7 @@ def test_m51_6_two_steps_adviser_then_cfo_on_a_row_in_force(c):  # noqa: F811
 def test_m51_6_recorder_cannot_also_be_the_cfo(c):  # noqa: F811
     c.mgr.sudo().write({"group_ids": [(4, c.env.ref(FILER).id)]})
     c.rate.with_user(c.mgr).action_record_adviser_verification("ADV-9")
-    _refused(c.rate.with_user(c.mgr).action_cfo_signoff, match="Segregation")
+    assert_maker_refused(c.rate, c.mgr, requester=c.mgr)
 
 
 def test_m51_6_proposal_is_activated_by_the_cfo_only(c):  # noqa: F811
@@ -486,8 +496,8 @@ def test_m51_6_proposal_is_activated_by_the_cfo_only(c):  # noqa: F811
     )
     assert new.signoff_state == "adviser" and new.state == "proposed"
     new.with_user(c.mgr).action_record_adviser_verification("ADV-10")
-    _refused(new.with_user(c.mgr2).action_activate, match="Filing Approver")
-    new.with_user(c.filer).action_activate()
+    assert_not_routed_to(new, c.mgr2)  # not a Filing Approver
+    approve_routed(new, c.filer)
     assert (new.state, new.signoff_state, new.cfo_signed_by_id) == ("active", "signed", c.filer)
 
 
