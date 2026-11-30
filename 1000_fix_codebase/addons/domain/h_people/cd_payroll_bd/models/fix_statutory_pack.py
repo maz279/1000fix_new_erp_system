@@ -321,7 +321,7 @@ class FixStatutoryPack(models.Model):
             if clash:
                 raise ValidationError(
                     "%s already has an approved statutory pack effective %s."
-                    % (rec.company_id.name, rec.effective_from)
+                    % (rec.company_id.name or "The estate", rec.effective_from)
                 )
 
     @api.model
@@ -405,14 +405,25 @@ class FixStatutoryPack(models.Model):
             ("effective_to", "=", False),
             ("effective_to", ">=", day),
         ]
-        pack = Pack.search(
+        # ERP readiness D2: an approved pack with no company is ESTATE-WIDE
+        # (the seeded enacted packs v2-v5 carry none). Matching only the
+        # company's own packs left v1 in force after v2 was approved - an
+        # approved pack silently ignored. The latest effective date wins; on
+        # the same date the company's own pack wins over the estate-wide one.
+        approved = Pack.search(
             [
                 ("state", "=", "approved"),
-                ("company_id", "=", company.id),
+                ("company_id", "in", [company.id, False]),
                 *in_force,
             ],
-            order="effective_from desc, version desc",
-            limit=1,
+        )
+        pack = (
+            max(
+                approved,
+                key=lambda p: (p.effective_from, bool(p.company_id), p.version or 0, p.id),
+            )
+            if approved
+            else Pack
         )
         pack = pack or Pack.search(
             [

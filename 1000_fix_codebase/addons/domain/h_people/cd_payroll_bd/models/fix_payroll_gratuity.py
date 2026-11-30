@@ -96,7 +96,11 @@ class FixPayrollGratuityAccrual(models.Model):
             company = contract.company_id or emp.company_id
             joining = fields.Date.to_date(contract.joining_date)
             basic = Decimal(str(contract.basic_monthly or 0.0))
-            owed = float(gratuity(basic, joining, as_of)) if basic > 0 else 0.0
+            # ERP readiness D1: the in-force pack's gratuity bands
+            pack = self.env["fix.statutory.pack"]._pack_for(company, as_of)
+            grat_bands = pack._engine_separation_kwargs()
+            grat_bands.pop("bands", None)
+            owed = float(gratuity(basic, joining, as_of, **grat_bands)) if basic > 0 else 0.0
             previous = Accrual.search(
                 [("employee_id", "=", emp.id), ("month", "<", month)], order="month desc", limit=1
             )
@@ -109,7 +113,6 @@ class FixPayrollGratuityAccrual(models.Model):
                     emp, company, as_of.replace(day=1)
                 )
             )
-            pack = self.env["fix.statutory.pack"]._pack_for(company, as_of)
             vals_list.append(
                 {
                     "company_id": company.id,

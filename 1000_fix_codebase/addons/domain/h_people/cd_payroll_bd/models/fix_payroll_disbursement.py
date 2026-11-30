@@ -19,6 +19,14 @@ PAYMENT_GL_ACCOUNTS = [
 ]
 
 
+def employee_partner(employee):
+    """The partner a payroll payable line names for `employee` (ERP readiness
+    D9): the employee's work contact, else their user's partner."""
+    emp = employee.sudo()
+    partner = emp.work_contact_id if "work_contact_id" in emp._fields else emp.env["res.partner"]
+    return partner or emp.user_id.partner_id
+
+
 def master_bank_details(employee):
     """(account, routing, bank name, problem) from the employee master, read as
     payroll. The account is the registered salary account record (Odoo 19

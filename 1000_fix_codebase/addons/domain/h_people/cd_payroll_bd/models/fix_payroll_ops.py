@@ -40,6 +40,7 @@ from libs.py.payroll_engine import beftn_settlement_date, completed_years
 from .fix_payroll_disbursement import (
     PAYMENT_GL_ACCOUNTS,
     check_releaser,
+    employee_partner,
     master_bank_details,
     master_payment_channel,
     payroll_gl_journal,
@@ -78,8 +79,15 @@ def routed_payroll_decision(records, what, makers):
     if records.env.su:
         return
     decider = records._people_decider()
-    if not decider.has_group(PAYROLL_MANAGER):
-        raise AccessError("Only a Payroll Manager can approve %s." % what)
+    # owner decision 4: an amount a ruled DOFA ladder tiers above the role is
+    # decided by that tier's holder (the engine routes it there)
+    if not decider.has_group(PAYROLL_MANAGER) and not all(
+        rec._people_tier_authorises(decider) for rec in records
+    ):
+        raise AccessError(
+            "Only a Payroll Manager (or the DOFA tier holder the amount needs) can approve %s."
+            % what
+        )
     for rec in records:
         if (rec._approval_acting_users() | decider) & makers(rec):
             raise UserError(
@@ -1675,56 +1683,83 @@ class FixOffcyclePayment(models.Model):
                 dict(self._fields["payment_type"].selection)[rec.payment_type],
                 rec.name,
             )
-            cur = rec.company_id.currency_id
-            if cur.is_zero(rec.recovery_deduction or 0.0):
-                payroll_gl_journal(rec.company_id, PAYMENT_GL_ACCOUNTS, rec.name)
-                move = post_two_line_entry(
-                    self.env,
-                    rec.company_id,
-                    "Off-Cycle Payment - %s" % rec.name,
-                    rec.payment_date,
-                    rec.amount,
-                    label,
-                    "payroll_salary_expense_account_id",
-                    "payroll_net_payable_account_id",
-                )
-            else:
-                move = rec._post_with_recovery(label)
+            move = rec._post_rows(label)
             rec._guarded().write({"state": "posted", "gl_move_id": move.id})
 
-    def _post_with_recovery(self, label):
-        """Dr salary expense (the payment) / Cr net payable (what was paid) /
-        Cr overpayment recovery (what it recovered)."""
+    # A final settlement's line kinds with their own debit role (ERP readiness
+    # D9); every other kind (service / retrenchment compensation, notice pay,
+    # the notice recovery) stays on the salary & wage expense.
+    SETTLEMENT_DEBIT_ROLES = {
+        "gratuity": ("payroll_gratuity_settlement_account_id", "Gratuity Paid at Separation"),
+        "leave_encashment": ("payroll_leave_encashment_account_id", "Leave Encashment"),
+    }
+
+    def _debit_rows(self, label):
+        """[(account field, account label, line label, amount)] of what this
+        payment costs. A final settlement debits its gratuity and leave
+        encashment to their configured roles (ERP readiness D9)."""
+        self.ensure_one()
+        expense = ("payroll_salary_expense_account_id", "Salary & Wage Expense")
+        if not (self.payment_type == "settlement" and self.exit_id):
+            return [(expense[0], expense[1], label, self.amount)]
+        keyed = self.exit_id.sudo()._fix_settlement_breakdown().get("keyed") or []
+        rows = []
+        for key, line_label, amount in keyed:
+            role = self.SETTLEMENT_DEBIT_ROLES.get(key)
+            if role:
+                rows.append((role[0], role[1], "%s - %s" % (line_label, self.name), amount))
+        cur = self.company_id.currency_id
+        # the payment is the pinned settlement amount: whatever the keyed lines
+        # do not name to a role is the salary expense part of it
+        other = self.amount - sum(r[3] for r in rows)
+        if not cur.is_zero(other):
+            rows.insert(0, (expense[0], expense[1], label, other))
+        return rows
+
+    def _post_rows(self, label):
+        """Dr the payment's cost rows / Cr the net payable to the EMPLOYEE
+        (partner on the line, D9) / Cr the overpayment recovered, if any."""
         self.ensure_one()
         company = self.company_id
         cur = company.currency_id
-        journal = payroll_gl_journal(
-            company,
-            [
-                *PAYMENT_GL_ACCOUNTS,
-                ("payroll_recovery_account_id", "Overpayment Recovery Account"),
-            ],
-            self.name,
-        )
-        rows = [
-            ("payroll_salary_expense_account_id", label, self.amount, 0.0),
-            ("payroll_net_payable_account_id", "%s paid" % label, 0.0, self.net_amount),
+        debit_rows = self._debit_rows(label)
+        roles = {(f, lbl) for f, lbl, _n, _a in debit_rows}
+        roles.add(("payroll_net_payable_account_id", "Net Salary Payable"))
+        if not cur.is_zero(self.recovery_deduction or 0.0):
+            roles.add(("payroll_recovery_account_id", "Overpayment Recovery Account"))
+        journal = payroll_gl_journal(company, sorted(roles), self.name)
+        partner = employee_partner(self.employee_id)
+        rows = [(f, n, a, 0.0, False) for f, _lbl, n, a in debit_rows]
+        rows.append(
             (
-                "payroll_recovery_account_id",
-                "Overpayment recovered from %s" % self.name,
+                "payroll_net_payable_account_id",
+                "%s paid to %s" % (label, self.employee_id.name),
                 0.0,
-                self.recovery_deduction,
-            ),
-        ]
-        lines = [
-            {
-                "account_id": company[f].id,
-                "name": n,
-                "debit": cur.round(d),
-                "credit": cur.round(c),
-            }
-            for f, n, d, c in rows
-        ]
+                self.net_amount if "net_amount" in self._fields else self.amount,
+                partner.id or False,
+            )
+        )
+        if not cur.is_zero(self.recovery_deduction or 0.0):
+            rows.append(
+                (
+                    "payroll_recovery_account_id",
+                    "Overpayment recovered from %s" % self.name,
+                    0.0,
+                    self.recovery_deduction,
+                    partner.id or False,
+                )
+            )
+        lines = []
+        for f, n, d, c, p in rows:
+            d, c = cur.round(d), cur.round(c)
+            if d < 0:  # a negative cost row (a notice recovery) credits
+                d, c = 0.0, -d
+            if cur.is_zero(d) and cur.is_zero(c):
+                continue
+            line = {"account_id": company[f].id, "name": n, "debit": d, "credit": c}
+            if p:
+                line["partner_id"] = p
+            lines.append(line)
         if cur.compare_amounts(sum(ln["debit"] for ln in lines), sum(ln["credit"] for ln in lines)):
             raise UserError("Off-cycle payment %s does not balance." % self.name)
         move, _dims = post_with_dimensions(

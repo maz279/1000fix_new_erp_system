@@ -24,31 +24,31 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-VIEWS_FILE = (
-    REPO_ROOT
-    / "addons"
-    / "domain"
-    / "h_people"
-    / "cd_payroll_bd"
-    / "views"
-    / "fix_payroll_views.xml"
-)
+MODULE = REPO_ROOT / "addons" / "domain" / "h_people" / "cd_payroll_bd"
+VIEWS_FILE = MODULE / "views" / "fix_payroll_views.xml"
+# A09 M56-F13 moved the payslip template out of the views file into its own
+# report file (the action stayed in the views file): the checks read both.
+REPORT_FILE = MODULE / "report" / "report_payslip_bn.xml"
+PAYSLIP_FILES = (VIEWS_FILE, REPORT_FILE)
 
 
 class TestBengaliPayslipRendering(unittest.TestCase):
     """Test suite verifying TR-07 Bengali font rendering and typography."""
 
     def setUp(self):
-        self.assertTrue(VIEWS_FILE.exists(), f"Views file {VIEWS_FILE} must exist")
-        self.content = VIEWS_FILE.read_text(encoding="utf-8")
+        for path in PAYSLIP_FILES:
+            self.assertTrue(path.exists(), f"Payslip file {path} must exist")
+        self.contents = [path.read_text(encoding="utf-8") for path in PAYSLIP_FILES]
+        self.content = "\n".join(self.contents)
 
     def test_xml_is_well_formed(self):
-        """View file must be parseable XML without decoding or nesting issues."""
-        try:
-            root = ET.fromstring(self.content)  # noqa: S314 - parses a repo-owned XML file, not untrusted input
-            self.assertIsNotNone(root)
-        except ET.ParseError as e:
-            self.fail(f"XML parse error: {e}")
+        """Each payslip file must be parseable XML without decoding or nesting issues."""
+        for text in self.contents:
+            try:
+                root = ET.fromstring(text)  # noqa: S314 - parses a repo-owned XML file, not untrusted input
+                self.assertIsNotNone(root)
+            except ET.ParseError as e:
+                self.fail(f"XML parse error: {e}")
 
     def test_bengali_payslip_template_present(self):
         """The report_payslip_bn template must be defined in the XML."""
