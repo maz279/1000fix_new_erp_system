@@ -531,6 +531,14 @@ def statutory_preflight(env, date_from=None, date_to=None, **params):
     )
 
 
+# Owner decision 2 (30 Nov 2026) keeps self-service open to every employee.
+# The attendance summary reads fix.attendance.record under the caller's own
+# record rules (their own punches, their direct reports' for a line manager,
+# everyone's only for an attendance reader), so it is "my attendance", not a
+# company-wide pack: it stays open to every internal user. The other packs
+# aggregate rosters, leave and statutory data for the roles that work M55.
+SELF_SERVICE_REPORTS = frozenset({"attendance_summary"})
+
 REPORTS = {
     "attendance_summary": attendance_summary,
     "overtime_analysis": overtime_analysis,

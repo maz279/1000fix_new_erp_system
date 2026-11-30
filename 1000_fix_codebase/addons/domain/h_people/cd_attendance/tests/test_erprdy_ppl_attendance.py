@@ -10,6 +10,7 @@
 from datetime import date
 
 import pytest
+from odoo import fields
 from odoo.addons.cd_attendance.tests.test_a09_attendance_controls import (  # noqa: F401
     _user,
     assignees,
@@ -91,7 +92,9 @@ def test_the_authority_is_checked_before_the_elevated_write(plain):
 
 def test_a_plain_line_manager_approves_prior_overtime_but_not_retrospective(plain):
     x = plain
-    today = date.today()
+    # "prior" is against the requester's own (Dhaka) day, as action_submit
+    # reads it; the process clock is UTC and lags Dhaka from 18:00 UTC
+    today = fields.Date.context_today(x.env["fix.overtime.request"].with_user(x.rep_u))
     req = (
         x.env["fix.overtime.request"]
         .with_user(x.rep_u)

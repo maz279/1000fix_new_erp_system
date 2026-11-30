@@ -209,9 +209,12 @@ def test_roster_coverage_is_measured_against_punches(odoo_env, emp):
     today = fields.Date.context_today(
         odoo_env.user.with_context(tz=odoo_env.context.get("tz") or "Asia/Dhaka")
     )
-    # emp punches now (always inside today's Dhaka window); `other` only has a
-    # roster slot with no punch: 1 of 2 slots punched = 50%
-    _record(odoo_env, emp, fields.Datetime.now() - timedelta(hours=1), fields.Datetime.now())
+    # emp punches now, inside today's Dhaka window (in the first Dhaka hour an
+    # hour back would be yesterday); `other` only has a roster slot with no
+    # punch: 1 of 2 slots punched = 50%
+    day_start = fields.Datetime.to_datetime(m55._day_window(odoo_env, today, today)[0])
+    now = fields.Datetime.now()
+    _record(odoo_env, emp, max(now - timedelta(hours=1), day_start), now)
     Slot.create({"employee_id": emp.id, "date": today, "shift_id": shift.id})
     Slot.create({"employee_id": other.id, "date": today, "shift_id": shift.id})
     kpis = m55.kpis(odoo_env)

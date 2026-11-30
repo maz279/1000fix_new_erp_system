@@ -735,6 +735,8 @@ def test_attendance_summary_shows_only_what_the_caller_may_read(x, p03):
         report="attendance_summary",
         params={"date_from": "2026-02-01", "date_to": "2026-02-28"},
     )
+    # owner decision 2: the summary is self-service (the caller's own record
+    # rules), so a plain employee runs it and sees only themself
     names = [r["employee"] for r in out.get("rows", [])]
     assert names == [x.e_emp.name], out
     # the manager sees his reports
@@ -747,13 +749,16 @@ def test_attendance_summary_shows_only_what_the_caller_may_read(x, p03):
 
 
 def test_overtime_kpi_counts_overtime_approvals_not_geofence_flags(x):
+    # the KPI counts this Dhaka business month; the UTC date lags it from
+    # 18:00 UTC and on the 1st falls in the previous month
+    today = m55._today(x.env(user=x.off_u.id))
     before = m55.kpis(x.env(user=x.off_u.id))["overtime_preapproved"]
-    r = flagged(x, fields.Date.today(), 9, 16)
+    r = flagged(x, today, 9, 16)
     r.action_request_regularisation()
     r.with_user(x.mgr_u).action_approve()
     assert m55.kpis(x.env(user=x.off_u.id))["overtime_preapproved"] == before
     req = x.env["fix.overtime.request"].create(
-        {"employee_id": x.e_emp.id, "date": fields.Date.today(), "hours": 1, "reason": "x"}
+        {"employee_id": x.e_emp.id, "date": today, "hours": 1, "reason": "x"}
     )
     req.write({"state": "submitted"})
     req.action_approve()
