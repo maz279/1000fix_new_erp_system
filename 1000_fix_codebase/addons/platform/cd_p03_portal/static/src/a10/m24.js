@@ -18,7 +18,7 @@ export const MODULE = {
   groups: [
     { en: 'Repository', screens: [
       { id: 'M24-browser', en: 'Document Browser', bn: 'দলিল ব্রাউজার', t: 'g' },
-      { id: 'M24-search', en: 'Bilingual Full-Text + OCR', bn: 'পূর্ণ-পাঠ অনুসন্ধান', t: 'r' },
+      { id: 'M24-search', en: 'Bilingual Full-Text + OCR', bn: 'পূর্ণ-পাঠ অনুসন্ধান', t: 'g' },
       { id: 'M24-classes', en: 'Document Classes', bn: 'দলিলের শ্রেণি', t: 'g' },
       { id: 'M24-exceptions', en: 'Classification Exceptions', bn: 'শ্রেণিবিন্যাস ব্যতিক্রম', t: 'g' },
       { id: 'M24-physical', en: 'Paper Originals Register', bn: 'মূল কাগজের নিবন্ধন', t: 'g' },

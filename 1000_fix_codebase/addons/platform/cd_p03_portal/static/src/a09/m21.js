@@ -1805,7 +1805,8 @@ Object.assign(SCREENS, {
     empty: 'No dual role, acting charge or dotted-line reporting is recorded.',
     cols: ['name', 'employee_id', 'assignment_type', 'position_id', 'manager_id', 'date_from', 'date_to', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (another HR officer)', states: ['draft'] },
+      { m: 'action_request_approval', l: 'Request Approval', states: ['draft'] },
+      { m: 'action_approve', l: 'Approve (another HR officer, from your inbox task)', states: ['draft'] },
       { m: 'action_end', l: 'End Assignment', states: ['approved'] },
       { m: 'action_cancel', l: 'Cancel', states: ['draft'] }
     ] },

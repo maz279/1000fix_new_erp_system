@@ -145,7 +145,10 @@ export const SCREENS = {
               { m: 'action_cancel', l: 'Cancel' }] },
   'M22-ojt': { kind: 'model_list', model: 'fix.ojt.record',
     cols: ['name', 'employee_id', 'mentor_id', 'date_from', 'hours', 'outcome', 'signed_off_by_id'],
-    actions: [{ m: 'action_sign_off', l: 'Mentor Sign-off', ask: 'Outcome: competent, extended or discontinued', kwarg: 'outcome' }] },
+    actions: [
+      { m: 'action_request_approval', l: 'Request Mentor Sign-off', ask: 'Outcome to sign off: competent, extended or discontinued', kwarg: 'outcome' },
+      { m: 'action_sign_off', l: 'Mentor Sign-off (from your inbox task)', ask: 'Outcome: competent, extended or discontinued', kwarg: 'outcome' }
+    ] },
   'M22-iso': { kind: 'model_list', model: 'fix.audit.evidence', stateField: 'state',
     cols: ['name', 'evidence_type', 'standard_ref', 'collected_on', 'valid_until', 'state'],
     actions: [

@@ -114,7 +114,8 @@ export const SCREENS = {
   'M58-referrals': { kind: 'model_list', model: 'fix.talent.referral', stateField: 'reward_state',
     cols: ['name', 'candidate_id', 'referring_employee_id', 'requisition_id', 'candidate_state', 'reward_amount', 'reward_state', 'decided_by_id'],
     actions: [
-      { m: 'action_approve_reward', l: 'Approve Reward (HR Manager)' },
+      { m: 'action_request_approval', l: 'Request Reward Approval', states: ['open'] },
+      { m: 'action_approve_reward', l: 'Approve Reward (HR Manager, from your inbox task)' },
       { m: 'action_decline_reward', l: 'No Reward', ask: 'Why is no reward due?', kwarg: 'reason' }
     ] },
   'M58-channels': { kind: 'model_list', model: 'fix.recruitment.channel',
