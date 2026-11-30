@@ -135,4 +135,10 @@
             <field name="company_id" ref="base.main_company"/>
         </record>
     </data>
+    <!-- ERP readiness (clean install): the seed rules hook (sick needs a
+         certificate under BLA s.116; maternity runs in continuous weeks) ran in
+         fix_a09_leave_data.xml, which loads BEFORE these types exist, so a clean
+         database carried a sick type with no certificate rule. It runs again
+         here, after the types are created (idempotent). -->
+    <function model="fix.leave.type" name="_fix_seed_leave_rules"/>
 </odoo>

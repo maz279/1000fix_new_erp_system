@@ -373,7 +373,16 @@ class FixHrAdditionalAssignment(models.Model):
 
     _name = "fix.hr.additional.assignment"
     _description = "Additional Assignment (Dual Role / Acting / Dotted Line)"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "fix.people.approval.mixin", "fix.people.inbox.decide.mixin"]
+
+    # ERP readiness (owner decision 4): routed through the M63 engine
+    _approval_domain = "hr_movement"
+    _approval_apply_method = "action_approve"
+    _approval_group = OFFICER
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
     _order = "date_from desc, id desc"
 
     _TERMS = ("employee_id", "assignment_type", "position_id", "manager_id", "date_from", "reason")
@@ -517,6 +526,10 @@ class FixHrAdditionalAssignment(models.Model):
         return self.sudo().search(domain, limit=1)
 
     def action_approve(self):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
+        self._people_assert_not_conflicted()
         if not (self.env.su or self.env.user.has_group(OFFICER)):
             raise UserError("Only HR approves an additional assignment.")
         for rec in self:
