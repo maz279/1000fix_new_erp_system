@@ -83,7 +83,8 @@ Real branches BR-0002 Motijheel and BR-0003 Elephant Road, non-admin role users,
   could never be re-wiped) was found by its test and fixed.
 
 ## Open items (business data / follow-up)
-- Name the Corporate Services Head and Rental Fleet Manager holders (D9): fleet retirements wait for them.
+- D9 round 3 (owner, 30 Nov): the 3 Finance Managers also hold the Corporate Services Head and Rental Fleet
+  Manager roles (a retirement still needs a CSH and a CFO who are two different people, not the requester).
 - Treasury authorisers (D16): every payout's release needs a DOFA tier-2 approver; on fix_real only admin.
 - The damage-compensation VAT treatment A05-DAMAGE-COMP awaits the tax adviser and the CFO in M51 (D12);
   damage/loss invoices are refused until then. The tax adviser should also confirm the scrap VAT rate.

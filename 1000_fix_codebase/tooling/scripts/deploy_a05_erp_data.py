@@ -14,7 +14,7 @@ audit_analysis/A05_ERP_AUDIT_REPORT_2026-11-21.md):
     on a chart that lacks one of the other D1 accounts (fix_dev's test chart)
     it is created with fix_real's code, name and type, never re-pointed;
   * every A05 account / policy system parameter (all fail closed when unset);
-  * D9 role holders: Rental Finance + Rental CFO -> the Finance Manager logins
+  * D9 role holders: Rental Finance, CFO, CSH and Fleet Manager -> the Finance Manager logins
     named by the owner (only those present on the database);
   * D12: a DRAFT M51 treatment for damage / loss compensation outside VAT,
     left unsigned and inactive for the CFO and the tax adviser.
@@ -128,7 +128,15 @@ if receipt_map.get("fix.tradein.harvest") != "100513":
 # D9: role holders (owner named the logins; only those on this database)
 HOLDERS = ["ashish.kumar@1000fix.com", "mainul.hasan@1000fix.com", "tanjin.rabby@1000fix.com"]
 users = env["res.users"].sudo().search([("login", "in", HOLDERS), ("active", "=", True)])
-for xmlid in ("cd_rental_asset.group_rental_finance", "cd_rental_asset.group_rental_cfo"):
+# D9 round 3 (owner, 30 Nov 2026): the same three also hold the Corporate
+# Services Head and Rental Fleet Manager roles; a retirement still needs a
+# CSH and a CFO who are two different people, neither of them the requester
+for xmlid in (
+    "cd_rental_asset.group_rental_finance",
+    "cd_rental_asset.group_rental_cfo",
+    "cd_rental_asset.group_rental_csh",
+    "cd_rental_asset.group_rental_fleet_manager",
+):
     group = env.ref(xmlid, raise_if_not_found=False)
     if not group:
         raise SystemExit("group %s missing - upgrade cd_rental_asset first" % xmlid)
