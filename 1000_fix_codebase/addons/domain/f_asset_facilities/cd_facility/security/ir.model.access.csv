@@ -6,6 +6,7 @@ access_fix_facility_work_order,fix.facility.work.order,model_fix_facility_work_o
 access_fix_facility_work_order_bol,fix.facility.work.order branch operations lead,model_fix_facility_work_order,group_branch_operations_lead,1,1,1,1
 access_fix_site_lease_fm,fix.site.lease facility manager,model_fix_site_lease,group_facility_manager,1,1,1,0
 access_fix_site_lease_bol,fix.site.lease branch operations lead,model_fix_site_lease,group_branch_operations_lead,1,1,1,1
+access_fix_site_lease_dofa_t4,fix.site.lease CFO (DOFA tier 4),model_fix_site_lease,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_site_licence,fix.site.licence,model_fix_site_licence,base.group_user,1,0,0,0
 access_fix_site_licence_fm,fix.site.licence facility manager,model_fix_site_licence,group_facility_manager,1,1,1,0
 access_fix_site_licence_bol,fix.site.licence branch operations lead,model_fix_site_licence,group_branch_operations_lead,1,1,1,1
@@ -34,6 +35,7 @@ access_fix_site_lease_extract,fix.site.lease.extract,model_fix_site_lease_extrac
 access_fix_site_type_profile,fix.site.type.profile,model_fix_site_type_profile,base.group_user,1,0,0,0
 access_fix_site_type_profile_bol,fix.site.type.profile branch operations lead,model_fix_site_type_profile,group_branch_operations_lead,1,1,1,0
 access_fix_site_lease_event_fm,fix.site.lease.event facility manager,model_fix_site_lease_event,group_facility_manager,1,1,1,0
+access_fix_site_lease_event_dofa_t4,fix.site.lease.event CFO (DOFA tier 4),model_fix_site_lease_event,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_site_licence_renewal,fix.site.licence.renewal,model_fix_site_licence_renewal,base.group_user,1,0,0,0
 access_fix_site_licence_renewal_fm,fix.site.licence.renewal facility manager,model_fix_site_licence_renewal,group_facility_manager,1,1,1,0
 access_fix_site_utility_account_fm,fix.site.utility.account facility manager,model_fix_site_utility_account,group_facility_manager,1,1,1,0

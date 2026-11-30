@@ -652,9 +652,15 @@ def test_4_another_company_or_unit_sees_nothing_and_the_unit_sees_its_own(c, ui,
     assert rec
     assert api.SURFACES[model].get("rules") is True
     cols = ["id"]
-    listed = lambda u: {r["id"] for r in ui.records(u, model=model, cols=cols)["rows"]}  # noqa: E731
-    assert rec.id in listed(c.clerk)
+    listed = lambda u: {  # noqa: E731
+        r["id"] for r in ui.records(u, model=model, cols=cols).get("rows") or []
+    }
+    # Owner decision 2 (30 Nov 2026): read scope is role-based. A plain
+    # employee of the unit (base.group_user only) no longer reads the site
+    # registers; the unit's facility roles do.
+    assert rec.id not in listed(c.clerk)
     assert rec.id in listed(c.fm)
+    assert rec.id in listed(c.bol)
     assert rec.id not in listed(c.fm_b)
     assert rec.id not in listed(c.fm_ou2)
     # the same answer when the id is opened directly
@@ -674,13 +680,19 @@ def test_4_the_reports_and_kpis_keep_to_the_callers_units(c, ui):
     # a report row shows an engineer's name without the reader holding an HR role
     worker = c.env["hr.employee"].create({"name": "A7M47 Engineer", "company_id": c.co.id})
     _wo(c, assigned_to=worker.id)
-    out = ui.report(c.clerk, module="M47", report="work_order_performance")
+    out = ui.report(c.fm, module="M47", report="work_order_performance")
     assert "A7M47 Engineer" in [r["engineer"] for r in out["rows"]]
+    # decision 2: the packs are for the roles that work M47, not a plain user
+    out = ui.report(c.clerk, module="M47", report="work_order_performance")
+    assert "error" in out and not out.get("rows"), out
 
 
 def test_4_every_form_opens_for_a_plain_user_of_the_unit(c, ui, js):
     """The rules read as the caller: a form must not break on a related record
-    the reader holds no role for (an engineer, a vehicle, a device)."""
+    the reader holds no role for (an engineer, a vehicle, a device). Since
+    owner decision 2 (30 Nov 2026) the reader is a facility role of the unit
+    holding no HR, fleet or equipment role; a plain employee of the unit is
+    refused the site records altogether."""
     estate = _estate(c)
     worker = c.env["hr.employee"].create({"name": "A7M47 Inspector", "company_id": c.co.id})
     eq = c.env["fix.equipment"].create(
@@ -704,9 +716,11 @@ def test_4_every_form_opens_for_a_plain_user_of_the_unit(c, ui, js):
     for model, rec in estate.items():
         sid = by_model[model]
         specs = list(form_fields(js, sid).values())
-        for user in (c.clerk, c.fm):
+        for user in (c.fm, c.bol):
             out = ui.form(user, model=model, record_id=rec.id, fields=specs)
             assert "error" not in out, (model, user.login, out)
+        out = ui.form(c.clerk, model=model, record_id=rec.id, fields=specs)
+        assert "error" in out, (model, c.clerk.login, out)
 
 
 def test_4_role_holders_still_do_their_jobs(c, ui):
