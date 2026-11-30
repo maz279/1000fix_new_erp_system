@@ -61,7 +61,7 @@ def _finance_approves(w, note):
     every credit note above the band, so the test takes whichever path the
     database's ladder demands."""
     if note.sudo()._dofa_current_tier() == "tier_0":
-        _finance_approves(w, note)
+        note.with_user(w.acct).action_approve()
         return
     if note.sudo().approval_state != "pending":
         note.with_user(w.acct).action_request_approval(justification="storefront refund")

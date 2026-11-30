@@ -1091,7 +1091,8 @@ export const FORM_MODELS = {
   'M57:Recognition': 'fix.performance.recognition',
   'M57:Compensation Cycle': 'fix.compensation.cycle',
   'M57:Salary Band': 'fix.compensation.band',
-  'M57:Succession Plan': 'fix.succession.plan'
+  'M57:Succession Plan': 'fix.succession.plan',
+  'M57:Above-Band Exception': 'fix.band.exception'
 };
 
 export const FORM_CHIPS = {
