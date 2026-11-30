@@ -287,7 +287,9 @@ class FixDataRecoveryCase(models.Model):
 
     _name = "fix.data.recovery.case"
     _description = "Data Recovery Case"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the hand-over on credit is a
+    # routed M63 approval; fix.approvable.mixin carries fix.guarded.mixin.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "create_date desc"
 
     company_id = fields.Many2one(

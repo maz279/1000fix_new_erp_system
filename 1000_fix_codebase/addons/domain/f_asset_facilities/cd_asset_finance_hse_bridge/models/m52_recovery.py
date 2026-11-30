@@ -41,8 +41,14 @@ RECEIVABLE_ROLE = {
 class FixAssetRecovery(models.Model):
     _name = "fix.asset.recovery"
     _description = "A07 Recovery Receivable (Employee / Insurer)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the booking decision is a routed
+    # M63 approval: requested when the recovery is raised, decided from the
+    # inbox by an HR manager (employee) or an accountant (insurer) who did not
+    # record the source. The mixin carries fix.guarded.mixin.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "state, id desc"
+    _approval_apply_method = "action_approve"
+    _approval_routed = True
 
     _key_unique = models.Constraint("UNIQUE (key)", "One recovery per source.")
 
@@ -144,6 +150,46 @@ class FixAssetRecovery(models.Model):
         )
         return rec
 
+    # ---- the routed decision (owner decision 4) ------------------------------
+    def _approval_group_xmlid(self):
+        return HR_MANAGER if self.kind == "employee" else ACCOUNTANT
+
+    def _approval_needed(self) -> bool:
+        return self.state == "pending"
+
+    def _approval_amount(self) -> float:
+        return self.amount or 0.0
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"employee_id", "kind"}
+
+    def _approval_excluded(self):
+        """Nor whoever recorded the source, nor the employee recharged."""
+        excluded = super()._approval_excluded()
+        source = self._recovery_source()
+        if source:
+            excluded |= source.create_uid
+        return (excluded | self.employee_id.sudo().user_id).sudo()
+
+    def _recovery_route(self):
+        """Request the decision of each still-pending, unrouted recovery. A
+        database with no eligible approver yet keeps the recovery pending and
+        says so on it: raising the receivable never fails on that."""
+        for rec in self.filtered(
+            lambda r: r.state == "pending" and r.approval_state in ("none", "returned")
+        ):
+            try:
+                with self.env.cr.savepoint():
+                    rec.action_request_approval()
+            except UserError as exc:
+                rec.message_post(body="Approval not requested yet: %s" % exc)
+        return True
+
+    def _approval_on_rejected(self, comment):
+        self.filtered(lambda r: r.state == "pending").action_reject(
+            reason=comment or "rejected in the approval inbox"
+        )
+
     @api.model
     def _recovery_from_cost(self, entry):
         """A cost the employee bears (a recovered fine, an excess borne by the
@@ -151,7 +197,7 @@ class FixAssetRecovery(models.Model):
         entry = entry.sudo()
         if not entry.recovery_employee_id or entry.amount <= 0:
             return self.browse()
-        return self._recovery_queue(
+        rec = self._recovery_queue(
             entry,
             {
                 "kind": "employee",
@@ -165,6 +211,8 @@ class FixAssetRecovery(models.Model):
                 % (entry.source_ref, entry.detail or "-", entry.recovery_employee_id.name),
             },
         )
+        rec._recovery_route()
+        return rec
 
     @api.model
     def consume_equipment_recharge_requested(self, event):
@@ -204,8 +252,14 @@ class FixAssetRecovery(models.Model):
                         % (hr_user.name, payload.get("hr_approved_on") or "-")
                     )
                     rec.sudo()._guarded().write({"decided_by_id": hr_user.id})
+                    # HR already decided it in M45 (itself a routed approval):
+                    # a request raised before that leaves nobody's inbox waiting
+                    rec.filtered(lambda r: r.approval_state == "pending")._approval_void(
+                        "booked on HR's routed M45 approval"
+                    )
             except UserError as exc:
                 rec.message_post(body="Not booked yet: %s" % exc)
+        rec._recovery_route()
         return rec
 
     @api.model
@@ -214,7 +268,7 @@ class FixAssetRecovery(models.Model):
             if acc.state != "closed" or (acc.settlement_amount or 0.0) <= 0:
                 continue
             vehicle = acc.vehicle_id
-            self._recovery_queue(
+            rec = self._recovery_queue(
                 acc,
                 {
                     "kind": "insurer",
@@ -229,6 +283,7 @@ class FixAssetRecovery(models.Model):
                     % (acc.name, acc.settlement_amount, acc.insurer_id.name or "-"),
                 },
             )
+            rec._recovery_route()
 
     def _recovery_outstanding(self):
         """What the debtor still owes on a booked recovery (R2a, BRU-EAM-09:
@@ -258,6 +313,7 @@ class FixAssetRecovery(models.Model):
         who recorded the source does not approve it."""
         from odoo.addons.cd_ap_ext.models.ap_gl import ap_journal, post_ap_move
 
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "pending":
                 raise UserError("%s is already decided." % rec.name)
@@ -316,6 +372,8 @@ class FixAssetRecovery(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        # owner decision 4: rejected in the approver's inbox
+        self._approval_assert_routed()
         for rec in self:
             require_role(
                 self.env,

@@ -56,6 +56,26 @@ def _assert_amount_tier(env, amount, what):
         )
 
 
+def _ladder_tier(amount):
+    """ERP readiness 30 Nov: the engine tier of `amount` on the XC-24 ladder
+    (False when nothing is at risk)."""
+    if (amount or 0.0) <= 0:
+        return False
+    return "tier_%d" % next(t for bound, t in _DOFA_LADDER if amount <= bound)
+
+
+def _resolve_role_holders(record, rule, tier, role, super_pairs):
+    """The engine's approvers for `tier` who also hold `role` (the approve
+    method checks both). Lowest-competent routing can leave only tier holders
+    without the role; then every tier holder with the role is asked."""
+    pairs = [(u, b) for u, b in super_pairs if (b or u).has_group(role)]
+    if pairs or not tier:
+        return pairs
+    group = record._approval_group_for(rule, tier)
+    users = record._approval_holders(group).filtered(lambda u: u.has_group(role))
+    return record._approval_substitutes(users)
+
+
 class FixTradeinPriceGrid(models.Model):
     """The governed market reference price of one device model (P2: a
     governed valuation grid). A row prices valuations only once a valuation
@@ -64,8 +84,14 @@ class FixTradeinPriceGrid(models.Model):
 
     _name = "fix.tradein.price.grid"
     _description = "Trade-In Price Grid"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): approval is a routed M63
+    # request decided by a valuation manager from the inbox (the mixin carries
+    # fix.guarded.mixin).
+    _inherit = ["fix.approvable.mixin"]
     _order = "device_model_id, valid_from desc, id desc"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_VALUATION_MANAGER
+    _approval_routed = True
 
     _TERMS = frozenset({"device_model_id", "market_ref_price", "valid_from", "company_id"})
 
@@ -121,7 +147,18 @@ class FixTradeinPriceGrid(models.Model):
                     )
         return super().write(vals)
 
+    # ---- the routed approval (owner decision 4) ----------------------------
+    def _approval_needed(self) -> bool:
+        return self.state == "draft"
+
+    def _approval_amount(self) -> float:
+        return self.market_ref_price or 0.0
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"device_model_id", "valid_from"}
+
     def action_approve(self):
+        self._approval_assert_routed()
         _assert_role(self.env, GROUP_VALUATION_MANAGER, "Approving a grid price")
         for rec in self:
             if rec.state != "draft":
@@ -151,6 +188,9 @@ class FixTradeinPriceGrid(models.Model):
     def action_retire(self):
         _assert_role(self.env, GROUP_VALUATION_MANAGER, "Retiring a grid price")
         self._guarded().write({"state": "retired"})
+        self.filtered(lambda r: r.approval_state == "pending")._approval_void(
+            "the grid price was retired"
+        )
         return True
 
     @api.model
@@ -180,8 +220,14 @@ class FixTradeinValuation(models.Model):
 
     _name = "fix.tradein.valuation"
     _description = "Trade-In Valuation"
-    _inherit = ["fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): an override is a routed M63
+    # approval tiered on the offer (XC-24 ladder), decided from the inbox by a
+    # valuation manager holding that tier (the mixin carries the guard).
+    _inherit = ["fix.approvable.mixin"]
     _order = "create_date desc, id desc"
+    _approval_apply_method = "action_approve_override"
+    _approval_group = GROUP_VALUATION_MANAGER
+    _approval_routed = True
 
     _INPUTS = frozenset(
         {
@@ -358,18 +404,59 @@ class FixTradeinValuation(models.Model):
                     )
         return super().write(vals)
 
+    # ---- the routed override approval (owner decision 4) -------------------
+    def _approval_amount(self) -> float:
+        return self.final_offer or self.computed_offer or 0.0
+
+    def _approval_tier(self):
+        return _ladder_tier(self._approval_amount())
+
+    def _approval_needed(self) -> bool:
+        return self.state == "draft" and self.is_override and self.override_state == "pending"
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"tradein_id"}
+
+    def _approval_excluded(self):
+        return (
+            super()._approval_excluded() | self.valuated_by_id | self.tradein_id.create_uid
+        ).sudo()
+
+    def _approval_resolve(self, rule, tier):
+        return _resolve_role_holders(
+            self, rule, tier, GROUP_VALUATION_MANAGER, super()._approval_resolve(rule, tier)
+        )
+
+    def _approval_on_rejected(self, comment):
+        self.filtered(lambda r: r.override_state == "pending").action_reject_override()
+
     def action_request_override_approval(self):
+        return self.action_request_approval()
+
+    def action_recall_approval(self):
+        """The valuer withdraws the request: the inputs open again."""
+        result = super().action_recall_approval()
+        self.filtered(lambda r: r.override_state == "pending")._guarded().write(
+            {"override_state": "none"}
+        )
+        return result
+
+    def action_request_approval(self, justification=None):
         for rec in self:
             if rec.state != "draft" or not rec.is_override:
                 raise UserError("Only a draft override valuation is sent for approval.")
             if not (rec.override_reason or "").strip():
                 raise UserError("A manual override must state its reason")
-            if rec.override_state == "pending":
+            if rec.approval_state == "pending":
                 raise UserError("Valuation %s is already awaiting approval." % rec.name)
             rec._guarded().write({"override_state": "pending"})
+            super(FixTradeinValuation, rec).action_request_approval(
+                justification=justification or rec.override_reason
+            )
         return True
 
     def action_approve_override(self):
+        self._approval_assert_routed()
         _assert_role(self.env, GROUP_VALUATION_MANAGER, "Approving a valuation override")
         for rec in self:
             if rec.override_state != "pending":
@@ -394,6 +481,9 @@ class FixTradeinValuation(models.Model):
         return True
 
     def action_reject_override(self):
+        # owner decision 4: rejected in the approver's inbox (the engine calls
+        # this from _approval_on_rejected, with the deciding task in context)
+        self._approval_assert_routed()
         _assert_role(self.env, GROUP_VALUATION_MANAGER, "Rejecting a valuation override")
         for rec in self:
             if rec.override_state != "pending":

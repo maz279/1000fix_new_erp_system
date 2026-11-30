@@ -152,15 +152,17 @@ export const SCREENS = {
   'M14-valuation': { kind: 'model_list', model: 'fix.tradein.valuation', stateField: 'state',
     cols: ['name', 'tradein_id', 'market_ref_price', 'computed_offer', 'final_offer', 'resale_estimate', 'modelled_margin_pct', 'override_state', 'state'],
     actions: [
+      /* owner decision 4 (30 Nov): the override is decided from the M63 inbox
+       * by a valuation manager holding the offer's DOFA tier. */
       { m: 'action_request_override_approval', l: 'Request Override Approval' },
-      { m: 'action_approve_override', l: 'Approve Override' },
-      { m: 'action_reject_override', l: 'Reject Override' },
+      { m: 'action_recall_approval', l: 'Recall Request' },
       { m: 'action_apply_to_tradein', l: 'Apply to Trade-In' }
     ] },
   'M14-grid': { kind: 'model_list', model: 'fix.tradein.price.grid', stateField: 'state',
     cols: ['name', 'device_model_id', 'market_ref_price', 'valid_from', 'approved_by_id', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve Price' },
+      { m: 'action_request_approval', l: 'Request Approval (M63 inbox)', ask: 'Source of the price (optional)', kwarg: 'justification', states: ['draft'] },
+      { m: 'action_recall_approval', l: 'Recall Request', states: ['draft'] },
       { m: 'action_retire', l: 'Retire' }
     ] },
   'M14-provenance': { kind: 'model_list', model: 'fix.tradein.provenance', stateField: 'state',
@@ -207,9 +209,11 @@ export const SCREENS = {
   'M14-writeoff': { kind: 'model_list', model: 'fix.refurb.writeoff', stateField: 'state',
     cols: ['name', 'tradein_id', 'cause', 'destination', 'accumulated_cost', 'requested_by_id', 'approved_by_id', 'state'],
     actions: [
+      /* owner decision 4 (30 Nov): routing requests the write-off approval;
+       * a write-off approver with the cost's DOFA tier decides it from the inbox. */
       { m: 'action_request', l: 'Route to Parts Only (Supervisor)', states: ['draft', 'rejected'] },
-      { m: 'action_approve', l: 'Approve Write-off', states: ['pending'] },
-      { m: 'action_reject', l: 'Reject', ask: 'Why the write-off is rejected', kwarg: 'reason', states: ['pending'] }
+      { m: 'action_request_approval', l: 'Request Approval Again (after a return)', ask: 'What was added', kwarg: 'justification', states: ['pending'] },
+      { m: 'action_recall_approval', l: 'Recall Routing', states: ['pending'] }
     ],
     empty: 'No unit has been routed to parts only. A unit that failed QA or cannot be sold profitably is routed here before it is harvested or recycled.' },
   /* A05 ERP M14-09/20/21: an approved write-off puts the unit in Parts Only:

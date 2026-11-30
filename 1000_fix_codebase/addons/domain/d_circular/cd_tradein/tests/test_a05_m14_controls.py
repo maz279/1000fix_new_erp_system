@@ -18,7 +18,11 @@ import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as g
 from odoo.addons.cd_p03_portal.controllers.a05 import m14 as surface
-from odoo.addons.cd_workflow_engine.tests.approval_helpers import assigned, inbox_task
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import (
+    approve_via_inbox,
+    assigned,
+    inbox_task,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -115,7 +119,8 @@ def m(odoo_env):
         .with_user(x.clerk)
         .create({"device_model_id": x.model.id, "market_ref_price": 20000})
     )
-    grid.with_user(x.valmgr).action_approve()
+    # owner decision 4 (30 Nov): the grid price is decided from the M63 inbox
+    approve_via_inbox(grid, x.valmgr, requester=x.clerk)
     x.grid = grid
     saved = getattr(g, "request", None)
     _CR.append(env.cr)
@@ -306,8 +311,8 @@ def routed_to_parts(x, rec, destination="harvest"):
             }
         )
     )
-    row.action_request()
-    row.with_user(x.woapprover).action_approve()
+    row.action_request()  # owner decision 4: routing requests the approval
+    approve_via_inbox(row, x.woapprover)
     return row
 
 
@@ -515,9 +520,13 @@ def test_offer_must_come_from_the_governed_grid(m):
         "error"
     )
     val.action_request_override_approval()
-    refused(lambda: val.with_user(m.clerk2).action_approve_override(), "role")
+    # owner decision 4 (30 Nov): decided from the M63 inbox, never on the record
+    refused(lambda: val.with_user(m.clerk2).action_approve_override(), "inbox")
+    assert m.valmgr in assigned(val) and m.clerk2 not in assigned(val)
+    assert m.clerk not in assigned(val)
     refused(lambda: val.write({"market_ref_price": 90000}), "frozen")
-    val.with_user(m.valmgr).action_approve_override()
+    approve_via_inbox(val, m.valmgr)
+    assert val.override_state == "approved" and val.override_approved_by_id == m.valmgr
     val.action_apply_to_tradein()
     assert rec.offered_value == 60000
     rec.action_send_offer()
@@ -530,8 +539,16 @@ def test_grid_price_approval_is_segregated(m):
         .with_user(m.valmgr)
         .create({"device_model_id": m.model.id, "market_ref_price": 25000})
     )
-    refused(lambda: row.with_user(m.clerk).action_approve(), "role")
-    refused(lambda: row.with_user(m.valmgr).action_approve(), "Segregation")
+    # owner decision 4 (30 Nov): decided from the M63 inbox, never on the record
+    refused(lambda: row.with_user(m.clerk).action_approve(), "inbox")
+    refused(lambda: row.with_user(m.valmgr).action_approve(), "inbox")
+    valmgr2 = _user(m.env, "valmgr2", ["cd_tradein.group_tradein_valuation_manager"], m.ou)
+    row.with_user(m.valmgr).action_request_approval()
+    # the author is never routed it, nor anyone without the role
+    assert valmgr2 in assigned(row) and m.valmgr not in assigned(row)
+    assert not assigned(row).filtered(
+        lambda u: not u.has_group("cd_tradein.group_tradein_valuation_manager")
+    )
     with pytest.raises(UserError, match=GUARD), m.env.cr.savepoint():
         row.with_user(m.valmgr).write({"state": "approved"})
     refused(lambda: m.grid.with_user(m.valmgr).write({"market_ref_price": 1.0}), "not edited")

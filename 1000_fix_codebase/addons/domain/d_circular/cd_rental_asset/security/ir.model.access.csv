@@ -7,7 +7,6 @@ access_fix_rental_deposit,fix.rental.deposit,model_fix_rental_deposit,base.group
 access_fix_rental_condition,fix.rental.condition,model_fix_rental_condition,base.group_user,1,1,1,0
 access_fix_rental_turnaround,fix.rental.turnaround,model_fix_rental_turnaround,base.group_user,1,1,1,0
 access_fix_rental_charge_approval,fix.rental.charge.approval,model_fix_rental_charge_approval,base.group_user,1,1,1,0
-access_fix_rental_exposure,fix.rental.exposure,model_fix_rental_exposure,base.group_user,1,0,0,0
 access_fix_rental_exposure_finance,fix.rental.exposure finance,model_fix_rental_exposure,group_rental_finance,1,1,1,0
 access_fix_rental_exposure_acc_manager,fix.rental.exposure accounting admin,model_fix_rental_exposure,account.group_account_manager,1,1,1,0
 access_fix_rental_exposure_override,fix.rental.exposure.override,model_fix_rental_exposure_override,base.group_user,1,1,1,0

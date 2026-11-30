@@ -13,7 +13,11 @@ from datetime import date, timedelta
 import pytest
 from odoo import fields
 from odoo.addons.cd_tradein.tests.test_a05_m14_controls import seller_wallet
-from odoo.addons.cd_workflow_engine.tests.approval_helpers import inbox_task
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import (
+    approve_via_inbox,
+    assigned,
+    inbox_task,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -97,7 +101,8 @@ def w(odoo_env):
         .with_user(x.clerk)
         .create({"device_model_id": x.model.id, "market_ref_price": 20000})
     )
-    grid.with_user(x.valmgr).action_approve()
+    # owner decision 4 (30 Nov): the grid price is decided from the M63 inbox
+    approve_via_inbox(grid, x.valmgr, requester=x.clerk)
     _CR.append(env.cr)
     yield x
     _CR.pop()
@@ -812,7 +817,7 @@ def test_qa_failed_unit_goes_parts_only_harvest_relieves_cost_residue_written_of
     qa(w, rec, passed=6)
     carrying = rec.sudo().carrying_cost
     row = _route(w, rec)
-    row.with_user(w.woapprover).action_approve()
+    approve_via_inbox(row, w.woapprover)  # owner decision 4: from the M63 inbox
     assert rec.state == "parts_only" and rec.written_off
     refused(rec.action_resale_ready)
     loc = (
@@ -910,7 +915,7 @@ def test_realtime_harvest_leaves_the_gl_to_the_m15_receipt(w):
     refurbishing(w, rec)
     finish_steps(w, rec)
     qa(w, rec, passed=6)
-    _route(w, rec).with_user(w.woapprover).action_approve()
+    approve_via_inbox(_route(w, rec), w.woapprover)  # owner decision 4
     Loc = w.env["fix.stock.location"]
     loc = Loc.sudo().search([("company_id", "=", w.env.company.id)], limit=1)
     if not loc:
@@ -953,7 +958,7 @@ def test_recycle_route_writes_off_at_approval_and_hands_to_m18(w):
     finish_steps(w, rec)
     qa(w, rec, passed=6)
     carrying = rec.sudo().carrying_cost
-    _route(w, rec, "recycle").with_user(w.woapprover).action_approve()
+    approve_via_inbox(_route(w, rec, "recycle"), w.woapprover)  # owner decision 4
     wo = rec.sudo().ledger_ids.filtered(lambda r: r.kind == "writeoff")
     assert wo.amount == pytest.approx(carrying)
     rec.action_route_to_recycle()
@@ -971,8 +976,12 @@ def test_writeoff_and_override_need_the_amount_tier(w):
     rec = paid(w)
     refurbishing(w, rec)
     row = _route(w, rec)
+    # owner decision 4: routed to the tier holder; the tier is checked again
+    # when the inbox decision applies
+    assert w.woapprover in assigned(row) and w.supervisor not in assigned(row)
     w.woapprover.group_ids -= w.env.ref("cd_entity_config.group_dofa_tier_1")
-    refused(lambda: row.with_user(w.woapprover).action_approve(), "DOFA tier")
+    task = inbox_task(row, w.woapprover)
+    refused(lambda: task.with_user(w.woapprover).action_approve(), "DOFA tier")
     rec2 = request(w)
     val = (
         w.env["fix.tradein.valuation"]
@@ -986,8 +995,20 @@ def test_writeoff_and_override_need_the_amount_tier(w):
             }
         )
     )
+    # owner decision 4: a BDT 60,000 offer is tier 2 on the XC-24 ladder; the
+    # request goes to valuation managers holding tier 2, never to a tier-1 one
+    valmgr2 = _user(
+        w.env,
+        "valmgr2",
+        ["cd_tradein.group_tradein_valuation_manager", "cd_entity_config.group_dofa_tier_2"],
+        w.ou,
+    )
     val.action_request_override_approval()
-    refused(lambda: val.with_user(w.valmgr).action_approve_override(), "tier 2")
+    assert val.approval_request_id.tier == "tier_2"
+    assert valmgr2 in assigned(val) and w.valmgr not in assigned(val)
+    refused(lambda: val.with_user(w.valmgr).action_approve_override(), "inbox")
+    approve_via_inbox(val, valmgr2)
+    assert val.override_state == "approved"
 
 
 # ====================================================================== intake rules

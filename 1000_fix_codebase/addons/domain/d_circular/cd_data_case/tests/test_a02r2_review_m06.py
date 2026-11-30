@@ -26,6 +26,7 @@ from odoo.addons.cd_data_case.tests.test_a02_p1p2_cd_data_case import (  # noqa:
     _FakeRequest,
     m6,
 )
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError
 
 from .test_a02_erp_b1_m06 import _cert, _request
@@ -215,15 +216,24 @@ def test_review_p1_a_credit_approval_issues_as_the_decider_with_the_issue_checks
     case, invoice = _billed(m6)
     Invoice = type(m6.env["fix.ar.invoice"])
     problems = mock.patch.object(Invoice, "_fix_issue_problems", lambda self: ["the buyer's BIN"])
+    # owner decision 4 (30 Nov): requested on the case, decided from the inbox
+    case.with_user(m6.manager2).action_request_approval(
+        justification="on-account corporate customer"
+    )
     with problems, pytest.raises(UserError, match="cannot be issued"), m6.env.cr.savepoint():
-        case.with_user(finance).action_approve_credit(note="on-account corporate customer")
+        approve_via_inbox(case, finance)
     m6.env.invalidate_all()
     assert invoice.state == "draft" and not case.settlement_exception
-    case.with_user(finance).action_approve_credit(note="on-account corporate customer")
+    approve_via_inbox(case, finance)
     assert invoice.state == "issued" and invoice.issued_by_id == finance
-    # a non-finance user is refused the decision itself
+    # a non-finance user is never routed the decision, and cannot take it
     other, _inv = _billed(m6)
-    with pytest.raises(AccessError):
+    other.with_user(m6.manager2).action_request_approval(
+        justification="on-account corporate customer"
+    )
+    assert finance in assigned(other) and m6.manager2 not in assigned(other)
+    assert not assigned(other).filtered(lambda u: not u.has_group("account.group_account_manager"))
+    with pytest.raises(UserError, match="approver's inbox"):
         other.with_user(m6.manager2).action_approve_credit(note="on-account corporate customer")
 
 
@@ -297,7 +307,9 @@ def _hold(m6, case):
             }
         )
     )
-    hold.with_user(m6.manager2).action_approve()
+    # owner decision 4 (30 Nov): raising the hold requests it; the other lab
+    # manager decides it from the inbox
+    approve_via_inbox(hold, m6.manager2)
     return hold
 
 

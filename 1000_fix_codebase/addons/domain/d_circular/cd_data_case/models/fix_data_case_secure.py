@@ -89,13 +89,24 @@ class FixApprovalMatrixDataCase(models.Model):
     _inherit = "fix.approval.matrix"
 
     decision_domain = fields.Selection(
-        selection_add=[("data_quote_requote", "Data Recovery Re-quote Price Increase")],
-        ondelete={"data_quote_requote": "cascade"},
+        selection_add=[
+            ("data_quote_requote", "Data Recovery Re-quote Price Increase"),
+            ("data_case_credit", "Data Recovery Hand-over on Credit"),
+        ],
+        ondelete={"data_quote_requote": "cascade", "data_case_credit": "cascade"},
     )
 
 
 class FixDataRecoveryCaseSecure(models.Model):
     _inherit = "fix.data.recovery.case"
+
+    # ERP readiness 30 Nov (owner decision 4): a hand-over on credit is
+    # requested from the case and decided by an Accounting Administrator from
+    # the M63 inbox; the person who asked never decides it.
+    _approval_domain = "data_case_credit"
+    _approval_apply_method = "action_approve_credit"
+    _approval_group = GROUP_CREDIT_DECIDER
+    _approval_routed = True
 
     # ---- named Z4 staff ----------------------------------------------------
     assigned_technician_id = fields.Many2one(
@@ -837,9 +848,64 @@ class FixDataRecoveryCaseSecure(models.Model):
             rec.message_post(body="%s by %s: %s" % (what, self.env.user.name, note))
         return True
 
+    # ---- the routed credit decision (owner decision 4) -------------------
+    def _credit_billable_total(self) -> float:
+        self.ensure_one()
+        if self.state not in ("recovered", "unrecoverable"):
+            return 0.0
+        _quote, lines, _outcome = self.sudo()._data_billable()
+        return round(sum(amount for _d, amount in lines), 2)
+
+    def _approval_amount(self) -> float:
+        return self._credit_billable_total()
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return (
+            self.state in ("recovered", "unrecoverable")
+            and not self.settlement_exception
+            and self._credit_billable_total() > 0.005
+        )
+
+    def action_request_approval(self, justification=None):
+        """Ask finance to let the data go out on account, with the reason."""
+        reason = (justification or "").strip()
+        if len(reason) < SETTLEMENT_REASON_MIN:
+            raise UserError(
+                "A hand-over on credit needs the reason (at least %d characters)."
+                % SETTLEMENT_REASON_MIN
+            )
+        return super().action_request_approval(justification=reason)
+
+    def _approval_clear_stamp(self, reason):
+        """A voided credit approval (the customer changed after it was given)
+        leaves no credit behind while the data has not gone out yet."""
+        for rec in self.filtered(
+            lambda r: r.settlement_exception == "credit_approved" and r.state != "handover"
+        ):
+            rec._guarded().write(
+                {
+                    "settlement_exception": False,
+                    "settlement_exception_note": False,
+                    "settlement_exception_by_id": False,
+                    "settlement_exception_at": False,
+                }
+            )
+            rec.message_post(body="Hand-over on credit withdrawn: %s" % reason)
+        return super()._approval_clear_stamp(reason)
+
+    def _approval_apply(self):
+        """The inbox decision records the credit with the requester's reason."""
+        # finance holds no M06 read rights: the request is read as sudo, the
+        # decision itself still runs as (and is stamped by) the approver
+        note = self.sudo().approval_request_id.justification or ""
+        return self.action_approve_credit(note=note)
+
     def action_approve_credit(self, note=None):
         """Finance lets the recovered data go to the customer before payment
-        (an on-account customer): the accounting administrator only."""
+        (an on-account customer): the accounting administrator only, from the
+        M63 inbox (ERP readiness 30 Nov, owner decision 4)."""
+        self._approval_assert_routed()
         group = self.env.ref(GROUP_CREDIT_DECIDER, raise_if_not_found=False)
         if not (self.env.su or (group and self.env.user.has_group(GROUP_CREDIT_DECIDER))):
             raise AccessError(

@@ -16,7 +16,11 @@ from datetime import date, timedelta
 import pytest
 from freezegun import freeze_time
 from odoo import fields
-from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import (
+    approve_via_inbox,
+    assigned,
+    inbox_task,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 TAG = "A7ERP45"
@@ -565,7 +569,14 @@ def test_m45_05_a_recharge_reaches_payroll_only_on_an_hr_approved_decision(c):
             }
         )
     )
-    assert refused(c.env, lambda: loss.with_user(c.keeper).action_hr_approve_recharge(), "role")
+    # owner decision 4 (30 Nov): the recharge is requested and HR decides it
+    # from the M63 inbox; nobody presses it on the record
+    assert refused(c.env, lambda: loss.with_user(c.keeper).action_hr_approve_recharge(), "inbox")
+    assert refused(c.env, lambda: loss.with_user(c.hr).action_hr_approve_recharge(), "inbox")
+    loss.with_user(c.clerk).action_request_approval(justification="careless loss on duty")
+    assert c.hr in assigned(loss)
+    assert not assigned(loss).filtered(lambda u: not u.has_group(ROLE_HR))
+    assert c.clerk not in assigned(loss) and c.clerk2 not in assigned(loss)
     hr_reporter = _user(c.env, "hr-reporter", [ROLE_HR])
     loss2_item = fit(c, acquisition_cost=900.0)
     loss2 = (
@@ -581,12 +592,13 @@ def test_m45_05_a_recharge_reaches_payroll_only_on_an_hr_approved_decision(c):
             }
         )
     )
-    assert refused(
-        c.env, lambda: loss2.with_user(hr_reporter).action_hr_approve_recharge(), "Segregation"
-    )
-    assert refused(c.env, lambda: loss.with_user(c.hr).action_hr_reject_recharge(), "why")
-    loss.with_user(c.hr).action_hr_approve_recharge(note="BLA s.26 deduction, 3 instalments")
-    assert loss.recharge_hr_decision == "approved"
+    # the HR manager who reported the loss is never routed it
+    loss2.with_user(hr_reporter).action_request_approval(justification="lost on a visit")
+    assert hr_reporter not in assigned(loss2) and c.hr in assigned(loss2)
+    # a rejection says why
+    assert refused(c.env, lambda: inbox_task(loss, c.hr).with_user(c.hr).action_reject(), "why")
+    approve_via_inbox(loss, c.hr, comment="BLA s.26 deduction, 3 instalments")
+    assert loss.recharge_hr_decision == "approved" and loss.recharge_hr_decided_by_id == c.hr
     # pinned once HR decided
     assert refused(c.env, lambda: loss.with_user(c.clerk).write({"recharge_amount": 1.0}))
     assert not events(c.env, "equipment.recharge_requested", "fix.equipment.loss", loss.id)
@@ -663,13 +675,19 @@ def test_m45_16_a_count_is_signed_by_someone_independent_and_reviewed(c):
     audit.with_user(c.clerk).action_complete()
     assert audit.state == "review" and audit.missing_count >= 1
     assert e2.operational_status == "available", "not missing before the review"
-    assert refused(c.env, lambda: audit.with_user(c.clerk).action_approve_count(reason="x"))
+    # owner decision 4 (30 Nov): the counter asks for the review with the
+    # reason; an independent reviewer decides it from the M63 inbox
     assert refused(
-        c.env, lambda: audit.with_user(c.keeper).action_approve_count(reason="x"), "Segregation"
+        c.env, lambda: audit.with_user(c.keeper2).action_approve_count(reason="x"), "inbox"
     )
-    assert refused(c.env, lambda: audit.with_user(c.keeper2).action_approve_count(), "why")
-    audit.with_user(c.keeper2).action_approve_count(reason="Searched store and benches")
+    assert refused(c.env, lambda: audit.with_user(c.clerk).action_request_approval(), "why")
+    audit.with_user(c.clerk).action_request_approval(justification="Searched store and benches")
+    assert audit.approval_state == "pending"
+    assert c.keeper2 in assigned(audit)
+    assert c.clerk not in assigned(audit) and c.keeper not in assigned(audit)
+    approve_via_inbox(audit, c.keeper2)
     assert audit.state == "done" and audit.reviewed_by_id == c.keeper2
+    assert audit.discrepancy_reason == "Searched store and benches"
     assert e2.operational_status == "missing" and e1.operational_status == "available"
 
 

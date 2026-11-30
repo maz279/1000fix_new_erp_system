@@ -144,10 +144,17 @@ def test_dashboard_for_internal_user_by_seller_id(odoo_env, api):
             "name": "Dash Seller",
             "kyc_status": "in_review",
             "kyc_ref": seller.kyc_doc_z4_ref,
+            # the seller-portal release (ea79460d, 24 Nov) added the tier,
+            # type and KYC dates the dashboard shows
+            "tier": seller.tier,
+            "seller_type": seller.seller_type,
+            "kyc_submitted": str(seller.kyc_submission_date or ""),
+            "kyc_verified": "",
             "rating": 4.6,
             "total_jobs": 12,
         }
     }
+    assert result["seller"]["kyc_submitted"]
     # A04 ERP M12-F8: the reference of real documents, never a made-up token
     assert result["seller"]["kyc_ref"].startswith("attachment:")
 
@@ -425,6 +432,8 @@ def test_disputes_lists_own_disputes_with_sla(odoo_env, api):
                 "disputed_amount_bdt": "1,234.50",
                 "state": "raised",
                 "sla_breached": False,
+                # the seller-portal release (ea79460d) shows the 48h SLA deadline
+                "sla_deadline": str(dispute.sla_deadline or ""),
                 "description": "Late delivery",
             }
         ],

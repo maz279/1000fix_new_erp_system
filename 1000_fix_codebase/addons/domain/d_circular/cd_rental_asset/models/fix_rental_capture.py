@@ -957,8 +957,16 @@ class FixRentalCondition(models.Model):
     )
     photo_ids = fields.One2many("fix.rental.condition.photo", "condition_id", string="Photographs")
     photo_count = fields.Integer(compute="_compute_photos", string="Photograph Count")
-    outbound_photo_ids = fields.Many2many(
+    # ERP readiness 30 Nov (M13, P2): the workspace form shows this as a
+    # read-only child grid, and the engine serves a grid only from a one2many:
+    # declared as a Many2many it made /p03/model/form refuse the whole
+    # Condition Report form ("not a one2many"), so no report could be opened
+    # or captured. A computed, never-stored one2many holds the same records
+    # (the pre-delivery photos belong to the outbound report, so condition_id
+    # names the inverse for the ORM only; nothing writes through it).
+    outbound_photo_ids = fields.One2many(
         "fix.rental.condition.photo",
+        "condition_id",
         compute="_compute_photos",
         string="Outbound Photographs (for comparison)",
         help="FR-RNT-023: the pre-delivery photographs of the same rental, beside this "

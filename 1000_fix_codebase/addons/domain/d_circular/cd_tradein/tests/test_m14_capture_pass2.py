@@ -38,6 +38,7 @@ from odoo.addons.cd_tradein.tests.test_a05_m14_controls import (  # noqa: F401 -
     routed_to_parts,
     screen,
 )
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import UserError, ValidationError
 
 TIC = "fix.tradein.intake.check"
@@ -202,7 +203,7 @@ def test_an_offer_is_built_from_its_economics(m):
     thin.write({"override_reason": "Flagship model, fast seller"})
     thin.action_request_override_approval()
     refused(lambda: thin.write({"resale_estimate": 90000}), "frozen")
-    thin.with_user(m.valmgr).action_approve_override()
+    approve_via_inbox(thin, m.valmgr)  # owner decision 4 (30 Nov): from the M63 inbox
     thin.action_apply_to_tradein()
     assert rec.offered_value == 20000
 
@@ -474,11 +475,17 @@ def test_parts_only_routing_needs_two_signatures_before_any_harvest(m):
     assert res["success"], res
     assert row.state == "pending" and row.accumulated_cost == unit.inventory_valuation
     refused(lambda: row.write({"destination": "harvest"}), "can no longer change")
+    # owner decision 4 (30 Nov): routing requested the approval; the routing
+    # supervisor (even holding the approver role) and a clerk are never routed
+    # it, and nobody approves it on the record
+    assert row.approval_state == "pending"
+    assert m.woapprover in assigned(row)
+    assert m.supervisor not in assigned(row) and m.clerk not in assigned(row)
     m.supervisor.write({"group_ids": [(4, m.env.ref(GROUP_WO).id)]})
-    refused(row.action_approve, "Segregation")
-    refused(lambda: row.with_user(m.clerk).action_approve(), "Write-off Approver")
-    res = p03_action(m, RWO, row, "action_approve", user=m.woapprover)
-    assert res["success"], res
+    refused(row.action_approve, "inbox")
+    refused(lambda: row.with_user(m.clerk).action_approve(), "inbox")
+    assert p03_action(m, RWO, row, "action_approve", user=m.woapprover).get("error")
+    approve_via_inbox(row, m.woapprover)
     assert row.state == "approved" and row.approved_by_id == m.woapprover
     # A05 ERP M14-09: the approval routes the unit to parts only
     assert unit.state == "parts_only" and unit.written_off

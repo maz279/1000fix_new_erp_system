@@ -14,12 +14,13 @@ from datetime import date, timedelta
 
 import pytest
 from odoo import fields
-from odoo.addons.cd_fixed_asset_ext.models.fix_asset_common import month_start
+from odoo.addons.cd_fixed_asset_ext.models.fix_asset_common import month_end, month_start
 from odoo.addons.cd_fixed_asset_ext.models.fix_lease import (
     lease_payment_vector,
     lease_present_value,
     lease_present_value_vector,
 )
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from libs.py.fix_events import publish
@@ -645,10 +646,13 @@ def test_remeasurement_and_termination_are_accounted(m):
 
 
 def test_ifrs16_cron_posts_due_months_in_order(m):
-    """FIN-18 / D5(g): the month posts itself once its (Dhaka) month end passed."""
+    """FIN-18 / D5(g): the month posts itself once its (Dhaka) month end is
+    reached (fix.lease._cron_post_due_months: month_end <= today). On the last
+    day of a month that month is due too: the old filter (period before this
+    month) failed every month-end day."""
     lease = _lease(m, commencement_date=month_start(m.today) - timedelta(days=62))
     _as(m, m.acct, "fix.lease").browse(lease.id).action_activate()
-    due = lease.schedule_line_ids.filtered(lambda ln: ln.period_start < month_start(m.today))
+    due = lease.schedule_line_ids.filtered(lambda ln: month_end(ln.period_start) <= m.today)
     posted = m.env["fix.lease"]._cron_post_due_months()
     done = lease.schedule_line_ids.filtered(lambda ln: ln.state == "posted")
     assert (
@@ -883,8 +887,13 @@ def test_recharge_and_recovered_fine_become_hr_recoveries(m):
         assert m.env["fix.event.outbox"]._relay_deliver(sub, row) == ""
     rec = m.env["fix.asset.recovery"].search([("source_res_id", "=", loss.id)])
     assert len(rec) == 1 and rec.state == "pending" and rec.amount == 2000.0
+    # owner decision 4 (30 Nov): raising it requests the decision; HR (never
+    # an accountant) decides an employee recovery from the M63 inbox
+    assert rec.approval_state == "pending"
+    assert m.hr in assigned(rec) and m.acct not in assigned(rec)
     _refused(_as(m, m.acct, "fix.asset.recovery").browse(rec.id).action_approve)
-    _as(m, m.hr, "fix.asset.recovery").browse(rec.id).action_approve()
+    _refused(_as(m, m.hr, "fix.asset.recovery").browse(rec.id).action_approve, match="inbox")
+    approve_via_inbox(rec, m.hr)
     lines = rec.move_id.line_ids
     assert lines.filtered(lambda ln: ln.account_id == m.a["emp_rec"]).debit == 2000.0
     assert lines.filtered(lambda ln: ln.account_id == m.a["eq_loss"]).credit == 2000.0

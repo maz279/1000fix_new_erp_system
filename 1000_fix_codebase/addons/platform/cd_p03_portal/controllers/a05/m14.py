@@ -79,14 +79,15 @@ SURFACES = {
         "actions": {
             "action_apply_to_tradein",
             "action_request_override_approval",
-            "action_approve_override",
-            "action_reject_override",
+            # owner decision 4 (30 Nov): decided from the M63 inbox
+            "action_recall_approval",
         },
     },
     "fix.tradein.price.grid": {
         "order": "device_model_id, valid_from desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_retire"},
+        # owner decision 4 (30 Nov): requested here, decided from the M63 inbox
+        "actions": {"action_request_approval", "action_recall_approval", "action_retire"},
     },
     "fix.tradein.provenance": {
         "order": "checked_on desc, id desc",
@@ -148,7 +149,9 @@ SURFACES = {
     "fix.refurb.writeoff": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_request", "action_approve", "action_reject"},
+        # owner decision 4 (30 Nov): routing requests the approval; it is
+        # decided from the M63 inbox
+        "actions": {"action_request", "action_request_approval", "action_recall_approval"},
     },
 }
 

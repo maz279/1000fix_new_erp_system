@@ -1208,8 +1208,14 @@ class FixEwasteDonation(models.Model):
 
     _name = "fix.ewaste.donation"
     _description = "E-Waste Donation"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the approval is a routed M63
+    # request (the mixin carries fix.guarded.mixin), decided from the inbox by
+    # a compliance officer who did not raise the donation.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "id desc"
+    _approval_apply_method = "action_approve"
+    _approval_group = c.G_COMPLIANCE
+    _approval_routed = True
 
     name = fields.Char(required=True, default="New", readonly=True, copy=False)
     company_id = fields.Many2one(
@@ -1302,7 +1308,27 @@ class FixEwasteDonation(models.Model):
                     c.frozen_refuse(rec, changed, "is %s" % rec.state)
         return super().write(vals)
 
+    # ---- the routed approval (owner decision 4) ----------------------------
+    def _approval_needed(self) -> bool:
+        return self.state == "draft"
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {
+            "collection_id",
+            "recipient_id",
+            "recipient_reg_no",
+        }
+
+    def action_request_approval(self, justification=None):
+        for rec in self:
+            if rec.state != "draft":
+                raise UserError("%s is not a draft." % rec.name)
+            if not (rec.recipient_reg_no or "").strip():
+                raise UserError("Record the recipient's registration number first.")
+        return super().action_request_approval(justification=justification)
+
     def action_approve(self):
+        self._approval_assert_routed()
         c.require_group(
             self.env, c.G_COMPLIANCE, "E-Waste Compliance Officer", "approve a donation"
         )
@@ -1348,6 +1374,10 @@ class FixEwasteDonation(models.Model):
             if rec.state not in ("draft", "approved"):
                 raise UserError("%s is %s: it is not cancelled." % (rec.name, rec.state))
             rec._guarded().write({"state": "cancelled"})
+        # a cancelled donation leaves no approval waiting in anyone's inbox
+        self.filtered(lambda r: r.approval_state == "pending")._approval_void(
+            "the donation was cancelled"
+        )
         return True
 
 

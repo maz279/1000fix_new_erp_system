@@ -29,7 +29,13 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .fix_tradein import _EPS, FixRefurbishment, FixTradeinRequest, _param_float
-from .fix_tradein_ops import FixTradeinValuation, _assert_amount_tier, _assert_role
+from .fix_tradein_ops import (
+    FixTradeinValuation,
+    _assert_amount_tier,
+    _assert_role,
+    _ladder_tier,
+    _resolve_role_holders,
+)
 
 GROUP_REFURB_SUPERVISOR = "cd_tradein.group_refurb_supervisor"
 # M14-09: a unit that cannot be sold is routed to parts only from intake
@@ -1355,8 +1361,14 @@ class FixRefurbWriteoff(models.Model):
 
     _name = "fix.refurb.writeoff"
     _description = "Parts-Only Routing & Write-off"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the write-off approval is a
+    # routed M63 request tiered on the cost written off (XC-24 ladder) and
+    # decided from the inbox (the mixin carries fix.guarded.mixin).
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_WRITEOFF_APPROVER
+    _approval_routed = True
 
     _INPUTS = frozenset(
         {
@@ -1518,9 +1530,47 @@ class FixRefurbWriteoff(models.Model):
                     "rejection_reason": False,
                 }
             )
+            # owner decision 4: routing to parts only requests the approval
+            rec.action_request_approval(justification=rec.cause_notes)
         return True
 
+    # ---- the routed approval (owner decision 4) ----------------------------
+    def _approval_needed(self) -> bool:
+        return self.state == "pending"
+
+    def _approval_amount(self) -> float:
+        if self.state != "pending":
+            return self.accumulated_cost or 0.0
+        landed = self.tradein_id.sudo()._tradein_landed_cost() if self.tradein_id else 0.0
+        return max(landed or 0.0, self.accumulated_cost or 0.0)
+
+    def _approval_tier(self):
+        return _ladder_tier(self._approval_amount())
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"tradein_id", "destination"}
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_id).sudo()
+
+    def _approval_resolve(self, rule, tier):
+        return _resolve_role_holders(
+            self, rule, tier, GROUP_WRITEOFF_APPROVER, super()._approval_resolve(rule, tier)
+        )
+
+    def _approval_on_rejected(self, comment):
+        self.filtered(lambda r: r.state == "pending").action_reject(
+            reason=comment or "rejected in the approval inbox"
+        )
+
+    def action_recall_approval(self):
+        """The supervisor withdraws the routing: the write-off is a draft again."""
+        result = super().action_recall_approval()
+        self.filtered(lambda r: r.state == "pending")._guarded().write({"state": "draft"})
+        return result
+
     def action_approve(self):
+        self._approval_assert_routed()
         _assert_role(self.env, GROUP_WRITEOFF_APPROVER, "Approving a refurbishment write-off")
         for rec in self:
             if rec.state != "pending":
@@ -1571,6 +1621,8 @@ class FixRefurbWriteoff(models.Model):
         return True
 
     def action_reject(self, reason=None):
+        # owner decision 4: rejected in the approver's inbox
+        self._approval_assert_routed()
         _assert_role(self.env, GROUP_WRITEOFF_APPROVER, "Rejecting a refurbishment write-off")
         for rec in self:
             if rec.state != "pending":

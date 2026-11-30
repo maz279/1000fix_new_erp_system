@@ -337,8 +337,14 @@ class FixDataRetentionHold(models.Model):
 
     _name = "fix.data.retention.hold"
     _description = "Recovered-Data Retention Hold"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the decision is a routed M63
+    # approval (the mixin carries fix.guarded.mixin). Raising the hold requests
+    # it; a lab manager who did not ask decides it from the inbox.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_LAB_MANAGER
+    _approval_routed = True
 
     company_id = fields.Many2one(
         "res.company", related="case_id.company_id", store=True, readonly=True, index=True
@@ -472,7 +478,23 @@ class FixDataRetentionHold(models.Model):
             rec.case_id.sudo().message_post(
                 body="Retention hold requested until %s (%s)." % (rec.hold_until, rec.reason)
             )
+        # owner decision 4: raising the hold IS the request, routed at once
+        records.action_request_approval()
         return records
+
+    def _approval_needed(self) -> bool:
+        return self.state == "requested"
+
+    def _approval_pinned_fields(self) -> set:
+        return super()._approval_pinned_fields() | {"case_id", "hold_until", "reason_type"}
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        self.filtered(lambda r: r.state == "requested")._decide(
+            "rejected", comment or "rejected in the approval inbox"
+        )
 
     def write(self, vals):
         if not self._fix_guard_open():
@@ -480,6 +502,8 @@ class FixDataRetentionHold(models.Model):
         return super().write(vals)
 
     def _decide(self, state, note=None):
+        # owner decision 4: decided from the approver's M63 inbox only
+        self._approval_assert_routed()
         _require_role(
             self.env, GROUP_LAB_MANAGER, "Data Recovery Lab Manager", "Deciding a retention hold"
         )
@@ -538,6 +562,10 @@ class FixDataRetentionHold(models.Model):
                 }
             )
             rec.case_id.sudo().message_post(body="Retention hold %s released." % rec.name)
+        # a released request leaves no approval waiting in anyone's inbox
+        self.filtered(lambda r: r.approval_state == "pending")._approval_void(
+            "the retention hold was released"
+        )
         return True
 
     @api.model
@@ -549,6 +577,9 @@ class FixDataRetentionHold(models.Model):
         for rec in ended:
             rec._guarded().write({"state": "expired"})
             rec.case_id.message_post(body="Retention hold %s ended." % rec.name)
+        ended.filtered(lambda r: r.approval_state == "pending")._approval_void(
+            "the retention hold ended before it was decided"
+        )
         return ended
 
 
