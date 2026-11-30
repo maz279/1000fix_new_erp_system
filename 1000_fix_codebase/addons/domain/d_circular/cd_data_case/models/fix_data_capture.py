@@ -530,6 +530,9 @@ class FixDataRetentionHold(models.Model):
         return True
 
     def action_approve(self):
+        # owner decision 4: refused before anything else outside an inbox task
+        # (a press on a blank or half-filled hold failed on its dates instead)
+        self._approval_assert_routed()
         today = fields.Date.context_today(self)
         for rec in self:
             if rec.hold_until < today:

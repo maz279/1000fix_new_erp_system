@@ -48,6 +48,17 @@ def test_without_a_comment_the_review_note_says_it_was_the_inbox(c, p03):
     assert entry.review_note.startswith("Native-speaker review approved by %s" % c.sys.name)
 
 
+def test_a_short_comment_keeps_the_inbox_note_and_is_quoted(c, p03):
+    """A comment too short to say what was checked (M65 asks for 10
+    characters) never blocks the decision: the generic inbox note is kept,
+    quoting it."""
+    entry = _entry(c, p03, "base.mv")
+    inbox_approve(entry, c.sys, comment="ok")
+    assert entry.state == "approved"
+    assert entry.review_note.startswith("Native-speaker review approved by %s" % c.sys.name)
+    assert entry.review_note.endswith("reviewer: ok")
+
+
 def test_a_comment_key_in_a_callers_context_is_not_a_decision_comment(c, p03):
     entry = _entry(c, p03, "base.lk")
     forged = entry.with_user(c.sys).with_context(**{DECISION_COMMENT_KEY: "forged note"})

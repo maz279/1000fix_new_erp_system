@@ -1104,7 +1104,9 @@ def test_m53_13_generate_is_on_the_surface_and_works_for_an_existing_contract(c,
             "action_generate_revrec_schedule",
             "action_allocate_price",
             "action_request_contract_value",
-            "action_approve_contract_value",
+            # owner decision 4 (integration item 4): the price is approved from
+            # the M63 inbox; the screen recalls the request instead
+            "action_recall_approval",
         ],
     )
     s = sub(
@@ -1170,9 +1172,12 @@ def test_m53_13_allocate_price_runs_on_a_live_contract_via_a_second_person(c, p0
 def test_m53_13_a_large_transaction_price_needs_the_administrator(c):  # noqa: F811
     s = sub(c, c.acct)
     s.with_user(c.acct).action_request_contract_value(contract_value=500000.0, reason="AMC-99")
-    with pytest.raises(AccessError):
-        s.with_user(c.acct2).action_approve_contract_value()
-    s.with_user(c.mgr).action_approve_contract_value()
+    # owner decision 4: above the band the request is routed to the Accounting
+    # Administrator's M63 inbox, never to an Accountant
+    from odoo.addons.cd_gl_ext.tests.routing_helpers import inbox_task
+
+    assert not inbox_task(s, c.acct2)
+    inbox_task(s, c.mgr).with_user(c.mgr).action_approve()
     assert s.contract_value == 500000.0
 
 

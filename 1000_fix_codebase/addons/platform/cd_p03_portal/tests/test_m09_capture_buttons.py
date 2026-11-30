@@ -135,7 +135,8 @@ NEW_LISTS = {
     "M09-inforeq": {"action_answer"},
     "M09-remittances": {"action_match"},
     "M09-brandrecon": {"action_compute", "action_sign"},
-    "M09-writeoffs": {"action_approve", "action_refuse"},
+    # owner decision 4 (integration item 4): requested / recalled, decided in M63
+    "M09-writeoffs": {"action_request_approval", "action_recall_approval", "action_refuse"},
     "M09-defreturns": {"action_ship", "action_acknowledge"},
 }
 

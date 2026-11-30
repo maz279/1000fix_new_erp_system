@@ -234,7 +234,10 @@ def test_disposal_runs_through_an_approved_batch(m24):
         "Retention Policy",
     ]
     acts = {a["m"] for a in m24["screens"]["M24-batches"]["actions"]}
-    assert {"action_submit", "action_approve", "action_execute"} <= acts
+    # owner decision 4 (integration item 4): Submit routes the batch to the
+    # Disposal Approver's M63 inbox; the list recalls it, never approves it
+    assert {"action_submit", "action_recall_approval", "action_execute"} <= acts
+    assert "action_approve" not in acts
 
 
 def test_every_list_action_is_served(m24):

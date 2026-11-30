@@ -287,12 +287,11 @@ def test_a_retention_hold_keeps_the_data_only_once_another_manager_approves(m6):
     # the record - another lab manager decides it from the M63 inbox
     assert hold.approval_state == "pending"
     assert m6.manager2 in assigned(hold) and m6.manager not in assigned(hold)
-    out = _act(m6, m6.manager, HOLD, hold, "action_approve")
-    assert not out["success"] and "inbox" in out["error"]
-    out = _act(m6, m6.tech, HOLD, hold, "action_approve")
-    assert not out["success"]
-    out = _act(m6, m6.manager2, HOLD, hold, "action_approve")
-    assert not out["success"] and "inbox" in out["error"]
+    # integration item 4: the M06 list offers Request / Recall, not Approve,
+    # so the endpoint refuses the press outright, for everyone
+    for who in (m6.manager, m6.tech, m6.manager2):
+        out = _act(m6, who, HOLD, hold, "action_approve")
+        assert not out["success"] and "not available" in out["error"]
     approve_via_inbox(hold, m6.manager2)
     assert hold.state == "approved" and hold.decided_by_id == m6.manager2
     # while it runs: no purge by hand, and the retention job skips the case
