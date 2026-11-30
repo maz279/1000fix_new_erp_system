@@ -433,7 +433,28 @@ class FixTrainingNeed(models.Model):
 class FixTrainingPlan(models.Model):
     _name = "fix.training.plan"
     _description = "Training Plan"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "fix.people.approval.mixin",
+        "fix.people.inbox.decide.mixin",
+    ]
+
+    # ERP readiness (owner decision 4): submitted -> routed to a Training
+    # Budget Approver, tiered by the planned cost once a DOFA ladder is ruled
+    _approval_domain = "hr_training_budget"
+    _approval_apply_method = "action_approve"
+    _approval_group = BUDGET_APPROVER
+
+    def _approval_amount(self) -> float:
+        return float(self.planned_cost or 0.0)
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "submitted" for rec in self)
+
+    def _approval_preparers(self):
+        return self.submitted_by_id.sudo()
+
     _order = "year desc, quarter, id desc"
 
     name = fields.Char(required=True, tracking=True)
@@ -541,6 +562,8 @@ class FixTrainingPlan(models.Model):
             rec._guarded().write(
                 {"state": "submitted", "submitted_by_id": self.env.user.id, "return_reason": False}
             )
+        # routed to a Training Budget Approver through the M63 engine
+        self.action_request_approval()
         return True
 
     def _fix_assert_approver(self):
@@ -552,6 +575,9 @@ class FixTrainingPlan(models.Model):
                 raise UserError("The person who submitted %s does not decide it." % rec.name)
 
     def action_approve(self):
+        if self._people_screen_decide():
+            return True
+        self._approval_assert_routed()
         self._fix_assert_approver()
         for rec in self:
             rec._guarded().write(
