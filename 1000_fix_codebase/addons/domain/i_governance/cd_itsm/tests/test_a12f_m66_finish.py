@@ -680,12 +680,18 @@ def test_a12f_n_m66_7_employee_sees_only_his_own_assets(c, p03):
 
 def test_a12f_n_m66_7_licence_cost_is_restricted(c, p03):
     x = licence(c, unit_cost=1000, seats_owned=10)
+    cols = ["name", "unit_cost", "annual_cost"]
+    # Owner decision 2 (30 Nov 2026): the licence register is not a basic
+    # employee's own record, so he reads no row of it at all.
     p03.as_user(c.plain)
-    out = p03.records(
-        model="fix.itsm.licence",
-        cols=["name", "unit_cost", "annual_cost"],
-        domain=[("id", "=", x.id)],
-    )
+    out = p03.records(model="fix.itsm.licence", cols=cols, domain=[("id", "=", x.id)])
+    assert not out.get("rows"), out
+    # An A12 role outside the service desk (the integration administrator)
+    # works the area and reads the register, but the cost stays the desk's.
+    admin, _e = _user(c.env, "m66f_intadmin", ["cd_itsm.group_integration_admin"])
+    assert not admin.has_group(AGENT)
+    p03.as_user(admin)
+    out = p03.records(model="fix.itsm.licence", cols=cols, domain=[("id", "=", x.id)])
     assert out["rows"] and "annual_cost" not in out["rows"][0] and "unit_cost" not in out["rows"][0]
     p03.as_user(c.agent)
     out = p03.records(
