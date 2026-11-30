@@ -34,6 +34,7 @@ WRITABLE = {
             "type",
         }
     ),
+    "account.move": frozenset(),
     "fix.activity.rate": frozenset(
         {
             "activity_type",
