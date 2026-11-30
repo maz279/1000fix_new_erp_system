@@ -49,6 +49,15 @@ DEDUP_OVERRIDE_GROUPS = (STEWARD_GROUP, "cd_party_master.group_party_registratio
 # (the batch job's own ceiling): the rule is too loose to decide on.
 _ENTRY_NAME_BLOCK = 400
 
+# ERP readiness (integration): an employee's work contact is a SYSTEM party
+# (hr creates and keeps it in step from the work phone/email). A work phone
+# may be an office landline or a shared switchboard, so the D6 mobile rule
+# and the D1 entry duplicate check do not apply to it. hr marks that path with
+# this context key carrying an in-process token: an object, not a flag, so a
+# JSON-RPC / P03 caller cannot forge it (it can only send JSON values).
+SKIP_PARTY_DEDUP = "fix_skip_party_dedup"
+_SKIP_PARTY_DEDUP_TOKEN = object()
+
 
 class ResPartner(models.Model):
     _name = "res.partner"
@@ -162,10 +171,23 @@ class ResPartner(models.Model):
                     % (ref, clash.display_name)
                 )
 
+    @api.model
+    def _fix_system_party_context(self) -> dict:
+        """Context for code that keeps a SYSTEM party (the employee work
+        contact): the D6 phone rule and D1 duplicate check stand aside."""
+        return {SKIP_PARTY_DEDUP: _SKIP_PARTY_DEDUP_TOKEN}
+
+    def _fix_party_checks_apply(self) -> bool:
+        """D6 / D1 bind people. Superuser code and the system-party path
+        (token, never a plain context flag) are exempt."""
+        if self.env.su:
+            return False
+        return self.env.context.get(SKIP_PARTY_DEDUP) is not _SKIP_PARTY_DEDUP_TOKEN
+
     @api.model_create_multi
     def create(self, vals_list):
         # D6: a person's phone entry is a BD number, stored normalised.
-        if not self.env.su:
+        if self._fix_party_checks_apply():
             for vals in vals_list:
                 self._fix_normalise_phone_vals(vals)
         # The create path skipped the status rules: a party could be BORN
@@ -181,7 +203,7 @@ class ResPartner(models.Model):
                         "registration approval or 'Reactivate Party'." % status
                     )
         partners = super().create(vals_list)
-        if not self.env.su:
+        if self._fix_party_checks_apply():
             # D1: the same match rules the batch dedup job runs, at entry.
             partners._fix_check_entry_duplicates()
         partners._fix_open_registration()
@@ -353,8 +375,9 @@ class ResPartner(models.Model):
         if self._fix_guard_has_token():
             # A transition (approval, merge, reversal) owns this write.
             return super().write(vals)
+        checks = self._fix_party_checks_apply()
         if (
-            not self.env.su
+            checks
             and (vals.get("phone") or "").strip()
             and any((p.phone or "") != vals["phone"] for p in self)
         ):
@@ -365,7 +388,7 @@ class ResPartner(models.Model):
                 raise ValidationError("Change one party's phone at a time.")
             vals = dict(vals, phone=stored.pop() if stored else vals["phone"])
         renumbered = self.browse()
-        if not self.env.su and (vals.get("phone") or "").strip():
+        if checks and (vals.get("phone") or "").strip():
             renumbered = self.filtered(
                 lambda p: phone_digits(p.phone) != phone_digits(vals["phone"])
             )

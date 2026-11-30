@@ -397,10 +397,20 @@ class FixHrExitControls(models.Model):
             if fos:
                 problems.append("open field order(s) %s" % ", ".join(fos.mapped("name")))
         if "fix.vehicle.assignment" in self.env:
+            # A booking is held work only while its day is still ahead: a past
+            # day's booking is history, not an asset the leaver still holds
+            # (ERP readiness, scm fork B). "Today" is the Dhaka business day.
+            today = fields.Date.context_today(self.with_context(tz="Asia/Dhaka"))
             vas = (
                 self.env["fix.vehicle.assignment"]
                 .sudo()
-                .search([("technician_id", "=", employee.id), ("active", "=", True)])
+                .search(
+                    [
+                        ("technician_id", "=", employee.id),
+                        ("active", "=", True),
+                        ("date", ">=", today),
+                    ]
+                )
             )
             if vas:
                 problems.append("vehicle booking(s) %s" % ", ".join(vas.mapped("name")))

@@ -303,6 +303,45 @@ def test_clearance_refuses_while_a_vehicle_stays_booked(w):
     ex.with_user(w.assets).action_clear_assets()
 
 
+def test_clearance_ignores_past_vehicle_bookings(w):
+    """ERP readiness (scm fork B): a booking for a day already gone is
+    history, not a vehicle the leaver still holds. Only a booking for today
+    (the Dhaka business day) or later blocks the assets clearance."""
+    env = w.env
+    tech = w._emp()
+    w._contract(tech)
+    licence_for_driving(env, tech)
+    brand = env["fleet.vehicle.model.brand"].create({"name": "B2b Past Vans"})
+    model = env["fleet.vehicle.model"].create(
+        {"name": "B2b Past Van", "brand_id": brand.id, "vehicle_type": "car"}
+    )
+    van = env["fleet.vehicle"].create({"model_id": model.id, "license_plate": "B2B-PAST"})
+    for doc_type in ("fitness", "insurance", "tax"):
+        env["fix.vehicle.document"].create(
+            {
+                "vehicle_id": van.id,
+                "doc_type": doc_type,
+                "valid_from": w.today - timedelta(days=30),
+                "valid_to": w.today + timedelta(days=30),
+            }
+        )
+    Booking = env["fix.vehicle.assignment"]
+    past = Booking.create(
+        {"vehicle_id": van.id, "date": w.today - timedelta(days=3), "technician_id": tech.id}
+    )
+    ex = w._exit(tech, last_working_day=w.today - timedelta(days=1))
+    ex.with_user(w.hro2).action_confirm_notice()
+    # the past day's booking alone does not hold the clearance
+    ex._fix_refuse_open_work()
+    assert past.active
+    # a booking for today does
+    today = Booking.create({"vehicle_id": van.id, "date": w.today, "technician_id": tech.id})
+    with pytest.raises(UserError, match="vehicle booking"), env.cr.savepoint():
+        ex._fix_refuse_open_work()
+    today.action_release("leaver handed the van back")
+    ex.with_user(w.assets).action_clear_assets()
+
+
 def test_action_clear_also_rechecks_open_work(w, work):
     # work assigned AFTER the assets tick still blocks the final clear
     tech = w._emp()
