@@ -175,6 +175,8 @@ def test_f12_an_empty_register_pays_no_pf_and_one_membership_pays_only_its_membe
             "employer_rate": 8.0,
         }
     )
+    # owner decision 4 (ERP readiness): requested, then decided from the inbox
+    m.action_request_approval()
     w.as_(w.manager)["fix.pf.member"].browse(m.id).action_approve()
     lock_month(w, date(2026, 2, 1), date(2026, 2, 28), "Feb 2026")
     feb = w.as_(w.officer)["fix.payroll.period"].create(
@@ -309,6 +311,8 @@ def test_f8_a_carried_component_without_its_account_role_refuses_prevalidation(w
             "employer_rate": 10.0,
         }
     )
+    # owner decision 4 (ERP readiness): requested, then decided from the inbox
+    m.action_request_approval()
     w.as_(w.manager)["fix.pf.member"].browse(m.id).action_approve()
     p = calculated(w)
     assert slip_of(p, w.karim).pf_employee > 0  # the run carries PF

@@ -26,6 +26,7 @@ from odoo.addons.cd_payroll_bd.tests.test_a09_m56_r2 import (
     calculated,
     decide,
     p03,
+    routed_to,
     slip_of,
 )
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -280,10 +281,16 @@ def test_once_the_register_is_kept_only_members_contribute_at_their_rates(w):
     assert slip_of(dec, w.karim).pf_employee_pct == 0.0
     assert slip_of(dec, w.nasrin).pf_employee_pct == 0.0
     m = _member(w, w.karim, 5.0)
-    # a recorded (unapproved) membership changes nothing yet
-    with pytest.raises(AccessError), w.env.cr.savepoint():
+    # a recorded (unapproved) membership changes nothing yet. Owner decision 4
+    # (ERP readiness): it is approved from a Payroll Manager's inbox, never
+    # directly - the officer requests, and is not among the approvers
+    with pytest.raises(UserError, match="Request Approval first"), w.env.cr.savepoint():
+        m.action_approve()
+    m.action_request_approval()
+    assert w.officer not in routed_to(w, m) and w.manager in routed_to(w, m)
+    with pytest.raises(UserError, match="not awaiting your decision"), w.env.cr.savepoint():
         m.action_approve()  # the officer is no Payroll Manager
-    w.as_(w.manager)["fix.pf.member"].browse(m.id).action_approve()
+    decide(w, m, w.manager)
     assert m.state == "active" and m.approved_by_id == w.manager
     jan = calculated(w)
     karim, nasrin = slip_of(jan, w.karim), slip_of(jan, w.nasrin)
@@ -298,7 +305,10 @@ def test_once_the_register_is_kept_only_members_contribute_at_their_rates(w):
 
 def test_a_manager_never_approves_the_membership_they_recorded(w):
     m = _member(w, w.nasrin, 10.0, user=w.manager)
-    with pytest.raises(UserError, match="recorded by you"), w.env.cr.savepoint():
+    m.action_request_approval()
+    # the recording manager is excluded: routed to the OTHER manager only
+    assert routed_to(w, m) == w.manager2
+    with pytest.raises(UserError, match="not awaiting your decision"), w.env.cr.savepoint():
         m.action_approve()
     with pytest.raises(ValidationError), w.env.cr.savepoint():
         _member(w, w.karim, 0.0)
@@ -331,10 +341,13 @@ def test_the_first_accrual_moves_from_the_approved_opening_provision(w):
             "legacy_reference": "Legacy GL 2205 schedule FY25",
         }
     )
+    # owner decision 4: requested by the officer, decided from the inbox; no
+    # request goes out without the legacy schedule
     with pytest.raises(UserError, match="schedule"), w.env.cr.savepoint():
-        w.as_(w.manager)["fix.payroll.gratuity.opening"].browse(op.id).action_approve()
+        op.action_request_approval()
     op.write({"evidence_file": FILE})
-    with pytest.raises(AccessError), w.env.cr.savepoint():
+    op.action_request_approval()
+    with pytest.raises(UserError, match="not awaiting your decision"), w.env.cr.savepoint():
         op.action_approve()
     w.as_(w.manager)["fix.payroll.gratuity.opening"].browse(op.id).action_approve()
     assert op.state == "approved"
@@ -370,4 +383,5 @@ def test_the_first_accrual_moves_from_the_approved_opening_provision(w):
         }
     )
     with pytest.raises(UserError, match="already has monthly"), w.env.cr.savepoint():
+        late.action_request_approval()
         w.as_(w.manager)["fix.payroll.gratuity.opening"].browse(late.id).action_approve()

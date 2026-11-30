@@ -483,6 +483,15 @@ class FixGratuityOpening(models.Model):
     def _approval_amount(self) -> float:
         return float(self.opening_liability or 0.0)
 
+    def action_request_approval(self, justification=None):
+        for rec in self:
+            if not rec.evidence_file:
+                raise UserError(
+                    "Attach the legacy provision schedule before requesting approval of %s."
+                    % rec.name
+                )
+        return super().action_request_approval(justification=justification)
+
     def _approval_needed(self) -> bool:
         return all(rec.state == "draft" for rec in self)
 
