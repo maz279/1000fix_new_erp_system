@@ -4,6 +4,7 @@ from . import (
     fix_ap_takeon,
     fix_bank_takeon,
     fix_chart_loader,
+    fix_finance_routing,
     fix_fiscal_year_ext,
     fix_fx_revaluation,
     fix_gl_dimension_pnl,

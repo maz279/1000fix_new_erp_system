@@ -11,6 +11,11 @@ from datetime import date, timedelta
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_gl_ext.tests.routing_helpers import (
+    approve_routed,
+    assert_maker_refused,
+    assert_not_routed_to,
+)
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from . import test_a08_m54_controls as _base
@@ -78,11 +83,10 @@ def test_rate_is_approved_by_another_administrator_and_then_frozen(c):
     rate = _rate(c, c.mgr)
     assert rate.name.startswith("ACR/")
     rate.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError), c.env.cr.savepoint():
-        rate.with_user(c.acct).action_approve()  # an accountant does not approve
-    with pytest.raises(UserError), c.env.cr.savepoint():
-        rate.with_user(c.mgr).action_approve()  # nor its preparer
-    rate.with_user(c.mgr2).action_approve()
+    # ERP readiness (owner decision 4): decided from the M63 inbox
+    assert_not_routed_to(rate, c.acct, requester=c.mgr)  # an accountant does not approve
+    assert_maker_refused(rate, c.mgr)  # nor its preparer
+    approve_routed(rate, c.mgr2, requester=c.mgr)
     assert rate.state == "approved" and rate.approved_by == c.mgr2
     with pytest.raises(UserError), c.env.cr.savepoint():
         rate.with_user(c.mgr2).write({"planned_rate": 999.0})
@@ -93,8 +97,7 @@ def test_rate_is_approved_by_another_administrator_and_then_frozen(c):
 def test_submitter_cannot_approve_and_rejection_needs_a_reason(c):
     rate = _rate(c, c.acct)
     rate.with_user(c.mgr).action_submit()
-    with pytest.raises(UserError), c.env.cr.savepoint():
-        rate.with_user(c.mgr).action_approve()  # the submitter
+    assert_maker_refused(rate, c.mgr, requester=c.acct)  # the submitter
     with pytest.raises(UserError), c.env.cr.savepoint():
         rate.with_user(c.mgr2).action_reject(reason="  ")
     rate.with_user(c.mgr2).action_reject(reason="Vehicle cost double counted")
@@ -121,14 +124,14 @@ def test_a_new_rate_closes_the_old_one_and_never_rewrites_the_past(c):
     today = fields.Date.context_today(c.env.user)
     old = _rate(c, c.acct, effective_from=today - timedelta(days=90))
     old.with_user(c.acct).action_submit()
-    old.with_user(c.mgr).action_approve()
+    approve_routed(old, c.mgr, requester=c.acct)
     backdated = _rate(c, c.acct, planned_rate=700.0, effective_from=today - timedelta(days=10))
     backdated.with_user(c.acct).action_submit()
     with pytest.raises(UserError, match="already past"), c.env.cr.savepoint():
-        backdated.with_user(c.mgr).action_approve()
+        approve_routed(backdated, c.mgr, requester=c.acct)
     new = _rate(c, c.acct, planned_rate=720.0, effective_from=today + timedelta(days=1))
     new.with_user(c.acct).action_submit()
-    new.with_user(c.mgr).action_approve()
+    approve_routed(new, c.mgr, requester=c.acct)
     assert old.state == "approved" and old.effective_to == today
     assert old.superseded_by_id == new
     book = c.env["fix.activity.rate"].rate_book("technician_hour", c.co.ids)

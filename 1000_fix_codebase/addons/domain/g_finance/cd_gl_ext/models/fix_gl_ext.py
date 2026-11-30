@@ -301,9 +301,16 @@ EVIDENCE_MODELS = (
     "fix.allocation.rule",
     "fix.inventory.valuation.suspense",
     "fix.mushak.register",
-    "fix.mushak.return",
     "fix.vat.return",
-    "fix.depreciation.run",
+    "fix.tds.return",
+    # ERP readiness D13: the models these steps really produce. The list named
+    # "fix.mushak.return" and "fix.depreciation.run", which do not exist, so the
+    # 9.1 and depreciation steps could not cite their own records.
+    "fix.asset.depreciation.run",
+    "fix.bank.reconciliation",
+    "fix.bank.statement.line",
+    "fix.ar.aging.snapshot",
+    "fix.ap.ageing.snapshot",
     "ir.attachment",
 )
 
@@ -1921,6 +1928,83 @@ def route_journal_entry(env, move, reason=None):
         )
     approval.action_request_approval(justification=reason)
     return approval
+
+
+def route_reversal_drafts(env, reversals, cancel=False, reason=None):
+    """D1 (P0): route DRAFT reversals of manual journals through the same
+    maker-checker as a manual journal: the reversal carries the original's
+    dimensions, passes the chart and period checks, is queued in the posting
+    log as awaiting review and gets a fix.journal.approval routed to the DOFA
+    tier of its amount (preparer excluded). The approver's decision posts it.
+    Returns the approvals."""
+    require_role(env, ACCOUNT_USER, "Reversing a manual journal entry")
+    Approval = env["fix.journal.approval"]
+    approvals = Approval
+    for move in reversals.with_env(env):
+        original = move.sudo().reversed_entry_id
+        dims = _dimensions_of_move(env, original)
+        _validate_move_against_chart(env, move, dims, "manual")
+        move._fix_check_not_in_closed_period()
+        if dims:
+            _attach_dimensions(env(su=True), move, dims)
+        why = (
+            (reason or "").strip()
+            or (move.ref or "").strip()
+            or ("Reversal of %s" % original.display_name)
+        )
+        log = _log_posting(env, move, "manual", env.uid, None, state="requested")
+        approval = Approval._guarded().create(
+            {
+                "move_id": move.id,
+                "company_id": move.company_id.id,
+                "source": "manual",
+                "reason": why[:250],
+                "log_id": log.id,
+                "reversal_cancel": bool(cancel),
+            }
+        )
+        approval.action_request_approval(justification=why)
+        move.sudo().message_post(
+            body="Reversal of %s drafted by %s and routed for approval (%s)."
+            % (original.display_name, env.user.name, approval.approval_request_id.name)
+        )
+        approvals |= approval
+    return approvals
+
+
+def reverse_journal_entry(env, move, reversal_date=None, reason=None):
+    """D1: the documented way to reverse a posted manual journal (the P03
+    journal screen's Reverse action). The reversal is drafted and routed for
+    approval like any manual journal; an entry already reversed is refused.
+    Returns the draft reversal."""
+    require_role(env, ACCOUNT_USER, "Reversing a manual journal entry")
+    move = move.with_env(env)
+    move.ensure_one()
+    move.check_access("read")
+    reason = (reason or "").strip()
+    if not reason:
+        raise UserError("State why the entry is reversed (BRU-FIN-16).")
+    if move.state != "posted":
+        raise UserError(
+            "Only a posted entry is reversed; %s is %s." % (move.display_name, move.state)
+        )
+    if not move._fix_is_manual_origin():
+        raise UserError(
+            "%s is not a manual journal entry; the document or engine that posted it "
+            "reverses it." % move.display_name
+        )
+    reversal = move.with_context(
+        fix_route_reversal=True, fix_reversal_reason=reason
+    )._reverse_moves(
+        [
+            {
+                "date": reversal_date or fields.Date.context_today(move),
+                "ref": "Reversal of %s: %s" % (move.name, reason),
+            }
+        ],
+        cancel=True,
+    )
+    return reversal.with_env(env)
 
 
 def discard_journal_entry(env, move, reason=None):

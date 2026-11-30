@@ -225,8 +225,13 @@ class FixActivityRate(models.Model):
 
     _name = "fix.activity.rate"
     _description = "Planned Activity Rate"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.finance.routed.mixin"]
     _order = "effective_from desc, id desc"
+
+    # ERP readiness (owner decision 4): approved from the M63 inbox.
+    _approval_domain = "fin_activity_rate"
+    _approval_apply_method = "action_approve"
+    _fin_maker_fields = ("submitted_by",)
 
     name = fields.Char(string="Reference", readonly=True, copy=False, default="/")
     company_id = fields.Many2one(
@@ -401,6 +406,7 @@ class FixActivityRate(models.Model):
         """An Accounting Administrator who neither prepared nor submitted the
         rate approves it (the CFO, BRU-FPA-16, until a CFO group exists). The
         rate in force for the same activity and branch ends the day before."""
+        self._fin_check_routed_decision()
         _require_group(self.env, ACCOUNT_MANAGER, "Approving a planned rate")
         today = fields.Date.context_today(self)
         for rate in self:

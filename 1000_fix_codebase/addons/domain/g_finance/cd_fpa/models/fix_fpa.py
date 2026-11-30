@@ -475,7 +475,9 @@ class FixCostAllocation(models.Model):
         for rec in self:
             if rec.state != "posted" or not rec.move_id:
                 raise UserError("Only a posted allocation can be reversed")
-            reversal = rec.move_id._reverse_moves(
+            # The allocation engine reverses its own posting, under its M19
+            # token: not a manual journal reversal (ERP readiness D1).
+            reversal = rec.move_id.with_context(**m19_context("cost_allocation"))._reverse_moves(
                 [{"ref": "Reversal of %s" % rec.name, "date": rec.move_id.date}]
             )
             reversal.with_context(**m19_context("cost_allocation"))._post(soft=False)

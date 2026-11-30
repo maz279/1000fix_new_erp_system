@@ -32,6 +32,7 @@ export const MODULE = {
       { id: 'M19-coa', en: 'Chart of Accounts (Statutory Register)', bn: 'হিসাবের ছক (বিধিবদ্ধ রেজিস্টার)', t: 'g' },
       { id: 'M19-journals', en: 'Journals', bn: 'জার্নাল', t: 'g' },
       { id: 'M19-je', en: 'Journal Entry', bn: 'জার্নাল এন্ট্রি', t: 'f' },
+      { id: 'M19-posted-journals', en: 'Posted Journal Entries (Reverse)', bn: 'পোস্টকৃত জার্নাল এন্ট্রি (রিভার্স)', t: 'g' },
       { id: 'M19-tb', en: 'Trial Balance', bn: 'ট্রায়াল ব্যালেন্স', t: 'r' },
       { id: 'M19-partner-ledger', en: 'Partner Ledger (GL)', bn: 'পার্টনার খতিয়ান (GL)', t: 'r' },
       { id: 'M19-partner-statement', en: 'Partner Statement Drill-down', bn: 'পার্টনার স্টেটমেন্ট', t: 'r' },
@@ -116,7 +117,7 @@ export const MODULE = {
    * run without the official rate, and no screen could enter one). */
   freg: { src: 95, sub: [
     ['1', 'CoA & Dimensions', 12, { model: 'fix.chart.account', cols: ['account_code', 'name', 'account_type', 'is_postable', 'is_control_account'], screens: ['M19-coa', 'M19-chart-account', 'M19-dimensions', 'M19-crossval', 'M19-coa-loader', 'M19-control-changes', 'M19-coa-register'], reports: ['Dimensional P&L by Branch'], forms: ['Chart of Accounts Account', 'Cross-Validation Rule', 'Control Account Change', 'Chart Loader'] }],
-    ['2', 'Journals', 15, { model: 'account.journal', cols: ['name', 'code', 'type', 'default_account_id', 'currency_id'], screens: ['M19-journals', 'M19-je', 'M19-partner-ledger', 'M19-partner-statement', 'M19-takeon', 'M19-takeon-lines'], reports: ['Partner Ledger (GL)', 'Partner Statement Drill-down', 'Trial Balance'], forms: ['Journal Entry (manual/recurring)', 'Legacy Partner-Ledger Take-on'], create: 'module' }],
+    ['2', 'Journals', 15, { model: 'account.journal', cols: ['name', 'code', 'type', 'default_account_id', 'currency_id'], screens: ['M19-journals', 'M19-je', 'M19-posted-journals', 'M19-partner-ledger', 'M19-partner-statement', 'M19-takeon', 'M19-takeon-lines'], reports: ['Partner Ledger (GL)', 'Partner Statement Drill-down', 'Trial Balance'], forms: ['Journal Entry (manual/recurring)', 'Legacy Partner-Ledger Take-on'], create: 'module' }],
     ['3', 'Subledger Posting Engine', 12, { model: 'fix.gl.posting.rule', cols: ['code', 'name', 'source', 'effective_from', 'state', 'approved_by_id'], screens: ['M19-posting-rules', 'M19-journal-dimension', 'M19-recon', 'M19-tb'], reports: ['Trial Balance'], forms: ['Posting Rule'] }],
     ['4', 'Fiscal Calendar & Close', 10, { model: 'fix.period.close', cols: ['period_end', 'state', 'sla_status', 'target_completion_date', 'closed_at'], screens: ['M19-close', 'M19-periods', 'M19-fiscal-years', 'M19-period-close', 'M19-close-sla', 'M19-reopens'], reports: ['Close Checklist Report', 'Close SLA Breaches'], forms: ['Period Close', 'Period Reopen Request', 'Fiscal Year (July–June)'] }],
     ['5', 'Multi-Entity & Consolidation', 9, { model: 'fix.consolidation.book', cols: ['code', 'name', 'consolidation_date', 'net_consolidated_profit', 'state'], screens: ['M19-consol-books', 'M19-eliminations', 'M19-ic-txns', 'M19-ic-balances', 'M19-ic-rules', 'M19-consol', 'M19-tp-rates'], reports: ['Due-To / Due-From Balances'], forms: ['Consolidation Book', 'Intercompany Charge', 'Intercompany Rule', 'Transfer-Pricing Rate'] }],
@@ -163,7 +164,7 @@ export const SCREENS = {
     cols: ['code', 'name', 'source', 'version', 'effective_from', 'approved_by_id', 'posting_count', 'state'],
     actions: [
       { m: 'action_run_tests', l: 'Run Test Fixtures' },
-      { m: 'action_approve', l: 'Approve & Activate (Accounting Administrator, not the author)' },
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       { m: 'action_new_version', l: 'Draft a New Version' },
       { m: 'action_retire', l: 'Retire (Accounting Administrator)' }
     ] },
@@ -228,7 +229,7 @@ export const SCREENS = {
     cols: ['currency_id', 'rate_type', 'rate_date', 'rate_bdt', 'source', 'entered_by_id', 'approved_by_id', 'published_rate_id', 'state'],
     actions: [
       { m: 'action_submit', l: 'Submit for Approval' },
-      { m: 'action_approve', l: 'Approve (Accounting Administrator, not the entrant)' },
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       { m: 'action_reject', l: 'Reject (Accounting Administrator)' }
     ] },
   'M19-form-fx-rate': {
@@ -318,6 +319,15 @@ export const SCREENS = {
   },
   'M19-coa': { kind: 'coa' },
   'M19-journals': { kind: 'journals' },
+  /* ERP readiness D1 (P0): a posted manual journal is corrected by a reversal that
+   * is drafted and routed to the same DOFA-tier approval as the journal itself;
+   * an entry is reversed once. */
+  'M19-posted-journals': { empty: 'No posted journal entry yet.', kind: 'model_list', model: 'account.move', create: false,
+    domain: [['move_type', '=', 'entry'], ['state', '=', 'posted']],
+    cols: ['name', 'date', 'journal_id', 'ref', 'amount_total', 'reversed_entry_id', 'create_uid'],
+    actions: [
+      { m: 'action_fix_reverse_manual', l: 'Reverse (routed for approval)', ask: 'Why is this entry reversed?', kwarg: 'reason' },
+    ] },
   'M19-je': { kind: 'je_editor' },
   'M19-tb': { kind: 'statement', report: 'trial_balance' },
   'M19-dimensions': { kind: 'dimensions' },
