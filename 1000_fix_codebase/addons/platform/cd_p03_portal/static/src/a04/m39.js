@@ -131,7 +131,9 @@ export const SCREENS = {
   'M39-lines': { kind: 'model_list', model: 'fix.subscription.line', stateField: 'state',
     cols: ['subscription_id', 'name', 'charge_type', 'quantity', 'unit_rate', 'amount', 'metric', 'included_qty', 'rating_model', 'start_date', 'end_date', 'state'],
     actions: [
-      { m: 'action_approve', l: 'Approve (billing user, not the author)', states: ['draft'] },
+      /* ERP readiness 30 Nov: a billing user (not the author) approves from the M63 inbox */
+      { m: 'action_request_approval', l: 'Submit for Approval', states: ['draft'], ask: 'Why this charge', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['draft'] },
       { m: 'action_end', l: 'End Line', states: ['active'], ask: 'End date (YYYY-MM-DD, today or later)', kwarg: 'end_date' },
       { m: 'action_void', l: 'Void', states: ['draft'] }
     ] },
@@ -154,7 +156,7 @@ export const SCREENS = {
     cols: ['name', 'subscription_id', 'action_type', 'effective_date', 'pause_until', 'renewal_end_date', 'escalation_pct', 'notice_ok', 'approved_by_id', 'state'],
     actions: [
       { m: 'action_submit', l: 'Submit', states: ['draft'] },
-      { m: 'action_approve', l: 'Approve (not the requester)', states: ['pending'] },
+      /* ERP readiness 30 Nov: Submit sends it to the approver's M63 inbox */
       { m: 'action_reject', l: 'Reject', states: ['pending'], ask: 'Why is it rejected?', kwarg: 'reason' },
       { m: 'action_void', l: 'Void', states: ['draft', 'pending', 'scheduled'] }
     ] },

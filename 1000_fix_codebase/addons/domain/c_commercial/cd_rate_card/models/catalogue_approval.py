@@ -135,3 +135,46 @@ class ProductProductFloor(models.Model):
                 line=line,
             )
         return result
+
+
+class FixSrtBaselineApproval(models.Model):
+    """ERP readiness 30 Nov 2026 (owner decision 4): a proposed standard
+    repair time is approved from a Catalogue Publisher's M63 inbox, never by
+    its writer or proposer (BRU-CAT-11)."""
+
+    _name = "fix.srt.baseline"
+    _inherit = ["fix.approvable.mixin", "fix.srt.baseline"]
+
+    _approval_apply_method = "action_approve"
+    _approval_group = ROLE_CATALOGUE_PUBLISHER
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return self.state == "proposed"
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().proposed_by).sudo()
+
+    def _srt_route_propose(self):
+        for rec in self.filtered(lambda r: r.state == "proposed"):
+            if self.env.su and not rec._approval_resolve(
+                rec._approval_rule(), rec._approval_tier()
+            ):
+                # trusted code on a database with no publisher yet: Request
+                # Approval is pressed once one exists
+                continue
+            rec.action_request_approval(
+                justification="%s: %s min (was %s)"
+                % (rec.display_name, rec.minutes, rec.previous_minutes)
+            )
+
+    def _srt_route_guard(self):
+        self._approval_assert_routed()
+
+    def _srt_route_withdraw(self, reason):
+        self.filtered(lambda r: r.approval_state == "pending").sudo()._approval_void(reason)
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.sudo().filtered(lambda r: r.state == "proposed"):
+            rec._guarded().write({"state": "rejected", "rejection_reason": comment or False})
+        return super()._approval_on_rejected(comment)

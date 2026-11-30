@@ -63,7 +63,13 @@ SURFACES = {
     "fix.subscription.line": {
         "order": "subscription_id, id",
         "limit": 300,
-        "actions": {"action_approve", "action_end", "action_void"},
+        "actions": {
+            # ERP readiness 30 Nov: a billing user approves from the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
+            "action_end",
+            "action_void",
+        },
     },
     "fix.subscription.billing.run": {
         "order": "id desc",
@@ -78,7 +84,7 @@ SURFACES = {
     "fix.subscription.lifecycle": {
         "order": "id desc",
         "limit": 200,
-        "actions": {"action_submit", "action_approve", "action_reject", "action_void"},
+        "actions": {"action_submit", "action_request_approval", "action_reject", "action_void"},
     },
     "fix.subscription.churn": {
         "order": "churn_date desc, id desc",

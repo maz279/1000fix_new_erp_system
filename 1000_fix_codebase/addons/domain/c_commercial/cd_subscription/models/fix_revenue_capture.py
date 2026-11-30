@@ -91,8 +91,12 @@ class FixSsp(models.Model):
     """The stand-alone selling price of one obligation type (FR-REV-006)."""
 
     _name = "fix.ssp"
+    # ERP readiness 30 Nov (owner decision 4): approved through M63
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_ADMINISTRATOR
+    _approval_routed = True
     _description = "Stand-alone Selling Price (IFRS 15)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "obligation_type, plan, effective_from desc, id desc"
 
     name = fields.Char(compute="_compute_name", store=True)
@@ -206,11 +210,31 @@ class FixSsp(models.Model):
                     "requested_at": fields.Datetime.now(),
                 }
             )
+            s.action_request_approval(
+                justification="SSP %s: %s at BDT %.2f from %s."
+                % (s.name, s.obligation_type, s.value or 0.0, s.effective_from)
+            )
         return True
+
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -------------
+    def _approval_needed(self) -> bool:
+        return self.state == "submitted"
+
+    def _approval_amount(self) -> float:
+        return abs(self.value or 0.0)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().requested_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        for s in self.sudo().filtered(lambda r: r.state == "submitted"):
+            s._guarded().write({"state": "rejected", "reject_reason": (comment or "")[:250]})
 
     def action_approve(self):
         """Approved by an Accounting Administrator who did not submit it; it
-        supersedes the active SSP of the same type and plan from its date."""
+        supersedes the active SSP of the same type and plan from its date.
+        ERP readiness 30 Nov: only from the administrator's M63 inbox."""
+        self._approval_assert_routed()
         require_role(self.env, GROUP_ADMINISTRATOR, "Approving a stand-alone selling price")
         now = fields.Datetime.now()
         for s in self:
@@ -254,6 +278,9 @@ class FixSsp(models.Model):
             if s.state != "submitted":
                 raise UserError("Only a submitted SSP is rejected.")
             _require_other_person(self.env, s.requested_by_id, "Rejecting SSP %s" % s.name)
+            s.filtered(lambda r: r.approval_state == "pending").sudo()._approval_void(
+                "rejected by %s" % self.env.user.name
+            )
             s._guarded().write({"state": "rejected", "reject_reason": reason.strip()[:250]})
         return True
 
@@ -358,8 +385,12 @@ class FixContractModification(models.Model):
     """A change to a scheduled contract and its IFRS 15 treatment."""
 
     _name = "fix.contract.modification"
+    # ERP readiness 30 Nov (owner decision 4): approved through M63
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_ADMINISTRATOR
+    _approval_routed = True
     _description = "Contract Modification (IFRS 15)"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "modification_date desc, id desc"
 
     name = fields.Char(required=True, copy=False, readonly=True, default="New")
@@ -531,7 +562,25 @@ class FixContractModification(models.Model):
                     "requested_at": fields.Datetime.now(),
                 }
             )
+            m.action_request_approval(
+                justification="%s: %s of %s from %s."
+                % (m.name, m.nature, m.subscription_id.name, m.modification_date)
+            )
         return True
+
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -------------
+    def _approval_needed(self) -> bool:
+        return self.state == "submitted"
+
+    def _approval_amount(self) -> float:
+        return abs(self.new_contract_value or 0.0)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().requested_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        for m in self.sudo().filtered(lambda r: r.state == "submitted"):
+            m._guarded().write({"state": "rejected", "reject_reason": (comment or "")[:250]})
 
     def action_reject(self, reason=""):
         require_role(self.env, GROUP_ADMINISTRATOR, "Rejecting a contract modification")
@@ -541,12 +590,17 @@ class FixContractModification(models.Model):
             if m.state != "submitted":
                 raise UserError("Only a submitted modification is rejected.")
             _require_other_person(self.env, m.requested_by_id, "Rejecting %s" % m.name)
+            m.filtered(lambda r: r.approval_state == "pending").sudo()._approval_void(
+                "rejected by %s" % self.env.user.name
+            )
             m._guarded().write({"state": "rejected", "reject_reason": reason.strip()[:250]})
         return True
 
     def action_approve(self):
         """AUT-REV-06: approved by an Accounting Administrator who did not
-        request it, and applied at once."""
+        request it, and applied at once. ERP readiness 30 Nov: only from the
+        administrator's M63 inbox."""
+        self._approval_assert_routed()
         require_role(self.env, GROUP_ADMINISTRATOR, "Approving a contract modification")
         for m in self:
             if m.state != "submitted":

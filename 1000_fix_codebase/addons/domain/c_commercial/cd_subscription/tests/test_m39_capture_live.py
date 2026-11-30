@@ -102,8 +102,21 @@ def _line(c, sub, **kw):
     return line
 
 
+def _inbox(record, approver):
+    """ERP readiness 30 Nov (owner decision 4): an approval is decided from
+    the approver's M63 inbox task; the button refuses a direct call."""
+    task = record.sudo().approval_request_id.task_ids.filtered(
+        lambda t: t.state == "pending" and t.assigned_user_id == approver
+    )
+    if not task:
+        raise UserError("%s was not routed %s" % (approver.name, record.display_name))
+    task.with_user(approver).action_approve(comment="ok")
+
+
 def _approved(c, line):
-    line.with_user(c.billing).action_approve()
+    if line.approval_state != "pending":
+        line.with_user(line.create_uid).action_request_approval(justification="charge line")
+    _inbox(line, c.billing)
     return line
 
 
@@ -148,8 +161,9 @@ def test_charge_line_is_approved_by_another_billing_user_then_fixed(c):
         )
     line = _line(c, sub)
     assert line.amount == 5000.0 and line.state == "draft"
+    line.with_user(c.officer).action_request_approval(justification="charge line")
     with pytest.raises(REFUSED):
-        line.with_user(c.officer).action_approve()  # not a billing user
+        _inbox(line, c.officer)  # not a billing user: never routed it
     _approved(c, line)
     assert line.state == "active" and line.approved_by_id == c.billing
     with pytest.raises(UserError, match="fixed"):
@@ -165,7 +179,11 @@ def test_line_author_cannot_approve_it(c):
         .with_user(both)
         .create({"subscription_id": _sub(c).id, "name": "x", "quantity": 1, "unit_rate": 10})
     )
-    with pytest.raises(UserError, match="Segregation"):
+    line.with_user(both).action_request_approval(justification="charge line")
+    # the author is never routed it, and the button refuses everyone
+    with pytest.raises(UserError, match="was not routed"):
+        _inbox(line, both)
+    with pytest.raises(UserError, match="approver's inbox"):
         line.with_user(both).action_approve()
 
 
@@ -556,8 +574,8 @@ def test_cancellation_validates_notice_and_needs_another_person(c):
     assert ok.notice_ok
     ok.with_user(c.officer).action_submit()
     with pytest.raises(REFUSED):
-        ok.with_user(c.officer2).action_approve()  # not a billing user
-    ok.with_user(c.billing).action_approve()
+        _inbox(ok, c.officer2)  # not a billing user: never routed it
+    _inbox(ok, c.billing)
     sub.invalidate_recordset()
     assert ok.state == "applied" and sub.state == "cancelled"
 
@@ -567,8 +585,8 @@ def test_a_pause_needs_a_finance_manager_and_stops_billing(c):
     req = _life(c, sub, action_type="pause", pause_until=c.today + timedelta(days=30))
     req.with_user(c.officer).action_submit()
     with pytest.raises(REFUSED):
-        req.with_user(c.billing).action_approve()
-    req.with_user(c.fm).action_approve()
+        _inbox(req, c.billing)  # a pause is a Finance Manager's: never routed
+    _inbox(req, c.fm)
     sub.invalidate_recordset()
     assert sub.state == "paused"
     sub.with_user(c.billing)._guarded().action_generate_charge()
@@ -597,7 +615,7 @@ def test_a_renewal_escalation_needs_evidenced_notice(c):
     )
     assert req.notice_ok
     req.with_user(c.officer).action_submit()
-    req.with_user(c.billing).action_approve()
+    _inbox(req, c.billing)
     assert req.state == "scheduled", "takes effect on its date"
     with c.env.cr.savepoint():
         req.sudo().write({"effective_date": c.today})
@@ -738,5 +756,6 @@ def test_the_requester_cannot_approve_their_own_lifecycle_request(c):
         )
     )
     req.with_user(both).action_submit()
-    with pytest.raises(UserError, match="Segregation"):
-        req.with_user(both).action_approve()
+    # ERP readiness 30 Nov: the requester is never routed it
+    with pytest.raises(UserError, match="was not routed"):
+        _inbox(req, both)

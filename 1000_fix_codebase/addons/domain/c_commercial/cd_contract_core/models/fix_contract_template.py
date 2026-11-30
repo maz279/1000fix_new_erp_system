@@ -14,8 +14,13 @@ class FixContractTemplate(models.Model):
     # A04 build (2026-11-04) M08-15: the author signed off his own one-letter
     # template "as Legal". The sign-off is now a Legal reviewer's, never the
     # author's or the last editor's, and editing signed wording withdraws it.
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness 30 Nov (owner decision 4): the Legal sign-off is an M63
+    # request decided from a Legal reviewer's inbox.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "name"
+    _approval_apply_method = "action_legal_signoff"
+    _approval_group = LEGAL
+    _approval_routed = True
 
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
@@ -138,12 +143,30 @@ class FixContractTemplate(models.Model):
             rec.is_publishable = not missing
             rec.publish_blocker = ("Awaiting: " + ", ".join(missing)) if missing else False
 
+    # ---- the M63 route (ERP readiness 30 Nov, owner decision 4) -------------
+    def _approval_needed(self) -> bool:
+        return bool(
+            not self.legal_reviewed_by
+            and (self.standard_terms or "").strip()
+            and (self.terms_bn or "").strip()
+        )
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().terms_last_edited_by).sudo()
+
+    def _approval_pinned_fields(self) -> set:
+        # the sign-off covers the wording it was asked about
+        return super()._approval_pinned_fields() | set(TERMS_FIELDS)
+
     def _require_legal(self, what):
         if not (self.env.su or self.env.user.has_group(LEGAL)):
             raise UserError("%s is for a Contract Legal Reviewer." % what)
 
     def action_legal_signoff(self):
-        """Legal accepts this wording. Attributable, and reversible."""
+        """Legal accepts this wording. Attributable, and reversible. ERP
+        readiness 30 Nov: from the Legal reviewer's M63 inbox only (the author
+        presses Request Approval)."""
+        self._approval_assert_routed()
         self._require_legal("Signing off contract wording")
         for rec in self:
             if not (rec.standard_terms or "").strip() or not (rec.terms_bn or "").strip():
@@ -169,6 +192,9 @@ class FixContractTemplate(models.Model):
     def action_withdraw_signoff(self):
         """Pull a template out of use - it stops being issuable at once."""
         self._require_legal("Withdrawing a contract sign-off")
+        self.filtered(lambda r: r.approval_state in ("pending", "approved")).sudo()._approval_void(
+            "the Legal sign-off was withdrawn by %s" % self.env.user.name
+        )
         for rec in self:
             rec.sudo()._guarded().write(
                 {"legal_reviewed_by": False, "legal_reviewed_on": False, "terms_are_draft": True}

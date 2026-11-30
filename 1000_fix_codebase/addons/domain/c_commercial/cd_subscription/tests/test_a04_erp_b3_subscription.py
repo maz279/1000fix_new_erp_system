@@ -257,7 +257,10 @@ def test_f2_lifecycle_cancel_settles_and_stops_both_schedule_kinds(c):
         )
     )
     req.with_user(c.officer).action_submit()
-    req.with_user(c.acct).action_approve()
+    # ERP readiness 30 Nov (owner decision 4): from the approver's M63 inbox
+    req.sudo().approval_request_id.task_ids.filtered(
+        lambda t: t.assigned_user_id == c.acct
+    ).with_user(c.acct).action_approve(comment="ok")
     assert req.state == "applied" and sub.state == "cancelled"
     assert sub.refund_credit_note_id.invoice_id == inv
     assert set(_schedules(c.env, sub).mapped("state")) == {"cancelled"}
@@ -390,7 +393,11 @@ def test_f9_f12_reviewed_run_bills_what_the_dry_run_showed(c):
             }
         )
     )
-    line.with_user(c.acct).action_approve()
+    # ERP readiness 30 Nov (owner decision 4): from the approver's M63 inbox
+    line.with_user(line.create_uid).action_request_approval(justification="install")
+    line.sudo().approval_request_id.task_ids.filtered(
+        lambda t: t.assigned_user_id == c.acct
+    ).with_user(c.acct).action_approve(comment="ok")
     run = (
         c.env["fix.subscription.billing.run"]
         .with_user(c.acct)

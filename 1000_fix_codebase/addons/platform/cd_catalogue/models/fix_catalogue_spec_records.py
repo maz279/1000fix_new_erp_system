@@ -212,12 +212,27 @@ class FixSrtBaseline(models.Model):
                 }
             )
             rec.message_post(body="Proposed by %s." % self.env.user.name)
+        self._srt_route_propose()
         return True
+
+    # ---- route hooks (ERP readiness 30 Nov, owner decision 4) -----------------
+    # cd_catalogue loads before the M63 engine (see cd_rate_card's
+    # catalogue_approval.py): these are no-ops here and cd_rate_card plugs the
+    # engine in, as it does for the catalogue item and the brand.
+    def _srt_route_propose(self):
+        return None
+
+    def _srt_route_guard(self):
+        return None
+
+    def _srt_route_withdraw(self, reason):
+        return None
 
     def action_approve(self):
         """BRU-CAT-11: the governed re-baseline. A publisher who neither wrote
         nor proposed it approves; the item's standard time moves on the
         effective date (today or by the daily job)."""
+        self._srt_route_guard()
         require_role(
             self.env,
             (ROLE_PUBLISHER,),
@@ -255,6 +270,7 @@ class FixSrtBaseline(models.Model):
         for rec in self:
             if rec.state != "proposed":
                 raise UserError("Only a Proposed baseline is rejected.")
+            rec._srt_route_withdraw("rejected by %s" % self.env.user.name)
             rec._guarded().write({"state": "rejected", "rejection_reason": reason})
             rec.message_post(body="Rejected by %s: %s" % (self.env.user.name, reason))
         return True
