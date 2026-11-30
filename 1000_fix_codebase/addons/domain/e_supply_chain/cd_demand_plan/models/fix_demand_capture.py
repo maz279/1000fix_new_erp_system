@@ -26,6 +26,7 @@ from odoo.exceptions import UserError, ValidationError
 from .fix_demand_common import (
     APPROVER,
     CFG_LEAD_TIME_WINDOW_DAYS,
+    DHAKA_OFFSET,
     PERIOD_RE,
     PLANNER,
     add_months,
@@ -625,8 +626,12 @@ def supplier_lead_times(env, company, product, vendor, since):
         for line in lines:
             order = line.receipt_id.purchase_order_id
             received = line.receipt_id.received_on
-            if order.sent_at and received and (received - order.sent_at.date()).days >= 0:
-                out.append(((received - order.sent_at.date()).days, "domestic"))
+            if (
+                order.sent_at
+                and received
+                and (received - (order.sent_at + DHAKA_OFFSET).date()).days >= 0
+            ):
+                out.append(((received - (order.sent_at + DHAKA_OFFSET).date()).days, "domestic"))
     if "fix.import.order.line" in env:
         lines = (
             env["fix.import.order.line"]

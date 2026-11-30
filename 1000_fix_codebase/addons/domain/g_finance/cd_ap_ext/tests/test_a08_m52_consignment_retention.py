@@ -391,6 +391,42 @@ def test_consignment_settlement_rate_times_qty_posts_with_dims_and_second_person
     assert "no unsettled consignment consumption" in str(exc)
 
 
+def test_consignment_settlement_period_is_in_dhaka_days(c):
+    """A06 cross-check 1 Dec 2026: the period ran from UTC midnight (06:00
+    Dhaka), so a part used at 00:30 Dhaka on 1 Dec was billed in November and
+    one used at 00:30 Dhaka on 1 Nov was not billed in November. Mutation: drop
+    the 6-hour shift -> 1 + 5 qty instead of 4 + 5."""
+    brand, partner, (first, _second) = _world(c)
+
+    def used(qty, utc):
+        return (
+            c.env["fix.stock.consumption"]
+            .sudo()
+            .create(
+                {
+                    "company_id": first.company_id.id,
+                    "operating_unit_id": first.operating_unit_id.id,
+                    "service_order_ref": "W5-JOB-B",
+                    "product_id": first.product_id.id,
+                    "location_id": first.location_id.id,
+                    "technician_id": first.technician_id.id,
+                    "quantity": qty,
+                    "scanned_code": first.scanned_code,
+                    "ownership_class": "consignment",
+                    "state": "consumed",
+                    "consumed_at": utc,
+                }
+            )
+        )
+
+    used(1.0, datetime(2026, 10, 31, 17, 30))  # 23:30 Dhaka 31 Oct: October
+    used(4.0, datetime(2026, 10, 31, 18, 30))  # 00:30 Dhaka 1 Nov: November
+    used(7.0, datetime(2026, 11, 30, 18, 30))  # 00:30 Dhaka 1 Dec: December
+    settlement = _settlement(c, brand, partner)
+    settlement.with_user(c.acc1).action_gather()
+    assert settlement.quantity_total == 3.0 + 2.0 + 4.0
+
+
 def test_consignment_settlement_vat_follows_the_partner_profile(c):
     """VAT treatment follows the brand's M51 profile: a VAT-registered brand
     (BIN, not turnover-enlisted) is charged the standard 15 %; the posting is

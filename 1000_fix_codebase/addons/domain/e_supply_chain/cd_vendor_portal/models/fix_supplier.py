@@ -1432,8 +1432,9 @@ class FixSupplierScorecard(models.Model):
                 "%d of %d receipts on or before the confirmed date" % (on_time, len(dated)),
             )
         sla = _param(self.env, PARAM_ACK_SLA, 2)
-        start_dt = fields.Datetime.to_datetime(start)
-        end_dt = fields.Datetime.to_datetime(end) + timedelta(days=1)
+        # Dhaka days (UTC+6): the window opens and closes at Dhaka midnight
+        start_dt = fields.Datetime.to_datetime(start) - timedelta(hours=6)
+        end_dt = fields.Datetime.to_datetime(end) + timedelta(days=1, hours=-6)
         sent = orders.filtered(lambda o: o.sent_at and start_dt <= o.sent_at < end_dt)
         if sent:
             quick = sent.filtered(
@@ -1530,7 +1531,8 @@ class FixSupplierScorecard(models.Model):
             order = self.env["fix.purchase.order"].sudo().browse(event.get("aggregate_id") or 0)
             order = order.exists()
             if order and order.sent_at:
-                day = order.sent_at.date()
+                # the Dhaka day it was sent (UTC+6), as the scorecard window reads it
+                day = (order.sent_at + timedelta(hours=6)).date()
         day = day or fields.Date.context_today(self)
         period = day.strftime("%Y-%m")
         Card = self.sudo()

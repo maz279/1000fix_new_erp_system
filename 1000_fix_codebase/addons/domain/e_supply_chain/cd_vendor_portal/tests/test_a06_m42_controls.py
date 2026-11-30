@@ -623,6 +623,56 @@ def test_m42_P01b_scorecard_is_computed_from_receipts(c):
     assert card.state == "published"
 
 
+def test_m42_P01c_responsiveness_counts_dhaka_days(c):
+    """A06 cross-check 1 Dec 2026: the window opened at UTC midnight (06:00
+    Dhaka), so a PO sent at 00:30 Dhaka on the 1st fell out of its month.
+    Mutation: drop the 6-hour shift -> responsiveness has no data."""
+    import datetime as dt
+
+    s = active_supplier(c)
+    po = _issued_po_with_receipt(c, s.partner_id, accepted=8.0)
+    first = c.today.replace(day=1)
+    sent = dt.datetime.combine(first, dt.time()) - dt.timedelta(hours=5, minutes=30)
+    c.env.cr.execute(
+        "UPDATE fix_purchase_order SET sent_at = %s, acknowledged_at = %s WHERE id = %s",
+        (sent, sent + dt.timedelta(hours=1), po.id),
+    )
+    c.env.invalidate_all()
+    card = (
+        c.env["fix.supplier.performance"]
+        .with_user(c.steward)
+        .create({"supplier_id": s.id, "period": first.strftime("%Y-%m")})
+    )
+    card.with_user(c.steward).action_compute()
+    assert card.responsiveness_score == pytest.approx(100.0)
+    assert "1 of 1 POs acknowledged" in card.basis_note
+
+
+def test_m42_P01d_an_acknowledgement_refreshes_the_dhaka_month(c):
+    """The po.acknowledged consumer filed a PO sent at 00:30 Dhaka on the 1st
+    under the UTC date, i.e. the previous month's scorecard (found 1 Dec 2026,
+    test_m16_E02 at 01:40 Dhaka). Mutation: sent_at.date() -> previous month."""
+    import datetime as dt
+
+    s = active_supplier(c)
+    po = _issued_po_with_receipt(c, s.partner_id, accepted=8.0)
+    first = c.today.replace(day=1)
+    sent = dt.datetime.combine(first, dt.time()) - dt.timedelta(hours=5, minutes=30)
+    c.env.cr.execute(
+        "UPDATE fix_purchase_order SET sent_at = %s, acknowledged_at = %s WHERE id = %s",
+        (sent, sent + dt.timedelta(hours=1), po.id),
+    )
+    c.env.invalidate_all()
+    card = c.env["fix.supplier.performance"].consume_supplier_fact(
+        {
+            "aggregate": "fix.purchase.order",
+            "aggregate_id": po.id,
+            "payload": {"vendor_id": s.partner_id.id},
+        }
+    )
+    assert card and card.period == first.strftime("%Y-%m")
+
+
 def test_m42_P02_published_scorecard_is_final(c):
     s = supplier(c)
     card = c.env["fix.supplier.performance"].create(

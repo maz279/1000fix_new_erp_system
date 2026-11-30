@@ -329,8 +329,10 @@ class FixApConsignmentSettlement(models.Model):
                 "FR-APE-030: brand %s has no spare parts in %s, so it has no consignment "
                 "consumption to settle." % (self.brand_id.name, self.company_id.name)
             )
-        start = fields.Datetime.to_datetime(self.period_start)
-        end = fields.Datetime.to_datetime(self.period_end) + timedelta(days=1)
+        # Dhaka days (UTC+6): a part used at 01:00 Dhaka on the 1st belongs to
+        # the new month, not to the one before (UTC midnight is 06:00 Dhaka)
+        start = fields.Datetime.to_datetime(self.period_start) - timedelta(hours=6)
+        end = fields.Datetime.to_datetime(self.period_end) + timedelta(days=1, hours=-6)
         consumptions = (
             self.env[CONSUMPTION_MODEL]
             .sudo()

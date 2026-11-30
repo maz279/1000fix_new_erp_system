@@ -412,6 +412,32 @@ def test_b19_an_import_with_no_po_gives_a_lead_time_sample(m43):
     assert pol.lead_time_source == "observed"
 
 
+def test_b19_lead_time_counts_dhaka_days(m43):
+    """A commitment stamped 01:00 Dhaka is that Dhaka day, not the UTC day
+    before (found 1 Dec 2026). Mutation: start.date() -> 22 days, not 21."""
+    from datetime import datetime, time
+
+    from odoo.addons.cd_demand_plan.models.fix_demand_common import observed_lead_times
+
+    m43.part.sudo().write({"product_id": m43.prod.id})
+    env = m43.env
+    today = fields.Date.today()
+    order = env["fix.import.order"].create(
+        {
+            "name": "M43-IMPD-%s" % m43.tag,
+            "operating_unit_id": m43.ou.id,
+            "line_ids": [(0, 0, {"part_id": m43.part.id, "quantity": 5, "unit_price": 1})],
+        }
+    )
+    committed = datetime.combine(today - timedelta(days=21), time()) - timedelta(hours=5)
+    env.cr.execute(
+        "UPDATE fix_import_order SET create_date = %s, received_on = %s WHERE id = %s",
+        (committed, today, order.id),
+    )
+    order.invalidate_recordset()
+    assert observed_lead_times(env, m43.company, m43.prod, today - timedelta(days=60)) == [21]
+
+
 def test_b19_a_po_linked_import_is_not_counted_twice(m43):
     from odoo.addons.cd_demand_plan.models.fix_demand_common import observed_lead_times
 

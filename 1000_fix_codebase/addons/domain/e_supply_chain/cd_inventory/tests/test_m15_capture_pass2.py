@@ -391,6 +391,41 @@ def test_the_brand_statement_reconciles_the_ledger_to_the_brand(inv):
     refused(inv, lambda: nxt.with_user(inv.keeper).action_compute(), "already covers")
 
 
+def test_the_brand_statement_period_starts_at_dhaka_midnight(inv):
+    """The period is in Dhaka days (UTC+6). It began at UTC midnight (06:00
+    Dhaka), so stock received or issued 00:00-06:00 Dhaka on the first day was
+    left out (found by a run at 00:30 Dhaka, 1 Dec 2026). Mutation: drop the
+    6-hour shift -> received/consumed 0 at 00:30 Dhaka."""
+    brand, part = _consignment_world(inv)
+    receipts = inv.env["fix.stock.receipt"].sudo().search([("line_ids.part_id", "=", part.id)])
+    issues = inv.env["fix.stock.consumption"].sudo().search([("product_id", "=", part.id)])
+    assert receipts and issues
+    first = fields.Date.context_today(inv.env.user).replace(day=1)
+    midnight_utc = datetime.datetime.combine(first, datetime.time())
+
+    def stamp(moment):
+        inv.env.cr.execute(
+            "UPDATE fix_stock_receipt SET posted_at = %s WHERE id IN %s",
+            (moment, tuple(receipts.ids)),
+        )
+        inv.env.cr.execute(
+            "UPDATE fix_stock_consumption SET consumed_at = %s WHERE id IN %s",
+            (moment, tuple(issues.ids)),
+        )
+        inv.env.invalidate_all()
+
+    def computed():
+        csr = _statement(inv, brand)
+        csr.with_user(inv.keeper).action_compute()
+        line = csr.line_ids.filtered(lambda ln: ln.part_id == part)
+        return line.received_qty, line.consumed_qty
+
+    stamp(midnight_utc - datetime.timedelta(hours=5, minutes=30))  # 00:30 Dhaka, day 1
+    assert computed() == (5.0, 1.0)
+    stamp(midnight_utc - datetime.timedelta(hours=6, minutes=30))  # 23:30 Dhaka, day before
+    assert computed() == (0.0, 0.0)
+
+
 def test_the_preparer_does_not_record_the_brands_acknowledgement(inv):
     brand, _part = _consignment_world(inv)
     csr = _statement(inv, brand, inv.controller)

@@ -37,6 +37,7 @@ from libs.py.fix_events import publish
 from .fix_demand_common import (
     APPROVER,
     CFG_ENFORCE_BUDGET,
+    DHAKA_OFFSET,
     PLANNER,
     apply_moq_pack,
     budget_headroom,
@@ -612,7 +613,11 @@ class FixDemandPlan(models.Model):
         lead time written back."""
         for plan in self.sudo().filtered(lambda p: p.state == "converted"):
             received = order.received_on or fields.Date.context_today(plan)
-            days = (received - plan.approved_on.date()).days if plan.approved_on else 0
+            days = (
+                (received - (plan.approved_on + DHAKA_OFFSET).date()).days
+                if plan.approved_on
+                else 0
+            )
             plan._guarded().write({"state": "closed", "actual_lead_time_days": max(days, 0)})
 
 
