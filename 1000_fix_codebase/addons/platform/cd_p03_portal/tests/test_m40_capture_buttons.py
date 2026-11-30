@@ -303,6 +303,10 @@ def test_every_served_action_exists_on_its_model():
     methods["fix.partner.rate.change"] = (
         methods.get("fix.partner.rate.change", set()) | DOFA_MIXIN_ACTIONS
     )
+    # ERP readiness, owner decision 4 (30 Nov 2026): the audit, the deal and
+    # the MDF claim are routed M63 records (fix.approvable.mixin) too
+    for routed in ("fix.partner.audit", "fix.partner.deal", "fix.mdf.claim"):
+        methods[routed] = methods.get(routed, set()) | DOFA_MIXIN_ACTIONS
     for model, acts in _surfaces().items():
         missing = acts - methods.get(model, set())
         assert not missing, "%s serves %s, which the model lacks" % (model, sorted(missing))
@@ -460,6 +464,9 @@ def test_list_columns_exist_on_their_models(m40):
         assert not missing, (sid, missing)
 
 
+ROLE_READ_ONLY = ("fix.franchise.royalty", "fix.mdf.fund", "fix.mdf.claim")
+
+
 def test_new_models_are_secured():
     acl = (PARTNER / "security" / "ir.model.access.csv").read_text(encoding="utf-8")
     rules = (PARTNER / "security" / "fix_isolation_rules.xml").read_text(encoding="utf-8")
@@ -470,6 +477,11 @@ def test_new_models_are_secured():
         # nobody may delete; a plain employee only reads
         assert all(r[-1].strip() == "0" for r in rows), model
         plain = [r for r in rows if r[3] == "base.group_user"]
+        if model in ROLE_READ_ONLY:
+            # ERP readiness, owner decision 2: the partner money registers are
+            # read by the channel and finance roles, not by every employee
+            assert not plain, model
+            continue
         assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
     for model in COMPANY_RULED:
         assert 'ref="model_%s"' % model.replace(".", "_") in rules, "%s has no company rule" % model

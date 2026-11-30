@@ -917,13 +917,20 @@ def test_mdf_refusal_and_payment(w):
         "fix.partner.lead",
         "fix.reseller.allocation",
         "fix.franchise.territory",
-        "fix.mdf.fund",
     ],
 )
 def test_a_plain_employee_reads_but_never_captures(w, model):
     w.env[model].with_user(w.clerk).search([], limit=1)
     with pytest.raises(AccessError), w.env.cr.savepoint():
         w.env[model].with_user(w.clerk).create({})
+
+
+def test_a_plain_employee_neither_reads_nor_captures_mdf_money(w):
+    # ERP readiness, owner decision 2 (30 Nov 2026): the MDF fund is a partner
+    # money register, read by the channel and finance roles only
+    for op in (lambda M: M.search([], limit=1), lambda M: M.create({})):
+        with pytest.raises(AccessError), w.env.cr.savepoint():
+            op(w.env["fix.mdf.fund"].with_user(w.clerk))
 
 
 def test_nobody_deletes_a_register(w):

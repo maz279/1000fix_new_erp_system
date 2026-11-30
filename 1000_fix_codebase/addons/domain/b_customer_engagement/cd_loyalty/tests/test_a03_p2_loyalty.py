@@ -252,8 +252,14 @@ class TestEarnOnClosedOrders:
         assert big.dofa_tier_required == "tier_4"
         with pytest.raises(ValidationError):
             big.action_post()
-        with pytest.raises(ValidationError, match="negative"):
+        # ERP readiness D4: a person keys no redemption at all (points are
+        # spent by settling a bill), so a credit labelled one is refused first
+        with pytest.raises(UserError, match="redeemed against the customer's bill"):
             _post(env, clerk, account, 5000, kind="redemption")
+        with pytest.raises(ValidationError, match="negative"):
+            env["fix.loyalty.ledger"].sudo().create(
+                {"account_id": account.id, "transaction_type": "redemption", "points": 5000}
+            )
         with pytest.raises(ValidationError, match="merge"):
             _post(env, clerk, account, 100, kind="merge_transfer")
 
@@ -581,7 +587,13 @@ class TestPartyMerge:
         old_expiry = date.today() + timedelta(days=40)
         old._guarded().write({"expiry_date": old_expiry})
         new = _post(env, clerk, account, 200)
-        _post(env, clerk, account, -350, kind="redemption")  # leaves 150, all of `new`
+        # a system redemption (ERP readiness D4: a bill settlement, never keyed)
+        redeemed = (
+            env["fix.loyalty.ledger"]
+            .sudo()
+            .create({"account_id": account.id, "transaction_type": "redemption", "points": -350})
+        )
+        redeemed.action_post()  # leaves 150, all of `new`
         event_id = self._merge(env, account.partner_id, survivor)
         _relay(env)
         assert account.state == "closed" and account.points_balance == 0

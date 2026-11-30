@@ -42,8 +42,11 @@ class FixLoyaltyLedger(models.Model):
     ]
 
     def _fix_is_manual_debit(self) -> bool:
+        """A person taking points off with nothing behind it. The reversal
+        of a posted line corrects that line (it is linked to it and keeps
+        the REQ-10.3 tiers), so it is not an off-bill deduction."""
         self.ensure_one()
-        return (self.points or 0) < 0 and not self.system_generated
+        return (self.points or 0) < 0 and not self.system_generated and not self.reversal_of_id
 
     def _dofa_amount(self) -> float:
         """Manual adjustments, and manual credits of any type, carry authority.
@@ -74,7 +77,7 @@ class FixLoyaltyLedger(models.Model):
         direction = "credit" if (self.points or 0) >= 0 else "debit"
         return "a manual %s of %d points" % (direction, abs(self.points or 0))
 
-    @api.depends("points", "transaction_type", "system_generated")
+    @api.depends("points", "transaction_type", "system_generated", "reversal_of_id")
     def _compute_dofa_tier_required(self):
         return super()._compute_dofa_tier_required()
 
