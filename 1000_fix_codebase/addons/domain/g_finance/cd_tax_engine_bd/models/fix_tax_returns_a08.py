@@ -199,9 +199,23 @@ class FixVatReturnA08(models.Model):
         )
         self._guarded().write({"vat_offset_move_id": move.id, "vat_offset_amount": amount})
 
+    def _vat_offset_accounts_when_fileable(self):
+        """The offset accounts, resolved only once the return passes the
+        filing gates (state, reconciliation, BIN): a filing refusal names
+        what is wrong with the return before any account configuration."""
+        self.ensure_one()
+        if self._vat_offset_due() <= 0.005:
+            return None
+        self._fix_assert_fileable()
+        self._company_bin_checked()
+        return self._vat_offset_accounts()
+
     def action_file(self, nbr_confirmation: str = ""):
+        if not self.env.su or not nbr_confirmation:
+            return super().action_file(nbr_confirmation)
         accounts = {r.id: r._vds_claim_accounts() for r in self if r._vds_claim_lines()}
-        offsets = {r.id: r._vat_offset_accounts() for r in self if r._vat_offset_due() > 0.005}
+        offsets = {r.id: r._vat_offset_accounts_when_fileable() for r in self}
+        offsets = {k: v for k, v in offsets.items() if v}
         res = super().action_file(nbr_confirmation)
         for ret in self.filtered(lambda r: r.id in accounts):
             ret._claim_vds_on_filing(accounts[ret.id])
@@ -211,7 +225,7 @@ class FixVatReturnA08(models.Model):
 
     def action_file_online(self, client=None):
         accounts = self._vds_claim_accounts() if self._vds_claim_lines() else None
-        offset = self._vat_offset_accounts() if self._vat_offset_due() > 0.005 else None
+        offset = self._vat_offset_accounts_when_fileable()
         res = super().action_file_online(client=client)
         if accounts:
             self._claim_vds_on_filing(accounts)
