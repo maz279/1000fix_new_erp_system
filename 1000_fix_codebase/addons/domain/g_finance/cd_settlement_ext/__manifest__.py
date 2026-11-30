@@ -11,7 +11,7 @@ escrow holds and clawbacks, payout reconciliation, seller statement
 issue/settle, and the IAS 37 workmanship-warranty provision posted to GL.
 Technician incentives are Payroll (A09), not settlement.
 """,
-    "version": "19.0.0.4.2",
+    "version": "19.0.0.4.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Settlement & Payout (W7)",
@@ -37,6 +37,7 @@ Technician incentives are Payroll (A09), not settlement.
         "security/fix_isolation_rules.xml",
         "security/fix_settlement_ext_security.xml",
         "security/ir.model.access.csv",
+        "security/fix_erprdy_read_scope.xml",
         "security/fix_settlement_m53_rules.xml",
         "data/fix_settlement_m53_data.xml",
         # A02 audit B2: R8 consumers of the A02 money hand-backs.

@@ -445,7 +445,7 @@ Object.assign(SCREENS, {
     actions: [
       {m:'action_measure',l:'Measure Actual Rate'},
       {m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Reject',ask:'Reason for rejecting this rate',kwarg:'reason'}
     ] },
   'M54-targets': { kind: 'model_list', model: 'fix.budget.target',

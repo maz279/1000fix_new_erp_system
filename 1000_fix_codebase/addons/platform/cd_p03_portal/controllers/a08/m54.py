@@ -49,7 +49,14 @@ SURFACES = {
     "fix.activity.rate": {
         "order": "effective_from desc, id desc",
         "limit": 200,
-        "actions": {"action_measure", "action_submit", "action_approve", "action_reject"},
+        "actions": {
+            "action_measure",
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.budget.target": {
         "order": "id desc",

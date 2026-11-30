@@ -368,7 +368,9 @@ def test_every_served_action_exists_on_its_model():
         methods = classes.get(model, (set(), set()))[1]
         missing = acts - methods
         # the DOFA mixins (cd_workflow_engine / cd_billing_engine) supply these
-        missing -= {"action_recall_approval", "action_dofa_approve"}
+        # ERP readiness (owner decision 4): the routed finance approvals inherit
+        # Request / Recall from the M63 mixin
+        missing -= {"action_request_approval", "action_recall_approval", "action_dofa_approve"}
         assert not missing, "%s serves %s, which the model lacks" % (model, sorted(missing))
 
 

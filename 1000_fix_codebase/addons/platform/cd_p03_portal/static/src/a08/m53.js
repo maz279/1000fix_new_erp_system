@@ -180,7 +180,7 @@ export const SCREENS = {
     cols: ['name','arrangement','position','decision_ref','opinion_ref','effective_from','effective_to','state'],
     stateField: 'state',
     actions: [{m:'action_submit',l:'Submit for Approval'},
-      {m:'action_approve',l:'Approve (Accounting Administrator, not the requester)'},
+      {m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},
       {m:'action_reject',l:'Reject',ask:'Why the position is rejected',kwarg:'reason'}] },
   'M53-holds': { kind: 'model_list', model: 'fix.payout.hold',
     empty: 'No payout hold. A hold names its reason and raiser, and is released only by an Accounting Administrator who did not raise it.',

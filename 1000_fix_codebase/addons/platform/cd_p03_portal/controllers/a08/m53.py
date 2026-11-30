@@ -139,7 +139,13 @@ SURFACES = {
     "fix.revenue.presentation": {
         "order": "arrangement, effective_from desc, id desc",
         "limit": 50,
-        "actions": {"action_submit", "action_approve", "action_reject"},
+        "actions": {
+            "action_submit",
+            "action_approve",
+            "action_reject",
+            "action_request_approval",
+            "action_recall_approval",
+        },
     },
     "fix.payout.hold": {
         "order": "id desc",
