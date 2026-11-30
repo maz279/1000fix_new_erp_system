@@ -304,6 +304,11 @@ def test_warranty_entitlement_approves_without_an_estimate(w):
     o = to_estimating(order(w, dev=device(w, warranty="active"), order_category="warranty"))
     o.with_user(w.clerk).action_send_estimate()
     o.with_user(w.clerk).action_await_approval()
+    # owner decision 4 (30 Nov 2026): free work on a warranty no Warranty
+    # Officer verified is a routed decision, not a button press...
+    assert "approver's inbox" in attempt(w, lambda: o.with_user(w.clerk).action_approve())
+    # ...while verified cover IS the routed decision: the order is approved
+    o.device_id.warranty_id._guarded().write({"verified_at": fields.Datetime.now()})
     o.with_user(w.clerk).action_approve()
     assert o.state == "approved"
 
@@ -384,9 +389,9 @@ def test_approved_estimate_lines_are_frozen(w):
     )
     assert "frozen" in attempt(
         w,
-        lambda: w.env["fix.estimate.line"]
-        .with_user(w.clerk)
-        .create(dict(line, estimate_id=est.id)),
+        lambda: (
+            w.env["fix.estimate.line"].with_user(w.clerk).create(dict(line, estimate_id=est.id))
+        ),
     )
     assert "frozen" in attempt(w, lambda: est.line_ids.with_user(w.clerk).unlink())
     # the legitimate path: revise, which is a new draft with the lines
@@ -436,9 +441,11 @@ def test_price_below_list_needs_the_discount_route(w):
     part = {"line_type": "part", "product_id": prod.id, "description": "LCD", "quantity": 1}
     assert "floor is BDT 5000.00" in attempt(
         w,
-        lambda: w.env["fix.estimate"]
-        .with_user(w.clerk)
-        .create({"order_id": o.id, "line_ids": [Command.create(dict(part, unit_price=1.0))]}),
+        lambda: (
+            w.env["fix.estimate"]
+            .with_user(w.clerk)
+            .create({"order_id": o.id, "line_ids": [Command.create(dict(part, unit_price=1.0))]})
+        ),
     )
     est = (
         w.env["fix.estimate"]
@@ -458,9 +465,11 @@ def test_qc_state_is_guarded_and_needs_items(w):
     o.action_submit_qc()
     assert GUARD in attempt(
         w,
-        lambda: w.env["fix.qc.checklist"]
-        .with_user(w.clerk)
-        .create({"order_id": o.id, "state": "passed"}),
+        lambda: (
+            w.env["fix.qc.checklist"]
+            .with_user(w.clerk)
+            .create({"order_id": o.id, "state": "passed"})
+        ),
     )
     empty = w.env["fix.qc.checklist"].with_user(w.clerk).create({"order_id": o.id})
     assert GUARD in attempt(w, lambda: empty.with_user(w.clerk).write({"state": "passed"}))
@@ -528,9 +537,11 @@ def test_settlement_api_refuses_bad_inputs(w):
     )
     assert "Only a Service Order Cashier" in attempt(
         w,
-        lambda: o.with_user(w.clerk)
-        .with_context(fd_settlement_tender="cash")
-        ._fix_record_settlement(11500, "R1", "counter"),
+        lambda: (
+            o.with_user(w.clerk)
+            .with_context(fd_settlement_tender="cash")
+            ._fix_record_settlement(11500, "R1", "counter")
+        ),
     )
     assert "M20 receipt" in attempt(
         w, lambda: S._fix_record_settlement(11500, "NO-SUCH", "m20_receipt")

@@ -163,7 +163,8 @@ def _window(m5, start=-1, end=4, approve=True):
         }
     )
     if approve:
-        _as(win, m5.cab).action_approve()
+        # owner decision 4 (30 Nov 2026): approved from the CAB's M63 inbox
+        approve_via_inbox(win, m5.cab)
     return win
 
 

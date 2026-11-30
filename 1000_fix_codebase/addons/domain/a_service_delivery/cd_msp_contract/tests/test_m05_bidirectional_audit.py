@@ -191,7 +191,8 @@ def test_a_recently_seen_asset_is_no_gap_and_a_window_suppresses_it(m5):
     assert not m5.env["fix.msp.alert"].search_count([("asset_id", "=", m5.asset.id)])
     _age(m5.asset, 30)
     win = _window(m5, m5.cm)
-    _as(win, m5.cab).action_approve()
+    # owner decision 4 (30 Nov 2026): the window is approved from the CAB's M63 inbox
+    p0._approve(win, m5.cab)
     Asset.cron_coverage_gaps()
     assert not m5.env["fix.msp.alert"].search_count([("asset_id", "=", m5.asset.id)])
 

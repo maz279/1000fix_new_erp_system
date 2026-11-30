@@ -769,6 +769,7 @@ WRITABLE = {
         {
             "cleaning_sanitization_passed",
             "functional_test_passed",
+            "item_ids",
             "notes",
             "order_id",
             "safety_electrical_passed",

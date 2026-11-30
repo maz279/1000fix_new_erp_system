@@ -225,8 +225,11 @@ def test_m17_19_the_creator_of_a_device_does_not_approve_its_merge(c):  # noqa: 
 # ------------------------------------------------------- M17-04 / M17-23
 def test_m17_04_trade_in_moves_owner_and_population_and_ends_portal_control(c):  # noqa: F811
     d = dev(c)
+    # M14-23 (A05 ERP): a trade-in is taken in at an operating unit
     tradein = (
-        c.env["fix.tradein.request"].sudo().create({"customer_id": c.owner.id, "device_id": d.id})
+        c.env["fix.tradein.request"]
+        .sudo()
+        .create({"customer_id": c.owner.id, "device_id": d.id, "operating_unit_id": c.ou.id})
     )
     Device = c.env["fix.device"].sudo()
     Device.consume_tradein_collected(_event(tradein, "tradein.collected"))
@@ -352,7 +355,8 @@ def test_m17_10_an_approved_disposal_publishes_and_blocks_hand_on(c):  # noqa: F
         )
     )
     decision.with_user(c.clerk).action_request()
-    decision.with_user(bm).action_approve()
+    # owner decision 4 (30 Nov 2026): the request is routed; decided from the inbox
+    approve_via_inbox(decision, bm)
     assert d.population == "ewaste_pending" and events(c, "device.end_of_life", d.id)
     evidence = doc(c, "fix.device", d.id)
     assert refused(
@@ -456,7 +460,9 @@ def test_m17_17_a_population_change_waits_for_an_operations_director(c, w):  # n
     )
     assert change.state == "requested" and d.population == "customer_owned"
     assert refused(c.env, lambda: change.with_user(c.agent).action_approve())
-    change.with_user(w.approver).action_approve()
+    # owner decision 4 (30 Nov 2026): decided from the director's M63 inbox
+    assert refused(c.env, lambda: change.with_user(w.approver).action_approve())
+    approve_via_inbox(change, w.approver)
     assert d.population == "rental_pool" and events(c, "device.population_changed", d.id)
     own = (
         c.env["fix.device.population.change"]
@@ -503,7 +509,8 @@ def test_d12_the_m09_four_eyes_transfer_carries_the_extended_cover(c):  # noqa: 
             }
         )
     )
-    transfer.with_user(officer).action_approve()
+    # owner decision 4 (30 Nov 2026): routed to the officer's inbox on record
+    approve_via_inbox(transfer, officer)
     transfer.sudo().action_effect()
     assert d.owner_id == c.buyer and ext.status == "active"
 
@@ -676,7 +683,9 @@ def test_m17_05_resale_cover_is_active_from_the_sale(c):  # noqa: F811
     if not grade:
         pytest.skip("no refurbishment grade on this database")
     tradein = (
-        env["fix.tradein.request"].sudo().create({"customer_id": c.owner.id, "device_id": d.id})
+        env["fix.tradein.request"]
+        .sudo()
+        .create({"customer_id": c.owner.id, "device_id": d.id, "operating_unit_id": c.ou.id})
     )
     _to_population(c, d, "refurbishment_stock")
     stock = (

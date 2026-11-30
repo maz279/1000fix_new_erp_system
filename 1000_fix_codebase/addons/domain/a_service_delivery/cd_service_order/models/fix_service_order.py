@@ -93,6 +93,17 @@ REPAIR_WARRANTY_DAYS_DEFAULT = 90
 # A02 pass 2 (M01-13): a device left uncollected is disposed of with a
 # branch manager's approval (DOFA Tier 2).
 GROUP_BRANCH_MANAGER = "cd_entity_config.group_dofa_tier_2"
+# ERP readiness D5 (owner decision 1, 30 Nov 2026): once the repair has
+# started, an order is cancelled only by a Workshop Supervisor or a Branch
+# Manager (either branch-manager role), with a reason.
+GROUP_WORKSHOP_SUPERVISOR = "cd_workshop.group_fix_workshop_manager"
+BRANCH_MANAGER_GROUPS = (GROUP_BRANCH_MANAGER, "cd_front_desk.group_fd_branch_manager")
+STARTED_REPAIR_CANCEL_GROUPS = (GROUP_WORKSHOP_SUPERVISOR, *BRANCH_MANAGER_GROUPS)
+# ERP readiness D6: the front desk hands an order to the workshop or to field
+# dispatch (a draft job / field order the supervisor or dispatcher then
+# routes); it does not hold their create rights.
+GROUP_FRONT_DESK = "cd_front_desk.group_fd_queue_agent"
+HANDOFF_GROUPS = (GROUP_FRONT_DESK, GROUP_SUPERVISOR)
 # States where the resolution clock has already finished: no hold applies.
 _SLA_FINISHED_STATES = ("ready", "delivered", "closed", "cancelled")
 
@@ -255,8 +266,17 @@ class FixServiceOrder(models.Model):
 
     _name = "fix.service.order"
     _description = "Service Order"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): approving an order on an
+    # entitlement no routed decision covers is a routed M63 request
+    # (fix.approvable.mixin, which brings fix.guarded.mixin). The goodwill and
+    # rework approvals route through fix.so.approval (A02 audit B1).
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "create_date desc"
+
+    _approval_domain = "service_order_entitlement"
+    _approval_apply_method = "action_approve_entitlement"
+    _approval_group = GROUP_COMMERCIAL_APPROVER
+    _approval_routed = True
 
     # A02 workflow audit (A1, M01-1/3/10, M01-7): every one of these was
     # writable by any internal user, by the ORM and by /p03/model/write: a
@@ -539,8 +559,9 @@ class FixServiceOrder(models.Model):
     currency_id = fields.Many2one(
         "res.currency",
         string="Currency",
-        default=lambda self: self.env.ref("base.BDT", raise_if_not_found=False)
-        or self.env.company.currency_id,
+        default=lambda self: (
+            self.env.ref("base.BDT", raise_if_not_found=False) or self.env.company.currency_id
+        ),
     )
 
     # --- W2 Business-Line Extensions (FR-SRM-063..088) ---
@@ -1084,8 +1105,10 @@ class FixServiceOrder(models.Model):
         # never entered a QC round (A02 pass 2, M01-09: a checklist completed
         # before round 1 opened Ready); a pending one always counts.
         checklists = self.qc_checklist_ids.filtered(
-            lambda c: not (c.qc_round and c.qc_round < self.qc_round)
-            and not (not c.qc_round and self.qc_round and c.state in ("passed", "failed"))
+            lambda c: (
+                not (c.qc_round and c.qc_round < self.qc_round)
+                and not (not c.qc_round and self.qc_round and c.state in ("passed", "failed"))
+            )
         )
         return checklists.sorted(lambda c: c.id)[-1:] if checklists else checklists
 
@@ -1712,8 +1735,10 @@ class FixServiceOrder(models.Model):
         if "consignment_ids" not in self._fields:
             return self.env["fix.service.order"].browse()
         return self.sudo().consignment_ids.filtered(
-            lambda c: c.consignment_type == "pickup"
-            and c.state in ("draft", "confirmed", "in_transit", "held")
+            lambda c: (
+                c.consignment_type == "pickup"
+                and c.state in ("draft", "confirmed", "in_transit", "held")
+            )
         )
 
     def _fix_sla_hold_reason(self) -> str:
@@ -2027,9 +2052,11 @@ class FixServiceOrder(models.Model):
         today = fields.Date.context_today(self)
         for order in self:
             sent = order.estimate_ids.filtered(
-                lambda e: e.state == "sent"
-                and e.line_ids
-                and not (e.expiry_date and e.expiry_date < today)
+                lambda e: (
+                    e.state == "sent"
+                    and e.line_ids
+                    and not (e.expiry_date and e.expiry_date < today)
+                )
             )
             if not (sent or order._fix_zero_charge_basis() or self.env.su):
                 raise UserError(
@@ -2038,7 +2065,54 @@ class FixServiceOrder(models.Model):
                 )
             order._fix_advance("awaiting_approval")
 
+    def _fix_unrouted_entitlement(self) -> str:
+        """Owner decision 4: the zero-charge basis this order would be approved
+        on when NO routed decision stands behind it, or ''.
+
+        An approved estimate carries the customer's approval and its DOFA /
+        manager key (routed); a goodwill or rework waiver is a routed
+        fix.so.approval; a warranty verified by a Warranty Officer is routed
+        (fix.warranty). What remains is free work on a warranty no officer
+        verified, or on an AMC with the contract check switched off: that
+        approval is a Service Commercial Approver's, from the inbox."""
+        self.ensure_one()
+        if self.estimate_ids.filtered(lambda e: e.state == "approved"):
+            return ""
+        basis = self._fix_zero_charge_basis()
+        if basis == "warranty cover":
+            day = (self.create_date or fields.Datetime.now()).date()
+            if not self.device_id.is_under_warranty(day, require_verified=True):
+                return "an unverified warranty"
+        if basis == "AMC contract":
+            return "an AMC with no contract checked"
+        return ""
+
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "awaiting_approval" and bool(self._fix_unrouted_entitlement())
+
     def action_approve(self):
+        # owner decision 4: free work no routed decision covers is approved
+        # from a Service Commercial Approver's M63 inbox (Request Approval,
+        # decided by action_approve_entitlement); every other approval is the
+        # state move its estimate / waiver / verified warranty already decided.
+        for order in self:
+            if not self.env.su and order._fix_unrouted_entitlement():
+                order._approval_assert_routed()
+        self._fix_advance("approved")
+
+    def action_approve_entitlement(self):
+        """The engine's apply method: a Service Commercial Approver (not the
+        order's creator, excluded by the engine) approves free work on an
+        unverified entitlement, from the M63 inbox only."""
+        self._approval_assert_routed()
+        for order in self:
+            authority = order._approval_authority_user()
+            if not (self.env.su or authority.has_group(GROUP_COMMERCIAL_APPROVER)):
+                raise UserError(
+                    "Order %s is free work on %s: a Service Commercial Approver approves it."
+                    % (order.name, order._fix_unrouted_entitlement() or "an entitlement")
+                )
         self._fix_advance("approved")
 
     def action_start_repair(self):
@@ -2094,10 +2168,12 @@ class FixServiceOrder(models.Model):
         if "workshop_job_ids" not in self._fields:
             return None
         return self.sudo().workshop_job_ids.filtered(
-            lambda j: j.ber_proposed_at
-            and j.ber_confirmed_at
-            and j.ber_confirmed_by_id
-            and j.ber_confirmed_by_id != j.ber_proposed_by_id
+            lambda j: (
+                j.ber_proposed_at
+                and j.ber_confirmed_at
+                and j.ber_confirmed_by_id
+                and j.ber_confirmed_by_id != j.ber_proposed_by_id
+            )
         )[:1]
 
     def _fix_ber_evidenced(self) -> bool:
@@ -2303,8 +2379,10 @@ class FixServiceOrder(models.Model):
                 ]
             )
             .filtered(
-                lambda r: r.customer_id.commercial_partner_id == partner
-                and (r.amount or 0.0) + 0.005 >= amount
+                lambda r: (
+                    r.customer_id.commercial_partner_id == partner
+                    and (r.amount or 0.0) + 0.005 >= amount
+                )
             )
         )
         # A receipt the finance bridge already tied to an order (a settlement
@@ -2314,8 +2392,10 @@ class FixServiceOrder(models.Model):
         fields_ = receipts._fields
         if "source_order_id" in fields_:
             receipts = receipts.filtered(
-                lambda r: r.source_order_id.id in (False, self.id)
-                and not ("is_order_advance" in fields_ and r.is_order_advance)
+                lambda r: (
+                    r.source_order_id.id in (False, self.id)
+                    and not ("is_order_advance" in fields_ and r.is_order_advance)
+                )
             )
         # One receipt settles one order. It is found by its number OR its
         # reference, so another order may already hold it under either key
@@ -2524,6 +2604,7 @@ class FixServiceOrder(models.Model):
                         % order.name
                     )
         self._fix_check_post_repair_cancel(reason_code)
+        self._fix_check_started_repair_cancel(reason_code, note)
         for order in self:
             refund = (
                 order.payment_settlement_state in ("settled", "partial")
@@ -2606,6 +2687,42 @@ class FixServiceOrder(models.Model):
                     "Order %s is repaired: a customer who refuses it still owes the approved "
                     "estimate (BDT %.2f). Bill it first (Bill Refused Repair), or have a "
                     "goodwill waiver approved, then cancel." % (order.name, order._fix_amount_due())
+                )
+
+    def _fix_repair_started(self) -> bool:
+        """ERP readiness D5: the repair has started on this order. M01 knows
+        its own In Repair state; cd_workshop adds a workshop job already past
+        intake (diagnosis, parts, bench)."""
+        self.ensure_one()
+        return self.state == "in_repair"
+
+    def _fix_check_started_repair_cancel(self, reason_code, note) -> None:
+        """ERP readiness D5 (owner decision 1, 30 Nov 2026): the front desk
+        cancelled an order in repair, and the cascade then cancelled the
+        workshop job and returned its parts as the superuser.
+
+        Once the repair has started only a Workshop Supervisor or a Branch
+        Manager cancels, and says why (a reason code AND the words). The front
+        desk cancels only before the workshop job starts. The post-repair
+        states keep their own rule (_fix_check_post_repair_cancel)."""
+        if self.env.su:
+            return
+        user = self.env.user
+        for order in self.filtered(lambda o: o.state not in self._POST_REPAIR_STATES):
+            if not order._fix_repair_started():
+                continue
+            if reason_code == "unrepairable" and order._fix_ber_evidenced():
+                continue  # the two-technician BER path keeps its own evidence rule
+            if not any(user.has_group(g) for g in STARTED_REPAIR_CANCEL_GROUPS):
+                raise UserError(
+                    "Order %s is in repair: once the workshop has started, only a Workshop "
+                    "Supervisor or a Branch Manager cancels it. The front desk cancels an order "
+                    "only before its repair starts." % order.name
+                )
+            if not (note or "").strip():
+                raise UserError(
+                    "Order %s is in repair: write why it is cancelled (the reason is "
+                    "mandatory once the repair has started)." % order.name
                 )
 
     def _fix_refusal_billed(self) -> bool:
@@ -2711,7 +2828,17 @@ class FixServiceOrder(models.Model):
                         "Order %s cannot be cancelled while workshop job %s is %s: "
                         "finish or fail the bench work first." % (self.name, job.name, job.state)
                     )
-                job.action_cancel()
+                if job.state in ("draft", "intake"):
+                    # not started: nothing left the bench; the order's own
+                    # cancellation (front desk included) withdraws it
+                    job.action_cancel(reason="%s%s" % (label, ": %s" % note if note else ""))
+                else:
+                    # ERP readiness D5: a started job is cancelled with the
+                    # canceller's own authority (Workshop Supervisor or Branch
+                    # Manager) and reason, never as a blind superuser cascade.
+                    job.with_env(self.env).action_cancel(
+                        reason="%s%s" % (label, ": %s" % note if note else "")
+                    )
         self._fix_cancel_work_orders(label, reason_code)
         self._fix_cancel_consignments(label, note)
 

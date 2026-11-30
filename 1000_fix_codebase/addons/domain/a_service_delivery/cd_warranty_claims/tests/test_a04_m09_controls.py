@@ -440,9 +440,13 @@ def test_a_warranty_transfer_is_approved_by_someone_else_and_moves_the_device(wc
             }
         )
     tr = Transfer.create({**base, "from_partner_id": wc.customer.id, "to_partner_id": stranger.id})
-    with wc.refused(UserError, "Segregation of duties"):
-        tr.action_approve()
-    _as(tr, wc.officer2).action_approve()
+    # owner decision 4 (30 Nov 2026): the transfer is routed to the officers'
+    # M63 inbox as it is recorded - never to its recorder - and approved there
+    assert tr.approval_state == "pending"
+    assert wc.officer not in assigned(tr)
+    with wc.refused(UserError, "approver's inbox"):
+        _as(tr, wc.officer2).action_approve()
+    approve_via_inbox(tr, wc.officer2)
     assert (tr.state, tr.approved_by_id) == ("approved", wc.officer2)
     with wc.refused(UserError, "draft"):
         tr.write({"to_partner_id": wc.customer.id})
@@ -465,7 +469,7 @@ def test_a_warranty_transfer_is_approved_by_someone_else_and_moves_the_device(wc
             "evidence_document_id": evidence.id,
         }
     )
-    _as(tr2, wc.officer2).action_approve()
+    approve_via_inbox(tr2, wc.officer2)
     _as(tr2, wc.officer2).action_effect()
     assert tr2.state == "effective" and wc.device.owner_id == stranger
     assert tr.state == "void"

@@ -293,11 +293,17 @@ class TestRegisterControls:
             env.cr.savepoint(),
         ):
             policy.with_user(clerk).write({"state": "approved"})
-        with pytest.raises(UserError, match="Only the Quality Manager"), env.cr.savepoint():
+        # owner decision 4 (30 Nov 2026): approved from a Quality Manager's
+        # M63 inbox, never by pressing Approve
+        with pytest.raises(UserError, match="approver's inbox"), env.cr.savepoint():
             policy.with_user(clerk).action_approve()
+        with pytest.raises(UserError, match="approver's inbox"), env.cr.savepoint():
+            policy.with_user(qm).action_approve()
         with pytest.raises(UserError, match="no policy text"), env.cr.savepoint():
             env["fix.qms.policy"].create({"name": "Empty", "year": "2026"}).action_approve()
-        policy.with_user(qm).action_approve()
+        from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
+
+        approve_via_inbox(policy, qm, requester=env.user)
         assert policy.state == "approved"
         # M23-9: approved text edited in place
         with (

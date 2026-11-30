@@ -242,7 +242,7 @@ def test_C2_C3_implement_only_inside_an_approved_open_window(m5):
         _as(ch, m5.eng).action_implement()
     # an approved window that opens next week
     later = _window(m5, m5.cm, start=24 * 7, end=24 * 7 + 4, name="Next week")
-    _as(later, m5.cab).action_approve()
+    _approve(later, m5.cab)
     _as(ch, m5.eng).write({"maintenance_window_id": later.id})
     with pytest.raises(UserError, match="only inside its approved maintenance window"):
         _as(ch, m5.eng).action_implement()
@@ -261,14 +261,14 @@ def test_C2_C3_implement_only_inside_an_approved_open_window(m5):
             "operating_unit_id": m5.ou.id,
         }
     )
-    _as(elsewhere, m5.cab).action_approve()
+    _approve(elsewhere, m5.cab)
     _as(ch, m5.eng).write({"maintenance_window_id": elsewhere.id})
     with pytest.raises(UserError, match="only inside its approved maintenance window"):
         _as(ch, m5.eng).action_implement()
     assert ch.state == "approved"
     # legitimate: the approved, open window of this contract
     window = _window(m5, m5.cm, name="Tonight")
-    _as(window, m5.cab).action_approve()
+    _approve(window, m5.cab)
     _as(ch, m5.eng).write({"maintenance_window_id": window.id})
     _as(ch, m5.eng).action_implement(note="done")
     assert ch.state == "implemented" and ch.implemented_by_id == m5.eng
@@ -276,7 +276,7 @@ def test_C2_C3_implement_only_inside_an_approved_open_window(m5):
 
 def test_the_cab_approver_does_not_implement(m5):
     window = _window(m5, m5.cm)
-    _as(window, m5.cab).action_approve()
+    _approve(window, m5.cab)
     ch = _change(m5, maintenance_window_id=window.id)
     task = _approve(ch, m5.cab2)
     assert task.assigned_user_id == m5.cab2 and ch.cab_approver_id == m5.cab2
@@ -362,7 +362,7 @@ def test_P1_install_only_from_approved(m5):
     # A02 ERP pass 2 (M05-S10): another engineer approves, inside a window
     _as(upd, m5.eng2).action_approve()
     assert upd.approved_by_id == m5.eng2
-    _as(_window(m5, m5.cm, name="P1 window"), m5.cab).action_approve()
+    _approve(_window(m5, m5.cm, name="P1 window"), m5.cab)
     _as(upd, m5.eng).action_install()
     assert upd.state == "installed" and upd.installed_at
 
@@ -400,9 +400,13 @@ def test_P3_auto_approve_policy_is_a_cab_decision(m5):
     )
     # not approved yet: nothing is pre-approved
     assert _patch(m5, "KB-A1").state == "missing"
-    with pytest.raises(UserError, match="Segregation of duties"):
-        _as(policy, m5.cm).action_approve()
-    _as(policy, m5.cab).action_approve()
+    # owner decision 4 (30 Nov 2026): approved from the CAB's M63 inbox only,
+    # never by its writer
+    with pytest.raises(UserError, match=ROUTED):
+        _as(policy, m5.cab).action_approve()
+    _as(policy, m5.cm).action_request_approval()
+    assert m5.cm not in assigned(policy) and m5.cab in assigned(policy)
+    _approve(policy, m5.cab)
     assert policy.approved_by_cab
     medium = _patch(m5, "KB-A2")
     critical = _patch(m5, "KB-A3", severity="critical")
@@ -413,7 +417,11 @@ def test_P3_auto_approve_policy_is_a_cab_decision(m5):
     assert not policy.approved_at
 
 
-def test_a_change_manager_approved_policy_never_covers_critical(m5):
+def test_an_auto_approve_policy_is_routed_to_the_cab_never_a_change_manager(m5):
+    """Owner decision 4 (30 Nov 2026) made this stricter: a change manager
+    approved an auto-approve policy that then covered every non-critical
+    patch; the routed request now goes to the CAB (whose approval is what
+    lets a policy cover critical patches), never to the change manager."""
     policy = _as(m5.env["fix.msp.patch.policy"], m5.cab).create(
         {
             "name": "auto OS (CM)",
@@ -422,10 +430,12 @@ def test_a_change_manager_approved_policy_never_covers_critical(m5):
             "auto_approve": True,
         }
     )
-    _as(policy, m5.cm).action_approve()
-    assert not policy.approved_by_cab
-    assert _patch(m5, "KB-B1").state == "approved"
-    assert _patch(m5, "KB-B2", severity="critical").state == "missing"
+    _as(policy, m5.cab).action_request_approval()
+    assert m5.cm not in assigned(policy) and m5.cab not in assigned(policy)
+    assert _patch(m5, "KB-B1").state == "missing"
+    _approve(policy, m5.cab2)
+    assert policy.approved_by_cab and policy.approved_by_id == m5.cab2
+    assert _patch(m5, "KB-B2").state == "approved"
 
 
 # ===================================================== M05-2 SLA credits
@@ -783,9 +793,12 @@ def test_W1_a_forged_estate_window_does_not_silence_alerting(m5, call):
 
 def test_an_estate_wide_window_needs_a_cab_member(m5):
     win = _window(m5, m5.cm, contract=False, name="estate")
-    with pytest.raises(UserError, match="CAB Member"):
-        _as(win, m5.cm).action_approve()
-    _as(win, m5.cab).action_approve()
+    # owner decision 4 (30 Nov 2026): decided from the CAB's M63 inbox only
+    with pytest.raises(UserError, match=ROUTED):
+        _as(win, m5.cab).action_approve()
+    _as(win, m5.cm).action_request_approval()
+    assert m5.cm not in assigned(win)
+    _approve(win, m5.cab)
     assert win.approved_by_id == m5.cab and win.state == "active"
     assert m5.env["fix.msp.maintenance.window"].alerting_suppressed(m5.asset)
     m5.env["fix.monitored.asset"].ingest_telemetry(
@@ -803,18 +816,19 @@ def test_an_estate_wide_window_needs_a_cab_member(m5):
 
 def test_a_contract_window_by_the_change_manager_never_their_own(m5):
     win = _window(m5, m5.cab, name="contract")
-    with pytest.raises(UserError, match="Segregation of duties"):
-        _as(win, m5.cab).action_approve()
-    _as(win, m5.cm).action_approve()
+    # owner decision 4 (30 Nov 2026): routed to the CAB, never to its raiser
+    _as(win, m5.cab).action_request_approval()
+    assert m5.cab not in assigned(win)
+    _approve(win, m5.cab2)
     assert win.state == "active"
     future = _window(m5, m5.cab, start=48, end=50, name="future")
-    _as(future, m5.cm).action_approve()
+    _approve(future, m5.cab2)
     assert future.state == "planned"
 
 
 def test_an_approved_window_is_frozen(m5):
     win = _window(m5, m5.cm)
-    _as(win, m5.cab).action_approve()
+    _approve(win, m5.cab)
     with pytest.raises(UserError, match="approved maintenance window"):
         _as(win, m5.cm).write({"end_at": fields.Datetime.now() + timedelta(days=30)})
     assert "end_at" in win._fix_form_locked_fields()

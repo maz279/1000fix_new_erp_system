@@ -84,7 +84,14 @@ SURFACES = {
         "order": "id desc",
         "limit": 300,
         # A02 pass 2 (M04-01 / X5-20): a cash-out the GL still owes
-        "actions": {"action_approve", "action_post", "action_cancel", "action_retry_posting"},
+        "actions": {
+            # owner decision 4: the cash-out approval is decided from the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
+            "action_post",
+            "action_cancel",
+            "action_retry_posting",
+        },
     },
     "fix.branch.announcement": {
         "order": "id desc",

@@ -787,7 +787,14 @@ class FixDeviceConfiguration(models.Model):
 class FixDevicePopulationChange(models.Model):
     _name = "fix.device.population.change"
     _description = "Device Population Change"
-    _inherit = ["fix.device.permanent.mixin"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): the Operations Director's
+    # approval is a routed M63 request, decided from the inbox.
+    _inherit = ["fix.approvable.mixin", "fix.device.permanent.mixin"]
+
+    _approval_domain = "device_population_change"
+    _approval_apply_method = "action_approve"
+    _approval_group = POPULATION_APPROVER_GROUP
+    _approval_routed = True
     _order = "recorded_at desc, id desc"
     _permanent_hint = "A wrong change is put right by another change with the reason Correction."
 
@@ -896,7 +903,30 @@ class FixDevicePopulationChange(models.Model):
                         rec.recorded_by_id.name,
                     )
                 )
+                # owner decision 4: the request is routed to the directors'
+                # inbox as it is made, when a director other than the
+                # requester exists to decide it; otherwise it waits for
+                # Request Approval once one is appointed
+                if rec._approval_resolve(rec._approval_rule(), rec._approval_tier()):
+                    rec.action_request_approval(justification=rec.notes or False)
+                else:
+                    rec.device_id.message_post(
+                        body="No Operations Director other than the requester can approve %s "
+                        "yet: appoint one, then Request Approval." % rec.name
+                    )
         return records
+
+    # ---- the routed approval (owner decision 4) ---------------------------
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "requested"
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.recorded_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.filtered(lambda r: r.state == "requested"):
+            rec._fix_mark_rejected(comment or "rejected in the approval inbox")
 
     def _to_label(self):
         return dict(POPULATIONS).get(self.to_population, self.to_population)
@@ -938,18 +968,21 @@ class FixDevicePopulationChange(models.Model):
         self.ensure_one()
         if self.env.su:
             return
-        if not self.env.user.has_group(POPULATION_APPROVER_GROUP):
+        authority = self._approval_authority_user()
+        if not authority.has_group(POPULATION_APPROVER_GROUP):
             raise UserError(
                 "A population change is approved by an Operations Director (R05), which %s is "
-                "not." % self.env.user.name
+                "not." % authority.name
             )
-        if self.env.user in (self.recorded_by_id | self.create_uid):
+        if self._approval_acting_users() & (self.recorded_by_id | self.create_uid):
             raise UserError(
                 "Segregation of duties: you requested %s, so another Operations Director "
                 "approves it." % self.name
             )
 
     def action_approve(self):
+        # owner decision 4: decided from the Operations Director's M63 inbox
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "requested":
                 raise UserError("%s is not awaiting approval." % rec.name)
@@ -981,19 +1014,24 @@ class FixDevicePopulationChange(models.Model):
             if rec.state != "requested":
                 raise UserError("%s is not awaiting approval." % rec.name)
             rec._assert_approver()
-            rec._guarded().write(
-                {
-                    "state": "rejected",
-                    "approved_by_id": self.env.uid,
-                    "approved_at": fields.Datetime.now(),
-                    "decision_note": reason.strip(),
-                }
-            )
-            rec.device_id.message_post(
-                body="Population change %s rejected by %s: %s"
-                % (rec.name, self.env.user.name, reason.strip())
-            )
+            # a refusal pressed on the record closes the routed request too
+            rec._approval_void("rejected on the record by %s" % self.env.user.name)
+            rec._fix_mark_rejected(reason.strip())
         return True
+
+    def _fix_mark_rejected(self, reason):
+        self.ensure_one()
+        self._guarded().write(
+            {
+                "state": "rejected",
+                "approved_by_id": self.env.uid,
+                "approved_at": fields.Datetime.now(),
+                "decision_note": reason,
+            }
+        )
+        self.device_id.message_post(
+            body="Population change %s rejected by %s: %s" % (self.name, self.env.user.name, reason)
+        )
 
     def _check_ownership_evidence(self, device, ownership_id, exclude=None):
         ownership = self.env["fix.device.ownership"].sudo().browse(ownership_id or 0).exists()
@@ -1315,7 +1353,14 @@ class FixDeviceEstatePlacement(models.Model):
 class FixDeviceEolDecision(models.Model):
     _name = "fix.device.eol.decision"
     _description = "End-of-Life Decision"
-    _inherit = ["fix.guarded.mixin", "mail.thread"]
+    # ERP readiness (owner decision 4, 30 Nov 2026): the Branch Manager's
+    # decision is a routed M63 request; fix.approvable.mixin brings the guard.
+    _inherit = ["fix.approvable.mixin", "mail.thread"]
+
+    _approval_domain = "device_eol_decision"
+    _approval_apply_method = "action_approve"
+    _approval_group = BRANCH_MANAGER_GROUP
+    _approval_routed = True
     _order = "id desc"
 
     name = fields.Char(string="Reference", required=True, default="New", copy=False)
@@ -1459,18 +1504,39 @@ class FixDeviceEolDecision(models.Model):
                     "requested_at": fields.Datetime.now(),
                 }
             )
+            # owner decision 4: routed to the Branch Managers' M63 inbox
+            rec.action_request_approval(justification=rec.basis)
         return True
+
+    # ---- the routed approval (owner decision 4) ---------------------------
+    def _approval_needed(self) -> bool:
+        self.ensure_one()
+        return self.state == "requested"
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.requested_by_id).sudo()
+
+    def _approval_on_rejected(self, comment):
+        for rec in self.filtered(lambda r: r.state == "requested"):
+            rec._fix_mark_rejected(comment or "rejected in the approval inbox")
 
     def _assert_approver(self):
         self.ensure_one()
-        self.device_id._assert_role(BRANCH_MANAGER_GROUP, "Deciding an end-of-life route")
-        if self.env.uid in (self.requested_by_id.id, self.create_uid.id) and not self.env.su:
+        if self.env.su:
+            return
+        authority = self._approval_authority_user()
+        if not authority.has_group(BRANCH_MANAGER_GROUP):
+            # the device's own refusal wording names the missing role
+            self.device_id._assert_role(BRANCH_MANAGER_GROUP, "Deciding an end-of-life route")
+        if self._approval_acting_users() & (self.requested_by_id | self.create_uid):
             raise UserError(
                 "Segregation of duties: the person who raised or requested %s cannot decide it."
                 % self.name
             )
 
     def action_approve(self):
+        # owner decision 4: decided from the Branch Manager's M63 inbox
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "requested":
                 raise UserError("%s is not awaiting approval." % rec.name)
@@ -1493,15 +1559,21 @@ class FixDeviceEolDecision(models.Model):
             if rec.state != "requested":
                 raise UserError("%s is not awaiting approval." % rec.name)
             rec._assert_approver()
-            rec._guarded().write(
-                {
-                    "state": "rejected",
-                    "decided_by_id": self.env.uid,
-                    "decided_at": fields.Datetime.now(),
-                    "decision_note": reason.strip(),
-                }
-            )
+            # a refusal pressed on the record closes the routed request too
+            rec._approval_void("rejected on the record by %s" % self.env.user.name)
+            rec._fix_mark_rejected(reason.strip())
         return True
+
+    def _fix_mark_rejected(self, reason):
+        self.ensure_one()
+        self._guarded().write(
+            {
+                "state": "rejected",
+                "decided_by_id": self.env.uid,
+                "decided_at": fields.Datetime.now(),
+                "decision_note": reason,
+            }
+        )
 
     def _route(self):
         """Apply the approved route on the device: the lifecycle stage and the

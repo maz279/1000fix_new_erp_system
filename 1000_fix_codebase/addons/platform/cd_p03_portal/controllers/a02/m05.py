@@ -140,7 +140,8 @@ SURFACES = {
     "fix.msp.patch.policy": {
         "order": "id desc",
         "limit": 100,
-        "actions": {"action_approve"},
+        # owner decision 4: approved from the M63 inbox
+        "actions": {"action_request_approval", "action_recall_approval"},
     },
     "fix.msp.patch.update": {
         "order": "id desc",
@@ -171,7 +172,8 @@ SURFACES = {
     "fix.msp.maintenance.window": {
         "order": "start_at desc",
         "limit": 100,
-        "actions": {"action_approve", "action_close"},
+        # owner decision 4: approved from the M63 inbox
+        "actions": {"action_request_approval", "action_recall_approval", "action_close"},
     },
     # M05 spec features built by the audit (2026-11-13)
     "fix.msp.client.contact": {

@@ -6,7 +6,8 @@ SURFACES = {
     "fix.qms.policy": {
         "order": "year desc, id desc",
         "limit": 200,
-        "actions": {"action_approve"},
+        # owner decision 4 (30 Nov 2026): approved from the QM's M63 inbox
+        "actions": {"action_request_approval", "action_recall_approval"},
     },
     "fix.qms.process": {
         "order": "code",
@@ -90,7 +91,7 @@ SURFACES = {
     "fix.qms.audit.programme": {
         "order": "year desc, id desc",
         "limit": 100,
-        "actions": {"action_approve", "action_close"},
+        "actions": {"action_request_approval", "action_recall_approval", "action_close"},
     },
     "fix.qms.auditor": {"order": "id desc", "limit": 200, "actions": set()},
     "fix.qms.audit.finding": {
@@ -101,7 +102,12 @@ SURFACES = {
     "fix.qms.evidence.release": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_release", "action_refuse"},
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_release",
+            "action_refuse",
+        },
     },
 }
 

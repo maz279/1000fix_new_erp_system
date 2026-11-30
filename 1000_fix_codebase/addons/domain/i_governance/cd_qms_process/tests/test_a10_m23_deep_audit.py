@@ -107,17 +107,10 @@ def test_the_execution_checklist_consumes_its_template(odoo_env, so):
 def test_the_gate_blocks_ready_without_its_template_passed(odoo_env, so):
     env = odoo_env
     template = _template(env, name="DA Gate Template")
-    _gate(env, template)
     _to_qc(env, so)
-    # the gate's template checklist, created but never completed (FIRST, so
-    # the stage-based one below is the newest M01's baseline reads)…
-    env["fix.qc.checklist"].create({"order_id": so.id})
-    template_based = env["fix.qc.checklist"].search(
-        [("order_id", "=", so.id), ("template_id", "=", template.id)]
-    )
-    assert len(template_based) == 1 and template_based.state == "pending"
-    # …and a stage-based checklist that passes (M01's own baseline is
-    # satisfied by the NEWEST checklist)
+    # a stage-based inspection completed BEFORE the gate was activated
+    # (ERP readiness D2, 30 Nov 2026: once a gate is active every inspection
+    # at its checkpoint runs the gate's template, ticked stages or not)
     stage_based = env["fix.qc.checklist"].create(
         {
             "order_id": so.id,
@@ -127,12 +120,16 @@ def test_the_gate_blocks_ready_without_its_template_passed(odoo_env, so):
             "cleaning_sanitization_passed": True,
         }
     )
-    # M01's hard gate is satisfied by the completed stage-based checklist —
-    # the REGISTER now refuses with its own named reason
     stage_based.action_complete()
+    assert not stage_based.template_id and stage_based.state == "passed"
+    _gate(env, template)
+    # M01's hard gate is satisfied by the completed stage-based checklist -
+    # the REGISTER refuses with its own named reason
     with pytest.raises(UserError, match="DA Gate qc_pass.*DA Gate Template"):
         so.action_ready()
-    # complete the template checklist and the same order goes Ready
+    # the gate's template inspection, completed, and the same order goes Ready
+    template_based = env["fix.qc.checklist"].create({"order_id": so.id})
+    assert template_based.template_id == template and template_based.state == "pending"
     template_based.item_ids.write({"passed": True})
     template_based.action_complete()
     so.action_ready()

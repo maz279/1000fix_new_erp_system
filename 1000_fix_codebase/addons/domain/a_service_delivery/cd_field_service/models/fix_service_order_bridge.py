@@ -5,6 +5,7 @@
 # SLA deadline (from the order's policy where set) and stays linked for the
 # round trip back to the order record.
 from odoo import api, fields, models
+from odoo.addons.cd_service_order.models.fix_service_order import HANDOFF_GROUPS
 from odoo.exceptions import UserError
 
 
@@ -82,7 +83,7 @@ class FixServiceOrderFieldBridge(models.Model):
         """Hand an on-site job to the dispatch pipeline (M02). Creates a
         DRAFT field order; dispatch itself stays a dispatcher action with
         the suggestion engine (action_suggest_technicians)."""
-        FieldOrder = self.env["fix.field.order"]
+        FieldOrder, handoff = self._fix_field_handoff_model()
         created = FieldOrder
         for order in self:
             if order.service_type != "onsite":
@@ -96,7 +97,7 @@ class FixServiceOrderFieldBridge(models.Model):
                 )
             # A02 audit M01-13 (M01-owned line): no second live field order.
             order._fix_assert_no_live_handoff(
-                order.field_order_ids.filtered(
+                order.sudo().field_order_ids.filtered(
                     lambda f: f.state not in ("completed", "cancelled", "declined")
                 ),
                 "field order",
@@ -148,7 +149,30 @@ class FixServiceOrderFieldBridge(models.Model):
                     "notes": order.fault_description or None,
                 }
             )
-        return created
+            if handoff:
+                order.message_post(
+                    body="Handed to field dispatch by %s: draft field order %s awaits the "
+                    "dispatcher's scheduling." % (self.env.user.name, created[-1:].name)
+                )
+        return created.with_env(self.env)
+
+    def _fix_field_handoff_model(self):
+        """ERP readiness D6: the order screen offered Create Field Order to the
+        front desk (R-08), which could not even read field orders. A field
+        role creates it with its own rights; the front desk (or a Service
+        Supervisor) hands the on-site order over: the DRAFT field order (to
+        schedule) is created by the system on their behalf and the dispatcher
+        schedules and dispatches it. No dispatcher right is granted.
+        Returns (model, is_handoff)."""
+        FieldOrder = self.env["fix.field.order"]
+        if self.env.su or FieldOrder.has_access("create"):
+            return FieldOrder, False
+        if any(self.env.user.has_group(g) for g in HANDOFF_GROUPS):
+            return FieldOrder.sudo(), True
+        raise UserError(
+            "Handing an order to field dispatch needs a front desk, service supervisor or "
+            "field service role. You hold none of them."
+        )
 
     def action_view_field_orders(self):
         self.ensure_one()

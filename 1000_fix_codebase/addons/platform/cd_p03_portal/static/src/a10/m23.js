@@ -71,8 +71,9 @@ export const MODULE = {
 
 export const SCREENS = {
   'M23-policy': { kind: 'model_list', model: 'fix.qms.policy', stateField: 'state',
-    cols: ['name', 'year', 'objective', 'target', 'actual', 'unit', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve (QM)' }] },
+    cols: ['name', 'year', 'objective', 'target', 'actual', 'unit', 'approval_state', 'state'],
+    /* owner decision 4 (30 Nov 2026): a Quality Manager approves from the M63 inbox */
+    actions: [{ m: 'action_request_approval', l: 'Request Approval (QM inbox)', ask: 'Note for the Quality Manager (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' }] },
   'M23-objectives': { kind: 'model_list', model: 'fix.qms.objective',
     cols: ['name', 'policy_id', 'scope_level', 'measure', 'target', 'actual', 'unit', 'attainment', 'owner_id', 'period'] },
   'M23-processes': { kind: 'model_list', model: 'fix.qms.process',
@@ -92,7 +93,7 @@ export const SCREENS = {
     cols: ['checklist_id', 'sequence', 'section', 'name', 'response_type', 'acceptance_criteria', 'evidence_required', 'reportable'],
     empty: 'No checklist item yet. Items are authored on a draft checklist template (Checklist Template form, Items grid); a published version is frozen and changes through New Version.' },
   'M23-gates': { kind: 'model_list', model: 'fix.qms.gate',
-    cols: ['sequence', 'code', 'name', 'stage', 'mandatory_checklist_id', 'blocking', 'independence_required', 'state'],
+    cols: ['sequence', 'code', 'name', 'stage', 'checkpoint', 'mandatory_checklist_id', 'blocking', 'independence_required', 'readiness_warning', 'state'],
     actions: [{ m: 'action_retire', l: 'Retire (QM)' }] },
   'M23-ncr': { kind: 'model_list', model: 'fix.ncr', stateField: 'state',
     cols: ['name', 'source', 'nc_type', 'severity', 'containment_due', 'containment_done_on', 'disposition', 'root_cause', 'state'],
@@ -129,8 +130,8 @@ export const SCREENS = {
     actions: [{ m: 'action_done', l: 'Mark Done',
                 asks: [{ label: 'Evidence the action was done', kwarg: 'note' }] }] },
   'M23-programmes': { kind: 'model_list', model: 'fix.qms.audit.programme', stateField: 'state',
-    cols: ['name', 'year', 'planned_count', 'uncovered_processes', 'approved_by_id', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve (QM)' }, { m: 'action_close', l: 'Close (QM)' }] },
+    cols: ['name', 'year', 'planned_count', 'uncovered_processes', 'approval_state', 'approved_by_id', 'state'],
+    actions: [{ m: 'action_request_approval', l: 'Request Approval (QM inbox)', ask: 'Note for the Quality Manager (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' }, { m: 'action_close', l: 'Close (QM)' }] },
   'M23-internal': { kind: 'model_list', model: 'fix.internal.audit', stateField: 'state',
     cols: ['name', 'programme_id', 'branch_id', 'scheduled_on', 'auditor_id', 'scope', 'auditee_acknowledged_on', 'state'],
     actions: [{ m: 'action_execute', l: 'Execute',
@@ -145,8 +146,8 @@ export const SCREENS = {
   'M23-auditors': { kind: 'model_list', model: 'fix.qms.auditor',
     cols: ['employee_id', 'standards', 'qualified_on', 'excluded_branch_ids', 'excluded_process_ids', 'active'] },
   'M23-evidence': { kind: 'model_list', model: 'fix.qms.evidence.release', stateField: 'state',
-    cols: ['name', 'certification_id', 'external_party', 'request_note', 'approved_by_id', 'released_on', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve (QM)' },
+    cols: ['name', 'certification_id', 'external_party', 'request_note', 'approval_state', 'approved_by_id', 'released_on', 'state'],
+    actions: [{ m: 'action_request_approval', l: 'Request Approval (QM inbox)', ask: 'Note for the Quality Manager (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' },
               { m: 'action_release', l: 'Release' },
               { m: 'action_refuse', l: 'Refuse (QM)',
                 asks: [{ label: 'Why is the release refused?', kwarg: 'reason' }] }] },
@@ -423,7 +424,8 @@ export const SCREENS = {
           { name: 'stage', label: "Process Stage" },
           { name: 'checkpoint', required: true, label: "Checkpoint (where the gate bites)" },
           { name: 'mandatory_checklist_id', label: "Mandatory Checklist" },
-          { name: 'blocking', label: "Blocks Progression" }
+          { name: 'blocking', label: "Blocks Progression" },
+          { name: 'readiness_warning', label: "Readiness (empty or unpublished template)", readonly: true }
         ] },
       { title: "Independent Inspection", note: "Where a second person, not the technician, must perform the inspection: always, or above an order value; the risk basis is recorded and published to the executing modules (FR-QMS-015, BRU-QMS-02).",
         fields: [

@@ -241,10 +241,12 @@ export const SCREENS = {
   /* a window opens and closes on its own once approved (its state follows
    * the approval and the time range); Close Window ends it early */
   'M05-windows': { kind: 'model_list', model: 'fix.msp.maintenance.window',
-    cols: ['name', 'msp_contract_id', 'purpose', 'start_at', 'end_at', 'suppress_alerts', 'approved_by_id', 'state'],
+    cols: ['name', 'msp_contract_id', 'purpose', 'start_at', 'end_at', 'suppress_alerts', 'approval_state', 'approved_by_id', 'state'],
     stateField: 'state',
     actions: [
-      { m: 'action_approve', l: 'Approve Window (CAB)' },
+      /* owner decision 4 (30 Nov 2026): the CAB / change manager approves from the M63 inbox */
+      { m: 'action_request_approval', l: 'Request Window Approval (CAB)', ask: 'Why the window is needed (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_close', l: 'Close Window' }
     ] },
   'M05-problem': { kind: 'model_list', model: 'fix.msp.change.record',
@@ -667,8 +669,12 @@ export const SCREENS = {
 
   /* ===== triage coverage screens ===== */
   'M05-msp-patch-policy': { kind: 'model_list', model: 'fix.msp.patch.policy',
-    cols: ['name', 'active', 'company_id', 'operating_unit_id', 'msp_contract_id', 'category', 'auto_approve', 'approved_by_id', 'approved_by_cab'],
-    actions: [{ m: 'action_approve', l: 'Approve Policy (CAB / Change Manager)' }] },
+    cols: ['name', 'active', 'company_id', 'operating_unit_id', 'msp_contract_id', 'category', 'auto_approve', 'approval_state', 'approved_by_id', 'approved_by_cab'],
+    /* owner decision 4 (30 Nov 2026): approved from the CAB / change manager's M63 inbox */
+    actions: [
+      { m: 'action_request_approval', l: 'Request Policy Approval', ask: 'Note for the approver (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' }
+    ] },
 
   /* The module's anchor record had no in-workspace form: "+ MSP Contract"
    * opened the stock Odoo form in a dialog, the one surface in M05 that left

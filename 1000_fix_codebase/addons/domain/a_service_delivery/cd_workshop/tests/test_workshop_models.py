@@ -240,7 +240,11 @@ def test_l2_repair_requires_m22_certification_unless_waived(ws):
         env, UserError, "M22 Certification Gate .* holds no (dispatch-gating|ACTIVE) certification"
     ):
         job.action_start_repair()
-    env["fix.certification"].create({"employee_id": ws.job_tech.id, "competency_id": competency.id})
+    # M22-F3 (CD-M22-01, 23 Nov): a tiered (L2) job is passed only by a
+    # certification that carries a tier at or above it
+    env["fix.certification"].create(
+        {"employee_id": ws.job_tech.id, "competency_id": competency.id, "repair_tier": "l2"}
+    )
     job.action_start_repair()
     assert job.state == "in_repair"
     waived = _job(ws, repair_level="l3", technician_id=ws.inspector.id, certification_waiver=True)
@@ -695,7 +699,10 @@ def test_l2_gate_refuses_a_technician_certified_for_another_brand(ws):
     ws.l3.action_assign_job(job)
     with _refused(env, UserError, "M22 Certification Gate"):
         job.action_start_repair()
-    # granting the order's brand certification releases the job
-    env["fix.certification"].create({"employee_id": ws.job_tech.id, "competency_id": apple_comp.id})
+    # granting the order's brand certification (at the job's tier: M22-F3,
+    # CD-M22-01 23 Nov) releases the job
+    env["fix.certification"].create(
+        {"employee_id": ws.job_tech.id, "competency_id": apple_comp.id, "repair_tier": "l2"}
+    )
     job.action_start_repair()
     assert job.state == "in_repair"

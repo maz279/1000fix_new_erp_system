@@ -27,6 +27,7 @@ from odoo.addons.cd_device_registry.tests.test_a07_p1_controls import (
     doc,
     refused,
 )
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 
 # A07 ERP audit (2026-11-20) M17-17: a requested population change applies
 # when an Operations Director (R05) who did not request it approves it.
@@ -101,9 +102,11 @@ def test_a_label_date_is_not_in_the_future(c, tech):  # noqa: F811
     later = fields.Date.context_today(c.env["fix.device"]) + timedelta(days=3)
     assert refused(
         c.env,
-        lambda: c.env["fix.device.label"]
-        .with_user(c.clerk)
-        .create({"device_id": d.id, "applied_by_id": tech.id, "applied_on": later}),
+        lambda: (
+            c.env["fix.device.label"]
+            .with_user(c.clerk)
+            .create({"device_id": d.id, "applied_by_id": tech.id, "applied_on": later})
+        ),
     )
 
 
@@ -273,12 +276,15 @@ def test_population_changes_only_by_a_reason_coded_change(c, ui):  # noqa: F811
     vals = {"device_id": d.id, "to_population": "rental_pool", "reason_code": "rental_onboarding"}
     # the clerk lacks the Device Registry Agent role
     assert "error" in ui.write(c.clerk, model="fix.device.population.change", values=dict(vals))
+    # owner decision 4 (30 Nov 2026): the change is routed to the directors'
+    # M63 inbox as it is made, and decided there
+    director = _user(c.env, "m17p2_opsdir", c.ou, [POP_APPROVER])
     change = c.env["fix.device.population.change"].browse(
         saved(ui.write(c.agent, model="fix.device.population.change", values=dict(vals)))
     )
     assert change.state == "requested" and d.population == "customer_owned"
-    director = _user(c.env, "m17p2_opsdir", c.ou, [POP_APPROVER])
-    change.with_user(director).action_approve()
+    assert change.approval_state == "pending" and c.agent not in assigned(change)
+    approve_via_inbox(change, director, requester=c.agent)
     d.invalidate_recordset()
     assert d.population == "rental_pool" and change.from_population == "customer_owned"
     assert change.recorded_by_id == c.agent
@@ -325,7 +331,7 @@ def test_population_changes_only_by_a_reason_coded_change(c, ui):  # noqa: F811
             )
         )
     )
-    back_change.with_user(director).action_approve()
+    approve_via_inbox(back_change, director, requester=c.agent)
     d.invalidate_recordset()
     assert d.population == "customer_owned"
     # the same value again, a forged origin, an edit: refused
@@ -551,7 +557,9 @@ def test_an_end_of_life_route_needs_the_instruction_and_another_approver(c, ui):
         ui.write(c.bm, model="fix.device.eol.decision", values=dict(vals))
     )
     # the requester cannot approve; a clerk cannot; another Branch Manager can
-    assert "Segregation" in _err(
+    # (owner decision 4: from the M63 inbox, never handed to the requester)
+    assert c.bm not in assigned(eol)
+    assert "inbox" in _err(
         ui.action(
             c.bm, model="fix.device.eol.decision", ids=[eol.id], method="action_approve", kwargs={}
         )
@@ -560,11 +568,7 @@ def test_an_end_of_life_route_needs_the_instruction_and_another_approver(c, ui):
         c.clerk, model="fix.device.eol.decision", ids=[eol.id], method="action_approve", kwargs={}
     )["success"]
     assert refused(c.env, lambda: eol.with_user(c.bm2).write({"state": "approved"}))
-    ok(
-        ui.action(
-            c.bm2, model="fix.device.eol.decision", ids=[eol.id], method="action_approve", kwargs={}
-        )
-    )
+    approve_via_inbox(eol, c.bm2)
     d.invalidate_recordset()
     assert d.lifecycle_stage == "obsolete" and d.population == "ewaste_pending"
     assert d.eol_customer_instruction == "recycle" and d.lifecycle_decided_by_id == c.bm2

@@ -29,6 +29,10 @@ SURFACES = {
             "action_send_estimate",
             "action_await_approval",
             "action_approve",
+            # owner decision 4: free work on an unverified entitlement is
+            # approved from the commercial approver's M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
             "action_start_repair",
             "action_submit_qc",
             "action_ready",

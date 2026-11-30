@@ -210,6 +210,10 @@ class FixApprovalMatrixServiceOrderApproval(models.Model):
 
     # A02 audit B1: lets a DoA matrix row target this routed approval.
     decision_domain = fields.Selection(
-        selection_add=[("service_order_approval", "Service Order Manager Key / Goodwill / Rework")],
-        ondelete={"service_order_approval": "cascade"},
+        selection_add=[
+            ("service_order_approval", "Service Order Manager Key / Goodwill / Rework"),
+            # owner decision 4 (30 Nov 2026): free work on an unverified entitlement
+            ("service_order_entitlement", "Service Order Free Work on an Unverified Entitlement"),
+        ],
+        ondelete={"service_order_approval": "cascade", "service_order_entitlement": "cascade"},
     )

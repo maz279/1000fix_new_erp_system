@@ -5,6 +5,7 @@
 # action; the job inherits workshop (branch-matched), device, customer,
 # priority and the L1 default repair level for bench routing.
 from odoo import fields, models
+from odoo.addons.cd_service_order.models.fix_service_order import HANDOFF_GROUPS
 from odoo.exceptions import UserError
 
 
@@ -19,6 +20,15 @@ class FixServiceOrderWorkshopBridge(models.Model):
     def _compute_workshop_job_count(self):
         for order in self:
             order.workshop_job_count = len(order.workshop_job_ids)
+
+    # ERP readiness D5: a workshop job past intake means the repair has started
+    _STARTED_JOB_STATES = ("diagnostic", "waiting_parts", "in_repair")
+
+    def _fix_repair_started(self) -> bool:
+        self.ensure_one()
+        return super()._fix_repair_started() or bool(
+            self.sudo().workshop_job_ids.filtered(lambda j: j.state in self._STARTED_JOB_STATES)
+        )
 
     def _default_workshop(self):
         """Pick this order's workshop: the one attached to the order's
@@ -39,7 +49,12 @@ class FixServiceOrderWorkshopBridge(models.Model):
         DRAFT workshop job routed at the given repair level (L1 modular
         default; L2/L3 remain a supervisor decision — the certification and
         burn-in gates apply from there)."""
-        Job = self.env["fix.workshop.job"]
+        Job, handoff = self._m31_handoff_model()
+        if handoff:
+            # ERP readiness D6: the front desk hands over at the L1 default to
+            # the order's own workshop; the level and the facility are the
+            # workshop supervisor's routing decisions on the draft job.
+            repair_level, workshop_id = "l1", None
         created = Job
         for order in self:
             if order.state in ("closed", "cancelled"):
@@ -73,7 +88,7 @@ class FixServiceOrderWorkshopBridge(models.Model):
             }
             # ...and no second live workshop job for the same order.
             order._fix_assert_no_live_handoff(
-                order.workshop_job_ids.filtered(
+                order.sudo().workshop_job_ids.filtered(
                     lambda j: j.state not in ("delivered", "cancelled")
                 ),
                 "workshop job",
@@ -94,8 +109,31 @@ class FixServiceOrderWorkshopBridge(models.Model):
                 }
             )
             job._m31_link_comeback()
+            if handoff:
+                order.message_post(
+                    body="Handed to the workshop by %s: draft job %s awaits the workshop "
+                    "supervisor's intake and routing." % (self.env.user.name, job.name)
+                )
             created |= job
-        return created
+        return created.with_env(self.env)
+
+    def _m31_handoff_model(self):
+        """ERP readiness D6: the order screen offered Create Workshop Job to the
+        front desk (R-08), whose role holds no workshop create right, and the
+        press failed with an AccessError. A workshop role creates the job with
+        its own rights; the front desk (or a Service Supervisor) hands the order
+        over: the DRAFT job is created by the system on their behalf (the
+        creator stays them) and the workshop supervisor routes it. No workshop
+        right is granted. Returns (model, is_handoff)."""
+        Job = self.env["fix.workshop.job"]
+        if self.env.su or Job.has_access("create"):
+            return Job, False
+        if any(self.env.user.has_group(g) for g in HANDOFF_GROUPS):
+            return Job.sudo(), True
+        raise UserError(
+            "Handing an order to the workshop needs a front desk, service supervisor or "
+            "workshop role. You hold none of them."
+        )
 
     def _m31_bookin_from_order(self) -> dict:
         """A02 audit M31 step 2: the job's book-in starts from what the M01

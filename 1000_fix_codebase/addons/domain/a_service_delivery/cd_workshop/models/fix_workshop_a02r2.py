@@ -31,6 +31,7 @@ import logging
 
 from markupsafe import Markup, escape
 from odoo import api, fields, models
+from odoo.addons.cd_service_order.models.fix_service_order import BRANCH_MANAGER_GROUPS
 from odoo.exceptions import UserError, ValidationError
 
 from libs.py.fix_events import publish
@@ -482,9 +483,23 @@ class FixWorkshopJobA02R2(models.Model):
         system = self.env.su
         reason = (reason or self.env.context.get("m31_cancel_reason") or "").strip()
         if not system:
-            self._m31_require_group((GROUP_SUPERVISOR,), "Cancelling a workshop job")
+            # ERP readiness D5 (owner decision 1, 30 Nov 2026): a started job
+            # is cancelled by a Workshop Supervisor or a Branch Manager, with
+            # the reason. M01's cancellation cascade now calls this as the
+            # person cancelling the order (it ran as the superuser and skipped
+            # this check for anyone who could cancel the order).
+            self._m31_require_group(
+                (GROUP_SUPERVISOR, *BRANCH_MANAGER_GROUPS), "Cancelling a workshop job"
+            )
             if not reason:
                 raise UserError("Say why the workshop job is cancelled.")
+            # the authority is checked; the unwind and the transition are the
+            # system's (a Branch Manager holds no workshop write access). The
+            # canceller stays the acting uid (sudo keeps it).
+            return self.sudo()._m31_cancel_checked(reason)
+        return self._m31_cancel_checked(reason)
+
+    def _m31_cancel_checked(self, reason):
         for rec in self:
             rec._validate_transition("cancelled")
             rec._m31_unwind_parts(reason or "job cancelled")
@@ -568,9 +583,11 @@ class FixWorkshopJobA02R2(models.Model):
     def _m31_check_ber_photo(self):
         self.ensure_one()
         photos = self.sudo().evidence_ids.filtered(
-            lambda ev: ev.evidence_type in BER_PHOTO_TYPES
-            and ev.document_id.res_model == self._name
-            and ev.document_id.res_id == self.id
+            lambda ev: (
+                ev.evidence_type in BER_PHOTO_TYPES
+                and ev.document_id.res_model == self._name
+                and ev.document_id.res_id == self.id
+            )
         )
         if not photos:
             raise UserError(
@@ -588,8 +605,7 @@ class FixWorkshopJobA02R2(models.Model):
             raise UserError("The repair cost and the device value are amounts in BDT.") from None
         if cost <= 0 or value <= 0:
             raise UserError(
-                "A BER compares the estimated repair cost with the device's value: give both "
-                "(BDT)."
+                "A BER compares the estimated repair cost with the device's value: give both (BDT)."
             )
         ratio = _param_float(self.env, BER_RATIO_PARAM, BER_RATIO_DEFAULT)
         if cost < value * ratio / 100.0:
