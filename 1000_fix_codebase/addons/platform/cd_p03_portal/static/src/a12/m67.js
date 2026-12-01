@@ -333,10 +333,12 @@ Object.assign(SCREENS, {
     ]
   },
   'M67-changes': { kind: 'model_list', model: 'fix.project.change', stateField: 'state',
-    cols: ['name', 'project_id', 'title', 'cost_impact', 'schedule_impact_days', 'requested_by_id', 'decided_by_id', 'decision_note', 'state'],
+    cols: ['name', 'project_id', 'title', 'cost_impact', 'schedule_impact_days', 'requested_by_id', 'decided_by_id', 'decision_note', 'approval_state', 'state'],
+    /* owner decision 4: Submit routes the change to a Project Sponsor's M63 inbox */
     actions: [
-      { m: 'action_submit', l: 'Submit for Decision', states: ['draft'] },
-      { m: 'action_approve', l: 'Approve (Sponsor)', states: ['submitted'] },
+      { m: 'action_submit', l: 'Submit for Decision (Sponsor inbox)', states: ['draft'] },
+      { m: 'action_request_approval', l: 'Request Approval Again', states: ['submitted'], ask: 'Note for the sponsor (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['submitted'] },
       { m: 'action_reject', l: 'Reject (Sponsor)', states: ['submitted'], ask: 'Why is the change rejected? (required)', kwarg: 'note' },
       { m: 'action_withdraw', l: 'Withdraw', states: ['draft', 'submitted'] }
     ] },

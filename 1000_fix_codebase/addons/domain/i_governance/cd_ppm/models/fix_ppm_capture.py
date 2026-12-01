@@ -262,8 +262,35 @@ class FixProjectMilestoneDeliverables(models.Model):
 class FixProjectChange(models.Model):
     _name = "fix.project.change"
     _description = "Project Scope Change"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): submitting the change routes
+    # it to a Project Sponsor's M63 inbox (never its requester nor anyone
+    # delivering the project); nobody presses Approve. The money it adds is
+    # approved again under DOFA when the project's budget is re-requested.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "id desc"
+
+    _approval_domain = "other"
+    _approval_apply_method = "action_approve"
+    _approval_group = SPONSOR_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "submitted" for rec in self)
+
+    def _approval_amount(self) -> float:
+        return abs(self.cost_impact or 0.0) if len(self) == 1 else 0.0
+
+    def _approval_excluded(self):
+        excluded = super()._approval_excluded()
+        for rec in self.sudo():
+            excluded |= rec.requested_by_id | rec.project_id._ppm_delivery_users()
+        return excluded.sudo()
+
+    def _approval_on_rejected(self, comment):
+        """An inbox rejection rejects the change, with the sponsor's reason."""
+        self.sudo().filtered(lambda c: c.state == "submitted")._decide(
+            "rejected", (comment or "").strip() or False
+        )
 
     name = fields.Char(string="Reference", required=True, default="New", copy=False)
     project_id = fields.Many2one(
@@ -370,6 +397,10 @@ class FixProjectChange(models.Model):
             if rec.project_id.state in ("completed", "cancelled"):
                 raise UserError("Project %s is closed." % rec.project_id.display_name)
             rec._guarded().write({"state": "submitted", "submitted_on": fields.Datetime.now()})
+            # owner decision 4: the submission is the request to a sponsor's
+            # M63 inbox (the system itself - a superuser call - decides directly)
+            if not self.env.su:
+                rec.action_request_approval(justification=rec.justification)
 
     def action_withdraw(self):
         for rec in self:
@@ -379,13 +410,14 @@ class FixProjectChange(models.Model):
             if not (self.env.su or user == rec.requested_by_id or user.has_group(PM_GROUP)):
                 raise AccessError("The requester or a project manager withdraws a change.")
             rec._guarded().write({"state": "withdrawn"})
+            rec._approval_void("scope change %s withdrawn" % rec.name)
 
     def _decide(self, state, note):
         for rec in self:
             if rec.state != "submitted":
                 raise UserError("Only a submitted change is decided.")
             rec.project_id._ppm_assert_sponsor("Deciding a scope change")
-            if not self.env.su and self.env.user == rec.requested_by_id:
+            if not self.env.su and rec.sudo().requested_by_id in rec._approval_acting_users():
                 raise UserError("Segregation of duties: you raised %s." % rec.name)
             rec.sudo()._guarded().write(
                 {
@@ -397,6 +429,10 @@ class FixProjectChange(models.Model):
             )
 
     def action_approve(self, note=None):
+        """Owner decision 4: decided from a Project Sponsor's M63 inbox; the
+        sponsor's inbox comment is the decision note."""
+        self._approval_assert_routed()
+        note = note or self._approval_decision_comment()
         self._decide("approved", (note or "").strip() or False)
         for rec in self:
             project = rec.project_id.sudo()
@@ -443,6 +479,8 @@ class FixProjectChange(models.Model):
         if not (note or "").strip():
             raise UserError("State why the change is rejected.")
         self._decide("rejected", note.strip())
+        # a refusal pressed on the record closes the request still pending
+        self._approval_void("scope change rejected: %s" % note.strip())
 
 
 class FixProjectBudgetLine(models.Model):

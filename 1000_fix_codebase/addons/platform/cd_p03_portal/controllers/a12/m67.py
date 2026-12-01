@@ -110,7 +110,14 @@ SURFACES = {
     "fix.project.change": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_submit", "action_withdraw", "action_approve", "action_reject"},
+        # owner decision 4: Submit routes it to a sponsor's M63 inbox
+        "actions": {
+            "action_submit",
+            "action_withdraw",
+            "action_request_approval",
+            "action_recall_approval",
+            "action_reject",
+        },
     },
     "fix.project.budget.line": {"order": "project_id, category", "limit": 400, "actions": set()},
     "fix.project.lesson": {"order": "id desc", "limit": 300, "actions": {"action_share"}},
