@@ -91,6 +91,14 @@ def dhaka_date(moment):
     return moment.replace(tzinfo=pytz.UTC).astimezone(pytz.timezone("Asia/Dhaka")).date()
 
 
+def settled_day(move, moment):
+    """Round-2 N2: the day a settlement document took effect: its GL
+    posting's date, else the Dhaka day of its stamp, else None (unknown)."""
+    if move:
+        return move.date
+    return dhaka_date(moment) if moment else None
+
+
 def m51_determine(env, lines, on_date=None, company=None):
     """M51's sales VAT determination (B5 contract, A08 M51-5): the Tax Rate
     Master in force and the tariff rows. Falls back to the pure engine only
@@ -469,6 +477,45 @@ class FixArInvoice(models.Model):
             self.tds_certificate_ids.filtered(lambda c: c.state == "settled").mapped("tds_amount")
         )
         written = sum(self.writeoff_ids.filtered(lambda w: w.state == "posted").mapped("amount"))
+        return self.total_payable - paid - credited - vds - tds - written
+
+    def _raw_residual_as_of(self, as_of) -> float:
+        """Round-2 finance journey N2: _raw_residual as it stood at the end of
+        `as_of`. A settlement dated after it (a receipt applied later, a credit
+        note issued later, a VDS / TDS certificate or write-off posted later)
+        is not counted, so a past AR proof or ageing does not move when
+        December settles a November invoice. A document's day is its GL
+        posting's date, else the Dhaka day it was stamped; a document with no
+        date at all counts (it can only be older data)."""
+        self.ensure_one()
+        if not as_of:
+            return self._raw_residual()
+
+        def by(day) -> bool:
+            return not day or day <= as_of
+
+        paid = sum(a.amount for a in self.allocation_ids if by(a._fix_effective_date()))
+        credited = sum(
+            n.amount
+            for n in self.credit_note_ids
+            if n.state == "issued" and by(settled_day(n.posted_move_id, n.issued_at))
+        )
+        vds = sum(
+            c.vds_amount
+            for c in self.vds_certificate_ids
+            if c.state in ("settled", "claimed")
+            and by(settled_day(c.settled_move_id, c.settled_at))
+        )
+        tds = sum(
+            c.tds_amount
+            for c in self.tds_certificate_ids
+            if c.state == "settled" and by(settled_day(c.settled_move_id, c.settled_at))
+        )
+        written = sum(
+            w.amount
+            for w in self.writeoff_ids
+            if w.state == "posted" and by(settled_day(w.move_id, None))
+        )
         return self.total_payable - paid - credited - vds - tds - written
 
     # Invoices billed for a subscription / AMC cycle charge are a CONTRACT
