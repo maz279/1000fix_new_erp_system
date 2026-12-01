@@ -1074,9 +1074,11 @@ class FixDevice(models.Model):
         self.ensure_one()
         carried = set(self.env.context.get("fix_m09_warranty_ids") or ())
         lapsing = self.sudo().warranty_id.filtered(
-            lambda w: w.warranty_type == "extended"
-            and w.status in ("active", "pending")
-            and w.id not in carried
+            lambda w: (
+                w.warranty_type == "extended"
+                and w.status in ("active", "pending")
+                and w.id not in carried
+            )
         )
         lapsing._a07_lapse(
             "Lapsed at the ownership change %s: a 1000FiX extended warranty passes to a new "
@@ -1508,8 +1510,11 @@ class FixDevice(models.Model):
 
     def add_history(self, event_type: str, description: str, order_id=None):
         """Add a permanent history entry (T07). The registry's own write path:
-        a history row is otherwise insert-refused for users (M17-7)."""
-        self.env["fix.device.history"]._guarded().create(
+        a history row is otherwise insert-refused for users (M17-7). Written
+        as a service: since the ERP readiness ACL wave (1 Dec 2026) the history
+        register is not writable by base.group_user, and the entry is the
+        system's record of an act the caller was entitled to."""
+        self.env["fix.device.history"].sudo()._guarded().create(
             {
                 "device_id": self.id,
                 "event_type": event_type,

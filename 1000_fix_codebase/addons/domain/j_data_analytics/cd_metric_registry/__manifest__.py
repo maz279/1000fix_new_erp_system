@@ -24,6 +24,7 @@
         "security/fix_isolation_rules.xml",
         "security/fix_data_governance_groups.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/data_platform_sequences.xml",
         "data/fix_data_event_consumers.xml",
         "data/fix_data_governance_crons.xml",

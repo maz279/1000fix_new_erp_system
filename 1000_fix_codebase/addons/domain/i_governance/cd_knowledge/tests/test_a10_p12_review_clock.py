@@ -53,7 +53,7 @@ def _user(env, name, groups=()):
 
 
 def test_publish_opens_a_window_and_a_revision_restarts_it(c):
-    author = _user(c.env, "Author")
+    author = _user(c.env, "Author", ["cd_knowledge.group_knowledge_author"])  # decision 2
     Article = c.env["fix.knowledge.article"]
     art = Article.with_user(author).create(
         {
@@ -80,7 +80,7 @@ def test_publish_opens_a_window_and_a_revision_restarts_it(c):
 
 
 def test_review_clock_announces_once_a_day_until_revised(c):
-    author = _user(c.env, "Author2")
+    author = _user(c.env, "Author2", ["cd_knowledge.group_knowledge_author"])  # decision 2
     publisher = _user(c.env, "Publisher2", [PUBLISHER])
     Article = c.env["fix.knowledge.article"]
     art = Article.with_user(author).create(
@@ -112,7 +112,7 @@ def test_review_clock_announces_once_a_day_until_revised(c):
 
 
 def test_the_clock_is_not_editable_through_the_workspace(c):
-    author = _user(c.env, "Author3")
+    author = _user(c.env, "Author3", ["cd_knowledge.group_knowledge_author"])  # decision 2
     Article = c.env["fix.knowledge.article"]
     art = Article.with_user(author).create(
         {"name": "Endpoint target", "category": "device_guide", "content": "x"}

@@ -58,3 +58,13 @@ access_fix_capacity_forecast_attendance_lock_manager,fix.capacity.forecast atten
 access_fix_capacity_forecast_hr_attendance_user,fix.capacity.forecast hr attendance user,model_fix_capacity_forecast,hr_attendance.group_hr_attendance_user,1,0,0,0
 access_fix_capacity_forecast_hr_user,fix.capacity.forecast hr user,model_fix_capacity_forecast,hr.group_hr_user,1,0,0,0
 access_fix_capacity_forecast_hr_manager,fix.capacity.forecast hr manager,model_fix_capacity_forecast,hr.group_hr_manager,1,0,0,0
+access_fix_hr_oncall_dofa_tier_1,fix.hr.oncall dofa tier 1,model_fix_hr_oncall,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_hr_oncall_dofa_tier_2,fix.hr.oncall dofa tier 2,model_fix_hr_oncall,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_hr_oncall_dofa_tier_3,fix.hr.oncall dofa tier 3,model_fix_hr_oncall,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_hr_oncall_dofa_tier_4,fix.hr.oncall dofa tier 4,model_fix_hr_oncall,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_hr_oncall_dofa_tier_5,fix.hr.oncall dofa tier 5,model_fix_hr_oncall,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_roster_publication_dofa_tier_1,fix.roster.publication dofa tier 1,model_fix_roster_publication,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_roster_publication_dofa_tier_2,fix.roster.publication dofa tier 2,model_fix_roster_publication,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_roster_publication_dofa_tier_3,fix.roster.publication dofa tier 3,model_fix_roster_publication,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_roster_publication_dofa_tier_4,fix.roster.publication dofa tier 4,model_fix_roster_publication,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_roster_publication_dofa_tier_5,fix.roster.publication dofa tier 5,model_fix_roster_publication,cd_entity_config.group_dofa_tier_5,1,0,0,0

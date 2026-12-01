@@ -42,6 +42,7 @@ management-system patterns:
         "security/fix_isolation_rules.xml",
         "security/fix_qms_groups.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/qms_ops_sequences.xml",
         # A10 S6 (M23-12): the M42 supplier-CAR hand-off — supplier.car.raised
         # arrives through the relay and raises the QMS NCR for majors.

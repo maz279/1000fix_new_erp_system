@@ -43,3 +43,8 @@ access_fix_translation_entry_account_manager,fix.translation.entry account manag
 access_fix_rendering_verification_account_readonly,fix.rendering.verification account readonly,model_fix_rendering_verification,account.group_account_readonly,1,0,0,0
 access_fix_rendering_verification_account_user,fix.rendering.verification account user,model_fix_rendering_verification,account.group_account_user,1,0,0,0
 access_fix_rendering_verification_account_manager,fix.rendering.verification account manager,model_fix_rendering_verification,account.group_account_manager,1,0,0,0
+access_fix_translation_entry_dofa_tier_1,fix.translation.entry dofa tier 1,model_fix_translation_entry,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_translation_entry_dofa_tier_2,fix.translation.entry dofa tier 2,model_fix_translation_entry,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_translation_entry_dofa_tier_3,fix.translation.entry dofa tier 3,model_fix_translation_entry,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_translation_entry_dofa_tier_4,fix.translation.entry dofa tier 4,model_fix_translation_entry,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_translation_entry_dofa_tier_5,fix.translation.entry dofa tier 5,model_fix_translation_entry,cd_entity_config.group_dofa_tier_5,1,0,0,0

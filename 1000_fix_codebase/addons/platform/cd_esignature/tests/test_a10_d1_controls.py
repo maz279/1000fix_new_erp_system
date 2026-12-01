@@ -53,7 +53,9 @@ def _user(env, login, groups=()):
 def w(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "clerk")  # the sender
+    # the sender holds a sending role: since the ERP readiness ACL wave (1 Dec
+    # 2026, owner decision 2) base.group_user alone no longer creates envelopes
+    x.clerk = _user(env, "clerk", ["cd_document_core.group_document_controller"])
     x.sig1 = _user(env, "signer1")
     x.sig2 = _user(env, "signer2")
     x.records = _user(env, "records", [RECORDS])

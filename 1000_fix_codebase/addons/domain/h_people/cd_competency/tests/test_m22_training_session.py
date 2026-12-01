@@ -88,9 +88,11 @@ def test_capacity_and_course_are_enforced(c):
     other = c.env["fix.training.course"].create({"code": "A9OTH", "name": "Other course"})
     err = refused(
         c.env,
-        lambda: c.env["fix.training.enrollment"]
-        .with_user(c.trn)
-        .create({"course_id": other.id, "session_id": sess.id, "employee_id": c.e_uncert.id}),
+        lambda: (
+            c.env["fix.training.enrollment"]
+            .with_user(c.trn)
+            .create({"course_id": other.id, "session_id": sess.id, "employee_id": c.e_uncert.id})
+        ),
     )
     assert err and "delivers" in err
 
@@ -186,7 +188,9 @@ def test_the_workspace_serves_the_session_and_attendance(odoo_env):
     ]
 
 
-def test_a_plain_user_reads_but_does_not_write_sessions(c):
+def test_a_plain_user_neither_reads_nor_writes_sessions(c):
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): sessions are the
+    # training roles' register; base.group_user no longer reads them
     sess = _session(c)
-    assert sess.with_user(c.plain).read(["name"])
+    assert refused(c.env, lambda: sess.with_user(c.plain).read(["name"]))
     assert refused(c.env, lambda: sess.with_user(c.plain).write({"venue": "x"}))

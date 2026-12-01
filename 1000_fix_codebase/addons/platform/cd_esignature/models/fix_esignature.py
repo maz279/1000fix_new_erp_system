@@ -468,7 +468,12 @@ class FixEsignatureSigner(models.Model):
                     "is at %d)."
                     % (turn.partner_id.name, turn.sequence, signer.partner_id.name, signer.sequence)
                 )
-            signer._guarded().write(
+            # ERP readiness ACL wave (1 Dec 2026): the signer is checked above
+            # (their own login, in turn, inside the window); the stamps, the
+            # envelope state and the document seal are then written as a
+            # service - signing is the signer's self-service act, while the
+            # envelope register is written by the sending roles only.
+            signer.sudo()._guarded().write(
                 {
                     "signed_at": fields.Datetime.now(),
                     "signature_provider": (provider or "internal").strip() or "internal",
@@ -480,8 +485,8 @@ class FixEsignatureSigner(models.Model):
                 # some, but not all: the envelope is in flight (M24-10 —
                 # 'partially_signed' used to be unreachable). Completion is
                 # its own explicit, hash-checked step (M24-2).
-                envelope._guarded().write({"state": "partially_signed"})
-            envelope.message_post(
+                envelope.sudo()._guarded().write({"state": "partially_signed"})
+            envelope.sudo().message_post(
                 body="%s signed (position %d, %s)."
                 % (signer.partner_id.name, signer.sequence, provider or "internal session")
             )
@@ -504,7 +509,13 @@ class FixEsignatureSigner(models.Model):
                 )
             if not reason or not reason.strip():
                 raise UserError("State the reason — a refusal without grounds is not a record.")
-            envelope._guarded().write({"state": "declined", "decline_reason": reason.strip()})
-            envelope.document_id._guarded().write({"signature_locked": False})
-            envelope.message_post(body="%s declined: %s" % (signer.partner_id.name, reason.strip()))
+            # the signer is checked above; the refusal is recorded as a service
+            # (ERP readiness ACL wave, 1 Dec 2026)
+            envelope.sudo()._guarded().write(
+                {"state": "declined", "decline_reason": reason.strip()}
+            )
+            envelope.document_id.sudo()._guarded().write({"signature_locked": False})
+            envelope.sudo().message_post(
+                body="%s declined: %s" % (signer.partner_id.name, reason.strip())
+            )
         return True

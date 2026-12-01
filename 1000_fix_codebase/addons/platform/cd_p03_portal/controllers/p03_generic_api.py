@@ -1195,11 +1195,22 @@ class P03GenericApiController(http.Controller):
             return True
         try:
             env[model].check_access("read")
+            if (conf or {}).get("rules") or (conf or {}).get("caller_scoped"):
+                # a surface read under the caller's own record rules (people
+                # data: own and direct reports' rows for a line manager) acts on
+                # exactly the rows those rules let the caller read
+                wanted = {int(i) for i in ids or ()}
+                found = (
+                    env[model]
+                    .with_context(active_test=False)
+                    .search_count([("id", "in", sorted(wanted))])
+                )
+                return found == len(wanted)
             scope_domain, refused = read_scope.scope(env, model, conf)
             if refused:
                 return False
             return all(cls._in_read_scope(env, model, conf, i, scope_domain) for i in ids or ())
-        except AccessError:
+        except (AccessError, TypeError, ValueError):
             return False
 
     @staticmethod
@@ -1727,8 +1738,13 @@ class P03GenericApiController(http.Controller):
         if refused:
             return {"success": False, "error": refused}
         # ERP readiness ACL wave (1 Dec 2026, owner decision 2): an action runs
-        # only on records the caller may open.
-        if not self._ids_in_read_scope(env, model, SURFACES.get(model), ids or ()):
+        # only on records the caller may open - except an action the surface
+        # names in `actions_beyond_scope`, whose own method decides who may run
+        # it across entities (the M19 counterparty acceptance of a charge the
+        # target accountant cannot read by rule).
+        conf = SURFACES.get(model, {})
+        beyond = method in conf.get("actions_beyond_scope", ())
+        if not beyond and not self._ids_in_read_scope(env, model, conf, ids or ()):
             return {"success": False, "error": "This record is not available to you."}
         try:
             with env.cr.savepoint():

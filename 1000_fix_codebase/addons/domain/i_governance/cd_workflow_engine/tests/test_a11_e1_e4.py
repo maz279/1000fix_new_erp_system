@@ -82,7 +82,10 @@ def c(odoo_env):
         pytest.skip("cd_cx_feedback is not installed")
     x = types.SimpleNamespace(env=env)
     x.ou = env["operating.unit"].search([], limit=1)
-    x.clerk = _user(env, "a11e_clerk")
+    # decision 2 (ERP readiness ACL wave): the raiser works complaints
+    x.clerk = _user(
+        env, "a11e_clerk", ["cd_cx_feedback.group_cx_officer", "cd_rbac_ext.group_ws_front_desk"]
+    )
     x.p = _user(env, "a11e_plain")  # the attacker: base.group_user + OU only
     x.mgr = _user(env, "a11e_t1_manager")
     x.t1 = _user(env, "a11e_t1", [T1], manager=x.mgr)
@@ -216,8 +219,11 @@ class TestE1RuleBookLocked:
         res = p03.write(model="fix.approval.matrix", record_id=row.id, values={"sla_hours": 1})
         assert res.get("error"), res
         assert row.sla_hours == 24 and row.active
-        # Everyone keeps read access (the simulation screen, the engine).
-        assert row.with_user(c.p).read(["name"])[0]["name"] == "DoA-owned rule"
+        # ERP readiness ACL wave (1 Dec 2026, lead request / decision 2): the
+        # DOFA matrix is authority data - a plain employee no longer reads it
+        # (the engine reads it as a service, the DoA roles on their screens)
+        with pytest.raises(AccessError):
+            row.with_user(c.p).read(["name"])
 
     def test_m63_24_doa_administrator_keeps_the_rule_book(self, c, p03):
         row = matrix_row(c.env, user=c.doa, name="Concession SLA")

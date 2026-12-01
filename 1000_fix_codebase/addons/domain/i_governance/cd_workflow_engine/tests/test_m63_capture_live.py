@@ -52,7 +52,10 @@ def c(odoo_env):
     x = types.SimpleNamespace(env=env)
     x.ou = env["operating.unit"].search([], limit=1)
     x.p = _user(env, "m63c_plain")
-    x.clerk = _user(env, "m63c_clerk")
+    # decision 2 (ERP readiness ACL wave): the raiser works complaints
+    x.clerk = _user(
+        env, "m63c_clerk", ["cd_cx_feedback.group_cx_officer", "cd_rbac_ext.group_ws_front_desk"]
+    )
     x.doa = _user(env, "m63c_doa", [DOA])
     x.doa2 = _user(env, "m63c_doa2", [DOA])
     x.ops = _user(env, "m63c_platform", [PLATFORM])

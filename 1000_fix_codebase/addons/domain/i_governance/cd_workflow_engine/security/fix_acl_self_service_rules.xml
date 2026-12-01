@@ -20,6 +20,6 @@
         <field name="name">fix.approval.substitution: an approver delegates only their own approvals</field>
         <field name="model_id" ref="model_fix_approval_substitution"/>
         <field name="perm_read" eval="False"/>
-        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_workflow_engine.group_doa_administrator') or user.has_group('base.group_system') or user.has_group('hr.group_hr_user')) else ['|', ('absent_approver_id.user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_workflow_engine.group_doa_administrator') or user.has_group('base.group_system') or user.has_group('hr.group_hr_user')) else ['|', '|', ('absent_approver_id.user_id', '=', user.id), ('absent_approver_id.parent_id.user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
     </record>
 </odoo>

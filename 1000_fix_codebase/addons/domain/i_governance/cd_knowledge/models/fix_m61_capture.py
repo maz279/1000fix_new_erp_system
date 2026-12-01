@@ -701,7 +701,10 @@ class FixKnowledgeReview(models.Model):
                         "reviewed it." % rec.name
                     )
             rec._require_unchanged()
-            rec._guarded().write(
+            # the Quality Manager's authority is checked above; the sign-off is
+            # then recorded as a service (ERP readiness ACL wave, 1 Dec 2026:
+            # the review register is written by the knowledge roles only)
+            rec.sudo()._guarded().write(
                 {
                     "state": "approved",
                     "safety_approved_by_id": self.env.user.id,
@@ -709,7 +712,7 @@ class FixKnowledgeReview(models.Model):
                     "comments": "\n".join(x for x in (rec.comments, note) if x) or False,
                 }
             )
-            rec.message_post(body="Safety sign-off by %s (BRU-KMS-03)." % self.env.user.name)
+            rec.sudo().message_post(body="Safety sign-off by %s (BRU-KMS-03)." % self.env.user.name)
         return True
 
     def action_cancel(self):

@@ -70,3 +70,19 @@ access_fix_equipment_audit_line_quality_manager,fix.equipment.audit.line quality
 access_fix_equipment_retirement_equipment_custodian,fix.equipment.retirement equipment custodian,model_fix_equipment_retirement,cd_equipment_register.group_equipment_custodian,1,1,1,0
 access_fix_equipment_retirement_calibration_technician,fix.equipment.retirement calibration technician,model_fix_equipment_retirement,cd_equipment_register.group_calibration_technician,1,1,1,0
 access_fix_equipment_retirement_quality_manager,fix.equipment.retirement quality manager,model_fix_equipment_retirement,cd_equipment_register.group_quality_manager,1,1,1,0
+access_fix_equipment_dofa_tier_1,fix.equipment dofa tier 1,model_fix_equipment,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_equipment_dofa_tier_2,fix.equipment dofa tier 2,model_fix_equipment,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_equipment_dofa_tier_3,fix.equipment dofa tier 3,model_fix_equipment,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_equipment_dofa_tier_4,fix.equipment dofa tier 4,model_fix_equipment,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_equipment_dofa_tier_5,fix.equipment dofa tier 5,model_fix_equipment,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_equipment_audit_dofa_tier_1,fix.equipment.audit dofa tier 1,model_fix_equipment_audit,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_equipment_audit_dofa_tier_2,fix.equipment.audit dofa tier 2,model_fix_equipment_audit,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_equipment_audit_dofa_tier_3,fix.equipment.audit dofa tier 3,model_fix_equipment_audit,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_equipment_audit_dofa_tier_4,fix.equipment.audit dofa tier 4,model_fix_equipment_audit,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_equipment_audit_dofa_tier_5,fix.equipment.audit dofa tier 5,model_fix_equipment_audit,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_equipment_loss_dofa_tier_1,fix.equipment.loss dofa tier 1,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_equipment_loss_dofa_tier_2,fix.equipment.loss dofa tier 2,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_equipment_loss_dofa_tier_3,fix.equipment.loss dofa tier 3,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_equipment_loss_dofa_tier_4,fix.equipment.loss dofa tier 4,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_equipment_loss_dofa_tier_5,fix.equipment.loss dofa tier 5,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_equipment_loss_hr_manager,fix.equipment.loss hr manager,model_fix_equipment_loss,hr.group_hr_manager,1,1,0,0

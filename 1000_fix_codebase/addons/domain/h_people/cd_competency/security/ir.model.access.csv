@@ -62,3 +62,20 @@ access_fix_training_effectiveness_certification_verifier,fix.training.effectiven
 access_fix_training_effectiveness_dispatch_override,fix.training.effectiveness dispatch override,model_fix_training_effectiveness,cd_competency.group_dispatch_override,1,0,0,0
 access_fix_training_effectiveness_hr_user,fix.training.effectiveness hr user,model_fix_training_effectiveness,hr.group_hr_user,1,0,0,0
 access_fix_training_effectiveness_hr_manager,fix.training.effectiveness hr manager,model_fix_training_effectiveness,hr.group_hr_manager,1,0,0,0
+access_fix_org_position_training,fix.org.position training,cd_hr_core.model_fix_org_position,cd_competency.group_training,1,0,0,0
+access_fix_org_position_certification_verifier,fix.org.position certification verifier,cd_hr_core.model_fix_org_position,cd_competency.group_certification_verifier,1,0,0,0
+access_fix_certification_dofa_tier_1,fix.certification dofa tier 1,model_fix_certification,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_certification_dofa_tier_2,fix.certification dofa tier 2,model_fix_certification,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_certification_dofa_tier_3,fix.certification dofa tier 3,model_fix_certification,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_certification_dofa_tier_4,fix.certification dofa tier 4,model_fix_certification,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_certification_dofa_tier_5,fix.certification dofa tier 5,model_fix_certification,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_certification_waiver_dofa_tier_1,fix.certification.waiver dofa tier 1,model_fix_certification_waiver,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_certification_waiver_dofa_tier_2,fix.certification.waiver dofa tier 2,model_fix_certification_waiver,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_certification_waiver_dofa_tier_3,fix.certification.waiver dofa tier 3,model_fix_certification_waiver,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_certification_waiver_dofa_tier_4,fix.certification.waiver dofa tier 4,model_fix_certification_waiver,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_certification_waiver_dofa_tier_5,fix.certification.waiver dofa tier 5,model_fix_certification_waiver,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_training_plan_dofa_tier_1,fix.training.plan dofa tier 1,model_fix_training_plan,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_training_plan_dofa_tier_2,fix.training.plan dofa tier 2,model_fix_training_plan,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_training_plan_dofa_tier_3,fix.training.plan dofa tier 3,model_fix_training_plan,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_training_plan_dofa_tier_4,fix.training.plan dofa tier 4,model_fix_training_plan,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_training_plan_dofa_tier_5,fix.training.plan dofa tier 5,model_fix_training_plan,cd_entity_config.group_dofa_tier_5,1,0,0,0

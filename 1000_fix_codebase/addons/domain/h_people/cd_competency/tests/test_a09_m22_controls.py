@@ -835,9 +835,9 @@ def test_groups_and_access_rows(odoo_env):
             ]
         )
     )
-    assert plain_rows and not any(
-        plain_rows.mapped("perm_write") + plain_rows.mapped("perm_create")
-    )
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the waiver register is
+    # the training / HR roles' - base.group_user no longer even reads it
+    assert not plain_rows
     Access = odoo_env["ir.model.access"].sudo()
     for model, group in (
         ("fix.certification", VERIFIER),

@@ -72,8 +72,9 @@ def w(odoo_env):
         pytest.skip("the safety sign-off needs the Quality Manager group (cd_qms_process)")
     x = W()
     x.env = env
-    x.tech = _user(env, "tech")
-    x.tech2 = _user(env, "tech2")
+    # technicians capture as service staff (M29 workspace group), decision 2
+    x.tech = _user(env, "tech", ["cd_rbac_ext.group_ws_service_orders"])
+    x.tech2 = _user(env, "tech2", ["cd_rbac_ext.group_ws_service_orders"])
     x.author = _user(env, "author", [PUBLISHER])
     x.publisher = _user(env, "publisher", [PUBLISHER])
     x.publisher2 = _user(env, "publisher2", [PUBLISHER])

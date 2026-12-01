@@ -58,3 +58,14 @@ access_fix_sod_mitigation_fix_sod_exception_approver,fix.sod.mitigation fix sod 
 access_fix_jml_permission_line_access_approver,fix.jml.permission.line access approver,model_fix_jml_permission_line,cd_rbac_ext.group_access_approver,1,1,0,0
 access_fix_encryption_key_security_officer,fix.encryption.key security officer,model_fix_encryption_key,cd_rbac_ext.group_security_officer,1,0,0,0
 access_fix_encryption_key_security_auditor,fix.encryption.key security auditor,model_fix_encryption_key,cd_rbac_ext.group_security_auditor,1,0,0,0
+access_fix_privileged_session_dofa_tier_1,fix.privileged.session dofa tier 1,model_fix_privileged_session,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_privileged_session_dofa_tier_2,fix.privileged.session dofa tier 2,model_fix_privileged_session,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_privileged_session_dofa_tier_3,fix.privileged.session dofa tier 3,model_fix_privileged_session,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_privileged_session_dofa_tier_4,fix.privileged.session dofa tier 4,model_fix_privileged_session,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_privileged_session_dofa_tier_5,fix.privileged.session dofa tier 5,model_fix_privileged_session,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_privileged_session_access_approver,fix.privileged.session access approver,model_fix_privileged_session,cd_rbac_ext.group_access_approver,1,1,0,0
+access_fix_sod_mitigation_dofa_tier_1,fix.sod.mitigation dofa tier 1,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_sod_mitigation_dofa_tier_2,fix.sod.mitigation dofa tier 2,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_sod_mitigation_dofa_tier_3,fix.sod.mitigation dofa tier 3,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_sod_mitigation_dofa_tier_4,fix.sod.mitigation dofa tier 4,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_sod_mitigation_dofa_tier_5,fix.sod.mitigation dofa tier 5,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_5,1,1,0,0

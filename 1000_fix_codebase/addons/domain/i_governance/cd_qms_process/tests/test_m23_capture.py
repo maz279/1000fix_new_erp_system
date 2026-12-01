@@ -50,7 +50,9 @@ def _user(env, login, groups=()):
 def w(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "clerk")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the maker of QMS records
+    # holds the QMS Auditor role (not the Quality Manager)
+    x.clerk = _user(env, "clerk", ["cd_qms_process.group_qms_auditor"])
     x.clerk_emp = env["hr.employee"].create({"name": "M23 Clerk Karim", "user_id": x.clerk.id})
     x.qm = _user(env, "qm", [QM])
     x.qm_emp = env["hr.employee"].create({"name": "M23 QM Rahman", "user_id": x.qm.id})

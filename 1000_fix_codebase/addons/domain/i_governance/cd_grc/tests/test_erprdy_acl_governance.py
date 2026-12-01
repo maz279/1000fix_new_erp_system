@@ -56,7 +56,6 @@ CASES = [
     ("fix.esignature.wet.signature", True, "1110", "cd_document_core.group_document_controller"),
     ("fix.data.pipeline", True, "1110", "cd_metric_registry.group_data_governance_officer"),
     ("fix.data.run", True, "1110", "cd_metric_registry.group_data_governance_officer"),
-    ("fix.data.incident", True, "1110", "cd_metric_registry.group_data_governance_officer"),
     ("fix.ml.inference.run", True, "1110", "cd_ml_services.group_ml_data_scientist"),
     ("fix.predictive.maintenance", True, "1110", "cd_stream_registry.group_iot_operator"),
     ("fix.iot.downsample", True, "1110", "cd_stream_registry.group_iot_operator"),
@@ -64,9 +63,6 @@ CASES = [
     ("fix.iot.consent", True, "1110", "cd_stream_registry.group_iot_consent_officer"),
     ("fix.iot.retention.change", True, "1110", "cd_stream_registry.group_iot_admin"),
     ("fix.iot.action.part", True, "1111", "cd_stream_registry.group_iot_operator"),
-    ("fix.hse.permit", True, "1110", "cd_hse.group_hse_officer"),
-    ("fix.hse.location.hazard", True, "1110", "cd_hse.group_hse_officer"),
-    ("fix.facility.work.order", True, "1110", "cd_facility.group_facility_manager"),
     ("fix.site.pm", True, "1110", "cd_facility.group_facility_manager"),
     ("fix.site.safety", True, "1110", "cd_facility.group_facility_manager"),
     ("fix.site.incident", True, "1110", "cd_facility.group_facility_manager"),
@@ -85,12 +81,7 @@ CASES = [
     ("fix.equipment.audit", True, "1110", "cd_equipment_register.group_equipment_custodian"),
     ("fix.equipment.audit.line", True, "1111", "cd_equipment_register.group_equipment_custodian"),
     ("fix.equipment.retirement", True, "1110", "cd_equipment_register.group_equipment_custodian"),
-    ("fix.vehicle.offroad", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
-    ("fix.vehicle.check", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
     ("fix.vehicle.pm", True, "1110", "cd_vehicle_ext.group_logistics_manager"),
-    ("fix.vehicle.fuel", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
-    ("fix.vehicle.accident", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
-    ("fix.vehicle.defect", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
     ("fix.device", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.warranty", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.history", True, "1010", "cd_device_registry.group_device_registry_user"),
@@ -109,18 +100,14 @@ CASES = [
     ("fix.device.eol.decision", True, "1111", "cd_device_registry.group_device_registry_user"),
     ("fix.device.quality.issue", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.maintenance.demand", True, "1100", "cd_facility.group_facility_manager"),
-    ("fix.ncr", True, "1110", "cd_qms_process.group_qms_quality_manager"),
-    ("fix.capa", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.internal.audit", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.policy", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.process", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.review", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.copq", True, "1110", "cd_qms_process.group_qms_quality_manager"),
-    ("fix.qms.review.action", True, "1100", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.objective", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.change.assessment", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.rca", True, "1110", "cd_qms_process.group_qms_quality_manager"),
-    ("fix.capa.action", True, "1111", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.audit.programme", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.audit.finding", True, "1110", "cd_qms_process.group_qms_quality_manager"),
     ("fix.qms.evidence.release", True, "1110", "cd_qms_process.group_qms_quality_manager"),
@@ -190,6 +177,34 @@ KEPT = [
         "fix.hse.work.refusal",
         ("read", "write", "create"),
     ),  # a worker records their own right-to-refuse (A09 rule)
+    (
+        "fix.facility.work.order",
+        ("read", "write", "create"),
+    ),  # any employee reports a fault; own-record rule
+    ("fix.ncr", ("read", "write", "create")),  # any employee raises a nonconformity; own rule
+    ("fix.capa", ("read", "write")),  # the CAPA owner works it; own rule
+    ("fix.capa.action", ("read", "write")),  # the action owner completes it; own rule
+    ("fix.qms.review.action", ("read", "write")),  # the action owner completes it; own rule
+    (
+        "fix.hse.permit",
+        ("read", "write", "create"),
+    ),  # a worker requests a permit for own work; A09 rule
+    (
+        "fix.hse.location.hazard",
+        ("read", "write", "create"),
+    ),  # a field worker reports a site hazard; A09 rule
+    ("fix.data.incident", ("read", "write", "create")),  # anyone reports a data incident; own rule
+    ("fix.vehicle.check", ("read", "write", "create")),  # driver / reporter self-service; own rule
+    ("fix.vehicle.defect", ("read", "write", "create")),  # driver / reporter self-service; own rule
+    (
+        "fix.vehicle.accident",
+        ("read", "write", "create"),
+    ),  # driver / reporter self-service; own rule
+    ("fix.vehicle.fuel", ("read", "write", "create")),  # driver / reporter self-service; own rule
+    (
+        "fix.vehicle.offroad",
+        ("read", "write", "create"),
+    ),  # driver / reporter self-service; own rule
 ]
 
 _SEQ = itertools.count(1)

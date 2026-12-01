@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness ACL wave (1 Dec 2026, owner decision 2): the self-service
+  rows a basic employee (base.group_user) keeps write on. Each rule limits
+  create / write / unlink to the employee's own rows; the roles that work the
+  register act on every row. Read is untouched (perm_read False).
+
+  GLOBAL on purpose: a rule on base.group_user would be OR-ed with the
+  generated operating-unit rule of the same group and narrow nothing.
+-->
+<odoo>
+    <record id="rule_fix_ncr_self_service" model="ir.rule">
+        <field name="name">fix.ncr: any employee raises a nonconformity and edits only their own</field>
+        <field name="model_id" ref="model_fix_ncr"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_qms_process.group_qms_quality_manager') or user.has_group('cd_qms_process.group_qms_auditor') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('create_uid', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_capa_self_service" model="ir.rule">
+        <field name="name">fix.capa: its owner works the CAPA they were given</field>
+        <field name="model_id" ref="model_fix_capa"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_qms_process.group_qms_quality_manager') or user.has_group('cd_qms_process.group_qms_auditor') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('owner_id.user_id', '=', user.id), ('implemented_by_id.user_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_capa_action_self_service" model="ir.rule">
+        <field name="name">fix.capa.action: its owner completes the action they were given</field>
+        <field name="model_id" ref="model_fix_capa_action"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_qms_process.group_qms_quality_manager') or user.has_group('cd_qms_process.group_qms_auditor') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('owner_id.user_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_qms_review_action_self_service" model="ir.rule">
+        <field name="name">fix.qms.review.action: its owner completes the review action they were given</field>
+        <field name="model_id" ref="model_fix_qms_review_action"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_qms_process.group_qms_quality_manager') or user.has_group('cd_qms_process.group_qms_auditor') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('owner_id.user_id', '=', user.id)]</field>
+    </record>
+</odoo>

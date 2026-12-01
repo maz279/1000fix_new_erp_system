@@ -1067,9 +1067,11 @@ def test_deployment_crons_consumer_acl_rules_and_surfaces(x):
     Access = env["ir.model.access"]
     user = env.ref("base.group_user")
     for model, perms in (
-        ("fix.working.time.rule", (True, False, False, False)),
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the working-time
+        # rules and roster publications are the attendance roles' registers
+        ("fix.working.time.rule", (False, False, False, False)),
         ("fix.biometric.consent", (True, False, False, False)),
-        ("fix.roster.publication", (True, False, False, False)),
+        ("fix.roster.publication", (False, False, False, False)),
         ("fix.roster.change.request", (True, False, False, False)),
         ("fix.attendance.adjustment", (True, False, False, False)),
     ):

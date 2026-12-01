@@ -57,8 +57,11 @@ def p03(x, endpoint, user, **kw):
 def m(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "clerk")
-    x.clerk2 = _user(env, "clerk2")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the people named as
+    # owners and testers on GRC records hold a GRC role; base.group_user alone
+    # no longer writes the registers. Not a Compliance Officer.
+    x.clerk = _user(env, "clerk", ["cd_grc.group_grc_control_tester"])
+    x.clerk2 = _user(env, "clerk2", ["cd_grc.group_grc_control_tester"])
     x.owner = _user(env, "owner", [RISK_OWNER])
     x.officer = _user(env, "officer", [OFFICER])
     x.officer2 = _user(env, "officer2", [OFFICER])

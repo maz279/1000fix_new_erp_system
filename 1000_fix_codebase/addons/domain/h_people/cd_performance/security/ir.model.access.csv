@@ -74,3 +74,8 @@ access_fix_kpi_definition_performance_calibrator,fix.kpi.definition performance 
 access_fix_kpi_definition_incentive_approver,fix.kpi.definition incentive approver,model_fix_kpi_definition,cd_performance.group_incentive_approver,1,0,0,0
 access_fix_kpi_definition_hr_user,fix.kpi.definition hr user,model_fix_kpi_definition,hr.group_hr_user,1,0,0,0
 access_fix_kpi_definition_hr_officer,fix.kpi.definition hr officer,model_fix_kpi_definition,cd_hr_core.group_hr_officer,1,0,0,0
+access_fix_kpi_definition_dofa_tier_1,fix.kpi.definition dofa tier 1,model_fix_kpi_definition,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_kpi_definition_dofa_tier_2,fix.kpi.definition dofa tier 2,model_fix_kpi_definition,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_kpi_definition_dofa_tier_3,fix.kpi.definition dofa tier 3,model_fix_kpi_definition,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_kpi_definition_dofa_tier_4,fix.kpi.definition dofa tier 4,model_fix_kpi_definition,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_kpi_definition_dofa_tier_5,fix.kpi.definition dofa tier 5,model_fix_kpi_definition,cd_entity_config.group_dofa_tier_5,1,0,0,0

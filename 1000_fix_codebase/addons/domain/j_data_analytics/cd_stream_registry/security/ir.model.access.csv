@@ -48,3 +48,14 @@ access_fix_iot_retention_change_iot_admin,fix.iot.retention.change iot admin,mod
 access_fix_iot_retention_change_iot_manager,fix.iot.retention.change iot manager,model_fix_iot_retention_change,cd_stream_registry.group_iot_manager,1,1,1,0
 access_fix_iot_action_part_iot_operator,fix.iot.action.part iot operator,model_fix_iot_action_part,cd_stream_registry.group_iot_operator,1,1,1,0
 access_fix_iot_action_part_iot_admin,fix.iot.action.part iot admin,model_fix_iot_action_part,cd_stream_registry.group_iot_admin,1,1,1,1
+access_fix_iot_action_dofa_tier_1,fix.iot.action dofa tier 1,model_fix_iot_action,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_iot_action_dofa_tier_2,fix.iot.action dofa tier 2,model_fix_iot_action,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_iot_action_dofa_tier_3,fix.iot.action dofa tier 3,model_fix_iot_action,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_iot_action_dofa_tier_4,fix.iot.action dofa tier 4,model_fix_iot_action,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_iot_action_dofa_tier_5,fix.iot.action dofa tier 5,model_fix_iot_action,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_iot_action_operations_director,fix.iot.action operations director,model_fix_iot_action,cd_facility.group_operations_director,1,1,0,0
+access_fix_iot_retention_change_dofa_tier_1,fix.iot.retention.change dofa tier 1,model_fix_iot_retention_change,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_iot_retention_change_dofa_tier_2,fix.iot.retention.change dofa tier 2,model_fix_iot_retention_change,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_iot_retention_change_dofa_tier_3,fix.iot.retention.change dofa tier 3,model_fix_iot_retention_change,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_iot_retention_change_dofa_tier_4,fix.iot.retention.change dofa tier 4,model_fix_iot_retention_change,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_iot_retention_change_dofa_tier_5,fix.iot.retention.change dofa tier 5,model_fix_iot_retention_change,cd_entity_config.group_dofa_tier_5,1,1,0,0

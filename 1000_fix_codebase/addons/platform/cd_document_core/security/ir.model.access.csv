@@ -42,3 +42,8 @@ access_fix_evidence_pack_requirement_document_controller,fix.evidence.pack.requi
 access_fix_evidence_pack_requirement_document_records,fix.evidence.pack.requirement document records,model_fix_evidence_pack_requirement,cd_document_core.group_document_records,1,1,1,0
 access_fix_external_release_document_controller,fix.external.release document controller,model_fix_external_release,cd_document_core.group_document_controller,1,1,1,0
 access_fix_external_release_document_records,fix.external.release document records,model_fix_external_release,cd_document_core.group_document_records,1,1,1,0
+access_fix_document_template_dofa_tier_1,fix.document.template dofa tier 1,model_fix_document_template,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_document_template_dofa_tier_2,fix.document.template dofa tier 2,model_fix_document_template,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_document_template_dofa_tier_3,fix.document.template dofa tier 3,model_fix_document_template,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_document_template_dofa_tier_4,fix.document.template dofa tier 4,model_fix_document_template,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_document_template_dofa_tier_5,fix.document.template dofa tier 5,model_fix_document_template,cd_entity_config.group_dofa_tier_5,1,1,0,0

@@ -9,7 +9,7 @@ access_fix_metric_definition,fix.metric.definition,model_fix_metric_definition,b
 access_fix_metric_version,fix.metric.version,model_fix_metric_version,base.group_user,1,0,0,0
 access_fix_metric_consumer,fix.metric.consumer,model_fix_metric_consumer,base.group_user,1,0,0,0
 access_fix_data_quality_test,fix.data.quality.test,model_fix_data_quality_test,base.group_user,1,0,0,0
-access_fix_data_incident,fix.data.incident,model_fix_data_incident,base.group_user,1,0,0,0
+access_fix_data_incident,fix.data.incident,model_fix_data_incident,base.group_user,1,1,1,0
 access_fix_retention_policy,fix.data.retention.policy,model_fix_data_retention_policy,base.group_user,1,0,0,0
 access_fix_data_declass_auth,fix.data.declassification.auth,model_fix_data_declassification_auth,base.group_user,1,0,0,0
 access_fix_data_purge_evidence,fix.data.purge.evidence,model_fix_data_purge_evidence,base.group_user,1,0,0,0
