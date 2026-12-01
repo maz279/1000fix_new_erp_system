@@ -23,8 +23,19 @@ def _error(code, message):
     return {"error": {"code": code, "message": message}}
 
 
+# ERP readiness round 2 (1 Dec 2026), N6: "staff" was any internal login, so a
+# plain employee read the live queue and its customers. The console is for the
+# contact-centre roles. Soft xmlid lookups (the agent group arrives with the
+# decision-2 ACL wave): a role whose addon is not installed has no holders.
+CONSOLE_ROLES = (
+    "base.group_system",
+    "cd_contact_centre.group_cc_agent",
+    "cd_contact_centre.group_cc_supervisor",
+)
+
+
 def _staff_only():
-    """Staff consoles are for internal users only (P06/P10).
+    """Staff consoles are for the contact-centre roles only (P06/P10).
 
     Unbound request contexts (direct controller calls in tests/scripts) are
     not HTTP callers; the route's auth="user" already protects them.
@@ -35,7 +46,14 @@ def _staff_only():
         return None
     if not user or not user._is_internal():
         return _error("staff_only", "This console is for 1000FiX staff")
-    return None
+    env = request.env
+    held = user.sudo().all_group_ids
+    if user._is_superuser() or any(
+        (group := env.ref(xmlid, raise_if_not_found=False)) and group in held
+        for xmlid in CONSOLE_ROLES
+    ):
+        return None
+    return _error("not_permitted", "This console is for the contact-centre roles")
 
 
 def _to_int(value):
