@@ -429,3 +429,18 @@ A builder agent built them on `fix/a02-lead-gaps` (worktree `a02g-wt`, DB `fix_t
 
 **Live check:** fix_real has 4 dispatch-gating competencies and 0 work orders, so the fail-closed M22 gate blocks no live work today. Any device type without a gating competency will refuse assignment once work orders start (owner data).
 
+## 10. Deployed (1 Dec 2026)
+
+The user approved the deploy ("Yes, deploy both").
+- **Backups (13:17 local):** `backupsix_real_pre_a02r3_2026-12-01.dump` and `backupsix_dev_pre_a02r3_2026-12-01.dump`.
+- **Code:** live-release moved to f2b3ca6b2, the shared tip. That is this work plus two A06 test and docs commits.
+- **Docker outage:** at 13:18 Docker Desktop auto-updated and quit, which stopped Postgres and both live ports until 13:26. Docker was restarted once the installer exited, and Postgres came back on its own.
+- **Upgrade:** 24 modules, `-u` from live-release, on fix_real (13:29) then fix_dev (13:30). Both returned rc 0 with no ERROR lines. One restart followed at 13:30:43.
+- **Verified:**
+  - `/web/login` returns 200 on both ports;
+  - the addons path is live-release, with 155 and 153 modules loaded and no errors;
+  - every installed module matches its manifest on both DBs;
+  - a read-only probe served every new list and screen with no dropped columns.
+
+**After the deploy, by design:** labour postings are deferred until Finance sets the two labour accounts. Case costing stays incomplete until the rates are set. The D26 thresholds use the old parameters until the rule-book rows exist.
+
