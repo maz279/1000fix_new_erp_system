@@ -62,7 +62,7 @@ export const MODULE = {
     ['4', 'Rating & Calibration', 8, { model: 'fix.performance.review', create: 'M57-form-calibration', cols: ['employee_id', 'period', 'manager_rating', 'calibrated_rating', 'state'], screens: ['M57-calibration-sessions', 'M57-calibration'], reports: ['Rating Distribution', 'Calibration Summary'], forms: ['Calibration Session'] }],
     ['5', 'Incentive Design & Calculation', 12, { model: 'fix.incentive.line', create: 'M57-form-scheme-def', cols: ['run_id', 'employee_id', 'line_type', 'amount', 'applied_to_payslip'], screens: ['M57-scheme-defs', 'M57-scheme-versions', 'M57-schemes', 'M57-calc', 'M57-adjustments', 'M57-disputes', 'M57-clawbacks'], reports: ['Incentive Payout by Scheme'], forms: ['Incentive Scheme', 'Scheme Version', 'Incentive Run', 'Incentive Adjustment'] }],
     ['6', 'Recognition', 4, { model: 'fix.performance.recognition', cols: ['name', 'employee_id', 'award_type', 'awarded_on', 'prize_amount'], screens: ['M57-recognition'], reports: [], forms: ['Recognition'] }],
-    ['7', 'Compensation Review', 7, { model: 'fix.compensation.band', create: 'M57-form-comp-cycle', cols: ['name', 'grade', 'range_min', 'range_mid', 'range_max'], screens: ['M57-comp-cycles', 'M57-comp', 'M57-proposals', 'M57-succession'], reports: [], forms: ['Compensation Cycle', 'Salary Band', 'Succession Plan'] }]
+    ['7', 'Compensation Review', 7, { model: 'fix.compensation.band', create: 'M57-form-comp-cycle', cols: ['name', 'grade', 'range_min', 'range_mid', 'range_max'], screens: ['M57-comp-cycles', 'M57-comp', 'M57-proposals', 'M57-band-exceptions', 'M57-succession'], reports: [], forms: ['Compensation Cycle', 'Salary Band', 'Above-Band Exception', 'Succession Plan'] }]
   ] }
 };
 
@@ -1112,6 +1112,7 @@ export const FORM_CHIPS = {
   'M57:Compensation Cycle': 'M57-form-comp-cycle',
   'M57:Salary Band': 'M57-form-comp',
   'M57:Succession Plan': 'M57-form-succession',
+  'M57:Above-Band Exception': 'M57-form-band-exception',
   'M57:__by_model__': {
     'fix.performance.goal': 'M57-form-goal',
     'fix.performance.scorecard': 'M57-form-scorecard',
@@ -1149,6 +1150,7 @@ export const FORM_CHIPS = {
     'M57-disputes': 'M57-form-dispute',
     'M57-clawbacks': 'M57-form-clawback',
     'M57-proposals': 'M57-form-proposal',
+    'M57-band-exceptions': 'M57-form-band-exception',
     'M57-kpi-defs': 'M57-form-kpi',
     'M57-review-cycles': 'M57-form-review-cycle',
     'M57-feedback': 'M57-form-feedback',
