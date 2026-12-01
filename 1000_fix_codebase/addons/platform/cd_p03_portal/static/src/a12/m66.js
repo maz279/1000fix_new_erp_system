@@ -115,14 +115,16 @@ export const SCREENS = {
     cols: ['name', 'title', 'change_type', 'risk', 'risk_score', 'high_risk', 'requested_by_id', 'planned_on', 'approval_state', 'retro_approval_state', 'approved_by_id', 'pir_required', 'state'],
     actions: CHANGE_ACTIONS },
   'M66-templates': { kind: 'model_list', model: 'fix.itsm.change.template', stateField: 'state',
-    cols: ['code', 'name', 'risk_score', 'max_window_hours', 'authorised_by_id', 'authorised_on', 'state'],
+    cols: ['code', 'name', 'risk_score', 'max_window_hours', 'authorised_by_id', 'authorised_on', 'approval_state', 'state'],
+    /* owner decision 4: a Change Manager or CAB member authorises from the M63 inbox */
     actions: [
-      { m: 'action_authorise', l: 'Authorise', states: ['draft'] },
+      { m: 'action_request_approval', l: 'Request Authorisation (Change Manager inbox)', states: ['draft'], ask: 'Note for the Change Manager (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Authorisation Request', states: ['draft'] },
       { m: 'action_retire_template', l: 'Retire', states: ['draft', 'authorised'] }
     ] },
   'M66-success': { kind: 'table_report', module: 'M66', report: 'change_success', title: 'Change Success Rate', period: false },
   'M66-assets': { kind: 'model_list', model: 'fix.itsm.asset', stateField: 'state',
-    cols: ['name', 'asset_tag', 'asset_kind', 'assigned_to_id', 'acceptance_state', 'recovery_from_id', 'warranty_end', 'writeoff_state', 'state'],
+    cols: ['name', 'asset_tag', 'asset_kind', 'assigned_to_id', 'acceptance_state', 'recovery_from_id', 'warranty_end', 'writeoff_state', 'approval_state', 'state'],
     actions: [
       { m: 'action_allocate', l: 'Allocate', states: ['in_stock'] },
       { m: 'action_accept', l: 'Accept', states: ['in_service'] },
@@ -131,7 +133,8 @@ export const SCREENS = {
       { m: 'action_send_repair', l: 'Send to Repair', states: ['in_stock', 'in_service'] },
       { m: 'action_recover', l: 'Recover', states: ['repair', 'recovery_due'] },
       { m: 'action_retire', l: 'Record Write-off', states: ['in_stock', 'repair', 'recovery_due'], ask: 'Data-wipe certificate reference (required)', kwarg: 'wipe_certificate' },
-      { m: 'action_approve_writeoff', l: 'Approve Write-off', states: ['in_stock', 'repair', 'recovery_due'] },
+      /* owner decision 4: Record Write-off routes it to a second person's M63 inbox */
+      { m: 'action_recall_approval', l: 'Recall Write-off Request', states: ['in_stock', 'repair', 'recovery_due'] },
       { m: 'action_reject_writeoff', l: 'Refuse Write-off', states: ['in_stock', 'repair', 'recovery_due'], ask: 'Why is the write-off refused? (required)', kwarg: 'reason' }
     ] },
   'M66-lifecycle': { kind: 'table_report', module: 'M66', report: 'asset_lifecycle', title: 'Asset Lifecycle', period: false },

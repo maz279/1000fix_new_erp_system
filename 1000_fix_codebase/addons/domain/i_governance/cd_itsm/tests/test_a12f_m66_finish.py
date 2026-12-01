@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -186,7 +187,8 @@ def template(c, **kw):
     }
     vals.update(kw)
     tpl = c.env["fix.itsm.change.template"].with_user(c.agent).create(vals)
-    tpl.with_user(c.cm).action_authorise()
+    # owner decision 4: authorised from a Change Manager's M63 inbox
+    approve_via_inbox(tpl, c.cm, requester=c.agent)
     return tpl
 
 
@@ -207,7 +209,8 @@ def allocated(c, employee=None):
 
 def retired(c, a):
     a.with_user(c.agent).action_retire(wipe_certificate="WIPE-2026-9")
-    a.with_user(c.cm).action_approve_writeoff()
+    # owner decision 4: the second person decides from the M63 inbox
+    approve_via_inbox(a, c.cm)
     return a
 
 
@@ -1073,8 +1076,13 @@ def test_a12f_m66_1_template_needs_authority_and_a_second_person(c):
         )
     )
     assert refused(c.env, lambda: tpl.with_user(c.agent).action_authorise())
-    assert "another person" in refused(c.env, lambda: tpl.with_user(c.cm).action_authorise())
-    tpl.with_user(c.cab).action_authorise()
+    # owner decision 4: nobody presses Authorise; the author's request goes to
+    # another Change Manager or a CAB member, never back to the author
+    assert "approver's inbox" in refused(c.env, lambda: tpl.with_user(c.cab).action_authorise())
+    tpl.with_user(c.cm).action_request_approval()
+    routed = assigned(tpl)
+    assert c.cab in routed and c.cm2 in routed and c.cm not in routed and c.agent not in routed
+    approve_via_inbox(tpl, c.cab)
     assert tpl.state == "authorised" and tpl.authorised_by_id == c.cab
     tpl.with_user(c.agent).write({"implementation_plan": "something else"})
     assert tpl.state == "draft", "an edited template kept its authorisation"
@@ -1093,7 +1101,8 @@ def test_a12f_m66_1_template_needs_authority_and_a_second_person(c):
             }
         )
     )
-    assert "CAB threshold" in refused(c.env, lambda: risky.with_user(c.cm).action_authorise())
+    risky.with_user(c.agent).action_request_approval()
+    assert "CAB threshold" in refused(c.env, lambda: approve_via_inbox(risky, c.cm))
 
 
 def test_a12f_m66_1_a_critical_ci_overrides_the_requesters_score(c):
@@ -1443,16 +1452,21 @@ def test_a12f_m66_10_retirement_is_two_people(c, p03):
     assert a.sudo().activity_ids.filtered(lambda x: x.user_id == c.cm)
     out = p03.action(model="fix.itsm.asset", ids=[a.id], method="action_approve_writeoff")
     assert not out["success"], "an agent decided a write-off"
-    # Even a Change Manager does not approve his own record.
+    # Even a Change Manager does not approve his own record: owner decision 4
+    # routes it to a second person's M63 inbox, never his own.
     b = asset(c)
     b.with_user(c.cm).action_retire(wipe_certificate="WIPE-5678")
-    assert "second person" in refused(c.env, lambda: b.with_user(c.cm).action_approve_writeoff())
-    b.with_user(c.cm2).action_approve_writeoff()
+    assert "approver's inbox" in refused(
+        c.env, lambda: b.with_user(c.cm2).action_approve_writeoff()
+    )
+    assert c.cm not in assigned(b) and c.cm2 in assigned(b)
+    approve_via_inbox(b, c.cm2)
     assert b.state == "retired" and b.writeoff_approved_by_id == c.cm2
     p03.as_user(c.cm)
-    assert p03.action(model="fix.itsm.asset", ids=[a.id], method="action_approve_writeoff").get(
+    assert not p03.action(model="fix.itsm.asset", ids=[a.id], method="action_approve_writeoff").get(
         "success"
     )
+    approve_via_inbox(a, c.cm)
     assert a.state == "retired"
 
 

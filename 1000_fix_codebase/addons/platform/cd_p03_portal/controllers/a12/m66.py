@@ -55,7 +55,8 @@ SURFACES = {
     "fix.itsm.change.template": {
         "order": "code",
         "limit": 300,
-        "actions": {"action_authorise", "action_retire_template"},
+        # owner decision 4: authorised from a Change Manager / CAB M63 inbox
+        "actions": {"action_request_approval", "action_recall_approval", "action_retire_template"},
     },
     "fix.itsm.asset": {
         "order": "name",
@@ -68,7 +69,9 @@ SURFACES = {
             "action_send_repair",
             "action_recover",
             "action_retire",
-            "action_approve_writeoff",
+            # owner decision 4: recording the write-off requests the second
+            # person's M63 approval; the recorder may recall it
+            "action_recall_approval",
             "action_reject_writeoff",
         },
         # N-M66-7: an employee sees the assets allocated to him, not the register.
