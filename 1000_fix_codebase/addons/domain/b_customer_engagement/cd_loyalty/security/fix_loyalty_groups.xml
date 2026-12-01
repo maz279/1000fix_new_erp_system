@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M10 Loyalty roles (ERP readiness ACL wave, 1 Dec 2026, owner decision 2).
+  base.group_user no longer reads members' accounts, wallets and ledgers or
+  writes the programme configuration (a plain user changed bdt_per_point and
+  deleted an earn rule in the readiness probe). Membership is a business
+  appointment: no user is put in the groups here.
+-->
+<odoo>
+    <record id="group_loyalty_officer" model="res.groups">
+        <field name="name">Loyalty Officer</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Works members' accounts, cards, wallets, vouchers and referrals.</field>
+    </record>
+
+    <record id="group_loyalty_manager" model="res.groups">
+        <field name="name">Loyalty Manager</field>
+        <field name="implied_ids" eval="[(4, ref('group_loyalty_officer'))]"/>
+        <field name="comment">Owns the programme configuration: programmes, schemes, tiers, earn / burn / stacking rules, point types, benefits and affiliations.</field>
+    </record>
+</odoo>

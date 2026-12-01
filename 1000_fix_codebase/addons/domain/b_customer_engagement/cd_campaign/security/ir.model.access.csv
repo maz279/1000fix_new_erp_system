@@ -1,21 +1,31 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_campaign,fix.campaign,model_fix_campaign,base.group_user,1,1,1,0
-access_fix_campaign_response,fix.campaign.response,model_fix_campaign_response,base.group_user,1,1,1,0
-access_fix_campaign_journey,fix.campaign.journey,model_fix_campaign_journey,base.group_user,1,1,1,1
-access_fix_campaign_trigger,fix.campaign.trigger,model_fix_campaign_trigger,base.group_user,1,1,1,1
-access_fix_campaign_offer,fix.campaign.offer,model_fix_campaign_offer,base.group_user,1,1,1,1
-access_fix_campaign_creative,fix.campaign.creative,model_fix_campaign_creative,base.group_user,1,1,1,1
-access_fix_campaign_ad,fix.campaign.ad,model_fix_campaign_ad,base.group_user,1,1,1,1
-access_fix_campaign_experiment,fix.campaign.experiment,model_fix_campaign_experiment,base.group_user,1,1,1,1
-access_fix_dnd_registry,fix.dnd.registry,model_fix_dnd_registry,base.group_user,1,0,0,0
+access_fix_campaign,fix.campaign,model_fix_campaign,base.group_user,1,0,0,0
+access_fix_campaign_journey,fix.campaign.journey,model_fix_campaign_journey,base.group_user,1,0,0,0
+access_fix_campaign_trigger,fix.campaign.trigger,model_fix_campaign_trigger,base.group_user,1,0,0,0
+access_fix_campaign_offer,fix.campaign.offer,model_fix_campaign_offer,base.group_user,1,0,0,0
+access_fix_campaign_creative,fix.campaign.creative,model_fix_campaign_creative,base.group_user,1,0,0,0
+access_fix_campaign_ad,fix.campaign.ad,model_fix_campaign_ad,base.group_user,1,0,0,0
+access_fix_campaign_experiment,fix.campaign.experiment,model_fix_campaign_experiment,base.group_user,1,0,0,0
 access_fix_dnd_registry_mgr,fix.dnd.registry manager,model_fix_dnd_registry,cd_entity_config.group_dofa_tier_2,1,1,1,1
-access_fix_campaign_journey_step,fix.campaign.journey.step,model_fix_campaign_journey_step,base.group_user,1,1,1,1
-access_fix_campaign_journey_member,fix.campaign.journey.member,model_fix_campaign_journey_member,base.group_user,1,1,1,0
-access_fix_campaign_touch,fix.campaign.touch,model_fix_campaign_touch,base.group_user,1,0,0,0
-access_fix_campaign_spend,fix.campaign.spend,model_fix_campaign_spend,base.group_user,1,1,1,0
+access_fix_campaign_journey_step,fix.campaign.journey.step,model_fix_campaign_journey_step,base.group_user,1,0,0,0
+access_fix_campaign_spend,fix.campaign.spend,model_fix_campaign_spend,base.group_user,1,0,0,0
 access_fix_attribution_model,fix.attribution.model,model_fix_attribution_model,base.group_user,1,0,0,0
 access_fix_attribution_model_mgr,fix.attribution.model manager,model_fix_attribution_model,cd_campaign.group_marketing_manager,1,1,1,1
-access_fix_campaign_programme,fix.campaign.programme,model_fix_campaign_programme,base.group_user,1,1,1,0
+access_fix_campaign_programme,fix.campaign.programme,model_fix_campaign_programme,base.group_user,1,0,0,0
 access_fix_campaign_programme_mgr,fix.campaign.programme manager,model_fix_campaign_programme,cd_campaign.group_marketing_manager,1,1,1,1
-access_fix_campaign_capacity_check,fix.campaign.capacity.check,model_fix_campaign_capacity_check,base.group_user,1,1,1,0
-access_fix_attribution_result,fix.attribution.result,model_fix_attribution_result,base.group_user,1,0,0,0
+access_fix_campaign_capacity_check,fix.campaign.capacity.check,model_fix_campaign_capacity_check,base.group_user,1,0,0,0
+access_fix_campaign_marketing_manager,fix.campaign marketing manager,model_fix_campaign,cd_campaign.group_marketing_manager,1,1,1,0
+access_fix_campaign_response_marketing_manager,fix.campaign.response marketing manager,model_fix_campaign_response,cd_campaign.group_marketing_manager,1,1,1,0
+access_fix_campaign_journey_marketing_manager,fix.campaign.journey marketing manager,model_fix_campaign_journey,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_campaign_trigger_marketing_manager,fix.campaign.trigger marketing manager,model_fix_campaign_trigger,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_campaign_offer_marketing_manager,fix.campaign.offer marketing manager,model_fix_campaign_offer,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_campaign_creative_marketing_manager,fix.campaign.creative marketing manager,model_fix_campaign_creative,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_campaign_ad_marketing_manager,fix.campaign.ad marketing manager,model_fix_campaign_ad,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_campaign_experiment_marketing_manager,fix.campaign.experiment marketing manager,model_fix_campaign_experiment,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_dnd_registry_marketing_manager,fix.dnd.registry marketing manager,model_fix_dnd_registry,cd_campaign.group_marketing_manager,1,0,0,0
+access_fix_campaign_journey_step_marketing_manager,fix.campaign.journey.step marketing manager,model_fix_campaign_journey_step,cd_campaign.group_marketing_manager,1,1,1,1
+access_fix_campaign_journey_member_marketing_manager,fix.campaign.journey.member marketing manager,model_fix_campaign_journey_member,cd_campaign.group_marketing_manager,1,1,1,0
+access_fix_campaign_touch_marketing_manager,fix.campaign.touch marketing manager,model_fix_campaign_touch,cd_campaign.group_marketing_manager,1,0,0,0
+access_fix_campaign_spend_marketing_manager,fix.campaign.spend marketing manager,model_fix_campaign_spend,cd_campaign.group_marketing_manager,1,1,1,0
+access_fix_campaign_capacity_check_marketing_manager,fix.campaign.capacity.check marketing manager,model_fix_campaign_capacity_check,cd_campaign.group_marketing_manager,1,1,1,0
+access_fix_attribution_result_marketing_manager,fix.attribution.result marketing manager,model_fix_attribution_result,cd_campaign.group_marketing_manager,1,0,0,0

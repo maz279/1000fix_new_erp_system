@@ -14,7 +14,7 @@ CD-M10-01 (P05-M08-T01..T03):
 - fix.loyalty.campaign — campaign hooks integrating with cd_campaign for promo codes and bonus points
 - STUB-M10-M11-001 — cross-wave redemption stub with registered expiry at R04-M02-T08
 """,
-    "version": "19.0.1.1.2",
+    "version": "19.0.1.1.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Customer/Loyalty",
@@ -32,6 +32,7 @@ CD-M10-01 (P05-M08-T01..T03):
         "cd_workflow_engine",
     ],
     "data": [
+        "security/fix_loyalty_groups.xml",
         "data/fix_loyalty_gap_cron.xml",
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",

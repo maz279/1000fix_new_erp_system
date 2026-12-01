@@ -1,13 +1,8 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_survey,fix.survey,model_fix_survey,base.group_user,1,1,1,0
-access_fix_complaint,fix.complaint,model_fix_complaint,base.group_user,1,1,1,0
-access_fix_supplier_scorecard,fix.supplier.scorecard,model_fix_supplier_scorecard,base.group_user,1,1,1,0
-access_fix_cx_followup,fix.cx.followup,model_fix_cx_followup,base.group_user,1,1,1,1
-access_fix_cx_throttle,fix.cx.throttle,model_fix_cx_throttle,base.group_user,1,1,1,1
-access_fix_cx_review,fix.cx.review,model_fix_cx_review,base.group_user,1,1,1,1
-access_fix_survey_template,fix.survey.template,model_fix_survey_template,base.group_user,1,1,1,1
-access_fix_survey_question,fix.survey.question,model_fix_survey_question,base.group_user,1,1,1,1
-access_fix_survey_answer,fix.survey.answer,model_fix_survey_answer,base.group_user,1,1,1,0
+access_fix_supplier_scorecard,fix.supplier.scorecard,model_fix_supplier_scorecard,base.group_user,1,0,0,0
+access_fix_cx_throttle,fix.cx.throttle,model_fix_cx_throttle,base.group_user,1,0,0,0
+access_fix_survey_template,fix.survey.template,model_fix_survey_template,base.group_user,1,0,0,0
+access_fix_survey_question,fix.survey.question,model_fix_survey_question,base.group_user,1,0,0,0
 access_fix_complaint_sla_rule_user,fix.complaint.sla.rule.user,model_fix_complaint_sla_rule,base.group_user,1,0,0,0
 access_fix_complaint_sla_rule_admin,fix.complaint.sla.rule.admin,model_fix_complaint_sla_rule,base.group_system,1,1,1,1
 access_fix_complaint_sla_rule_sup,fix.complaint.sla.rule.supervisor,model_fix_complaint_sla_rule,cd_contact_centre.group_cc_supervisor,1,1,1,1
@@ -17,11 +12,8 @@ access_fix_complaint_taxonomy_admin,fix.complaint.taxonomy.admin,model_fix_compl
 access_fix_survey_trigger_user,fix.survey.trigger.user,model_fix_survey_trigger,base.group_user,1,0,0,0
 access_fix_survey_trigger_sup,fix.survey.trigger.supervisor,model_fix_survey_trigger,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_survey_trigger_admin,fix.survey.trigger.admin,model_fix_survey_trigger,base.group_system,1,1,1,1
-access_fix_cx_response_anomaly_user,fix.cx.response.anomaly.user,model_fix_cx_response_anomaly,base.group_user,1,0,0,0
 access_fix_cx_response_anomaly_sup,fix.cx.response.anomaly.supervisor,model_fix_cx_response_anomaly,cd_contact_centre.group_cc_supervisor,1,1,1,0
 access_fix_cx_response_anomaly_admin,fix.cx.response.anomaly.admin,model_fix_cx_response_anomaly,base.group_system,1,1,1,0
-access_fix_cx_rating,fix.cx.rating,model_fix_cx_rating,base.group_user,1,1,1,0
-access_fix_complaint_update,fix.complaint.update,model_fix_complaint_update,base.group_user,1,1,1,0
 access_fix_journey_definition_user,fix.journey.definition.user,model_fix_journey_definition,base.group_user,1,0,0,0
 access_fix_journey_definition_sup,fix.journey.definition.supervisor,model_fix_journey_definition,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_journey_definition_admin,fix.journey.definition.admin,model_fix_journey_definition,base.group_system,1,1,1,1
@@ -31,3 +23,36 @@ access_fix_journey_stage_admin,fix.journey.stage.admin,model_fix_journey_stage,b
 access_fix_voc_theme_user,fix.voc.theme.user,model_fix_voc_theme,base.group_user,1,0,0,0
 access_fix_voc_theme_sup,fix.voc.theme.supervisor,model_fix_voc_theme,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_voc_theme_admin,fix.voc.theme.admin,model_fix_voc_theme,base.group_system,1,1,1,1
+access_fix_survey_cx_officer,fix.survey cx officer,model_fix_survey,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_survey_cx_manager,fix.survey cx manager,model_fix_survey,cd_cx_feedback.group_cx_manager,1,1,1,0
+access_fix_complaint_cx_officer,fix.complaint cx officer,model_fix_complaint,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_complaint_cc_agent,fix.complaint cc agent,model_fix_complaint,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_complaint_cx_manager,fix.complaint cx manager,model_fix_complaint,cd_cx_feedback.group_cx_manager,1,1,1,0
+access_fix_supplier_scorecard_cx_officer,fix.supplier.scorecard cx officer,model_fix_supplier_scorecard,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_supplier_scorecard_cx_manager,fix.supplier.scorecard cx manager,model_fix_supplier_scorecard,cd_cx_feedback.group_cx_manager,1,1,1,0
+access_fix_cx_followup_cx_officer,fix.cx.followup cx officer,model_fix_cx_followup,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_cx_followup_cc_agent,fix.cx.followup cc agent,model_fix_cx_followup,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cx_followup_cx_manager,fix.cx.followup cx manager,model_fix_cx_followup,cd_cx_feedback.group_cx_manager,1,1,1,1
+access_fix_cx_throttle_cx_manager,fix.cx.throttle cx manager,model_fix_cx_throttle,cd_cx_feedback.group_cx_manager,1,1,1,1
+access_fix_cx_review_cx_officer,fix.cx.review cx officer,model_fix_cx_review,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_cx_review_cx_manager,fix.cx.review cx manager,model_fix_cx_review,cd_cx_feedback.group_cx_manager,1,1,1,1
+access_fix_survey_template_cx_manager,fix.survey.template cx manager,model_fix_survey_template,cd_cx_feedback.group_cx_manager,1,1,1,1
+access_fix_survey_question_cx_manager,fix.survey.question cx manager,model_fix_survey_question,cd_cx_feedback.group_cx_manager,1,1,1,1
+access_fix_survey_answer_cx_officer,fix.survey.answer cx officer,model_fix_survey_answer,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_survey_answer_cx_manager,fix.survey.answer cx manager,model_fix_survey_answer,cd_cx_feedback.group_cx_manager,1,1,1,0
+access_fix_cx_response_anomaly_cx_officer,fix.cx.response.anomaly cx officer,model_fix_cx_response_anomaly,cd_cx_feedback.group_cx_officer,1,0,0,0
+access_fix_cx_response_anomaly_cx_manager,fix.cx.response.anomaly cx manager,model_fix_cx_response_anomaly,cd_cx_feedback.group_cx_manager,1,0,0,0
+access_fix_cx_rating_cx_officer,fix.cx.rating cx officer,model_fix_cx_rating,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_cx_rating_cx_manager,fix.cx.rating cx manager,model_fix_cx_rating,cd_cx_feedback.group_cx_manager,1,1,1,0
+access_fix_complaint_update_cx_officer,fix.complaint.update cx officer,model_fix_complaint_update,cd_cx_feedback.group_cx_officer,1,1,1,0
+access_fix_complaint_update_cc_agent,fix.complaint.update cc agent,model_fix_complaint_update,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_complaint_update_cx_manager,fix.complaint.update cx manager,model_fix_complaint_update,cd_cx_feedback.group_cx_manager,1,1,1,0
+access_fix_contact_point_cx_officer,fix.contact.point cx officer,cd_party_master.model_fix_contact_point,cd_cx_feedback.group_cx_officer,1,0,0,0
+access_fix_party_role_cx_officer,fix.party.role cx officer,cd_party_master.model_fix_party_role,cd_cx_feedback.group_cx_officer,1,0,0,0
+access_fix_consent_cx_officer,fix.consent cx officer,cd_party_master.model_fix_consent,cd_cx_feedback.group_cx_officer,1,0,0,0
+access_fix_party_contact_role_cx_officer,fix.party.contact.role cx officer,cd_party_master.model_fix_party_contact_role,cd_cx_feedback.group_cx_officer,1,0,0,0
+access_fix_party_relationship_cx_officer,fix.party.relationship cx officer,cd_party_master.model_fix_party_relationship,cd_cx_feedback.group_cx_officer,1,0,0,0
+access_fix_complaint_ws_front_desk,fix.complaint ws front desk,model_fix_complaint,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_complaint_update_ws_front_desk,fix.complaint.update ws front desk,model_fix_complaint_update,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_complaint_ws_service_orders,fix.complaint ws service orders,model_fix_complaint,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_complaint_update_ws_service_orders,fix.complaint.update ws service orders,model_fix_complaint_update,cd_rbac_ext.group_ws_service_orders,1,1,1,0

@@ -1288,18 +1288,25 @@ class FixConversation(models.Model):
         today = fields.Date.context_today(self)
         # A04 audit (2026-11-04): only a released (maker-checked) rate-card line
         # is a price; a draft or retired line is never quoted to a customer.
-        cards = self.env["fix.rate.card"].search(
-            [
-                ("state", "=", "released"),
-                ("min_tier", "=", 0),
-                ("contract_no", "=", False),
-                "|",
-                ("valid_from", "=", False),
-                ("valid_from", "<=", today),
-                "|",
-                ("valid_to", "=", False),
-                ("valid_to", ">=", today),
-            ]
+        # Read as a service (ERP readiness ACL wave, 1 Dec 2026): the price book
+        # is a pricing-role register; the assistant quotes only the public,
+        # released, untiered list price from it.
+        cards = (
+            self.env["fix.rate.card"]
+            .sudo()
+            .search(
+                [
+                    ("state", "=", "released"),
+                    ("min_tier", "=", 0),
+                    ("contract_no", "=", False),
+                    "|",
+                    ("valid_from", "=", False),
+                    ("valid_from", "<=", today),
+                    "|",
+                    ("valid_to", "=", False),
+                    ("valid_to", ">=", today),
+                ]
+            )
         )
         if not cards:
             return agent_confirms

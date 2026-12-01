@@ -10,7 +10,7 @@ access_fix_partner_rebate_read_kyc,fix.partner.rebate read kyc,model_fix_partner
 access_fix_partner_rebate_read_rebapprover,fix.partner.rebate read rebapprover,model_fix_partner_rebate,group_fix_rebate_approver,1,0,0,0
 access_fix_partner_rebate_read_finance,fix.partner.rebate read finance,model_fix_partner_rebate,account.group_account_invoice,1,0,0,0
 access_fix_partner_franchise,fix.partner.franchise,model_fix_partner_franchise,base.group_user,1,0,0,0
-access_fix_partner_conflict,fix.partner.conflict,model_fix_partner_conflict,base.group_user,1,1,1,0
+access_fix_partner_conflict,fix.partner.conflict,model_fix_partner_conflict,base.group_user,1,0,0,0
 access_fix_partner_audit,fix.partner.audit,model_fix_partner_audit,base.group_user,1,0,0,0
 access_fix_partner_officer,fix.partner officer,model_fix_partner,group_fix_channel_officer,1,1,1,0
 access_fix_partner_authorisation_officer,fix.partner.authorisation officer,model_fix_partner_authorisation,group_fix_channel_officer,1,1,1,0
@@ -78,3 +78,4 @@ access_fix_reseller_draw_read_kyc,fix.reseller.draw read kyc,model_fix_reseller_
 access_fix_reseller_draw_read_rebapprover,fix.reseller.draw read rebapprover,model_fix_reseller_draw,group_fix_rebate_approver,1,0,0,0
 access_fix_reseller_draw_read_finance,fix.reseller.draw read finance,model_fix_reseller_draw,account.group_account_invoice,1,0,0,0
 access_fix_partner_rate_change_tier3,fix.partner.rate.change tier 3,model_fix_partner_rate_change,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_partner_conflict_fix_channel_manager,fix.partner.conflict fix channel manager,model_fix_partner_conflict,cd_partner.group_fix_channel_manager,1,1,1,0

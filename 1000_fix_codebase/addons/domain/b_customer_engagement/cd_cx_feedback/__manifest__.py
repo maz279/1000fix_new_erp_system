@@ -15,7 +15,7 @@ CD-M34-nn + CD-M42-nn (P07-M06):
   score on-time/late; blocked-invoice rejections score quality; scorecards
   PUBLISH through events for the P05 portal's API
 """,
-    "version": "19.0.1.1.1",
+    "version": "19.0.1.1.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Customer/Experience",
@@ -36,6 +36,7 @@ CD-M34-nn + CD-M42-nn (P07-M06):
         "cd_loyalty",
     ],
     "data": [
+        "security/fix_cx_groups.xml",
         "data/fix_cx_gap_cron.xml",
         "data/fix_cx_cron.xml",
         "data/fix_cx_event_consumers.xml",

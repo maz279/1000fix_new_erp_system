@@ -1,19 +1,14 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_conversation,fix.conversation,model_fix_conversation,base.group_user,1,1,1,0
-access_fix_conversation_turn,fix.conversation.turn,model_fix_conversation_turn,base.group_user,1,1,1,1
 access_fix_assistant_intent,fix.assistant.intent,model_fix_assistant_intent,base.group_user,1,0,0,0
 access_fix_assistant_intent_sup,fix.assistant.intent supervisor,model_fix_assistant_intent,cd_contact_centre.group_cc_supervisor,1,1,1,0
 access_fix_assistant_intent_sys,fix.assistant.intent system,model_fix_assistant_intent,base.group_system,1,1,1,1
-access_fix_cc_queue,fix.cc.queue,model_fix_cc_queue,base.group_user,1,1,1,1
-access_fix_cc_disposition,fix.cc.disposition,model_fix_cc_disposition,base.group_user,1,1,1,1
-access_fix_cc_routing,fix.cc.routing.rule,model_fix_cc_routing_rule,base.group_user,1,1,1,1
-access_fix_cc_ivr,fix.cc.ivr.flow,model_fix_cc_ivr_flow,base.group_user,1,1,1,1
-access_fix_cc_outbound,fix.cc.outbound.list,model_fix_cc_outbound_list,base.group_user,1,1,1,1
-access_fix_cc_template,fix.cc.notif.template,model_fix_cc_notif_template,base.group_user,1,1,1,1
-access_fix_cc_qa,fix.cc.qa.evaluation,model_fix_cc_qa_evaluation,base.group_user,1,1,1,0
+access_fix_cc_queue,fix.cc.queue,model_fix_cc_queue,base.group_user,1,0,0,0
+access_fix_cc_disposition,fix.cc.disposition,model_fix_cc_disposition,base.group_user,1,0,0,0
+access_fix_cc_routing,fix.cc.routing.rule,model_fix_cc_routing_rule,base.group_user,1,0,0,0
+access_fix_cc_ivr,fix.cc.ivr.flow,model_fix_cc_ivr_flow,base.group_user,1,0,0,0
+access_fix_cc_template,fix.cc.notif.template,model_fix_cc_notif_template,base.group_user,1,0,0,0
 access_fix_cc_qa_supervisor,fix.cc.qa.evaluation supervisor,model_fix_cc_qa_evaluation,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_wfm,fix.cc.wfm.shift,model_fix_cc_wfm_shift,base.group_user,1,1,1,1
-access_fix_assistant_dialogue,fix.assistant.dialogue,model_fix_assistant_dialogue,base.group_user,1,0,0,0
+access_fix_cc_wfm,fix.cc.wfm.shift,model_fix_cc_wfm_shift,base.group_user,1,0,0,0
 access_fix_assistant_dialogue_sup,fix.assistant.dialogue supervisor,model_fix_assistant_dialogue,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_assistant_dialogue_sys,fix.assistant.dialogue system,model_fix_assistant_dialogue,base.group_system,1,1,1,1
 access_fix_assistant_rag,fix.assistant.rag.source,model_fix_assistant_rag_source,base.group_user,1,0,0,0
@@ -21,36 +16,28 @@ access_fix_assistant_rag_sup,fix.assistant.rag.source supervisor,model_fix_assis
 access_fix_assistant_rag_sys,fix.assistant.rag.source system,model_fix_assistant_rag_source,base.group_system,1,1,1,1
 access_fix_assistant_guardrail,fix.assistant.guardrail,model_fix_assistant_guardrail,base.group_user,1,0,0,0
 access_fix_assistant_guardrail_sup,fix.assistant.guardrail supervisor,model_fix_assistant_guardrail,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_assistant_dataset,fix.assistant.dataset,model_fix_assistant_dataset,base.group_user,1,1,1,0
+access_fix_assistant_dataset,fix.assistant.dataset,model_fix_assistant_dataset,base.group_user,1,0,0,0
 access_fix_assistant_dataset_mgr,fix.assistant.dataset manager,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_3,1,1,1,1
-access_fix_notif_provider,fix.notif.provider,model_fix_notif_provider,base.group_user,1,1,1,0
+access_fix_notif_provider,fix.notif.provider,model_fix_notif_provider,base.group_user,1,0,0,0
 access_fix_notif_provider_mgr,fix.notif.provider manager,model_fix_notif_provider,cd_entity_config.group_dofa_tier_2,1,1,1,1
-access_fix_notif_delivery,fix.notif.delivery,model_fix_notif_delivery,base.group_user,1,1,1,0
-access_fix_cc_presence_status,fix.cc.presence.status,model_fix_cc_presence_status,base.group_user,1,1,1,1
-access_fix_cc_capacity_profile,fix.cc.capacity.profile,model_fix_cc_capacity_profile,base.group_user,1,1,1,1
-access_fix_cc_capacity_assignment,fix.cc.capacity.assignment,model_fix_cc_capacity_assignment,base.group_user,1,1,1,1
-access_fix_cc_agent_state,fix.cc.agent.state,model_fix_cc_agent_state,base.group_user,1,1,1,0
-access_fix_cc_agent_state_log,fix.cc.agent.state.log,model_fix_cc_agent_state_log,base.group_user,1,0,1,0
-access_fix_routing_workstream,fix.routing.workstream,model_fix_routing_workstream,base.group_user,1,1,1,1
-access_fix_routing_ruleset,fix.routing.ruleset,model_fix_routing_ruleset,base.group_user,1,1,1,1
-access_fix_routing_bullseye_ring,fix.routing.bullseye.ring,model_fix_routing_bullseye_ring,base.group_user,1,1,1,1
-access_fix_routing_workitem,fix.routing.workitem,model_fix_routing_workitem,base.group_user,1,1,1,0
-access_fix_cc_wfm_adherence,fix.cc.wfm.adherence,model_fix_cc_wfm_adherence,base.group_user,1,0,1,0
+access_fix_cc_presence_status,fix.cc.presence.status,model_fix_cc_presence_status,base.group_user,1,0,0,0
+access_fix_cc_capacity_profile,fix.cc.capacity.profile,model_fix_cc_capacity_profile,base.group_user,1,0,0,0
+access_fix_cc_capacity_assignment,fix.cc.capacity.assignment,model_fix_cc_capacity_assignment,base.group_user,1,0,0,0
+access_fix_routing_workstream,fix.routing.workstream,model_fix_routing_workstream,base.group_user,1,0,0,0
+access_fix_routing_ruleset,fix.routing.ruleset,model_fix_routing_ruleset,base.group_user,1,0,0,0
+access_fix_routing_bullseye_ring,fix.routing.bullseye.ring,model_fix_routing_bullseye_ring,base.group_user,1,0,0,0
 access_fix_cc_wfm_adherence_mgr,fix.cc.wfm.adherence manager,model_fix_cc_wfm_adherence,cd_entity_config.group_dofa_tier_2,1,1,1,1
-access_fix_cc_script,fix.cc.script,model_fix_cc_script,base.group_user,1,1,1,1
-access_fix_cc_script_step,fix.cc.script.step,model_fix_cc_script_step,base.group_user,1,1,1,1
-access_fix_cc_macro,fix.cc.macro,model_fix_cc_macro,base.group_user,1,1,1,1
-access_fix_cc_knowledge_binding,fix.cc.knowledge.binding,model_fix_cc_knowledge_binding,base.group_user,1,1,1,1
-access_fix_cc_script_completion,fix.cc.script.completion,model_fix_cc_script_completion,base.group_user,1,1,1,0
-access_fix_cc_qa_rubric,fix.cc.qa.rubric,model_fix_cc_qa_rubric,base.group_user,1,1,1,1
-access_fix_cc_qa_criterion,fix.cc.qa.criterion,model_fix_cc_qa_criterion,base.group_user,1,1,1,1
-access_fix_assistant_intent_candidate,fix.assistant.intent.candidate,model_fix_assistant_intent_candidate,base.group_user,1,0,0,0
+access_fix_cc_script,fix.cc.script,model_fix_cc_script,base.group_user,1,0,0,0
+access_fix_cc_script_step,fix.cc.script.step,model_fix_cc_script_step,base.group_user,1,0,0,0
+access_fix_cc_macro,fix.cc.macro,model_fix_cc_macro,base.group_user,1,0,0,0
+access_fix_cc_knowledge_binding,fix.cc.knowledge.binding,model_fix_cc_knowledge_binding,base.group_user,1,0,0,0
+access_fix_cc_qa_rubric,fix.cc.qa.rubric,model_fix_cc_qa_rubric,base.group_user,1,0,0,0
+access_fix_cc_qa_criterion,fix.cc.qa.criterion,model_fix_cc_qa_criterion,base.group_user,1,0,0,0
 access_fix_assistant_intent_candidate_sup,fix.assistant.intent.candidate supervisor,model_fix_assistant_intent_candidate,cd_contact_centre.group_cc_supervisor,1,1,0,0
 access_fix_assistant_intent_candidate_sys,fix.assistant.intent.candidate system,model_fix_assistant_intent_candidate,base.group_system,1,1,1,1
 access_fix_assistant_intent_candidate_mgr,fix.assistant.intent.candidate manager,model_fix_assistant_intent_candidate,cd_entity_config.group_dofa_tier_3,1,1,1,1
 access_fix_assistant_llm_provider,fix.assistant.llm.provider,model_fix_assistant_llm_provider,base.group_user,1,0,0,0
 access_fix_assistant_llm_provider_mgr,fix.assistant.llm.provider manager,model_fix_assistant_llm_provider,cd_entity_config.group_dofa_tier_3,1,1,1,1
-access_fix_assistant_ask,fix.assistant.ask,model_fix_assistant_ask,base.group_user,1,1,1,0
 access_fix_assistant_entity,fix.assistant.entity,model_fix_assistant_entity,base.group_user,1,0,0,0
 access_fix_assistant_entity_sup,fix.assistant.entity supervisor,model_fix_assistant_entity,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_assistant_action_authority,fix.assistant.action.authority,model_fix_assistant_action_authority,base.group_user,1,0,0,0
@@ -61,23 +48,72 @@ access_fix_assistant_guardrail_sys,fix.assistant.guardrail system,model_fix_assi
 access_fix_assistant_entity_sys,fix.assistant.entity system,model_fix_assistant_entity,base.group_system,1,1,1,1
 access_fix_assistant_action_authority_sys,fix.assistant.action.authority system,model_fix_assistant_action_authority,base.group_system,1,1,1,1
 access_fix_assistant_handoff_trigger_sys,fix.assistant.handoff.trigger system,model_fix_assistant_handoff_trigger,base.group_system,1,1,1,1
-access_fix_cc_callback,fix.cc.callback,model_fix_cc_callback,base.group_user,1,1,1,0
 access_fix_cc_callback_sup,fix.cc.callback supervisor,model_fix_cc_callback,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_voicemail,fix.cc.voicemail,model_fix_cc_voicemail,base.group_user,1,1,1,0
 access_fix_cc_oncall_rota,fix.cc.oncall.rota,model_fix_cc_oncall_rota,base.group_user,1,0,0,0
 access_fix_cc_oncall_rota_sup,fix.cc.oncall.rota supervisor,model_fix_cc_oncall_rota,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_contact_forecast,fix.cc.contact.forecast,model_fix_cc_contact_forecast,base.group_user,1,1,1,0
+access_fix_cc_contact_forecast,fix.cc.contact.forecast,model_fix_cc_contact_forecast,base.group_user,1,0,0,0
 access_fix_cc_contact_forecast_sup,fix.cc.contact.forecast supervisor,model_fix_cc_contact_forecast,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_qa_calibration,fix.cc.qa.calibration,model_fix_cc_qa_calibration,base.group_user,1,1,1,0
-access_fix_cc_qa_calibration_line,fix.cc.qa.calibration.line,model_fix_cc_qa_calibration_line,base.group_user,1,1,1,0
-access_fix_cc_qa_coaching,fix.cc.qa.coaching,model_fix_cc_qa_coaching,base.group_user,1,1,1,0
 access_fix_cc_notif_throttle,fix.cc.notif.throttle,model_fix_cc_notif_throttle,base.group_user,1,0,0,0
 access_fix_cc_notif_throttle_sup,fix.cc.notif.throttle supervisor,model_fix_cc_notif_throttle,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_channel_preference,fix.cc.channel.preference,model_fix_cc_channel_preference,base.group_user,1,1,1,0
-access_fix_cc_urgency_challenge,fix.cc.urgency.challenge,model_fix_cc_urgency_challenge,base.group_user,1,1,1,0
-access_fix_assistant_unresolved,fix.assistant.unresolved,model_fix_assistant_unresolved,base.group_user,1,0,0,0
 access_fix_assistant_unresolved_sup,fix.assistant.unresolved supervisor,model_fix_assistant_unresolved,cd_contact_centre.group_cc_supervisor,1,1,0,0
 access_fix_assistant_unresolved_sys,fix.assistant.unresolved system,model_fix_assistant_unresolved,base.group_system,1,1,1,1
 access_fix_assistant_signal_phrase,fix.assistant.signal.phrase,model_fix_assistant_signal_phrase,base.group_user,1,0,0,0
 access_fix_assistant_signal_phrase_sup,fix.assistant.signal.phrase supervisor,model_fix_assistant_signal_phrase,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_assistant_signal_phrase_sys,fix.assistant.signal.phrase system,model_fix_assistant_signal_phrase,base.group_system,1,1,1,1
+access_fix_conversation_cc_agent,fix.conversation cc agent,model_fix_conversation,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_conversation_cc_supervisor,fix.conversation cc supervisor,model_fix_conversation,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_conversation_turn_cc_agent,fix.conversation.turn cc agent,model_fix_conversation_turn,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_conversation_turn_cc_supervisor,fix.conversation.turn cc supervisor,model_fix_conversation_turn,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_queue_cc_supervisor,fix.cc.queue cc supervisor,model_fix_cc_queue,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_disposition_cc_supervisor,fix.cc.disposition cc supervisor,model_fix_cc_disposition,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_routing_rule_cc_supervisor,fix.cc.routing.rule cc supervisor,model_fix_cc_routing_rule,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_ivr_flow_cc_supervisor,fix.cc.ivr.flow cc supervisor,model_fix_cc_ivr_flow,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_outbound_list_cc_agent,fix.cc.outbound.list cc agent,model_fix_cc_outbound_list,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_outbound_list_cc_supervisor,fix.cc.outbound.list cc supervisor,model_fix_cc_outbound_list,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_notif_template_cc_supervisor,fix.cc.notif.template cc supervisor,model_fix_cc_notif_template,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_wfm_shift_cc_supervisor,fix.cc.wfm.shift cc supervisor,model_fix_cc_wfm_shift,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_assistant_dialogue_cc_agent,fix.assistant.dialogue cc agent,model_fix_assistant_dialogue,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_assistant_dataset_cc_supervisor,fix.assistant.dataset cc supervisor,model_fix_assistant_dataset,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_notif_provider_cc_supervisor,fix.notif.provider cc supervisor,model_fix_notif_provider,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_notif_delivery_cc_agent,fix.notif.delivery cc agent,model_fix_notif_delivery,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_notif_delivery_cc_supervisor,fix.notif.delivery cc supervisor,model_fix_notif_delivery,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_presence_status_cc_supervisor,fix.cc.presence.status cc supervisor,model_fix_cc_presence_status,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_capacity_profile_cc_supervisor,fix.cc.capacity.profile cc supervisor,model_fix_cc_capacity_profile,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_capacity_assignment_cc_supervisor,fix.cc.capacity.assignment cc supervisor,model_fix_cc_capacity_assignment,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_agent_state_cc_agent,fix.cc.agent.state cc agent,model_fix_cc_agent_state,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_agent_state_cc_supervisor,fix.cc.agent.state cc supervisor,model_fix_cc_agent_state,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_agent_state_log_cc_agent,fix.cc.agent.state.log cc agent,model_fix_cc_agent_state_log,cd_contact_centre.group_cc_agent,1,0,1,0
+access_fix_cc_agent_state_log_cc_supervisor,fix.cc.agent.state.log cc supervisor,model_fix_cc_agent_state_log,cd_contact_centre.group_cc_supervisor,1,0,1,0
+access_fix_routing_workstream_cc_supervisor,fix.routing.workstream cc supervisor,model_fix_routing_workstream,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_routing_ruleset_cc_supervisor,fix.routing.ruleset cc supervisor,model_fix_routing_ruleset,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_routing_bullseye_ring_cc_supervisor,fix.routing.bullseye.ring cc supervisor,model_fix_routing_bullseye_ring,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_routing_workitem_cc_agent,fix.routing.workitem cc agent,model_fix_routing_workitem,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_routing_workitem_cc_supervisor,fix.routing.workitem cc supervisor,model_fix_routing_workitem,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_wfm_adherence_cc_supervisor,fix.cc.wfm.adherence cc supervisor,model_fix_cc_wfm_adherence,cd_contact_centre.group_cc_supervisor,1,0,1,0
+access_fix_cc_script_cc_supervisor,fix.cc.script cc supervisor,model_fix_cc_script,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_script_step_cc_supervisor,fix.cc.script.step cc supervisor,model_fix_cc_script_step,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_macro_cc_supervisor,fix.cc.macro cc supervisor,model_fix_cc_macro,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_knowledge_binding_cc_supervisor,fix.cc.knowledge.binding cc supervisor,model_fix_cc_knowledge_binding,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_script_completion_cc_agent,fix.cc.script.completion cc agent,model_fix_cc_script_completion,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_script_completion_cc_supervisor,fix.cc.script.completion cc supervisor,model_fix_cc_script_completion,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_qa_rubric_cc_supervisor,fix.cc.qa.rubric cc supervisor,model_fix_cc_qa_rubric,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_cc_qa_criterion_cc_supervisor,fix.cc.qa.criterion cc supervisor,model_fix_cc_qa_criterion,cd_contact_centre.group_cc_supervisor,1,1,1,1
+access_fix_assistant_intent_candidate_cc_agent,fix.assistant.intent.candidate cc agent,model_fix_assistant_intent_candidate,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_assistant_ask_cc_agent,fix.assistant.ask cc agent,model_fix_assistant_ask,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_assistant_ask_cc_supervisor,fix.assistant.ask cc supervisor,model_fix_assistant_ask,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_callback_cc_agent,fix.cc.callback cc agent,model_fix_cc_callback,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_voicemail_cc_agent,fix.cc.voicemail cc agent,model_fix_cc_voicemail,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_voicemail_cc_supervisor,fix.cc.voicemail cc supervisor,model_fix_cc_voicemail,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_qa_calibration_cc_supervisor,fix.cc.qa.calibration cc supervisor,model_fix_cc_qa_calibration,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_qa_calibration_line_cc_supervisor,fix.cc.qa.calibration.line cc supervisor,model_fix_cc_qa_calibration_line,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_qa_coaching_cc_supervisor,fix.cc.qa.coaching cc supervisor,model_fix_cc_qa_coaching,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_channel_preference_cc_agent,fix.cc.channel.preference cc agent,model_fix_cc_channel_preference,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_channel_preference_cc_supervisor,fix.cc.channel.preference cc supervisor,model_fix_cc_channel_preference,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_cc_urgency_challenge_cc_agent,fix.cc.urgency.challenge cc agent,model_fix_cc_urgency_challenge,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_urgency_challenge_cc_supervisor,fix.cc.urgency.challenge cc supervisor,model_fix_cc_urgency_challenge,cd_contact_centre.group_cc_supervisor,1,1,1,0
+access_fix_assistant_unresolved_cc_agent,fix.assistant.unresolved cc agent,model_fix_assistant_unresolved,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_contact_point_cc_agent,fix.contact.point cc agent,cd_party_master.model_fix_contact_point,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_party_role_cc_agent,fix.party.role cc agent,cd_party_master.model_fix_party_role,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_consent_cc_agent,fix.consent cc agent,cd_party_master.model_fix_consent,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_party_contact_role_cc_agent,fix.party.contact.role cc agent,cd_party_master.model_fix_party_contact_role,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_party_relationship_cc_agent,fix.party.relationship cc agent,cd_party_master.model_fix_party_relationship,cd_contact_centre.group_cc_agent,1,0,0,0
