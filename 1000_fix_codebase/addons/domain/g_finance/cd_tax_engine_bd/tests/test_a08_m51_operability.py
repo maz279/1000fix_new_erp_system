@@ -36,6 +36,7 @@ from odoo.addons.cd_tax_engine_bd.tests.test_a08_m51_controls import (
     _refused,
     _reg,
     _vat_return,
+    after_quarter_end,
     c,  # noqa: F401 - the shared fixture
 )
 from odoo.exceptions import UserError
@@ -358,7 +359,7 @@ def test_m51_8_a_void_refuses_a_row_with_real_consequences(c):  # noqa: F811
     assert twin.state == "withheld"
 
 
-def test_m51_4_phantom_certified_row_reopens_deposits_and_files(c):  # noqa: F811
+def test_m51_4_phantom_certified_row_reopens_deposits_and_files(c, monkeypatch):  # noqa: F811
     """The live dead end: certified with neither challan nor certificate, which
     blocks its TDS quarter. Reopen, deposit, certify, file."""
     from odoo.addons.cd_tax_engine_bd.models import return_logic
@@ -389,6 +390,7 @@ def test_m51_4_phantom_certified_row_reopens_deposits_and_files(c):  # noqa: F81
     assert line.state == "certified" and line.certificate_id
 
     ret.with_user(c.acct).action_prepare()
+    after_quarter_end(monkeypatch, ret.quarter)  # round-2 N3: the quarter is over
     ret.with_user(c.filer).action_file("ACK-1")
     assert ret.state == "filed"
     # a real certificate is not undone by this path

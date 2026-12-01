@@ -849,11 +849,25 @@ def test_m51_w12_tds_return_with_undeposited_deductions_refused(c):
     )
 
 
-def test_ref_m51_tds_return_proper_path(c):
+def after_quarter_end(monkeypatch, quarter):
+    """Round-2 N3: a quarterly return files only once its quarter is over.
+    Move the filing day to the day after the quarter's last day."""
+    from odoo.addons.cd_tax_engine_bd.models import fix_tax_returns
+    from odoo.addons.cd_tax_engine_bd.models.fix_tax_compliance import quarter_bounds
+
+    day = quarter_bounds(quarter)[1] + timedelta(days=1)
+    monkeypatch.setattr(fix_tax_returns, "_dhaka_today", lambda: day)
+    return day
+
+
+def test_ref_m51_tds_return_proper_path(c, monkeypatch):
     _deposited(c)
     ret = c.as_(c.acct)["fix.tds.return"].create({"quarter": _quarter(c)})
     ret.with_user(c.acct).action_prepare()
     _refused(ret.with_user(c.acct).action_file, "ACK-1", match="Filing Approver")
+    # N3: today is inside the quarter
+    _refused(ret.with_user(c.filer).action_file, "ACK-1", match="before its quarter ends")
+    after_quarter_end(monkeypatch, ret.quarter)
     ret.with_user(c.filer).action_file("NBR-TDS-ACK-1")
     assert (ret.state, ret.filed_by_id) == ("filed", c.filer)
 
