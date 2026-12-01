@@ -20,6 +20,20 @@
 #     no longer key a redemption line, and a manual debit adjustment needs a
 #     DOFA approval at every size (fix_loyalty_ledger.py).
 #
+# ERP readiness round 2 (N4): a CASH customer could not spend points. M04
+#     offers Redeem Points at Ready, but the order's invoice is raised only at
+#     delivery, after the settlement gate has taken the money, so it is born
+#     paid. Points are now applied AT THE COUNTER, before payment: the
+#     redemption is HELD on the order (state 'reserved'). The points leave the
+#     balance at once (the redemption ledger line posts) and the amount held
+#     comes off the order's amount due, so the cashier takes only the rest.
+#     When the order's invoice is raised (at delivery, a refused repair, or
+#     the close drain), the held redemption settles it first: the same loyalty
+#     receipt, Dr loyalty liability / Cr AR, allocated to the invoice. A
+#     cancelled order releases its held points (a system reversal line). The
+#     liability true-up counts a held redemption as spent (the ledger balance
+#     already is), so it is never counted twice.
+#
 # Both accounts are configurable account ROLES (system parameters
 # cd_loyalty.account_code.liability / .expense). Unset or unknown, every
 # posting and every redemption REFUSES (nothing is posted, nothing is
@@ -147,7 +161,9 @@ class FixLoyaltyLiabilityRunGl(models.Model):
                 [
                     ("program_id", "=", self.program_id.id),
                     ("company_id", "=", self.company_id.id),
-                    ("state", "=", "posted"),
+                    # N4: a redemption held at the counter has left the points
+                    # balance already; its GL posting follows with the invoice
+                    ("state", "in", ("reserved", "posted")),
                 ]
             )
         )
@@ -257,11 +273,12 @@ class FixLoyaltyBillRedemption(models.Model):
     )
     partner_id = fields.Many2one(related="account_id.partner_id", store=True, index=True)
     program_id = fields.Many2one(related="account_id.program_id", store=True, index=True)
+    # N4: empty while the redemption is held on the order at the counter
     invoice_id = fields.Many2one(
-        "fix.ar.invoice", string="Invoice Settled", required=True, readonly=True, index=True
+        "fix.ar.invoice", string="Invoice Settled", readonly=True, index=True
     )
     service_order_id = fields.Many2one("fix.service.order", readonly=True, index=True)
-    currency_id = fields.Many2one(related="invoice_id.currency_id")
+    currency_id = fields.Many2one(related="company_id.currency_id")
     points = fields.Integer(readonly=True)
     amount = fields.Monetary(
         string="Amount Settled (BDT)", currency_field="currency_id", readonly=True
@@ -269,8 +286,25 @@ class FixLoyaltyBillRedemption(models.Model):
     receipt_id = fields.Many2one("fix.ar.receipt", string="Loyalty Receipt", readonly=True)
     move_id = fields.Many2one(related="receipt_id.posted_move_id", string="Journal Entry")
     ledger_id = fields.Many2one("fix.loyalty.ledger", string="Points Ledger Line", readonly=True)
-    state = fields.Selection([("posted", "Posted")], default="posted", readonly=True)
+    state = fields.Selection(
+        [
+            ("reserved", "Held on the Order"),
+            ("posted", "Posted"),
+            ("released", "Released (order cancelled)"),
+        ],
+        default="posted",
+        readonly=True,
+        index=True,
+    )
     redeemed_by_id = fields.Many2one("res.users", readonly=True)
+
+    @api.constrains("state", "invoice_id", "service_order_id")
+    def _check_settles_a_bill(self):
+        for rec in self:
+            if rec.state == "posted" and not rec.invoice_id:
+                raise UserError("A posted points redemption names the invoice it settled.")
+            if rec.state in ("reserved", "released") and not rec.service_order_id:
+                raise UserError("Points held at the counter are held on a service order.")
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
@@ -335,6 +369,60 @@ class FixLoyaltyBillRedemption(models.Model):
                 "%d points are worth BDT %.2f, more than the BDT %.2f still due on %s."
                 % (points, amount, invoice.amount_residual, invoice.display_name)
             )
+        receipt = self._fix_settle_invoice(invoice, account, points, amount)
+        ledger = (
+            self.env["fix.loyalty.ledger"]
+            .sudo()
+            .create(
+                {
+                    "account_id": account.id,
+                    "company_id": account.company_id.id,
+                    "operating_unit_id": account.operating_unit_id.id,
+                    "transaction_type": "redemption",
+                    "points": -points,
+                    "service_order_id": order.id or False,
+                    "order_amount_bdt": amount,
+                    "notes": "Redeemed %d pts (BDT %.2f) on invoice %s, receipt %s"
+                    % (points, amount, invoice.display_name, receipt.name),
+                }
+            )
+        )
+        ledger.action_post()
+        redemption = (
+            self.sudo()
+            ._guarded()
+            .create(
+                {
+                    "name": self._fix_next_name(receipt.name),
+                    "company_id": invoice.company_id.id,
+                    "account_id": account.id,
+                    "invoice_id": invoice.id,
+                    "service_order_id": order.id or False,
+                    "points": points,
+                    "amount": amount,
+                    "receipt_id": receipt.id,
+                    "ledger_id": ledger.id,
+                    "redeemed_by_id": self.env.uid,
+                }
+            )
+        )
+        invoice.message_post(
+            body="%d loyalty points (BDT %.2f) applied by %s: receipt %s."
+            % (points, amount, self.env.user.name, receipt.name)
+        )
+        return self.browse(redemption.id)
+
+    @api.model
+    def _fix_next_name(self, fallback):
+        name = self.env["ir.sequence"].sudo().next_by_code("fix.loyalty.bill.redemption")
+        return name or "LRD/%s" % fallback
+
+    @api.model
+    def _fix_settle_invoice(self, invoice, account, points, amount):
+        """The GL side of a redemption: a loyalty receipt posted Dr loyalty
+        liability / Cr AR (customer on the AR line), confirmed and allocated
+        to the ISSUED invoice. Refuses, posting nothing, when an account role
+        is missing. Returns the receipt."""
         company = invoice.company_id
         liability = loyalty_account(self.env, company, "liability")
         ar = _ar_account(self.env, company, "ar")
@@ -381,6 +469,82 @@ class FixLoyaltyBillRedemption(models.Model):
         self.env["fix.ar.allocation"].sudo().create(
             {"receipt_id": receipt.id, "invoice_id": invoice.id, "amount": amount}
         )
+        return receipt
+
+    # ------------------------------------------------------------------ N4
+    @api.model
+    def reserve(self, order, points):
+        """M04 counter, Ready, before payment: hold `points` of the order
+        customer's balance against the order. The same rules as a redemption
+        on a bill (role, minimum, balance, the REQ-10.5 labour cap), one held
+        redemption per order, worth no more than the amount due. The points
+        leave the balance now (the redemption ledger line posts); the amount
+        comes off the order's amount due; the GL posting (Dr liability / Cr
+        AR) is made on the order's invoice when it is raised. Returns the
+        redemption."""
+        self._fix_assert_may_redeem()
+        order = order.sudo().exists()
+        points = int(points or 0)
+        if not order:
+            raise UserError("Points are applied to a service order: name the order.")
+        if points <= 0:
+            raise UserError("State how many points the customer is spending.")
+        if order.state != "ready":
+            raise UserError(
+                "Order %s has no issued bill with an amount still due, and it is '%s': points "
+                "are applied at the counter when the order is Ready, before the payment is "
+                "taken." % (order.display_name, order.state)
+            )
+        if order.payment_settlement_state != "unpaid":
+            raise UserError(
+                "Order %s is already '%s': points are applied before the payment is taken."
+                % (order.display_name, order.payment_settlement_state)
+            )
+        held = self.sudo().search(
+            [("service_order_id", "=", order.id), ("state", "=", "reserved")], limit=1
+        )
+        if held:
+            raise UserError(
+                "%d points (BDT %.2f) are already applied to order %s (%s)."
+                % (held.points, held.amount, order.display_name, held.name)
+            )
+        billed = (
+            self.env["fix.ar.invoice"]
+            .sudo()
+            .search(
+                [
+                    ("source_model", "=", "fix.service.order"),
+                    ("source_id", "=", order.id),
+                    ("state", "!=", "cancelled"),
+                ],
+                limit=1,
+            )
+        )
+        if billed:
+            raise UserError(
+                "Order %s is billed (%s, %s): points settle that invoice."
+                % (order.display_name, billed.display_name, billed.state)
+            )
+        Stub = self.env["fix.loyalty.redemption.stub"].sudo()
+        verdict = Stub.check_redemption_eligibility(order.customer_id.id, order.id, points)
+        if not verdict.get("eligible"):
+            raise UserError(verdict.get("reason") or "These points cannot be redeemed.")
+        account = self.env["fix.loyalty.account"].sudo().browse(verdict["account_id"])
+        amount = round(verdict["discount_bdt"], 2)
+        due = order._fix_amount_due()
+        if amount > due + 0.005:
+            raise UserError(
+                "%d points are worth BDT %.2f, more than the BDT %.2f due on %s."
+                % (points, amount, due, order.display_name)
+            )
+        # fail closed now, not at delivery: the invoice must be able to post it
+        company = order.company_id or self.env.company
+        loyalty_account(self.env, company, "liability")
+        if not _ar_account(self.env, company, "ar"):
+            raise UserError(
+                "Redemption refused: the AR control account is not configured, so the bill "
+                "cannot be settled. Nothing was deducted."
+            )
         ledger = (
             self.env["fix.loyalty.ledger"]
             .sudo()
@@ -391,10 +555,10 @@ class FixLoyaltyBillRedemption(models.Model):
                     "operating_unit_id": account.operating_unit_id.id,
                     "transaction_type": "redemption",
                     "points": -points,
-                    "service_order_id": order.id or False,
+                    "service_order_id": order.id,
                     "order_amount_bdt": amount,
-                    "notes": "Redeemed %d pts (BDT %.2f) on invoice %s, receipt %s"
-                    % (points, amount, invoice.display_name, receipt.name),
+                    "notes": "Redeemed %d pts (BDT %.2f) at the counter on order %s; settles "
+                    "its invoice when raised" % (points, amount, order.display_name),
                 }
             )
         )
@@ -404,27 +568,75 @@ class FixLoyaltyBillRedemption(models.Model):
             ._guarded()
             .create(
                 {
-                    "name": self.env["ir.sequence"]
-                    .sudo()
-                    .next_by_code("fix.loyalty.bill.redemption")
-                    or "LRD/%s" % receipt.name,
+                    "name": self._fix_next_name(order.name),
                     "company_id": company.id,
                     "account_id": account.id,
-                    "invoice_id": invoice.id,
-                    "service_order_id": order.id or False,
+                    "service_order_id": order.id,
                     "points": points,
                     "amount": amount,
-                    "receipt_id": receipt.id,
                     "ledger_id": ledger.id,
                     "redeemed_by_id": self.env.uid,
+                    "state": "reserved",
                 }
             )
         )
-        invoice.message_post(
-            body="%d loyalty points (BDT %.2f) applied by %s: receipt %s."
-            % (points, amount, self.env.user.name, receipt.name)
+        order.message_post(
+            body="%d loyalty points (BDT %.2f) applied by %s: BDT %.2f is now due. The points "
+            "settle the order's invoice when it is raised."
+            % (points, amount, self.env.user.name, order._fix_amount_due())
         )
         return self.browse(redemption.id)
+
+    def _fix_post_on_invoice(self, invoice):
+        """Post held redemptions on the order's newly issued invoice."""
+        inv = invoice.sudo()
+        for rec in self.sudo().filtered(lambda r: r.state == "reserved"):
+            if (
+                inv.state != "issued"
+                or inv.customer_id.commercial_partner_id != rec.partner_id.commercial_partner_id
+            ):
+                continue
+            inv.invalidate_recordset(["amount_residual"])
+            if rec.amount > inv.amount_residual + 0.005:
+                # the price fell below the points held: finance decides
+                rec.service_order_id.message_post(
+                    body="Points held (%s, BDT %.2f) exceed the BDT %.2f due on %s: not posted."
+                    % (rec.name, rec.amount, inv.amount_residual, inv.name)
+                )
+                continue
+            receipt = self._fix_settle_invoice(inv, rec.account_id, rec.points, rec.amount)
+            rec._guarded().write(
+                {"invoice_id": inv.id, "receipt_id": receipt.id, "state": "posted"}
+            )
+            inv.message_post(
+                body="%d loyalty points (BDT %.2f) applied at the counter (%s) settle this "
+                "invoice: receipt %s." % (rec.points, rec.amount, rec.name, receipt.name)
+            )
+
+    def _fix_release(self, reason):
+        """Give held points back (the order was cancelled before it was
+        billed): a system reversal of the redemption ledger line."""
+        Ledger = self.env["fix.loyalty.ledger"].sudo()
+        for rec in self.sudo().filtered(lambda r: r.state == "reserved"):
+            line = rec.ledger_id
+            back = Ledger.create(
+                {
+                    "account_id": rec.account_id.id,
+                    "company_id": line.company_id.id,
+                    "operating_unit_id": line.operating_unit_id.id,
+                    "transaction_type": "adjustment",
+                    "points": rec.points,
+                    "service_order_id": rec.service_order_id.id,
+                    "reversal_of_id": line.id,
+                    "notes": "Points held on %s released: %s" % (rec.name, reason),
+                }
+            )
+            back.action_post()
+            rec._guarded().write({"state": "released"})
+            rec.service_order_id.message_post(
+                body="%d loyalty points held on the order (%s) returned to the customer: %s."
+                % (rec.points, rec.name, reason)
+            )
 
 
 class FixArReceiptLoyalty(models.Model):
@@ -485,6 +697,15 @@ class FixArInvoiceLoyalty(models.Model):
             "invoice_residual": self.sudo().amount_residual,
         }
 
+    def _fix_apply_order_settlement(self, order):
+        """N4: points held on the order at the counter settle its invoice
+        first (it is issued in full; the cash taken was the rest)."""
+        if self.state == "issued":
+            self.env["fix.loyalty.bill.redemption"].sudo().search(
+                [("service_order_id", "=", order.id), ("state", "=", "reserved")], order="id"
+            )._fix_post_on_invoice(self)
+        return super()._fix_apply_order_settlement(order)
+
 
 # =========================================================================== D9
 class ResPartnerLoyalty360(models.Model):
@@ -523,6 +744,18 @@ class FixServiceOrderLoyalty360(models.Model):
             .filtered(lambda i: i.amount_residual > 0.005)
         )
         if not invoices:
+            if self.state == "ready":
+                # N4: a cash customer at the counter, before paying: the
+                # points come off the amount due and settle the invoice the
+                # order raises (fix.loyalty.bill.redemption.reserve)
+                held = self.env["fix.loyalty.bill.redemption"].reserve(self, points).sudo()
+                return {
+                    "redemption": held.name,
+                    "points": held.points,
+                    "amount": held.amount,
+                    "amount_due": self.sudo()._fix_amount_due(),
+                    "held_until_invoiced": True,
+                }
             raise UserError(
                 "Order %s has no issued bill with an amount still due: points settle the "
                 "customer's issued invoice." % self.display_name
@@ -534,6 +767,28 @@ class FixServiceOrderLoyalty360(models.Model):
                 % (self.display_name, len(invoices), ", ".join(invoices.mapped("display_name")))
             )
         return self.env["fix.ar.invoice"].browse(invoices.id).action_redeem_loyalty_points(points)
+
+    def _fix_advances_held(self) -> float:
+        """N4: points spent on the order (held at the counter, or posted on
+        its bill) are money received for it, like an advance."""
+        held = super()._fix_advances_held()
+        if not self.id:
+            return held
+        spent = (
+            self.env["fix.loyalty.bill.redemption"]
+            .sudo()
+            .search([("service_order_id", "=", self.id), ("state", "in", ("reserved", "posted"))])
+        )
+        return round(held + sum(spent.mapped("amount")), 2)
+
+    def action_cancel(self, *args, **kwargs):
+        result = super().action_cancel(*args, **kwargs)
+        cancelled = self.filtered(lambda o: o.state == "cancelled")
+        if cancelled:
+            self.env["fix.loyalty.bill.redemption"].sudo().search(
+                [("service_order_id", "in", cancelled.ids), ("state", "=", "reserved")]
+            )._fix_release("order cancelled before it was billed")
+        return result
 
 
 class FixConversationLoyalty360(models.Model):
