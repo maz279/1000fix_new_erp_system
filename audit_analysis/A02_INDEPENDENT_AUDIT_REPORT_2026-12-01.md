@@ -462,6 +462,13 @@ No model, ACL or gate code changed. Read-by-role (decision 2), inbox-only approv
 
 **Deploy:** only `cd_p03_portal` (19.0.1.5.8, JS assets). It goes out with the release session's next combined deploy; it is not live yet.
 
-**OWNER:**
-- A Tier 2 holder with no workshop role can be routed an extra-part approval that he cannot open. Either route `workshop_extra_parts` only to Tier 2 holders who hold a workshop role, or give part-line read to a dedicated approver role.
-- The comment in `fix_workshop_part_line_p1p2.py` `action_dofa_approve` ("usually ... no workshop role") is out of date. It will be fixed with that decision.
+**Extra-part approver routing: decided and built (733f05406).**
+- **The ruling (owner, 1 Dec):** route only to tier holders who also hold a workshop role.
+- **What changed:** `fix.workshop.part.line` filters `_approval_holders`, which also covers escalation, and `_approval_substitutes`, so a delegate with no role leaves the task with the absent approver.
+- **No qualifying approver:** `action_request_approval` refuses with a message that names the missing workshop role.
+- **Comment:** the out-of-date one is corrected.
+- **Version:** cd_workshop 19.0.2.2.6 (Python only, restart).
+- **Tests:** 3 new tests, red on the old code. The full cd_workshop suite has 219 tests and all pass.
+- **Not live yet:** it goes out with the release session's combined deploy.
+
+**The 15 other-area failures:** the release session's readiness wave already passes them (full regression at int3 cd0a030b). They fail on fix_test_a02g only because it lacks the wave's fixes.
