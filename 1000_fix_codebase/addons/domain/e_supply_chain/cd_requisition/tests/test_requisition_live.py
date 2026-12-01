@@ -240,6 +240,9 @@ def requisition_ctx(ctx):
             }
         )
     )
+    # ERP readiness ACL wave (decision 2): a requester changes - and submits -
+    # only their own requisition; the Stores Clerk is Karim's login
+    employee.user_id = clerk
 
     def make(amount):
         return env["fix.requisition"].create(

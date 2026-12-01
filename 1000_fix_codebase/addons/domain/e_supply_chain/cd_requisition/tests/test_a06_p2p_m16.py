@@ -150,7 +150,9 @@ def _approved_po(c, amount=20000.0, **kw):
     r.with_user(c.requester).action_submit()
     _decide(c, r)
     r.with_user(c.buyer).action_convert_to_po()
-    po = r.purchase_order_id
+    # the order in the suite's own environment: `r` carries the requester's,
+    # who reads the order (own requisition) but not its receipts (int5)
+    po = c.env["fix.purchase.order"].browse(r.purchase_order_id.id)
     po.with_user(c.buyer).action_submit_for_approval()
     _decide(c, po)
     return po

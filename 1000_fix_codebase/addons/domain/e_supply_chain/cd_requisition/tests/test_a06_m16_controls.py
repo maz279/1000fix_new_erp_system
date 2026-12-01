@@ -158,7 +158,9 @@ def _approved_req(c, amount=20000.0, **kw):
 def _approved_po(c, amount=20000.0, qty=2, **kw):
     r = _approved_req(c, amount, qty=qty, **kw)
     r.with_user(c.buyer).action_convert_to_po()
-    po = r.purchase_order_id
+    # the order in the suite's own environment: `r` carries the requester's,
+    # who reads the order (own requisition) but not its receipts (int5)
+    po = c.env["fix.purchase.order"].browse(r.purchase_order_id.id)
     po.with_user(c.buyer).action_submit_for_approval()
     _decide(po, c=c)
     assert po.approval_state == "approved"
@@ -356,18 +358,53 @@ def test_m16_R06_create_born_approved_refused(c):
         _req(c, 5_000_000, state="approved")
 
 
+def test_int5_requester_reads_only_own_requisition_orders(c):
+    """Owner decision 2 (decided at int5): a requester READS the purchase order
+    raised from their own requisition - read only, through the requisition
+    link - not the PO register, its receipts or another requester's order."""
+    po = _approved_po(c)  # c.requester's requisition, converted by the buyer
+    other = _maverick_po(c)  # raised by the buyer: no requisition of theirs
+    both = po | other
+    Po = c.env["fix.purchase.order"].with_user(c.requester)
+    assert Po.search([("id", "in", both.ids)]) == po
+    assert po.with_user(c.requester).read(["name"])[0]["name"] == po.name
+    assert (
+        c.env["fix.purchase.order.line"]
+        .with_user(c.requester)
+        .search([("order_id", "in", both.ids)])
+        == po.line_ids
+    )
+    with pytest.raises(AccessError):
+        other.with_user(c.requester).read(["name"])
+    with pytest.raises(AccessError):
+        po.with_user(c.requester).write({"promised_date": "2026-12-31"})
+    with pytest.raises(AccessError):
+        c.env["fix.purchase.receipt"].with_user(c.requester).check_access("read")
+    # a colleague without a role sees neither order
+    assert not c.env["fix.purchase.order"].with_user(c.clerk2).search([("id", "in", both.ids)])
+    # the roles that work the register still see both
+    assert c.env["fix.purchase.order"].with_user(c.buyer).search([("id", "in", both.ids)]) == both
+
+
 def test_m16_R07_amount_raised_after_approval_voids(c):
     r = _approved_req(c, 20000)
-    r.with_user(c.requester).write({"estimate_amount": 5_000_000})
+    # ERP readiness ACL wave (decision 2): an approved requisition is no
+    # longer the requester's to change at all; the procurement role that may
+    # still change it voids the approval by doing so
+    with pytest.raises(AccessError):
+        r.with_user(c.requester).write({"estimate_amount": 5_000_000})
+    r.with_user(c.buyer).write({"estimate_amount": 5_000_000})
     assert r.state == "draft" and not r.dofa_approved and r.approval_state == "none"
-    assert c.requester in r.pinned_changed_by_ids
+    assert c.buyer in r.pinned_changed_by_ids
     with pytest.raises(UserError):
         r.with_user(c.buyer).action_convert_to_po()
 
 
 def test_m16_R08_vendor_swapped_after_approval_voids(c):
     r = _approved_req(c, 20000)
-    r.with_user(c.requester).write({"vendor_id": c.vendor3.id})
+    with pytest.raises(AccessError):
+        r.with_user(c.requester).write({"vendor_id": c.vendor3.id})
+    r.with_user(c.buyer).write({"vendor_id": c.vendor3.id})
     assert r.state == "draft" and not r.dofa_approved
     with pytest.raises(UserError):
         r.with_user(c.buyer).action_convert_to_po()

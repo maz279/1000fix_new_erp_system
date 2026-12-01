@@ -85,6 +85,16 @@ def test_a_plain_employee_reads_no_procurement_office_record(c, model):
         c.env[model_kept].with_user(c.clerk).check_access("read")
     # ERP readiness ACL wave (SCM probe): purchase orders, their lines and
     # receipts carry vendor prices - read by the procurement and approving
-    # roles, no longer by every employee
+    # roles, no longer by every employee. int5 (owner decision, decided): a
+    # requester still reads the orders raised from their OWN requisitions -
+    # row-limited by a rule (test_a06_m16_controls::test_int5_*), never the
+    # register; receipts stay the procurement roles'.
+    pos = c.env["fix.purchase.order"].search([], limit=50)
+    seen = c.env["fix.purchase.order"].with_user(c.clerk).search([("id", "in", pos.ids)])
+    assert all(
+        c.clerk in (o.requisition_id | o.source_requisition_ids).mapped("requested_by.user_id")
+        or c.clerk in (o.requisition_id | o.source_requisition_ids).mapped("create_uid")
+        for o in seen.sudo()
+    )
     with pytest.raises(AccessError):
-        c.env["fix.purchase.order"].with_user(c.clerk).check_access("read")
+        c.env["fix.purchase.receipt"].with_user(c.clerk).check_access("read")
