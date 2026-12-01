@@ -29,6 +29,7 @@ STOCK_REQUIRED_PARAM = "cd_workshop.stock_moves_required"
 # the same write-off ladder as a BER (Tier 2 to BDT 10,000, Tier 3 to 50,000).
 EXTRA_PART_DOFA_THRESHOLDS = BER_DOFA_THRESHOLDS
 GROUP_TECHNICIAN = "cd_workshop.group_fix_workshop_user"
+GROUP_SUPERVISOR = "cd_workshop.group_fix_workshop_manager"
 
 
 class FixWorkshopStock(models.Model):
@@ -131,7 +132,45 @@ class FixWorkshopPartLineApproval(models.Model):
                 )
             if rec.job_id.sudo().state in ("delivered", "unrepairable", "cancelled"):
                 raise UserError("Job %s is closed." % rec.job_id.name)
+            if rec._approval_needed() and not rec._approval_resolve(
+                rec._approval_rule(), rec._approval_tier()
+            ):
+                raise UserError(
+                    "No one can approve the extra part on %s: an extra-part approver must "
+                    "hold the DOFA tier AND a workshop role (Workshop Technician or "
+                    "Supervisor), and must not be you or the line's creator. Give a tier "
+                    "holder a workshop role first." % rec.job_id.name
+                )
         return super().action_request_approval(justification=justification)
+
+    # --- who may receive the task (owner decision 1 Dec 2026) ---
+    # Part lines are read by role (decision 2): only the workshop groups read
+    # them. A tier holder with no workshop role could be routed a task he
+    # cannot open (AccessError on approve). The owner ruled: route extra-part
+    # approvals only to tier holders who also hold a workshop role. No access
+    # is widened; with no such holder the request is refused (fail closed).
+    def _m31_workshop_role_users(self):
+        groups = self.env["res.groups"]
+        for xmlid in (GROUP_TECHNICIAN, GROUP_SUPERVISOR):
+            groups |= self.env.ref(xmlid, raise_if_not_found=False) or groups
+        return groups.sudo().all_user_ids
+
+    def _approval_holders(self, group):
+        users = super()._approval_holders(group)
+        return users & self._m31_workshop_role_users()
+
+    def _approval_substitutes(self, users, excluded=None):
+        """A delegate with no workshop role does not take the task: the absent
+        approver keeps it, as for any delegate the engine excludes."""
+        role = self._m31_workshop_role_users()
+        out, seen = [], set()
+        for assignee, on_behalf in super()._approval_substitutes(users, excluded):
+            if on_behalf and assignee not in role:
+                assignee, on_behalf = on_behalf, None
+            if assignee.id not in seen:
+                seen.add(assignee.id)
+                out.append((assignee, on_behalf))
+        return out
 
     def action_dofa_approve(self):
         """The M63 apply method for an extra part: only from the approver's
@@ -148,9 +187,8 @@ class FixWorkshopPartLineApproval(models.Model):
                     "Segregation of duties: the repairing technician cannot approve extra "
                     "parts on his own job."
                 )
-        # The approver usually holds a DOFA tier and no workshop role; the
-        # DOFA rules check his tier group and the creator on users, so the
-        # stamp is written as the system once the checks above have passed.
+        # The approver holds the DOFA tier and a workshop role (routing above).
+        # The stamp is written as the system once the checks above have passed.
         super(FixWorkshopPartLineApproval, self.sudo()).action_dofa_approve()
         return True
 
