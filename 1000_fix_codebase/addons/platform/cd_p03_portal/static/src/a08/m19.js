@@ -330,6 +330,8 @@ export const SCREENS = {
     cols: ['name', 'date', 'journal_id', 'ref', 'amount_total', 'reversed_entry_id'],
     actions: [
       { m: 'action_fix_reverse_manual', l: 'Reverse (routed for approval)', ask: 'Why is this entry reversed?', kwarg: 'reason' },
+      /* round-2 finance journey: the reversal on the entry's own date, while its period is open */
+      { m: 'action_fix_reverse_manual_original', l: 'Reverse on Original Date (routed for approval)', ask: 'Why is this entry reversed?', kwarg: 'reason' },
     ] },
   'M19-je': { kind: 'je_editor' },
   'M19-tb': { kind: 'statement', report: 'trial_balance' },
