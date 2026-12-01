@@ -329,7 +329,9 @@ class TestQualitySupervision:
         )
 
     def test_an_agent_can_neither_edit_nor_delete_nor_self_score(self, env, make_user, ou):
-        agent, evaluator = make_user(), make_user()
+        # ERP readiness int5 (decision 2): QA scores are recorded by the
+        # contact-centre supervisors; the agent reads and disputes their own
+        agent, evaluator = make_user(), make_user(SUPERVISOR)
         evaluation = self._evaluation(env, ou, agent, evaluator)
         with pytest.raises(UserError, match="own QA score"):
             evaluation.with_user(agent).write({"score": 100})
@@ -338,15 +340,18 @@ class TestQualitySupervision:
         with pytest.raises(UserError):
             evaluation.with_user(agent).write({"state": "final"})
         with pytest.raises(UserError, match="own interaction"):
-            self._evaluation(env, ou, agent, agent)
+            scorer = make_user(SUPERVISOR)
+            self._evaluation(env, ou, scorer, scorer)
         # The evaluator still corrects a score that nobody has disputed.
         evaluation.with_user(evaluator).write({"score": 45})
         assert evaluation.score == 45
 
     def test_dispute_then_supervisor_calibration_and_final(self, env, make_user, ou):
+        # the score is recorded by a supervisor; `evaluator` is a fellow agent
+        # with no calibration authority (decision 2: no QA row of their own)
         agent, evaluator = make_user(), make_user()
         supervisor = make_user(SUPERVISOR)
-        evaluation = self._evaluation(env, ou, agent, evaluator)
+        evaluation = self._evaluation(env, ou, agent, make_user(SUPERVISOR))
         with pytest.raises(UserError):
             evaluation.with_user(evaluator).action_dispute(reason="not mine to dispute")
         with pytest.raises(UserError, match="reason"):
@@ -371,15 +376,18 @@ class TestQualitySupervision:
             evaluation.with_user(supervisor).write({"score": 99})
 
     def test_a_supervisor_cannot_calibrate_their_own_score(self, env, make_user, ou):
-        supervisor, evaluator = make_user(SUPERVISOR), make_user()
+        supervisor, evaluator = make_user(SUPERVISOR), make_user(SUPERVISOR)
         evaluation = self._evaluation(env, ou, supervisor, evaluator)
         with pytest.raises(AccessError, match="own"):
             evaluation.with_user(supervisor).action_finalise(note="fine")
 
     def test_only_a_supervisor_publishes_or_retires_a_rubric(self, env, make_user):
         agent, supervisor = make_user(), make_user(SUPERVISOR)
+        # int5 (decision 2): a rubric is drafted by the QA supervisors
         rubric = (
-            env["fix.cc.qa.rubric"].with_user(agent).create({"name": "P2 Rubric", "code": "P2R"})
+            env["fix.cc.qa.rubric"]
+            .with_user(make_user(SUPERVISOR))
+            .create({"name": "P2 Rubric", "code": "P2R"})
         )
         env["fix.cc.qa.criterion"].create(
             {
@@ -616,9 +624,11 @@ CORPUS_ONLY_UTTERANCE = "zebra ticket whereabouts kindly"
 
 @pytest.fixture
 def release_parties(make_user):
+    # int5 (decision 2): the assistant's corpus and golden set are curated by
+    # the contact-centre supervisors (the agent role holds no dataset row)
     return SimpleNamespace(
-        author=make_user(),
-        qa=make_user(),
+        author=make_user(SUPERVISOR),
+        qa=make_user(SUPERVISOR),
         director=make_user(T3),
     )
 

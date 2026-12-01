@@ -65,6 +65,14 @@ T2 = "cd_entity_config.group_dofa_tier_2"
 T3 = "cd_entity_config.group_dofa_tier_3"
 T4 = "cd_entity_config.group_dofa_tier_4"
 T5 = "cd_entity_config.group_dofa_tier_5"
+# ERP readiness int5 (decision 2): the record's creator holds the role of the
+# area that owns it - the contact-centre agent role does not carry them
+MKT = "cd_campaign.group_marketing_officer"
+LOY = "cd_loyalty.group_loyalty_officer"
+LOYM = "cd_loyalty.group_loyalty_manager"
+PARTY = "cd_rbac_ext.group_ws_party_master"
+QUOTE = "cd_quotation.group_quotation_user"
+FRONT = "cd_rbac_ext.group_ws_front_desk"  # books service estimates (svc2)
 
 
 def rule_in_force(env, make_user, ladder, reference):
@@ -121,7 +129,7 @@ class TestTierIsStoredAndFailsClosed:
         assert _stored_tier(env, c) == "tier_2", "S1: the column used to be NULL here"
 
     def test_a_plain_users_campaign_stores_its_tier(self, env, make_user):
-        maker = make_user()
+        maker = make_user(MKT)
         camp = env["fix.campaign"].with_user(maker).create({"name": "BYP camp", "budget": 300000.0})
         assert _stored_tier(env, camp) == "tier_4"
 
@@ -244,7 +252,7 @@ class TestApprovalCoversWhatWasApproved:
         c.with_user(raiser)._dofa_assert_approved("Service recovery concession")
 
     def test_campaign_launch_rechecks_the_approval_against_the_budget(self, env, make_user):
-        maker, director = make_user(), make_user(T3)
+        maker, director = make_user(MKT), make_user(T3)
         camp = (
             env["fix.campaign"]
             .with_user(maker)
@@ -269,7 +277,7 @@ class TestApprovalCoversWhatWasApproved:
 
     def test_campaign_tiers_follow_the_ladder_in_force(self, env, make_user):
         """The 50,000 / 200,000 literals are gone: a ruled ladder moves them."""
-        maker = make_user()
+        maker = make_user(MKT)
         camp = (
             env["fix.campaign"]
             .with_user(maker)
@@ -307,7 +315,7 @@ class TestApprovalCoversWhatWasApproved:
                 camp.action_launch()
 
     def test_campaign_state_cannot_be_written_to_running(self, env, make_user):
-        maker = make_user()
+        maker = make_user(MKT)
         camp = env["fix.campaign"].with_user(maker).create({"name": "BYP run", "budget": 1000.0})
         with pytest.raises(UserError):
             camp.write({"state": "running"})
@@ -331,7 +339,7 @@ def account(env, customer):
 
 class TestLoyalty:
     def test_a_manual_accrual_cannot_mint_points_without_approval(self, env, make_user, account):
-        clerk = make_user()
+        clerk = make_user(LOY)
         line = (
             env["fix.loyalty.ledger"]
             .with_user(clerk)
@@ -342,7 +350,7 @@ class TestLoyalty:
             line.action_post()
 
     def test_a_small_manual_accrual_still_posts(self, env, make_user, account):
-        clerk = make_user()
+        clerk = make_user(LOY)
         line = (
             env["fix.loyalty.ledger"]
             .with_user(clerk)
@@ -352,7 +360,7 @@ class TestLoyalty:
         assert line.state == "posted" and account.points_balance == 200
 
     def test_a_posted_line_cannot_be_edited(self, env, make_user, account):
-        clerk = make_user()
+        clerk = make_user(LOY)
         line = (
             env["fix.loyalty.ledger"]
             .with_user(clerk)
@@ -363,7 +371,7 @@ class TestLoyalty:
             line.write({"points": 99999})
 
     def test_balance_and_state_cannot_be_written(self, env, make_user, account):
-        clerk = make_user()
+        clerk = make_user(LOY)
         with pytest.raises(UserError):
             account.with_user(clerk).write({"points_balance": 4242424})
         with pytest.raises(UserError):
@@ -378,7 +386,7 @@ class TestLoyalty:
 
     def test_a_frozen_wallet_is_not_released_by_reactivation(self, env, make_user, account):
         account._guarded().write({"state": "frozen"})
-        clerk = make_user()
+        clerk = make_user(LOY)
         with pytest.raises(UserError, match="frozen"):
             account.with_user(clerk).action_activate()
         # The release is routed through the M63 inbox (A03 P2 M10).
@@ -386,7 +394,7 @@ class TestLoyalty:
         assert account.state == "active"
 
     def test_retiring_a_scheme_withdraws_its_approval(self, env, make_user, account):
-        maker, director = make_user(), make_user(T3)
+        maker, director = make_user(LOYM), make_user(T3)
         scheme = (
             env["fix.loyalty.scheme"]
             .with_user(maker)
@@ -417,7 +425,7 @@ class TestPartyMaster:
         # whoever decided the line-manager round.
         lm_grp = "cd_party_master.group_party_registration_lm"
         admin_grp = "cd_party_master.group_party_registration_admin"
-        requester = make_user()
+        requester = make_user(PARTY)
         approver = make_user("base.group_partner_manager", lm_grp, admin_grp)
         admin = make_user(admin_grp)
         req = (
@@ -467,7 +475,7 @@ class TestPartyMaster:
                 "notice_version_id": notice.id,
             }
         )
-        clerk = make_user()
+        clerk = make_user(PARTY)
         grant.with_user(clerk).action_withdraw()
         withdrawal = grant.superseded_by_id
         with pytest.raises(UserError):
@@ -598,7 +606,7 @@ def estimate_of(env, customer):
 
 class TestDiscountApproval:
     def test_a_requester_cannot_approve_their_own_discount(self, env, make_user, estimate_of):
-        requester = make_user()
+        requester = make_user(QUOTE)
         estimate = estimate_of(env.user)
         req = (
             env["fix.discount.approval"]
@@ -627,7 +635,7 @@ class TestDiscountApproval:
     def test_a_seller_cannot_approve_their_own_estimate_discount(self, env, make_user, estimate_of):
         """A11 P2: the estimate discount DOFA is a routed M63 request — the
         stamp is given from the approver's inbox, never by a direct press."""
-        seller = make_user(T4)
+        seller = make_user(T4, FRONT)
         estimate = estimate_of(seller, discount=400.0)  # 40%
         assert estimate.dofa_tier_required == "tier_4"
         with pytest.raises(UserError, match="inbox"):
@@ -663,7 +671,7 @@ class TestDiscountApproval:
     ):
         """R4: the estimate discount runs through fix.dofa.mixin, so the
         amount pin and the immediate withdrawal apply to it as well."""
-        seller = make_user()
+        seller = make_user(FRONT)
         estimate = estimate_of(seller, discount=120.0)  # 12% -> Tier 2
         manager = make_user(T2)
         approve_via_inbox(
@@ -677,12 +685,12 @@ class TestDiscountApproval:
         # is pressed by a colleague: the seller prepared the estimate and is
         # refused on segregation of duties before the sign-off is even read.
         estimate.with_user(seller).action_send()
-        colleague = make_user()
+        colleague = make_user(FRONT)
         with pytest.raises(ValidationError, match="sign-off"):
             estimate.with_user(colleague).action_approve()
 
     def test_a_front_desk_discount_needs_no_approval(self, env, make_user, estimate_of):
-        seller = make_user()
+        seller = make_user(FRONT)
         # 4%: below the first band of the single M11 discount ladder (owner
         # decision D3-03, 12 Nov 2026: the estimate's own 5/15/30/50 bands,
         # where 4% read "tier_1", were retired) - no approval either way
@@ -724,7 +732,7 @@ class TestLedgerReversal:
     def _posted(self, env, make_user, account, points):
         line = (
             env["fix.loyalty.ledger"]
-            .with_user(make_user())
+            .with_user(make_user(LOY))
             .create({"account_id": account.id, "transaction_type": "accrual", "points": points})
         )
         line.action_post()
@@ -732,7 +740,7 @@ class TestLedgerReversal:
 
     def test_a_small_reversal_posts_and_marks_the_original(self, env, make_user, account):
         line = self._posted(env, make_user, account, 300)
-        clerk = make_user()
+        clerk = make_user(LOY)
         with pytest.raises(UserError, match="why"):
             line.with_user(clerk).action_reverse()
         result = line.with_user(clerk).action_reverse(reason="Accrued on a cancelled order")
@@ -746,7 +754,7 @@ class TestLedgerReversal:
             line.with_user(clerk).action_reverse(reason="again")
 
     def test_a_large_reversal_needs_a_second_persons_approval(self, env, make_user, account):
-        clerk = make_user()
+        clerk = make_user(LOY)
         small = self._posted(env, make_user, account, 400)
         small_rev = env["fix.loyalty.ledger"].browse(
             small.with_user(clerk).action_reverse(reason="Duplicate accrual")["reversal_id"]
@@ -769,7 +777,7 @@ class TestLedgerReversal:
 
     def test_reversal_fields_cannot_be_forged(self, env, make_user, account):
         line = self._posted(env, make_user, account, 100)
-        clerk = make_user()
+        clerk = make_user(LOY)
         draft = (
             env["fix.loyalty.ledger"]
             .with_user(clerk)

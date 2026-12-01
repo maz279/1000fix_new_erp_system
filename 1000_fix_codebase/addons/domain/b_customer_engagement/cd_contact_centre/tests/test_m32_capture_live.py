@@ -171,6 +171,19 @@ def test_the_pick_forms_open_their_record_for_the_role_that_works_them(c, p03):
     forms open for the contact-centre supervisor (the M32 role); the asker
     opens their own answer; another plain employee opens neither."""
     ask = _ask(c, c.agent)
+    # a plain employee (no contact-centre role: the suite's agents all hold one
+    # since the ACL wave, and an agent on duty reviews any AI answer, below)
+    plain = (
+        c.env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "m32cap plain",
+                "login": "m32cap_plain",
+                "group_ids": [(6, 0, [c.env.ref("base.group_user").id])],
+            }
+        )
+    )
     cand = (
         c.env["fix.assistant.intent.candidate"]
         .sudo()
@@ -184,7 +197,7 @@ def test_the_pick_forms_open_their_record_for_the_role_that_works_them(c, p03):
     ):
         got = p03.form(c.sup1, model=rec._name, record_id=rec.id, fields=_form_fields(screen))
         assert not got.get("error"), (screen, got)
-        got = p03.form(c.agent2, model=rec._name, record_id=rec.id, fields=_form_fields(screen))
+        got = p03.form(plain, model=rec._name, record_id=rec.id, fields=_form_fields(screen))
         assert got.get("error") and not got.get("record"), (screen, got)
     for screen in ("M32-form-review-answer", "M32-form-send-answer"):
         got = p03.form(c.agent, model=ask._name, record_id=ask.id, fields=_form_fields(screen))

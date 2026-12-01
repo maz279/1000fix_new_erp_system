@@ -399,7 +399,7 @@ def test_detail_bundles_transcript_and_customer_360(env, agent):
     env["fix.device"].create(
         {"device_model_id": model.id, "owner_id": customer.id, "serial_number": "SN-CC-360"}
     )
-    with _console(env, env.ref("base.user_admin")) as ctrl:
+    with _console(env, agent) as ctrl:  # the console is the agent's (ACL wave)
         missing = ctrl.conversation_detail()
         unknown = ctrl.conversation_detail(conversation_id=999999999)
         bare = ctrl.conversation_detail(conversation_id=anonymous.id)

@@ -492,6 +492,8 @@ class TestM10Loyalty:
         the credit still cannot clear their own."""
         _, account = loyalty
         director = _approver(env, 3, "a03.dofa.t3.self@example.com")
+        # int5 (decision 2): the operator raising the credit is a loyalty officer
+        director.write({"group_ids": [(4, env.ref("cd_loyalty.group_loyalty_officer").id)]})
         line = (
             env["fix.loyalty.ledger"]
             .with_user(director)
