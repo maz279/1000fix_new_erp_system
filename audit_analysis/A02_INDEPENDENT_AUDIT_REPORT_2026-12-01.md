@@ -432,7 +432,7 @@ A builder agent built them on `fix/a02-lead-gaps` (worktree `a02g-wt`, DB `fix_t
 ## 10. Deployed (1 Dec 2026)
 
 The user approved the deploy ("Yes, deploy both").
-- **Backups (13:17 local):** `backupsix_real_pre_a02r3_2026-12-01.dump` and `backupsix_dev_pre_a02r3_2026-12-01.dump`.
+- **Backups (13:17 local):** `backups\fix_real_pre_a02r3_2026-12-01.dump` and `backups\fix_dev_pre_a02r3_2026-12-01.dump`.
 - **Code:** live-release moved to f2b3ca6b2, the shared tip. That is this work plus two A06 test and docs commits.
 - **Docker outage:** at 13:18 Docker Desktop auto-updated and quit, which stopped Postgres and both live ports until 13:26. Docker was restarted once the installer exited, and Postgres came back on its own.
 - **Upgrade:** 24 modules, `-u` from live-release, on fix_real (13:29) then fix_dev (13:30). Both returned rc 0 with no ERROR lines. One restart followed at 13:30:43.
