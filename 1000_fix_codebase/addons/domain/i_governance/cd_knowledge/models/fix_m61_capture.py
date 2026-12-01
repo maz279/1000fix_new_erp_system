@@ -473,8 +473,63 @@ class FixKnowledgeReview(models.Model):
 
     _name = "fix.knowledge.review"
     _description = "Knowledge Review Request"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): both decisions are routed M63
+    # approvals. Requesting the review routes it to the NAMED reviewer's
+    # inbox; a safety-critical pass then routes the sign-off to a Quality
+    # Manager who neither wrote nor reviewed it. Nobody presses Approve.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "id desc"
+
+    _approval_domain = "other"
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state in ("requested", "reviewed") for rec in self)
+
+    def _approval_group_xmlid(self):
+        # the technical review is the named Knowledge Publisher's; the safety
+        # sign-off the Quality Manager's (resolved without a manifest edge)
+        return QM_GROUP if self.state == "reviewed" else PUBLISHER_GROUP
+
+    def _approval_holders(self, group):
+        """The technical review goes to the reviewer the author named (a
+        Knowledge Publisher who did not write it, checked at the request)."""
+        self.ensure_one()
+        if self.state == "requested":
+            return self.sudo().reviewer_id.filtered("active") - self._approval_excluded()
+        return super()._approval_holders(group)
+
+    def _approval_excluded(self):
+        """Never the author; at the safety sign-off never the reviewer either."""
+        excluded = super()._approval_excluded()
+        for rec in self.sudo():
+            subject = rec.article_id or rec.tree_id
+            excluded |= subject._fix_authors() if subject else excluded.browse()
+            if rec.state == "reviewed":
+                excluded |= rec.reviewer_id
+        return excluded.sudo()
+
+    def _approval_apply(self):
+        """The inbox decision is the stage the review is at; the approver's
+        comment is the review note. A safety-critical pass opens the Quality
+        Manager's sign-off as a request of its own."""
+        note = self._approval_decision_comment()
+        if self.state == "reviewed":
+            return self.action_safety_approve(note=note)
+        result = self.action_approve(note=note)
+        if self.state == "reviewed":
+            self._guarded().write({"approval_state": "none", "approval_request_id": False})
+            self.action_request_approval(
+                justification="Safety-critical content: the Quality Manager's sign-off "
+                "(BRU-KMS-03) after the technical review."
+            )
+        return result
+
+    def _approval_on_rejected(self, comment):
+        """An inbox rejection returns the content to its author, with the reason."""
+        self.sudo().filtered(lambda r: r.state in ("requested", "reviewed")).action_return(
+            note=comment or "Rejected in the approval inbox."
+        )
 
     name = fields.Char(string="Review No.", default="New", readonly=True, copy=False)
     company_id = fields.Many2one(
@@ -605,11 +660,17 @@ class FixKnowledgeReview(models.Model):
                     "safety_required": bool(subject.safety_critical),
                 }
             )
-            rec.activity_schedule(
-                "mail.mail_activity_data_todo",
-                user_id=rec.reviewer_id.id,
-                summary="Review: %s" % subject.name,
-            )
+            if self.env.su:
+                # the system itself (a migration, a seed) decides directly
+                rec.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    user_id=rec.reviewer_id.id,
+                    summary="Review: %s" % subject.name,
+                )
+            else:
+                # owner decision 4: the request IS the routed approval; the
+                # engine gives the named reviewer the inbox task and to-do
+                rec.action_request_approval(justification=rec.request_note or False)
         return records
 
     def write(self, vals):
@@ -632,13 +693,14 @@ class FixKnowledgeReview(models.Model):
             )
 
     def action_approve(self, note=""):
-        """The named reviewer passes the content (technical review)."""
+        """The named reviewer passes the content (technical review). Owner
+        decision 4: decided from the reviewer's M63 inbox."""
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "requested":
                 raise UserError("%s is not awaiting review." % rec.name)
-            _only_by(
-                self.env, rec.reviewer_id, "Only %s reviews %s." % (rec.reviewer_id.name, rec.name)
-            )
+            if not self.env.su and rec._approval_authority_user() != rec.reviewer_id:
+                raise UserError("Only %s reviews %s." % (rec.reviewer_id.name, rec.name))
             rec._require_unchanged()
             nxt = "reviewed" if rec.safety_required else "approved"
             rec._guarded().write(
@@ -674,6 +736,8 @@ class FixKnowledgeReview(models.Model):
             rec._guarded().write(
                 {"state": "returned", "decided_on": fields.Datetime.now(), "comments": note.strip()}
             )
+            # returning it closes the approval request still pending
+            rec._approval_void("returned to the author: %s" % note.strip())
             author = rec._subject().create_uid
             if author:
                 rec.activity_schedule(
@@ -686,16 +750,19 @@ class FixKnowledgeReview(models.Model):
 
     def action_safety_approve(self, note=""):
         """BRU-KMS-03: the Quality Manager's additional approval of
-        safety-critical content — never its author or its reviewer."""
+        safety-critical content — never its author or its reviewer. Owner
+        decision 4: decided from the Quality Manager's M63 inbox."""
+        self._approval_assert_routed()
         for rec in self:
             if rec.state != "reviewed":
                 raise UserError("%s is not awaiting a safety sign-off." % rec.name)
             if not self.env.su:
-                if not _is_quality_manager(self.env, self.env.user):
+                if not _is_quality_manager(self.env, rec._approval_authority_user()):
                     raise UserError(
                         "Only the Quality Manager signs off safety content (BRU-KMS-03)."
                     )
-                if self.env.user in rec._subject()._fix_authors() | rec.reviewer_id:
+                conflicted = rec._subject().sudo()._fix_authors() | rec.sudo().reviewer_id
+                if conflicted & rec._approval_acting_users():
                     raise UserError(
                         "The safety sign-off of %s is given by someone who neither wrote nor "
                         "reviewed it." % rec.name
@@ -704,7 +771,7 @@ class FixKnowledgeReview(models.Model):
             rec._guarded().write(
                 {
                     "state": "approved",
-                    "safety_approved_by_id": self.env.user.id,
+                    "safety_approved_by_id": rec._approval_authority_user().id,
                     "safety_approved_on": fields.Datetime.now(),
                     "comments": "\n".join(x for x in (rec.comments, note) if x) or False,
                 }
@@ -721,6 +788,7 @@ class FixKnowledgeReview(models.Model):
             ):
                 raise UserError("Only who requested %s, or a publisher, cancels it." % rec.name)
             rec._guarded().write({"state": "cancelled"})
+            rec._approval_void("review %s cancelled" % rec.name)
         return True
 
 

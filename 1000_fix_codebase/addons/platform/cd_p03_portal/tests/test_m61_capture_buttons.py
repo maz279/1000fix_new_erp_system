@@ -36,6 +36,14 @@ SRC = HERE.parent / "static" / "src"
 CONTROLLER = HERE.parent / "controllers" / "a10" / "m61.py"
 WRITABLE_FILE = HERE.parent / "controllers" / "a10" / "writable.py"
 KMS = HERE.parents[2] / "domain" / "i_governance" / "cd_knowledge"
+ENGINE = (
+    HERE.parents[2]
+    / "domain"
+    / "i_governance"
+    / "cd_workflow_engine"
+    / "models"
+    / "fix_approval_engine.py"
+)
 
 _spec = importlib.util.spec_from_file_location(
     "_estate_pages", HERE / "test_estate_module_pages.py"
@@ -148,17 +156,47 @@ def _writable():
     return out
 
 
+def _class_members(cls):
+    flds = set()
+    for stmt in cls.body:
+        if (
+            isinstance(stmt, ast.Assign)
+            and isinstance(stmt.targets[0], ast.Name)
+            and isinstance(stmt.value, ast.Call)
+            and isinstance(stmt.value.func, ast.Attribute)
+            and getattr(stmt.value.func.value, "id", "") == "fields"
+        ):
+            flds.add(stmt.targets[0].id)
+    return flds, {f.name for f in cls.body if isinstance(f, ast.FunctionDef)}
+
+
+def _approvable_members():
+    """What fix.approvable.mixin gives a model that inherits it (owner
+    decision 4: routed approvals offer Request / Recall and show the M63
+    approval state)."""
+    tree = ast.parse(ENGINE.read_text(encoding="utf-8"))
+    cls = next(
+        n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "FixApprovableMixin"
+    )
+    return _class_members(cls)
+
+
 def _model_classes():
-    """{model: ({fields}, {methods})} defined or extended in cd_knowledge."""
+    """{model: ({fields}, {methods})} defined or extended in cd_knowledge,
+    with what fix.approvable.mixin brings to a model that inherits it."""
     out = {}
+    mixin = _approvable_members()
     for path in (KMS / "models").glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
             names, flds = set(), set()
+            inherits = set()
             for stmt in cls.body:
                 if not (isinstance(stmt, ast.Assign) and isinstance(stmt.targets[0], ast.Name)):
                     continue
                 target = stmt.targets[0].id
+                if target == "_inherit" and isinstance(stmt.value, ast.List):
+                    inherits = {ast.literal_eval(e) for e in stmt.value.elts}
                 if target in ("_name", "_inherit") and isinstance(stmt.value, ast.Constant):
                     names.add(stmt.value.value)
                 elif (
@@ -168,6 +206,9 @@ def _model_classes():
                 ):
                     flds.add(target)
             methods = {f.name for f in cls.body if isinstance(f, ast.FunctionDef)}
+            if "fix.approvable.mixin" in inherits:
+                flds |= mixin[0]
+                methods |= mixin[1]
             for name in names:
                 entry = out.setdefault(name, (set(), set()))
                 entry[0].update(flds)

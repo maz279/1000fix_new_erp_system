@@ -25,7 +25,14 @@ SURFACES = {
     "fix.knowledge.review": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_return", "action_safety_approve", "action_cancel"},
+        # owner decision 4: the review and the safety sign-off are decided from
+        # the reviewer's / Quality Manager's M63 inbox (the request routes them)
+        "actions": {
+            "action_request_approval",
+            "action_recall_approval",
+            "action_return",
+            "action_cancel",
+        },
         "pickers": {
             "reviewer_id": _INTERNAL,
             "article_id": [("state", "=", "draft")],
