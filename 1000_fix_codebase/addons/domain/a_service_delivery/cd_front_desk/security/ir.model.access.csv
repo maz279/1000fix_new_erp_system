@@ -91,5 +91,23 @@ access_fix_escalation_event_fd_cashier,fix.escalation.event fd_cashier,cd_servic
 access_fix_escalation_event_fd_manager,fix.escalation.event fd_manager,cd_service_order.model_fix_escalation_event,group_fd_branch_manager,1,1,0,0
 access_fix_escalation_event_fd_agent,fix.escalation.event fd_agent,cd_service_order.model_fix_escalation_event,group_fd_queue_agent,1,1,0,0
 access_fix_escalation_event_fd_refund,fix.escalation.event fd_refund,cd_service_order.model_fix_escalation_event,group_fd_refund_approver,1,0,0,0
-access_fix_cash_movement_dofa_approver,fix.cash.movement dofa approver,model_fix_cash_movement,cd_entity_config.group_dofa_tier_1,1,0,0,0
-access_fix_cash_shift_dofa_approver,fix.cash.shift dofa approver,model_fix_cash_shift,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_cash_movement_dofa_approver,fix.cash.movement dofa approver,model_fix_cash_movement,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_cash_shift_dofa_approver,fix.cash.shift dofa approver,model_fix_cash_shift,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_cash_movement_dofa_tier_2_routed,fix.cash.movement dofa tier 2 (routed approver),model_fix_cash_movement,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_cash_movement_dofa_tier_3_routed,fix.cash.movement dofa tier 3 (routed approver),model_fix_cash_movement,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_cash_movement_dofa_tier_4_routed,fix.cash.movement dofa tier 4 (routed approver),model_fix_cash_movement,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_cash_movement_dofa_tier_5_routed,fix.cash.movement dofa tier 5 (routed approver),model_fix_cash_movement,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_cash_shift_dofa_tier_2_routed,fix.cash.shift dofa tier 2 (routed approver),model_fix_cash_shift,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_cash_shift_dofa_tier_3_routed,fix.cash.shift dofa tier 3 (routed approver),model_fix_cash_shift,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_cash_shift_dofa_tier_4_routed,fix.cash.shift dofa tier 4 (routed approver),model_fix_cash_shift,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_cash_shift_dofa_tier_5_routed,fix.cash.shift dofa tier 5 (routed approver),model_fix_cash_shift,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_walkin_intake_dofa_tier_1_routed,fix.walkin.intake dofa tier 1 (routed approver),model_fix_walkin_intake,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_walkin_intake_dofa_tier_2_routed,fix.walkin.intake dofa tier 2 (routed approver),model_fix_walkin_intake,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_walkin_intake_dofa_tier_3_routed,fix.walkin.intake dofa tier 3 (routed approver),model_fix_walkin_intake,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_walkin_intake_dofa_tier_4_routed,fix.walkin.intake dofa tier 4 (routed approver),model_fix_walkin_intake,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_walkin_intake_dofa_tier_5_routed,fix.walkin.intake dofa tier 5 (routed approver),model_fix_walkin_intake,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_counter_sale_dofa_tier_1_routed,fix.counter.sale dofa tier 1 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_counter_sale_dofa_tier_2_routed,fix.counter.sale dofa tier 2 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_counter_sale_dofa_tier_3_routed,fix.counter.sale dofa tier 3 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_counter_sale_dofa_tier_4_routed,fix.counter.sale dofa tier 4 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_counter_sale_dofa_tier_5_routed,fix.counter.sale dofa tier 5 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_5,1,1,0,0

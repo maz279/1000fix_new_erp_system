@@ -86,5 +86,19 @@ access_fix_so_part_exemption_wty_officer,fix.so.part.exemption wty_officer,cd_se
 access_fix_escalation_event_wty_clerk,fix.escalation.event wty_clerk,cd_service_order.model_fix_escalation_event,group_warranty_claims_clerk,1,0,0,0
 access_fix_escalation_event_wty_officer,fix.escalation.event wty_officer,cd_service_order.model_fix_escalation_event,cd_device_registry.group_warranty_officer,1,0,0,0
 access_fix_warranty_void_device_agent,fix.warranty.void device registry agent,model_fix_warranty_void,cd_device_registry.group_device_registry_user,1,0,0,0
-access_fix_protection_claim_dofa_approver,fix.protection.claim dofa approver,model_fix_protection_claim,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_protection_claim_dofa_approver,fix.protection.claim dofa approver,model_fix_protection_claim,cd_entity_config.group_dofa_tier_1,1,1,0,0
 access_fix_protection_policy_dofa_approver,fix.protection.policy dofa approver,model_fix_protection_policy,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_protection_claim_dofa_tier_2_routed,fix.protection.claim dofa tier 2 (routed approver),model_fix_protection_claim,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_protection_claim_dofa_tier_3_routed,fix.protection.claim dofa tier 3 (routed approver),model_fix_protection_claim,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_protection_claim_dofa_tier_4_routed,fix.protection.claim dofa tier 4 (routed approver),model_fix_protection_claim,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_protection_claim_dofa_tier_5_routed,fix.protection.claim dofa tier 5 (routed approver),model_fix_protection_claim,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_warranty_claim_dofa_tier_1_routed,fix.warranty.claim dofa tier 1 (routed approver),model_fix_warranty_claim,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_warranty_claim_dofa_tier_2_routed,fix.warranty.claim dofa tier 2 (routed approver),model_fix_warranty_claim,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_warranty_claim_dofa_tier_3_routed,fix.warranty.claim dofa tier 3 (routed approver),model_fix_warranty_claim,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_warranty_claim_dofa_tier_4_routed,fix.warranty.claim dofa tier 4 (routed approver),model_fix_warranty_claim,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_warranty_claim_dofa_tier_5_routed,fix.warranty.claim dofa tier 5 (routed approver),model_fix_warranty_claim,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_warranty_transfer_dofa_tier_1_routed,fix.warranty.transfer dofa tier 1 (routed approver),model_fix_warranty_transfer,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_warranty_transfer_dofa_tier_2_routed,fix.warranty.transfer dofa tier 2 (routed approver),model_fix_warranty_transfer,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_warranty_transfer_dofa_tier_3_routed,fix.warranty.transfer dofa tier 3 (routed approver),model_fix_warranty_transfer,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_warranty_transfer_dofa_tier_4_routed,fix.warranty.transfer dofa tier 4 (routed approver),model_fix_warranty_transfer,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_warranty_transfer_dofa_tier_5_routed,fix.warranty.transfer dofa tier 5 (routed approver),model_fix_warranty_transfer,cd_entity_config.group_dofa_tier_5,1,1,0,0
