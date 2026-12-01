@@ -58,6 +58,23 @@ _ENTRY_NAME_BLOCK = 400
 SKIP_PARTY_DEDUP = "fix_skip_party_dedup"
 _SKIP_PARTY_DEDUP_TOKEN = object()
 
+# ERP readiness round 2 (N3): an employee work contact is INTERNAL. A walk-in
+# who gave an employee's work number was attached to the employee's contact
+# (the typed name dropped), caller ID answered with the employee, and the desk
+# could not register the customer (a "duplicate" of the employee). Customer
+# lookups by phone, and the entry duplicate check, now pass over a party that
+# is an internal work contact and trades with nobody. A party with any of
+# these is a trading party, whatever flag it carries.
+_EXTERNAL_ROLE_TYPES = (
+    "customer",
+    "vendor",
+    "seller",
+    "brand_partner",
+    "contractor",
+    "carrier",
+    "government",
+)
+
 
 class ResPartner(models.Model):
     _name = "res.partner"
@@ -149,6 +166,40 @@ class ResPartner(models.Model):
         copy=False,
         help="MIG-03: permanent source system reference (FR-SRM-088)",
     )
+    # N2/N3: stamped by hr when it creates an employee's work contact (system
+    # code only: a guarded field). It marks the party as internal; it never
+    # makes a customer or vendor internal (_fix_internal_work_contacts).
+    fix_internal_work_contact = fields.Boolean(
+        string="Employee Work Contact",
+        readonly=True,
+        copy=False,
+        index=True,
+        help="Created by HR from an employee's work phone and e-mail. An internal party: "
+        "customer intake, caller ID and the duplicate check never match a customer "
+        "against it.",
+    )
+
+    def _fix_guarded_fields(self) -> set:
+        return super()._fix_guarded_fields() | {"fix_internal_work_contact"}
+
+    def _fix_is_trading_party(self) -> bool:
+        """True when this party deals with the business from outside: an
+        organisation, a customer or vendor (ranks), or any external role."""
+        self.ensure_one()
+        partner = self.sudo()
+        if partner.is_company or partner.party_class != "individual":
+            return True
+        for rank in ("customer_rank", "supplier_rank"):
+            if rank in partner._fields and (partner[rank] or 0) > 0:
+                return True
+        return bool(partner.role_ids.filtered(lambda r: r.role_type in _EXTERNAL_ROLE_TYPES))
+
+    def _fix_internal_work_contacts(self):
+        """The parties of this set that are internal work contacts and trade
+        with nobody. hr extends it (an employee's own internal user)."""
+        return self.filtered(
+            lambda p: p.sudo().fix_internal_work_contact and not p._fix_is_trading_party()
+        )
 
     @api.constrains("legacy_reference")
     def _check_legacy_reference_unique(self):
@@ -245,11 +296,15 @@ class ResPartner(models.Model):
 
     # --- D1: entry-time duplicate check (FR-CPM-026, BRU-CPM-03) -----------
     @api.model
-    def _fix_search_by_phone(self, phone, domain=None, limit=None):
+    def _fix_search_by_phone(self, phone, domain=None, limit=None, include_internal=False):
         """Parties whose stored phone is the same number as `phone`, however
         either was typed (+880 / 880 / spaces / dashes). Reads in the caller's
         environment (record rules apply); the digit comparison is SQL so the
-        whole party table is not loaded into Python."""
+        whole party table is not loaded into Python.
+
+        N3: an employee's internal work contact is not a customer, so it is
+        left out unless `include_internal` asks for it (intake, caller ID and
+        the duplicate check all look for the PARTY a number belongs to)."""
         key = match_key(phone)
         if not key:
             return self.browse()
@@ -263,7 +318,10 @@ class ResPartner(models.Model):
         ids = [pid for pid, stored in self.env.cr.fetchall() if phone_digits(stored) == key]
         if not ids:
             return self.browse()
-        return self.search([("id", "in", ids), *(domain or [])], limit=limit, order="id")
+        found = self.search([("id", "in", ids), *(domain or [])], order="id")
+        if not include_internal:
+            found -= found._fix_internal_work_contacts()
+        return found[:limit] if limit else found
 
     def _fix_dedup_rules(self):
         rules = self.env["fix.dedup.rule"].sudo().search([("active", "=", True)])

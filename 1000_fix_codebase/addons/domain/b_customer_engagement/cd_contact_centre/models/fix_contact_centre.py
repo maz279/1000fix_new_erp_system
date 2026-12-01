@@ -1034,15 +1034,20 @@ class FixConversation(models.Model):
         +8801XXXXXXXXX and the party held 01XXXXXXXXX (or the reverse): both
         sides are compared as the same BD number now. An e-mail identity is
         matched on the e-mail. Merged tombstones never answer; among several
-        parties holding the number, an active customer is preferred."""
+        parties holding the number, an active customer is preferred.
+
+        N3 (round 2): an employee's internal work contact is never the
+        caller's party: the phone lookup passes over it, and so does the
+        e-mail match."""
         identity = (identity or "").strip()
         Partner = self.env["res.partner"]
         if not identity:
             return Partner
         if "@" in identity:
-            return Partner.search(
-                [("email", "=ilike", identity), ("party_status", "!=", "merged")], limit=1
+            found = Partner.search(
+                [("email", "=ilike", identity), ("party_status", "!=", "merged")]
             )
+            return (found - found._fix_internal_work_contacts())[:1]
         found = Partner._fix_search_by_phone(identity, [("party_status", "!=", "merged")])
         if not found:
             return Partner

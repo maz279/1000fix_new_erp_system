@@ -57,6 +57,16 @@ class FixLoyaltyLedger(models.Model):
         redemption) are flagged system_generated and are governed where that
         path is configured. A redemption is already balance-checked."""
         self.ensure_one()
+        if (
+            self.system_generated
+            and self.reversal_of_id.transaction_type == "redemption"
+            and self.reversal_of_id.system_generated
+        ):
+            # N4: the system giving back points held on an order that was
+            # cancelled before it was billed (fix.loyalty.bill.redemption).
+            # Only superuser code sets system_generated; a person's reversal
+            # of a redemption line stays metered.
+            return 0.0
         if self.transaction_type == "adjustment" or self._fix_is_manual_debit():
             return abs(self.points or 0)
         # Any credit a person keys in mints points, whatever type it is
@@ -71,6 +81,24 @@ class FixLoyaltyLedger(models.Model):
         if len(self) == 1 and self._fix_is_manual_debit():
             return self._DOFA_MANUAL_DEBIT_THRESHOLDS
         return self._DOFA_POINT_THRESHOLDS
+
+    def _dofa_tier_for_amount(self, amount: float) -> str:
+        """ERP readiness round 2 (N5): a DOFA ladder in force for the ledger
+        (cd_entity_config) is read before _dofa_thresholds, and the REQ-text
+        ladder starts at Tier 0 - so it waved through manual debits of up to
+        500 points with no approval. Owner decision D4: a manual debit needs an
+        approval at ANY size. The D4 bands are the floor: a ladder may ask
+        for a higher tier, never a lower one."""
+        tier = super()._dofa_tier_for_amount(amount)
+        if len(self) == 1 and self._fix_is_manual_debit():
+            floor = self._DOFA_MANUAL_DEBIT_THRESHOLDS[-1][1]
+            for bound, band in self._DOFA_MANUAL_DEBIT_THRESHOLDS:
+                if amount <= bound:
+                    floor = band
+                    break
+            if self._dofa_tier_rank(floor) > self._dofa_tier_rank(tier):
+                tier = floor
+        return tier
 
     def _dofa_amount_label(self) -> str:
         self.ensure_one()
