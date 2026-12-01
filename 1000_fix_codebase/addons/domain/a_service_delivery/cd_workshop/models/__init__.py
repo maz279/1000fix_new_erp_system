@@ -23,4 +23,7 @@ from . import (
     # A02 independent audit AUD1 (30 Nov 2026): cost roll-up, crons, OU and the
     # field workshop-transfer consumer; extends the job above, so it is last
     fix_workshop_aud1,
+    # A02 lead gaps (1 Dec 2026) M01-N10: labour absorbed into the GL; extends
+    # the job transition above, so it is last
+    fix_workshop_labour_gl,
 )

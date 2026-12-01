@@ -17,7 +17,7 @@ Key Features:
 - Domain events emitted via fix_events outbox (AS-08)
 - 100% Bilingual support (English + Bengali)
 """,
-    "version": "19.0.2.2.4",
+    "version": "19.0.2.2.5",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Service Delivery/Workshop",
@@ -55,6 +55,8 @@ Key Features:
         "data/fix_workshop_a02r2_data.xml",
         # A02-AUD1 (30 Nov 2026): M31 crons and the field workshop-transfer consumer
         "data/fix_workshop_aud1_data.xml",
+        # A02 lead gaps (1 Dec 2026) M01-N10: the deferred labour-posting retry
+        "data/fix_workshop_labour_gl_data.xml",
         "views/fix_workshop_views.xml",
         "views/fix_workshop_menus.xml",
     ],
