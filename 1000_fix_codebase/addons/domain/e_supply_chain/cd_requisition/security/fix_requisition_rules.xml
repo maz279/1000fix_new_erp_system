@@ -45,4 +45,33 @@
         <field name="perm_read" eval="False"/>
         <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager') or user.has_group('cd_requisition.group_fix_procurement_receiver') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5') or user.has_group('base.group_system')) else ['&amp;', ('state', 'in', ('draft', 'submitted', 'rejected')), '|', ('create_uid', '=', user.id), ('requested_by.user_id', '=', user.id)]</field>
     </record>
+    <!-- ERP readiness int5 (2 Dec 2026, owner decision 2 - decided): a
+         requester READS the purchase orders raised from their own
+         requisitions (read only, via the requisition link) and confirms the
+         service received on them (BRU-PRO-19); the PO register itself is for
+         the roles that work it (any group beyond the internal-user baseline
+         with a read row on the model - res.users.fix_works_register). GLOBAL
+         for the reason given above; perm_read only on the orders and lines,
+         their write/create stay with the buyer rows. -->
+    <record id="rule_fix_purchase_order_requester_own" model="ir.rule">
+        <field name="name">fix.purchase.order: a requester reads own-requisition orders (roles: all)</field>
+        <field name="model_id" ref="model_fix_purchase_order"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if user.fix_works_register('fix.purchase.order') else ['|', '|', ('requisition_id.requested_by.user_id', '=', user.id), ('requisition_id.create_uid', '=', user.id), ('source_requisition_ids.requested_by.user_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_purchase_order_line_requester_own" model="ir.rule">
+        <field name="name">fix.purchase.order.line: a requester reads own-requisition order lines (roles: all)</field>
+        <field name="model_id" ref="model_fix_purchase_order_line"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if user.fix_works_register('fix.purchase.order.line') else ['|', '|', ('order_id.requisition_id.requested_by.user_id', '=', user.id), ('order_id.requisition_id.create_uid', '=', user.id), ('order_id.source_requisition_ids.requested_by.user_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_purchase_service_entry_requester_own" model="ir.rule">
+        <field name="name">fix.purchase.service.entry: a requester confirms own-requisition orders only (roles: all)</field>
+        <field name="model_id" ref="model_fix_purchase_service_entry"/>
+        <field name="domain_force">[(1, '=', 1)] if user.fix_works_register('fix.purchase.service.entry') else ['|', '|', ('purchase_order_id.requisition_id.requested_by.user_id', '=', user.id), ('purchase_order_id.requisition_id.create_uid', '=', user.id), ('purchase_order_id.source_requisition_ids.requested_by.user_id', '=', user.id)]</field>
+    </record>
 </odoo>
