@@ -39,6 +39,11 @@ def _company_domain(env, model):
     return ["|", ("company_id", "=", False), ("company_id", "in", env.user.company_ids.ids)]
 
 
+class _IntakeRefused(Exception):
+    """A refused intake: raised inside the intake savepoint so that the rows
+    it registered on the way (party, brand, model) are rolled back."""
+
+
 def _user_error(e):
     """Business-rule refusals (UserError / ValidationError / AccessError) are
     authored for the user and returned verbatim; anything else is generic."""
@@ -483,7 +488,9 @@ class P03ServiceOrderApiController(http.Controller):
 
         try:
             # A failed intake (e.g. the warranty gate) rolls back the partner /
-            # brand / device rows it registered on the way.
+            # brand / device rows it registered on the way. N6 (round 2): a
+            # refusal is RAISED out of the savepoint (_IntakeRefused); a return
+            # inside it released the savepoint and kept the new party.
             with env.cr.savepoint():
                 # 1. Customer (real partner lookup, else create from input).
                 # The party master stores the BD national form and refuses a
@@ -511,7 +518,7 @@ class P03ServiceOrderApiController(http.Controller):
                     else env["fix.branch"].search([], limit=1)
                 )
                 if not branch:
-                    return {"success": False, "error": "No branch matches the selection."}
+                    raise _IntakeRefused("No branch matches the selection.")
 
                 # 3. Device chain (brand → model → device, from real input)
                 brand_name = (kw.get("brand") or "").strip()
@@ -532,10 +539,7 @@ class P03ServiceOrderApiController(http.Controller):
                         }
                     )
                 if not brand:
-                    return {
-                        "success": False,
-                        "error": "Brand is required and the brand master is empty.",
-                    }
+                    raise _IntakeRefused("Brand is required and the brand master is empty.")
                 device_model = (
                     env["fix.device.model"].search(
                         [("name", "ilike", model_name), ("brand_id", "=", brand.id)], limit=1
@@ -558,10 +562,7 @@ class P03ServiceOrderApiController(http.Controller):
                 device = env["fix.device"].resolve_identifier(serial)
                 if not device:
                     if not serial:
-                        return {
-                            "success": False,
-                            "error": "Serial number is required to register a device.",
-                        }
+                        raise _IntakeRefused("Serial number is required to register a device.")
                     device = env["fix.device"].create(
                         {
                             "serial_number": serial,
@@ -597,6 +598,8 @@ class P03ServiceOrderApiController(http.Controller):
                     "branch": branch.name,
                     "state": order.state,
                 }
+        except _IntakeRefused as refused:
+            return {"success": False, "error": str(refused)}
         except Exception as e:
             logger.exception("Error in /p03/order/create")
             return {"success": False, "error": _user_error(e)}
