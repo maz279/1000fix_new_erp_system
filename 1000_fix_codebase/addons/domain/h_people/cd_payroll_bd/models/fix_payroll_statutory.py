@@ -181,21 +181,41 @@ def fiscal_months_remaining(day) -> int:
     return (6 - day.month) % 12 + 1
 
 
-def marginal_rate(annual_taxable, category="general", disabled_dependents=0) -> Decimal:
-    """The slab rate the last taka of `annual_taxable` is taxed at under the
-    engine's table (0 below the tax-free threshold). Read from the engine's
-    own constants: no rate is typed here."""
+def marginal_rate(
+    annual_taxable, category="general", disabled_dependents=0, tax_table=None
+) -> Decimal:
+    """The slab rate the last taka of `annual_taxable` is taxed at (0 below
+    the tax-free threshold).
+
+    `tax_table` is the statutory pack's table as the payslip passes it to the
+    engine (fix.statutory.pack._engine_tax_table()): its thresholds, slabs and
+    guardian uplift. ERP readiness round 2, N2: the festival bonus read the
+    engine's legacy module table here whatever pack the payslip was pinned
+    to, so under the enacted v2 pack (400,000 threshold) an employee taxed at
+    0% on salary was withheld 10% on the bonus. Without a table (a slip that
+    pinned no pack) the legacy table applies, as that slip was computed. No
+    rate is typed here."""
+    table = tax_table or {}
+    thresholds = {
+        str(k): Decimal(str(v)) for k, v in (table.get("thresholds") or {}).items()
+    } or TAX_FREE_THRESHOLDS
+    slabs = [
+        (None if width is None else Decimal(str(width)), Decimal(str(rate)))
+        for width, rate in (table.get("slabs") or [])
+    ] or TAX_SLABS
+    guardian = table.get("guardian_extra")
+    guardian = Decimal(str(guardian)) if guardian is not None else Decimal("50000")
     taxable = Decimal(str(annual_taxable or 0))
-    threshold = TAX_FREE_THRESHOLDS.get(category or "general", TAX_FREE_THRESHOLDS["general"])
-    threshold += Decimal("50000") * Decimal(str(disabled_dependents or 0))
+    threshold = thresholds.get(category or "general", thresholds["general"])
+    threshold += guardian * Decimal(str(disabled_dependents or 0))
     remaining = taxable - threshold
     if remaining <= 0:
         return Decimal("0")
-    for width, rate in TAX_SLABS:
+    for width, rate in slabs:
         if width is None or remaining <= width:
             return rate
         remaining -= width
-    return TAX_SLABS[-1][1]
+    return slabs[-1][1]
 
 
 def fiscal_year_bounds(label):

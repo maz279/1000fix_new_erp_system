@@ -790,12 +790,19 @@ def test_bonus_tds_is_off_by_default_and_withholds_at_the_marginal_rate_when_rul
     rel.action_pay()
     assert rel.beftn_batch_id.total_amount == rel.total_net
     rel.action_post()
-    lines = sorted((ln.account_id.code, ln.debit, ln.credit) for ln in rel.gl_move_id.line_ids)
-    assert lines == [
-        ("2101", 0.0, rel.total_net),
-        ("2102", 0.0, rel.total_tax),
-        ("6101", rel.total_amount, 0.0),
-    ]
+    # ERP readiness round 2, N4: the net payable is one credit per employee
+    # (it was one partnerless 2101 line)
+    lines = sorted(
+        (ln.account_id.code, ln.partner_id.id, ln.debit, ln.credit)
+        for ln in rel.gl_move_id.line_ids
+    )
+    assert lines == sorted(
+        [
+            ("2102", False, 0.0, rel.total_tax),
+            ("6101", False, rel.total_amount, 0.0),
+        ]
+        + [("2101", ln.employee_id.work_contact_id.id, 0.0, ln.net_amount) for ln in rel.line_ids]
+    )
 
 
 # ================================================================ joiner proration
@@ -1723,8 +1730,19 @@ def test_a_festival_bonus_line_recovers_an_overpayment(w):
     rel.action_pay()
     assert rel.beftn_batch_id.total_amount == rel.total_net
     rel.action_post()
-    lines = sorted((ln.account_id.code, ln.debit, ln.credit) for ln in rel.gl_move_id.line_ids)
-    assert lines == [("1201", 0.0, 5000.0), ("2101", 0.0, rel.total_net), ("6101", 90000.0, 0.0)]
+    # ERP readiness round 2, N4: the net payable is one credit per employee
+    lines = sorted(
+        (ln.account_id.code, ln.partner_id.id, ln.debit, ln.credit)
+        for ln in rel.gl_move_id.line_ids
+    )
+    assert lines == sorted(
+        [
+            ("1201", False, 0.0, 5000.0),
+            ("2101", w.karim.work_contact_id.id, 0.0, 25000.0),
+            ("2101", w.nasrin.work_contact_id.id, 0.0, 60000.0),
+            ("6101", False, 90000.0, 0.0),
+        ]
+    )
 
 
 def test_an_injury_compensation_is_never_reduced_and_today_s_setting_reduces_nothing(w):

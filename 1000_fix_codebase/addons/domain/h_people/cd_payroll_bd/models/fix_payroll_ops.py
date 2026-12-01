@@ -496,10 +496,14 @@ class FixFestivalBonusRun(models.Model):
                     if not slip:
                         unrated.append(emp.name)
                         continue
+                    # N2: the rate under the statutory pack the slip is
+                    # pinned to, the table its salary TDS was computed by
+                    pack = slip.statutory_pack_id.sudo()
                     rate = marginal_rate(
                         slip.annual_taxable,
                         slip.taxpayer_category,
                         1 if slip.has_disabled_child else 0,
+                        tax_table=pack._engine_tax_table() if pack else None,
                     )
                 tax = q2(amount * rate)
                 account, routing = master_bank(emp)
@@ -693,22 +697,10 @@ class FixFestivalBonusRun(models.Model):
         for rec in self:
             if rec.state != "paid" or rec.gl_move_id:
                 raise UserError("Post a paid bonus run once.")
-            cur = rec.company_id.currency_id
-            if cur.is_zero(rec.total_tax or 0.0) and cur.is_zero(rec.total_recovery or 0.0):
-                payroll_gl_journal(rec.company_id, PAYMENT_GL_ACCOUNTS, rec.name)
-                move = post_two_line_entry(
-                    self.env,
-                    rec.company_id,
-                    "Festival Bonus - %s" % rec.name,
-                    rec.bonus_date,
-                    rec.total_amount,
-                    "Festival bonus %s" % rec.name,
-                    "payroll_salary_expense_account_id",
-                    "payroll_net_payable_account_id",
-                    ou=rec.operating_unit_id,
-                )
-            else:
-                move = rec._post_with_tds()
+            # N4: one entry for every run, TDS and recovery lines only when
+            # carried, the net payable per employee (it was one partnerless
+            # two-line entry whenever nothing was withheld)
+            move = rec._post_with_tds()
             rec._guarded().write({"state": "posted", "gl_move_id": move.id})
             publish(
                 self.env,
@@ -766,7 +758,6 @@ class FixFestivalBonusRun(models.Model):
         journal = payroll_gl_journal(company, accounts, self.name)
         rows = [
             ("payroll_salary_expense_account_id", "Festival bonus", self.total_amount, 0.0),
-            ("payroll_net_payable_account_id", "Festival bonus paid", 0.0, self.total_net),
             ("payroll_tax_payable_account_id", "Festival bonus TDS", 0.0, self.total_tax),
             (
                 "payroll_recovery_account_id",
@@ -785,6 +776,23 @@ class FixFestivalBonusRun(models.Model):
             }
             for fname, label, debit, credit in rows
         ]
+        # ERP readiness round 2, N4 (as D9 for the salary run): the net bonus
+        # is owed to each EMPLOYEE - one credit per bonus line, on the
+        # employee's partner, so the payable reconciles against the person paid
+        payable = company.payroll_net_payable_account_id
+        for line in self.sudo().line_ids.sorted(lambda ln: (ln.employee_id.name or "", ln.id)):
+            net = cur.round(line.net_amount or 0.0)
+            if cur.is_zero(net):
+                continue
+            lines.append(
+                {
+                    "account_id": payable.id,
+                    "partner_id": employee_partner(line.employee_id).id or False,
+                    "name": "Festival bonus paid - %s - %s" % (line.employee_id.name, self.name),
+                    "debit": -net if net < 0 else 0.0,
+                    "credit": net if net > 0 else 0.0,
+                }
+            )
         debits = sum(line["debit"] for line in lines)
         credits = sum(line["credit"] for line in lines)
         if cur.compare_amounts(debits, credits):
