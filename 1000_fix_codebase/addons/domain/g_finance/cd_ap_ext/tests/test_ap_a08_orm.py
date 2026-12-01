@@ -11,6 +11,7 @@ import json
 from datetime import date
 
 import pytest
+from odoo.addons.cd_ap_ext.tests.bill_routing_helpers import bill_approve
 from odoo.addons.cd_ap_ext.tests.p2p_fixtures import register_supplier
 from odoo.addons.cd_gl_ext.tests.routing_helpers import (
     approve_routed,
@@ -272,9 +273,9 @@ def _po(a, qty, price):
 
 def _approve(a, bill):
     bill.with_user(a["acc1"]).action_submit_approval()
-    bill.with_user(a["acc2"]).action_approve()
+    bill_approve(bill, a["acc2"])
     if bill.approval_state != "approved":
-        bill.with_user(a["mgr"]).action_approve()
+        bill_approve(bill, a["mgr"])
     return bill
 
 
@@ -350,15 +351,17 @@ class TestApprovalMatrix:
         )
         bill.with_user(a08["acc1"]).action_submit_approval()
         assert (bill.approval_state, bill.approval_levels_required) == ("to_approve", 2)
-        with pytest.raises(UserError, match="submitter cannot approve"), env.cr.savepoint():
-            bill.with_user(a08["acc1"]).action_approve()
-        bill.with_user(a08["acc2"]).action_approve()
+        # owner decision 4 (round-2 N4): the submitter is never routed the level
+        with pytest.raises(UserError, match="received no inbox task"), env.cr.savepoint():
+            bill_approve(bill, a08["acc1"])
+        bill_approve(bill, a08["acc2"])
         assert (bill.approval_state, bill.approval_level) == ("to_approve", 1)
-        with pytest.raises(UserError, match="must be approved by a member"), env.cr.savepoint():
-            bill.with_user(a08["acc2"]).action_approve()
+        # level 2 is routed to its own group only (round-2 N4)
+        with pytest.raises(UserError, match="received no inbox task"), env.cr.savepoint():
+            bill_approve(bill, a08["acc2"])
         with pytest.raises(UserError, match=r"Bill .* is to_approve"), env.cr.savepoint():
             bill.line_ids.unit_price = 1.0  # locked while awaiting approval
-        bill.with_user(a08["mgr"]).action_approve()
+        bill_approve(bill, a08["mgr"])
         assert bill.approval_state == "approved"
         assert sorted(bill.approval_log_ids.mapped("action")) == ["approve", "approve", "submit"]
         # GL: Dr expense 600,000 + input VAT 90,000 = Cr TDS 30,000 + VDS 90,000 + AP 570,000
@@ -415,7 +418,7 @@ class TestApprovalMatrix:
         bill = _bill(a08, 1000.0, vds_rate_id=rent.id)
         bill.with_user(a08["acc1"]).action_submit_approval()
         with pytest.raises(UserError, match="vds_payable"), env.cr.savepoint():
-            bill.with_user(a08["acc2"]).action_approve()
+            bill_approve(bill, a08["acc2"])
         assert (bill.approval_state, bill.move_id) == ("to_approve", env["account.move"])
         assert not bill.withholding_line_ids
 

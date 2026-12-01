@@ -18,6 +18,7 @@ import itertools
 from datetime import date
 
 import pytest
+from odoo.addons.cd_ap_ext.tests.bill_routing_helpers import bill_approve
 from odoo.addons.cd_ap_ext.tests.p2p_fixtures import register_supplier
 from odoo.addons.cd_gl_ext.tests.routing_helpers import (
     approve_routed,
@@ -205,7 +206,7 @@ def test_c9_a_flagged_bill_already_awaiting_approval_is_not_approved(e3):
         {"approval_state": "to_approve", "submitted_by": e3["acc1"].id, "approval_level": 0}
     )
     with pytest.raises(UserError, match="TDS category"), e3["env"].cr.savepoint():
-        bill.with_user(e3["mgr"]).action_approve()
+        bill_approve(bill, e3["mgr"])
     assert bill.approval_state == "to_approve" and not bill.move_id
 
 

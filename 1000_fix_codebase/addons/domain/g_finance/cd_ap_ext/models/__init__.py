@@ -20,4 +20,5 @@ from . import (
     fix_ap_grni,
     fix_ap_grni_goods,  # A06 integration: GRNI for non-stock goods
     ap_lc_settlement,  # A06 D6: LC remittances settle bills (after fix_ap_ext/advances)
+    fix_ap_bill_routing,  # round-2 N4: bill approval via M63 (after every bill extension)
 )

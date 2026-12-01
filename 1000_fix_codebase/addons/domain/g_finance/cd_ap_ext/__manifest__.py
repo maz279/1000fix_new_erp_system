@@ -21,7 +21,7 @@ CD-M52-01: the accounts-payable core.
   per-diem & mileage rate master, expense policy enforced on submit,
   employee advances & floats with settlement and recovery
 """,
-    "version": "19.0.1.6.1",
+    "version": "19.0.1.6.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Finance/Payables",
@@ -62,6 +62,8 @@ CD-M52-01: the accounts-payable core.
         "data/fix_ap_lc_settlement_data.xml",
         # FR-APE-027 / FR-APE-030: retention and consignment settlement
         "views/fix_ap_money_views.xml",
+        # round-2 N4: the bill's matrix level decided from the M63 inbox
+        "security/fix_ap_bill_routing_rules.xml",
     ],
     "installable": True,
     "application": False,
