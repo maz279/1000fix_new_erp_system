@@ -46,21 +46,47 @@ def _error(code, message):
     return {"error": {"code": code, "message": message}}
 
 
+# ERP readiness round 2 (1 Dec 2026), N6: any internal login passed
+# partner_profile_id and read that partner's standing, referrals and
+# commissions. The partnership support view is for the channel roles. Soft
+# xmlid lookups: a role whose addon is not installed has no holders.
+STAFF_ROLES = (
+    "base.group_system",
+    "cd_partner.group_fix_channel_officer",
+    "cd_partner.group_fix_channel_manager",
+    "cd_partner.group_fix_channel_kyc_officer",
+    "cd_partner.group_fix_referral_manager",
+    "cd_partner.group_fix_rebate_approver",
+)
+
+
+def _is_staff():
+    env = request.env
+    if env.user._is_superuser():
+        return True
+    user = env.user
+    held = user.sudo().all_group_ids
+    return user._is_internal() and any(
+        (group := env.ref(xmlid, raise_if_not_found=False)) and group in held
+        for xmlid in STAFF_ROLES
+    )
+
+
 def _partner_profile(kwargs):
     """The referring partner this request acts for. EA-05: scoped to the
-    session partner's profile; an internal user may pass partner_profile_id
+    session partner's profile; a channel role may pass partner_profile_id
     (partnership support view).
     Anti-IDOR: Portal users cannot override session partner binding."""
     user = request.env.user
     profile_id = kwargs.get("partner_profile_id")
     if profile_id:
-        profile = request.env["fix.partner"].browse(_to_int(profile_id) or 0).exists()
+        profile = request.env["fix.partner"].sudo().browse(_to_int(profile_id) or 0).exists()
         if not profile:
             return None
         # ownership is decided on the raw row: a foreign profile is "none", not an AccessError
-        if not user.has_group("base.group_user") and profile.sudo().partner_id != user.partner_id:
+        if profile.partner_id != user.partner_id and not _is_staff():
             return None
-        return profile
+        return profile.with_env(request.env)
     partner = request.env.user.partner_id
     profile = request.env["fix.partner"].search([("partner_id", "=", partner.id)], limit=1)
     # A04 ERP audit M40-F9 (BRU-PCM-13): a suspended, dormant or exiting
