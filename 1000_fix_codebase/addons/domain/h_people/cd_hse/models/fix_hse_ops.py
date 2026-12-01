@@ -608,7 +608,11 @@ class FixHseRoadCheck(models.Model):
                 )
             if not _is_hse(self.env) and vals.get("employee_id", own.id) != own.id:
                 raise AccessError("A road check is recorded by its driver or an HSE Officer.")
-            driver = Employee.browse(vals.get("employee_id", own.id))
+            driver = Employee.browse(vals.get("employee_id") or own.id)
+            if not driver:
+                # ERP readiness N7 (1 Dec 2026): a blank form from a login with
+                # no employee record crashed on an empty driver (a 500)
+                raise UserError("A road check names its driver (an employee).")
             day = fields.Date.to_date(vals.get("checked_on")) or fields.Date.context_today(self)
             licence, reason = driver._fix_driving_licence(day)
             if not licence:
