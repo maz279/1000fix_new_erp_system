@@ -481,6 +481,8 @@ class FixKnowledgeReview(models.Model):
     _order = "id desc"
 
     _approval_domain = "other"
+    # the technical review; _approval_apply below picks the stage
+    _approval_apply_method = "action_approve"
     _approval_routed = True
 
     def _approval_needed(self) -> bool:
