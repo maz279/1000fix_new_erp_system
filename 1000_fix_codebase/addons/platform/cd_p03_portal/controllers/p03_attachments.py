@@ -25,7 +25,7 @@ from odoo import fields, http
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
-from .p03_generic_api import SURFACES
+from .p03_generic_api import SURFACES, P03GenericApiController
 from .p03_service_order_api import _require_internal, _user_error
 
 _logger = logging.getLogger(__name__)
@@ -57,6 +57,11 @@ def _record(env, model, record_id, mode):
     if not rec:
         raise UserError("Record not found.")
     rec.check_access(mode)
+    # ERP readiness ACL wave (1 Dec 2026, owner decision 2): the documents of a
+    # record the caller's list and form would not show are not listed or added
+    # by id either.
+    if not P03GenericApiController._ids_in_read_scope(env, model, SURFACES.get(model), [rec.id]):
+        raise UserError("This record is not available to you.")
     return rec
 
 

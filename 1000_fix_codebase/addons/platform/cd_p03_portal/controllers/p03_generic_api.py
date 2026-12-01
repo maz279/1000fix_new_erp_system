@@ -1185,6 +1185,23 @@ class P03GenericApiController(http.Controller):
         domain = [("id", "=", rid), *scope_domain, *_company_fence(env, model, conf)]
         return bool(env[model].with_context(active_test=False).search_count(domain, limit=1))
 
+    @classmethod
+    def _ids_in_read_scope(cls, env, model, conf, ids) -> bool:
+        """ERP readiness ACL wave (1 Dec 2026): the write and action endpoints
+        act only on records the caller's list and form would show (the same
+        read scope as /p03/model/records and /p03/model/form). A caller with
+        no read access to the model reaches none."""
+        if env.su:
+            return True
+        try:
+            env[model].check_access("read")
+            scope_domain, refused = read_scope.scope(env, model, conf)
+            if refused:
+                return False
+            return all(cls._in_read_scope(env, model, conf, i, scope_domain) for i in ids or ())
+        except AccessError:
+            return False
+
     @staticmethod
     def _form_defaults(env, model, out_fields) -> dict:
         """A new form must show what will really be saved. A tick box defaulting
@@ -1476,6 +1493,10 @@ class P03GenericApiController(http.Controller):
         refused = _gate(env, "edit" if record_id else "create", model=model)
         if refused:
             return {"error": refused}
+        # ERP readiness ACL wave (1 Dec 2026, owner decision 2): a record the
+        # caller's form will not open is not written by id either.
+        if record_id and not self._ids_in_read_scope(env, model, conf, [record_id]):
+            return {"error": "This record is not available to you."}
         vals = self._coerce_vals(values)
         self._datetimes_to_utc(env, model, vals)
         # What the form may not set (A03 audit: this endpoint wrote
@@ -1705,6 +1726,10 @@ class P03GenericApiController(http.Controller):
         refused = _gate(env, "approve", model=model)
         if refused:
             return {"success": False, "error": refused}
+        # ERP readiness ACL wave (1 Dec 2026, owner decision 2): an action runs
+        # only on records the caller may open.
+        if not self._ids_in_read_scope(env, model, SURFACES.get(model), ids or ()):
+            return {"success": False, "error": "This record is not available to you."}
         try:
             with env.cr.savepoint():
                 records = env[model].browse([int(i) for i in (ids or [])]).exists()
