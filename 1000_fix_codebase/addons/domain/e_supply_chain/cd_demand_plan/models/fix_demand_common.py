@@ -408,7 +408,7 @@ def _m44_lead_times(env, company, products, since: date) -> list:
         )
         stamps = [d for d in proformas.mapped("decided_on") if d]
         start = min(stamps) if stamps else order.create_date
-        days = (order.received_on - start.date()).days
+        days = (order.received_on - (start + DHAKA_OFFSET).date()).days  # Dhaka days
         if days >= 0:
             out.append(days)
     return out
@@ -435,7 +435,8 @@ def _m16_lead_times(env, company, products, since: date) -> list:
         received = line.receipt_id.received_on
         if not (order.sent_at and received):
             continue
-        days = (received - order.sent_at.date()).days
+        # both Dhaka days: received_on is one, sent_at is UTC (+6h)
+        days = (received - (order.sent_at + DHAKA_OFFSET).date()).days
         if days >= 0:
             out.append(days)
     return out

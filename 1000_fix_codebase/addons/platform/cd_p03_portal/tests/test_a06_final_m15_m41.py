@@ -79,6 +79,12 @@ class Screens:
 
 @pytest.fixture
 def s(odoo_env):
+    # These screens walk a transfer through a second person's approval; a
+    # fix_real clone carries the D8 limit (BDT 50,000), under which a small
+    # transfer is approved on submit. Rolled back with the test.
+    odoo_env["ir.config_parameter"].sudo().set_param(
+        "cd_inventory.transfer_approval_threshold", "0"
+    )
     world = Screens(odoo_env)
     world.keeper = world.user("keeper", SK)
     world.keeper2 = world.user("keeper2", SK)

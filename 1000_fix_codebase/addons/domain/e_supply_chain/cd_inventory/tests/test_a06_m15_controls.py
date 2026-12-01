@@ -1144,9 +1144,12 @@ def test_m15_83_models_guarded_and_roles_exist(inv):
         assert not clerk.has_access("write") and not clerk.has_access("create"), model
     for model in ("fix.stock.consumption", "fix.stock.receipt", "fix.stock.count"):
         assert inv.env[model].with_user(inv.keeper).has_access("create")
-    # the approver group ships empty: who approves is a business appointment
+    # the approver group ships empty: who approves is a business appointment.
+    # A live clone holds the controllers the business appointed; the install
+    # grants it to no one: not the admin, and not through another inventory role.
     controller = inv.env.ref(IC)
-    assert not (controller.user_ids - inv.env["res.users"].search([("login", "like", "a06inv.%")]))
+    assert inv.env.ref("base.user_admin") not in controller.user_ids
+    assert not (controller.user_ids & (inv.keeper | inv.operator | inv.supervisor | inv.clerk))
     assert inv.env.ref("base.user_admin") in inv.env.ref(SK).user_ids
 
 

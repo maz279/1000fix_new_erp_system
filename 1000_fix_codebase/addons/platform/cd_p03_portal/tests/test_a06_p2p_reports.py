@@ -21,7 +21,9 @@ def _rate(env, currency, day, bdt_per_unit):
             "currency_id": currency.id,
             "name": day,
             "company_id": env.company.id,
-            "rate": 1.0 / bdt_per_unit,
+            # BDT per unit against the company currency (fix_real/fix_dev keep
+            # Odoo demo rates with USD as the rate-1 currency)
+            "inverse_company_rate": bdt_per_unit,
         }
     )
 

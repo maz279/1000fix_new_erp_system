@@ -23,7 +23,19 @@ class M43:
         self.env = env
         self.tag = uuid.uuid4().hex[:6].upper()
         self.company = env.company
-        self.ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
+        # The planned stores hang off the first branch, and the requisition
+        # takes that branch's operating unit: the users work in the same one
+        # (on a fix_real clone the first branch is not in the first OU).
+        branch = env["fix.branch"].search([], limit=1)
+        self.ou = branch.operating_unit_id or env["operating.unit"].search(
+            [("company_id", "=", env.company.id)], limit=1
+        )
+        # The shipped forecast window (3 months, 2 with history) the suites are
+        # written for; fix_real runs the owner's 12/6 (21 Nov), which the
+        # ready-made histories below would not meet. Rolled back with the test.
+        params = env["ir.config_parameter"].sudo()
+        params.set_param("cd_demand_plan.forecast_window_months", "3")
+        params.set_param("cd_demand_plan.forecast_min_history_months", "2")
         # the Dhaka business day, as the models count months (M43-21): the
         # machine's own date put a month on the wrong side of the window for
         # the hours the two calendars differ (regression run 30 Nov 2026)

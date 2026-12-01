@@ -1321,7 +1321,9 @@ class FixConsignmentReconciliation(models.Model):
             if rec.period_start > today:
                 raise UserError("The period cannot start in the future.")
             parts = rec._brand_parts()
-            start = fields.Datetime.to_datetime(rec.period_start)
+            # the period starts at Dhaka midnight (UTC+6), not UTC midnight:
+            # movements stamped 00:00-06:00 Dhaka on the first day were left out
+            start = fields.Datetime.to_datetime(rec.period_start) - timedelta(hours=6)
             previous = self.sudo().search(
                 [
                     ("brand_id", "=", rec.brand_id.id),
