@@ -410,3 +410,55 @@ def test_the_workspace_routes_approvals_instead_of_pressing_them():
     assert "action_receive_service_order" in surface.SURFACES["fix.workshop"]["actions"]
     assert "action_request_approval" in surface.SURFACES["fix.workshop.part.line"]["actions"]
     assert "action_dofa_approve" not in surface.SURFACES["fix.workshop.part.line"]["actions"]
+
+
+# --- who receives an extra-part approval (owner decision 1 Dec 2026) -------------------
+# Part lines are read by role. A tier holder with no workshop role was routed a
+# task he could not open (AccessError on approve). Ruling: route only to tier
+# holders who also hold a workshop role; widen no access; refuse if none.
+
+
+def _extra_part_pending_scene(m):
+    so = m.order()
+    _approved_estimate(m, so, 1000.0)
+    job = _to_repair(m, m.job(so=so))
+    return _line(m, job, cost=6000.0)
+
+
+def test_an_extra_part_is_routed_only_to_tier_holders_with_a_workshop_role(m31):
+    extra = _extra_part_pending_scene(m31)
+    bare = _tier2(m31, "xr")  # Tier 2, no workshop role
+    roled = _tier2(m31, "xs", extra=[_supervisor_role(m31)])
+    extra.action_request_approval(justification="Customer agreed by phone; logged")
+    assert inbox_task(extra, roled)
+    assert not inbox_task(extra, bare)
+    routed = {u for u, _b in extra._approval_resolve(extra._approval_rule(), "tier_2")}
+    assert roled in routed and bare not in routed
+
+
+def test_with_no_qualifying_holder_the_request_is_refused(m31):
+    from unittest import mock
+
+    extra = _extra_part_pending_scene(m31)
+    _tier2(m31, "xt")  # a tier holder exists, but holds no workshop role
+    nobody = m31.env["res.users"]
+    with (
+        mock.patch.object(type(extra), "_m31_workshop_role_users", lambda s: nobody),
+        refused(m31.env, UserError, "workshop role"),
+    ):
+        extra.action_request_approval(justification="needed")
+    assert extra.approval_state != "pending"
+
+
+def test_a_delegate_with_no_workshop_role_does_not_take_the_task(m31):
+    from unittest import mock
+
+    extra = _extra_part_pending_scene(m31)
+    roled = _tier2(m31, "xu", extra=[_supervisor_role(m31)])
+    bare_delegate = _tier2(m31, "xv")
+    roled_delegate = _tier2(m31, "xw", extra=[_supervisor_role(m31)])
+    Sub = type(m31.env["fix.approval.substitution"])
+    with mock.patch.object(Sub, "_active_delegates", lambda s: {roled.id: bare_delegate}):
+        assert extra._approval_substitutes(roled) == [(roled, None)]
+    with mock.patch.object(Sub, "_active_delegates", lambda s: {roled.id: roled_delegate}):
+        assert extra._approval_substitutes(roled) == [(roled_delegate, roled)]

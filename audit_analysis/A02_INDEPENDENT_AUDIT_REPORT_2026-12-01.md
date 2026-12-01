@@ -74,7 +74,7 @@ How to read the proof column:
 | M01-N5 | P2 | Order OU is never set, so the OU rule passes everything. | Partly. S3 built it behind `cd_service_order.order_ou_scoping`, default **off** (OWNER). | — |
 | M01-N6 | P2 | SLA runs 24/7: no calendar, SLA items or escalation rules. | Code fixed in the lead round (1 Dec): the SLA calendar is the item calendar, then the policy calendar, then the order branch's calendar, then 24/7. A branch calendar with no working hours is skipped. cd_service_order 19.0.2.4.3. The Dhaka calendar, holidays and escalation matrix are OWNER. | — |
 | M01-N7 | P2 | Estimate lines with no product skip the price floor. | Fixed by S3 | `cd_service_order/tests/test_a02aud1_m01.py` |
-| M01-N8 | P2 | Repair-invoice parts go to 400100, not 400102. Warranty parts post to the wrong COGS, and no 400110 claim income is booked. | Partly. S4 fixed parts revenue. The `warranty_cogs` account is OWNER. The 400110 claim income is not reported. | S4 mutation M01-N8 killed. `cd_billing_engine/tests/test_a02_independent_s4_ar.py`, `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
+| M01-N8 | P2 | Repair-invoice parts go to 400100, not 400102. Warranty parts post to the wrong COGS, and no 400110 claim income is booked. | Partly. S4 fixed parts revenue. The 400110 claim income is booked by the A04 claim consumer when the brand approves (M09-F9, `test_f9_the_reimbursement_credits_warranty_claim_income`, re-run 1 Dec: 21/21). Only the `warranty_cogs` account is left (OWNER). | S4 mutation M01-N8 killed. `cd_billing_engine/tests/test_a02_independent_s4_ar.py`, `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
 | M01-N9 | P2 | Consumption COGS carries the stock location's OU, not the order branch's. | Fixed by S4 | `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
 | M01-N10 | P2 | No order cost or margin roll-up; two reports missing; workshop labour never reaches M53/GL. | Fixed. S3 added cost and margin fields; S5 the `cost_margin` and `fault_pattern` packs. Lead round 3 (1 Dec): labour is absorbed into the GL once per job at Ready/Unrepairable and fed to M53; fail-closed on the two OWNER accounts. | S5: 213/213 new tests |
 | M01-N11 | P3 | Reports capped at 1,000/300 rows; funnel ignores the period; rework has no period. | Fixed by S5 | S5: 213/213 new tests; 18 mutations caught |
@@ -278,7 +278,7 @@ S4 also changed `cd_msp_contract`, `cd_billing_engine`, `cd_inventory` and `cd_d
 - **M01-N5:** OU scoping is off by default. 0 of the 126 QC inspectors hold the Shewrapara OU, so switching it on would wedge Ready.
 - **M01-N1 / M31-N1:** with the live 0-item templates, Ready is refused. An item-less published template blocks (S3 decision).
 - **M01-N6:** fixed in the lead round (1 Dec): item, policy, then branch calendar. The Dhaka calendar and holidays are OWNER.
-- **M01-N8:** no 400110 claim income is booked. Warranty COGS has no account until the owner sets `warranty_cogs`. X5-13 is still owner-pending.
+- **M01-N8:** 400110 claim income IS booked (A04 claim consumer, M09-F9). Warranty COGS has no account until the owner sets `warranty_cogs`. X5-13 is still owner-pending.
 - **M01-N12:** fixed in lead round 3 (1 Dec). DoA Administrators still have to enter the two rule-book rows; until then the parameters apply.
 - **M02-N5:** fixed in the lead round (1 Dec). Tests: `test_m02_n5_suggest_scope.py` (5, red on the old code).
 - **M06-N4:** D17 auto-purge never runs; no stream reports on it.
@@ -432,7 +432,7 @@ A builder agent built them on `fix/a02-lead-gaps` (worktree `a02g-wt`, DB `fix_t
 ## 10. Deployed (1 Dec 2026)
 
 The user approved the deploy ("Yes, deploy both").
-- **Backups (13:17 local):** `backupsix_real_pre_a02r3_2026-12-01.dump` and `backupsix_dev_pre_a02r3_2026-12-01.dump`.
+- **Backups (13:17 local):** `backups\fix_real_pre_a02r3_2026-12-01.dump` and `backups\fix_dev_pre_a02r3_2026-12-01.dump`.
 - **Code:** live-release moved to f2b3ca6b2, the shared tip. That is this work plus two A06 test and docs commits.
 - **Docker outage:** at 13:18 Docker Desktop auto-updated and quit, which stopped Postgres and both live ports until 13:26. Docker was restarted once the installer exited, and Postgres came back on its own.
 - **Upgrade:** 24 modules, `-u` from live-release, on fix_real (13:29) then fix_dev (13:30). Both returned rc 0 with no ERROR lines. One restart followed at 13:30:43.
@@ -444,3 +444,31 @@ The user approved the deploy ("Yes, deploy both").
 
 **After the deploy, by design:** labour postings are deferred until Finance sets the two labour accounts. Case costing stays incomplete until the rates are set. The D26 thresholds use the old parameters until the rule-book rows exist.
 
+## 11. Older A02 test failures fixed (1 Dec 2026)
+
+Branch `fix/a02-preexisting`, 5 commits, landed fast-forward on shared at 95c199aa7 and pushed. fix/a04-erp-audit and fix/a02-preexisting are at the same commit.
+
+| Failure | Cause | Fix |
+|---|---|---|
+| Workshop extra-part ×2 (AccessError on `fix.workshop.part.line`) | The fixture approver was a DOFA Tier 2 holder with no workshop role. Under read-by-role he cannot read the part line the M63 inbox asks him to approve. | Test only: the approver also holds `cd_workshop.group_fix_workshop_manager`, and still approves through the inbox. |
+| L2 certification gate ×2 | Fixtures granted certificates with no `repair_tier`; the M22-F3 tier rule refuses them. | Test only: an un-tiered certificate is now shown being refused; tiered certificates release the job. The wrong-brand test asserts the brand message. |
+| Dispatcher assigns technician | The test stubbed `action_check_certification`, but the fail-closed gate now runs in `write` via `_fix_certification_problem`. | Test only: stub that too. |
+| M20 screens on no page | `M20-dunning-evidence` and `M20-handoffs` were in the navigation but on no page. | Added to page 8, Dunning & Collections (`a08/m20.js`). |
+| M57 Above-Band Exception on no page | The screen and form had no page or chip. | Page 7, Compensation Review, lists the screen and the form chip (`a09/m57.js`). |
+
+No model, ACL or gate code changed. Read-by-role (decision 2), inbox-only approval (decision 4) and the fail-closed M22 gate stand.
+
+**Verified on fix_test_a02g:** the 9 targets, the whole M20 and M57 capture suites and estate [M57]/[M20] pass; I re-ran them. The full cd_workshop, cd_service_order and cd_p03_portal suites have 7,221 passed and 15 failed, all on the pre-existing list for other areas.
+
+**Deploy:** only `cd_p03_portal` (19.0.1.5.8, JS assets). It goes out with the release session's next combined deploy; it is not live yet.
+
+**Extra-part approver routing: decided and built (733f05406).**
+- **The ruling (owner, 1 Dec):** route only to tier holders who also hold a workshop role.
+- **What changed:** `fix.workshop.part.line` filters `_approval_holders`, which also covers escalation, and `_approval_substitutes`, so a delegate with no role leaves the task with the absent approver.
+- **No qualifying approver:** `action_request_approval` refuses with a message that names the missing workshop role.
+- **Comment:** the out-of-date one is corrected.
+- **Version:** cd_workshop 19.0.2.2.6 (Python only, restart).
+- **Tests:** 3 new tests, red on the old code. The full cd_workshop suite has 219 tests and all pass.
+- **Not live yet:** it goes out with the release session's combined deploy.
+
+**The 15 other-area failures:** the release session's readiness wave already passes them (full regression at int3 cd0a030b). They fail on fix_test_a02g only because it lacks the wave's fixes.
