@@ -224,7 +224,26 @@ WRITABLE = {
             "tested_at",
         }
     ),
+    "fix.data.case.cost.line": frozenset(
+        {
+            "amount",
+            "case_id",
+            "cost_type",
+            "description",
+            "reference",
+        }
+    ),
     "fix.data.case.read.log": frozenset(),
+    "fix.data.case.tool.use": frozenset(
+        {
+            "attempt_id",
+            "case_id",
+            "equipment_id",
+            "hours",
+            "notes",
+            "used_on",
+        }
+    ),
     "fix.data.cleanroom.slot": frozenset(
         {
             "case_id",

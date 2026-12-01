@@ -462,6 +462,12 @@ class P03GenericApiController(http.Controller):
             # (owner decision 2, 30 Nov 2026 - there is no sudo search after
             # the ACL check any more). A filter on a field they may not read
             # is refused here, as Odoo refuses it anywhere else.
+            # A02 lead gaps M04-N9: a model whose figures are hidden from some
+            # callers (the blind drawer count) refuses a client filter by them
+            # here too - the page read below runs sudo, where its ORM guard
+            # does not.
+            if domain and hasattr(env[model], "_p03_check_domain"):
+                env[model]._p03_check_domain(domain)
             caller_domain = list(domain or [])
             if state_filter:
                 state_field = kw.get("state_field")
@@ -1118,6 +1124,10 @@ class P03GenericApiController(http.Controller):
             record = None
             if rec:
                 record = self._form_record(rec, out_fields)
+                # A02 lead gaps M04-N9: the form reads by attribute (sudo); a
+                # model that hides figures from this caller masks them here
+                if hasattr(rec, "_p03_mask_form_values"):
+                    rec._p03_mask_form_values(record)
                 if policy:
                     env["fix.field.rule"]._fix_apply_policy(record, policy)
             for entry in out_fields:

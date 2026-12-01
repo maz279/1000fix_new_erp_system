@@ -23,3 +23,8 @@ from . import (
 # the high-value cash ID check; they extend fix.service.order and
 # fix.counter.sale, so they load last.
 from . import fix_m04_capture, fix_m04_cash_id, fix_m04_counter_terms
+
+# isort: split
+# A02 lead gaps (1 Dec 2026) M04-N9: the blind count closed at the API (read,
+# group, filter, export, workspace form); extends the shift and the movement.
+from . import fix_m04_blind

@@ -60,3 +60,8 @@ from . import fix_so_a02r2
 # A02 independent audit AUD1 (30 Nov 2026): cost and margin, OU stamping, the
 # warranty hand-over and the estimate stock-line item rule. Imports last.
 from . import fix_so_aud1
+
+# isort: split
+# A02 lead gaps (1 Dec 2026) M01-N12: the D26 estimate thresholds from the M63
+# rule book; overrides fix.estimate's threshold readers, so it imports last.
+from . import fix_so_d26

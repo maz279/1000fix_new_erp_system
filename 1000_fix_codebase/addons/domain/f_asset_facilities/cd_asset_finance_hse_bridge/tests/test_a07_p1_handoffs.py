@@ -85,7 +85,11 @@ def c(odoo_env):
             "partner_id": x.co.partner_id.id,
         }
     )
-    x.clerk = _user(env, "a07p1_brg_clerk", x.co, x.ou)
+    # the claim clerk holds the M09 role: submitting a claim needs it (role check
+    # before the evidence gate), so a role-less user never reached the gate under test
+    x.clerk = _user(
+        env, "a07p1_brg_clerk", x.co, x.ou, "cd_warranty_claims.group_warranty_claims_clerk"
+    )
     x.acct = _user(env, "a07p1_brg_acct", x.co, x.ou, ACCOUNTANT)
     x.hse = _user(env, "a07p1_brg_hse", x.co, x.ou, HSE)
     x.hse2 = _user(env, "a07p1_brg_hse2", x.co, x.ou, HSE)

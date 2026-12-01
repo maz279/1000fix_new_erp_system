@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A02 lead gaps (1 Dec 2026), M01-N10: workshop labour absorbed into the GL. -->
+<odoo>
+    <data noupdate="1">
+
+        <!-- A job whose labour posting was deferred (accounts not yet named by
+             Finance: cd_workshop.account_code.labour_cost / labour_absorbed)
+             is retried every hour; nothing is guessed. -->
+        <record id="ir_cron_workshop_labour_absorption_retry" model="ir.cron">
+            <field name="name">M31: post deferred workshop labour absorption to the GL</field>
+            <field name="model_id" ref="model_fix_workshop_job"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_retry_labour_absorption()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

@@ -33,7 +33,10 @@ export const MODULE = {
     { en: 'Recovery Cases', screens: [
       { id: 'M06-cases', en: 'Recovery Cases', bn: 'রিকভারি কেস', t: 'g' },
       { id: 'M06-record', en: 'Case Record (7 specialisms)', bn: 'কেস নথি', t: 'g' },
-      { id: 'M06-attempts', en: 'Attempt Tracking', bn: 'প্রচেষ্টা ট্র্যাকিং', t: 'g' }
+      { id: 'M06-attempts', en: 'Attempt Tracking', bn: 'প্রচেষ্টা ট্র্যাকিং', t: 'g' },
+      /* A02 lead gaps M06-N7: FR-DTS-026 equipment used, FR-DTS-030 case costs */
+      { id: 'M06-tool-uses', en: 'Equipment Used on Cases', bn: 'কেসে ব্যবহৃত যন্ত্র', t: 'g' },
+      { id: 'M06-case-costs', en: 'Case Direct Costs', bn: 'কেসের সরাসরি খরচ', t: 'g' }
     ]},
     { en: 'Media Custody', screens: [
       { id: 'M06-custody', en: 'Sealed Media Custody', bn: 'সিলড মিডিয়া', t: 'g' },
@@ -69,7 +72,9 @@ export const MODULE = {
     'Staff Confidentiality Undertaking', 'Retention Hold', 'Recovered Data by File Type',
     'Wipe Request', 'Restore Test', 'Backup Job Run',
     /* A02 independent M06-N2 (D18): the reduced fee of a partial recovery */
-    'Reduced Fee Request'],
+    'Reduced Fee Request',
+    /* A02 lead gaps M06-N7: FR-DTS-026 equipment used, FR-DTS-030 case costs */
+    'Equipment Used on a Case', 'Case Direct Cost'],
   cross: ['M36 recovery quotations', 'M24 evidence certificates', 'M18 e-waste routing', 'M01 data-service orders'],
   freg: {
     src: 75,
@@ -83,7 +88,7 @@ export const MODULE = {
       ['3', 'Evaluation & Quotation', 8, { model: 'fix.data.quote', cols: ['name', 'case_id', 'amount', 'valid_until', 'state'], screens: ['M06-eval', 'M06-quotes'], reports: ['Data Service Revenue'], forms: ['Free Evaluation', 'Firm Quotation'], create: 'M06-form-eval' }],
       /* 4 FR-DTS-004 / 025: the technique tried, and the cleanroom slot an
        * invasive technique needs */
-      ['4', 'Methodology Logging', 6, { model: 'fix.data.recovery.attempt', cols: ['case_id', 'method', 'donor_part_used', 'imaged_pct', 'notes'], screens: ['M06-attempts', 'M06-cleanroom'], reports: ['Recovery Success by Specialism'], forms: ['Recovery Attempt', 'Cleanroom Slot Booking'] }],
+      ['4', 'Methodology Logging', 6, { model: 'fix.data.recovery.attempt', cols: ['case_id', 'method', 'donor_part_used', 'imaged_pct', 'notes'], screens: ['M06-attempts', 'M06-cleanroom', 'M06-tool-uses', 'M06-case-costs'], reports: ['Recovery Success by Specialism'], forms: ['Recovery Attempt', 'Cleanroom Slot Booking', 'Equipment Used on a Case', 'Case Direct Cost'] }],
       /* 5: what each attempt achieved - closing an open attempt with its outcome */
       ['5', 'Attempt Tracking', 5, { model: 'fix.data.recovery.attempt', cols: ['case_id', 'sequence', 'started_at', 'finished_at', 'outcome'], screens: ['M06-attempts'], reports: ['Recovery Success by Specialism', 'Case Cycle Time'], forms: ['Attempt Outcome'], create: 'M06-form-attempt-outcome' }],
       /* 6 FR-DTS-006: volumes and file counts BY TYPE and size, never names;
@@ -300,7 +305,9 @@ Object.assign(SCREENS, {
       { id: 'forensic', label: '3. Forensic Triage & Hash', bn: '৩. ফরেনসিক ট্রায়াজ ও হ্যাশ', icon: '🔍', badge: '7' },
       { id: 'custody', label: '4. Chain of Custody', bn: '৪. কাস্টডি লেজার', icon: '🔒', badge: '3' },
       { id: 'security', label: '5. Z4 TOTP & Secure Purge', bn: '৫. জেড৪ টিওটিপি ও ধ্বংস', icon: '🛡️', badge: '7' },
-      { id: 'handover', label: '6. Z4 Staff, Imaging & Handover', bn: '৬. জেড৪ কর্মী, ইমেজ ও হস্তান্তর', icon: '🤝', badge: '15' }
+      { id: 'handover', label: '6. Z4 Staff, Imaging & Handover', bn: '৬. জেড৪ কর্মী, ইমেজ ও হস্তান্তর', icon: '🤝', badge: '15' },
+      /* A02 lead gaps M06-N7 (FR-DTS-030): the lab managers' case costing */
+      { id: 'costing', label: '7. Case Costing & Margin', bn: '৭. কেসের খরচ ও মার্জিন', icon: '💰', badge: '14' }
     ],
     sections: [
       { tab: 'case', title: 'Case Registration & Media Classification', note: 'Intake, custody, recovery, secure handover with purge after a verified certificate. Z4 residency routing is statutory (SC-002).',
@@ -375,6 +382,28 @@ Object.assign(SCREENS, {
           { name: 'purge_escalated_at', label: 'Purge Escalated to Lab Managers At', readonly: true },
           { name: 'custody_request_kind', label: 'Hand-off Awaiting Confirmation', readonly: true },
           { name: 'custody_request_to_id', label: 'Hand-off To (confirms)', readonly: true }
+        ] },
+      /* A02 lead gaps M06-N7 (FR-DTS-030, spec "Case profitability"): labour,
+       * equipment time, donor media, consumables and partner cost against the
+       * billed fee. Read by Data Recovery Lab Managers; a missing rate is
+       * never costed at zero - the note names the parameter to set. */
+      { tab: 'costing', title: 'Case Costing Against the Billed Fee (FR-DTS-030)',
+        note: 'Labour is the hours of the finished attempts at the lab labour rate; equipment time is the M45 equipment used on the case at the equipment rate stamped when it was recorded; donor media is the Donor Media Procurement Cost; consumables and partner charges are the direct costs recorded with their source document. The billed fee is what the case bills before VAT (D18 applied). Without a rate the costing is incomplete and no margin is shown.',
+        fields: [
+          { name: 'cost_labour_hours', label: 'Labour Hours (finished attempts)', readonly: true },
+          { name: 'cost_labour', label: 'Labour Cost (BDT)', readonly: true },
+          { name: 'cost_equipment_hours', label: 'Equipment Hours', readonly: true },
+          { name: 'cost_equipment', label: 'Equipment Cost (BDT)', readonly: true },
+          { name: 'cost_donor', label: 'Donor Media Cost (BDT)', readonly: true },
+          { name: 'cost_consumables', label: 'Consumables (BDT)', readonly: true },
+          { name: 'cost_partner', label: 'Partner Laboratory (BDT)', readonly: true },
+          { name: 'cost_other', label: 'Other Direct Cost (BDT)', readonly: true },
+          { name: 'cost_total', label: 'Total Case Cost (BDT)', readonly: true },
+          { name: 'cost_billed_fee', label: 'Billed Fee before VAT (BDT)', readonly: true },
+          { name: 'cost_margin', label: 'Margin (BDT)', readonly: true },
+          { name: 'cost_margin_pct', label: 'Margin (%)', readonly: true },
+          { name: 'cost_complete', label: 'Costing Complete', readonly: true },
+          { name: 'cost_note', label: 'What the Costing Still Needs', type: 'text', readonly: true }
         ] }
     ],
     /* A02 pass 2 X5-19: what the case recorded, read-only (each has its own
@@ -395,7 +424,15 @@ Object.assign(SCREENS, {
           { name: 'customer_id', label: 'Quoted To' }, { name: 'state', label: 'State' }] },
       { field: 'inventory_line_ids', tab: 'handover', title: 'Recovered Data by File Type', readonlyGrid: true,
         fields: [{ name: 'file_type', label: 'File Type' }, { name: 'file_count', label: 'Files' },
-          { name: 'size_gb', label: 'GB' }] }
+          { name: 'size_gb', label: 'GB' }] },
+      /* A02 lead gaps M06-N7: each has its own capture form */
+      { field: 'tool_use_ids', tab: 'costing', title: 'Equipment Used (M45, FR-DTS-026)', readonlyGrid: true,
+        fields: [{ name: 'equipment_id', label: 'Equipment' }, { name: 'used_on', label: 'Used On' },
+          { name: 'hours', label: 'Hours' }, { name: 'rate_per_hour', label: 'Rate / h' },
+          { name: 'cost', label: 'Cost' }] },
+      { field: 'cost_line_ids', tab: 'costing', title: 'Direct Costs', readonlyGrid: true,
+        fields: [{ name: 'cost_type', label: 'Type' }, { name: 'description', label: 'What' },
+          { name: 'reference', label: 'Source Document' }, { name: 'amount', label: 'Amount' }] }
     ]
   },
 
@@ -1162,6 +1199,57 @@ Object.assign(SCREENS, {
         ] }
     ]
   },
+  /* A02 lead gaps M06-N7 (FR-DTS-026): the M45 equipment used on a case */
+  'M06-tool-uses': { kind: 'model_list', model: 'fix.data.case.tool.use', create: true,
+    title: 'Equipment Used on Cases (M45)',
+    cols: ['case_id', 'attempt_id', 'equipment_id', 'used_on', 'hours', 'rate_per_hour', 'cost', 'recorded_by_id'],
+    empty: 'No equipment use recorded yet. The case staff record each M45 instrument used during recovery with + New.' },
+  'M06-form-tool-use': {
+    kind: 'model_form',
+    model: 'fix.data.case.tool.use',
+    title: 'Equipment Used on a Case',
+    back: 'M06-tool-uses',
+    sections: [
+      { title: 'Specialist Recovery Equipment (FR-DTS-026)',
+        note: 'Record each M45 instrument used on a case in recovery and how long it ran. It must be fit for use (calibrated, in service, held by you): M45 records the use against its calibration, so a calibration later found bad reaches this case. The equipment rate in force is stamped for the case costing; with no rate the costing says so.',
+        fields: [
+          { name: 'case_id', required: true, label: 'Recovery Case', domain: [['state', 'in', ['recovering', 'recovered']]],
+            emptyNote: 'No case is in recovery. Equipment is recorded by the assigned technician or Z4 custodian of the case.' },
+          { name: 'attempt_id', label: 'Recovery Attempt (optional)' },
+          { name: 'equipment_id', required: true, label: 'Equipment (M45 register)' },
+          { name: 'used_on', required: true, label: 'Used On' },
+          { name: 'hours', required: true, label: 'Hours the Equipment Ran' },
+          { name: 'notes', label: 'Notes' },
+          { name: 'rate_per_hour', label: 'Rate per Hour (stamped)', readonly: true },
+          { name: 'cost', label: 'Equipment Cost (BDT)', readonly: true },
+          { name: 'usage_id', label: 'M45 Usage Record', readonly: true },
+          { name: 'recorded_by_id', label: 'Recorded By', readonly: true }
+        ] }
+    ]
+  },
+  /* A02 lead gaps M06-N7 (FR-DTS-030): consumables and partner charges */
+  'M06-case-costs': { kind: 'model_list', model: 'fix.data.case.cost.line', create: true,
+    title: 'Case Direct Costs',
+    cols: ['case_id', 'cost_type', 'description', 'reference', 'amount', 'recorded_by_id'],
+    empty: 'No direct cost recorded yet. The case staff record consumables and partner-laboratory charges with their source document.' },
+  'M06-form-cost-line': {
+    kind: 'model_form',
+    model: 'fix.data.case.cost.line',
+    title: 'Case Direct Cost',
+    back: 'M06-case-costs',
+    sections: [
+      { title: 'A Direct Cost of the Case (FR-DTS-030)',
+        note: 'A consumable, a partner-laboratory charge or another direct cost, with the bill, requisition or partner invoice it comes from. Donor media is the Donor Media Procurement Cost on the case; labour and equipment time are costed from the attempts and the equipment used. Once recorded only a Data Recovery Lab Manager corrects it.',
+        fields: [
+          { name: 'case_id', required: true, label: 'Recovery Case', domain: [['state', 'not in', ['new', 'closed']]] },
+          { name: 'cost_type', required: true, label: 'Cost Type' },
+          { name: 'description', required: true, label: 'What It Was' },
+          { name: 'reference', required: true, label: 'Source Document' },
+          { name: 'amount', required: true, label: 'Amount (BDT)' },
+          { name: 'recorded_by_id', label: 'Recorded By', readonly: true }
+        ] }
+    ]
+  },
   /* A02 independent M06-N1 (D18): the reduced fee of a partial recovery */
   'M06-fee-reductions': { kind: 'model_list', model: 'fix.data.fee.reduction', create: true,
     title: 'Reduced Fee Requests (partial recovery)',
@@ -1223,6 +1311,9 @@ export const FORM_CHIPS = {
   'M06:Restore Test': 'M06-form-restore-test',
   'M06:Backup Job Run': 'M06-form-backup-run',
   'M06:Reduced Fee Request': 'M06-form-fee-reduction',
+  /* A02 lead gaps M06-N7 */
+  'M06:Equipment Used on a Case': 'M06-form-tool-use',
+  'M06:Case Direct Cost': 'M06-form-cost-line',
   'M06:__by_model__': {
     'fix.data.recovery.case': 'M06-form-case',
     'fix.data.media.unit': 'M06-form-media',
@@ -1238,7 +1329,9 @@ export const FORM_CHIPS = {
     'fix.data.wipe.request': 'M06-form-wipe-request',
     'fix.data.backup.test': 'M06-form-restore-test',
     'fix.data.backup.run': 'M06-form-backup-run',
-    'fix.data.fee.reduction': 'M06-form-fee-reduction'
+    'fix.data.fee.reduction': 'M06-form-fee-reduction',
+    'fix.data.case.tool.use': 'M06-form-tool-use',
+    'fix.data.case.cost.line': 'M06-form-cost-line'
   },
   'M06:__by_screen__': {
     'M06-cases': 'M06-form-case',
@@ -1256,7 +1349,9 @@ export const FORM_CHIPS = {
     'M06-wipe-requests': 'M06-form-wipe-request',
     'M06-restore-tests': 'M06-form-restore-test',
     'M06-backup-runs': 'M06-form-backup-run',
-    'M06-fee-reductions': 'M06-form-fee-reduction'
+    'M06-fee-reductions': 'M06-form-fee-reduction',
+    'M06-tool-uses': 'M06-form-tool-use',
+    'M06-case-costs': 'M06-form-cost-line'
   }
 };
 

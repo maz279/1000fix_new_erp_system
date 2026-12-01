@@ -14,3 +14,8 @@ from . import fix_data_case_a02r2
 # intake branch, frozen wipe evidence; extends every model above
 # isort: split
 from . import fix_data_case_a02_independent
+
+# A02 lead gaps (1 Dec 2026) M06-N7: FR-DTS-026 equipment used (M45) and
+# FR-DTS-030 case costing; extends the case above
+# isort: split
+from . import fix_data_case_costing

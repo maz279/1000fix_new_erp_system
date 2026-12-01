@@ -100,6 +100,20 @@ SURFACES = {
         "caller_scoped": True,
         "actions": {"action_finish"},
     },
+    # A02 lead gaps M06-N7: FR-DTS-026 the M45 equipment used on a case, and
+    # FR-DTS-030 its direct costs; they follow their case (read as the caller)
+    "fix.data.case.tool.use": {
+        "order": "id desc",
+        "limit": 300,
+        "caller_scoped": True,
+        "actions": set(),
+    },
+    "fix.data.case.cost.line": {
+        "order": "id desc",
+        "limit": 300,
+        "caller_scoped": True,
+        "actions": set(),
+    },
     "fix.data.media.unit": {
         "order": "id desc",
         "limit": 200,

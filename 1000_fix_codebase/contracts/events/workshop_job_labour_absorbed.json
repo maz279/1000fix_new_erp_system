@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "workshop.job.labour_absorbed",
+  "description": "Published by cd_workshop through libs.py.fix_events.publish() (1 call site(s)); payload derived from the publishing code.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "timestamp",
+    "producer",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique event identifier for idempotency (UUIDv4)"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "workshop.job.labour_absorbed"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp"
+    },
+    "producer": {
+      "type": "string",
+      "default": "cd_workshop"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "job_id",
+        "job_name",
+        "order_id",
+        "order_reference",
+        "branch_id",
+        "operating_unit_id",
+        "workshop_id",
+        "labour_cost",
+        "parts_cost",
+        "consumables_cost",
+        "total_repair_cost",
+        "move_id",
+        "move_name",
+        "currency",
+        "idempotency_key"
+      ],
+      "properties": {
+        "job_id": {
+          "type": "integer"
+        },
+        "job_name": {
+          "type": "string"
+        },
+        "order_id": {
+          "type": [
+            "integer",
+            "boolean"
+          ]
+        },
+        "order_reference": {
+          "type": [
+            "string",
+            "boolean"
+          ]
+        },
+        "branch_id": {
+          "type": [
+            "integer",
+            "boolean"
+          ]
+        },
+        "operating_unit_id": {
+          "description": "Type not statically derivable from `(job._m31_labour_order_dims(move.company_id) or {}).get('operating_unit_id', False)` (addons/domain/a_service_delivery/cd_workshop/models/fix_workshop_labour_gl.py:346)."
+        },
+        "workshop_id": {
+          "type": "integer"
+        },
+        "labour_cost": {
+          "description": "Type not statically derivable from `amount` (addons/domain/a_service_delivery/cd_workshop/models/fix_workshop_labour_gl.py:346)."
+        },
+        "parts_cost": {
+          "type": "number"
+        },
+        "consumables_cost": {
+          "type": "number"
+        },
+        "total_repair_cost": {
+          "type": "number"
+        },
+        "move_id": {
+          "type": "integer"
+        },
+        "move_name": {
+          "type": [
+            "string",
+            "boolean"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "boolean"
+          ]
+        },
+        "idempotency_key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "x-owner-module": "cd_workshop",
+  "x-publishers": [
+    "addons/domain/a_service_delivery/cd_workshop/models/fix_workshop_labour_gl.py"
+  ],
+  "x-derived-from": "publish() call AST (tooling/generators/generate_event_schemas.py)"
+}

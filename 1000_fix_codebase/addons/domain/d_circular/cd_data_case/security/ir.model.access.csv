@@ -24,3 +24,5 @@ access_fix_data_case_read_log_mgr,fix.data.case.read.log.mgr,model_fix_data_case
 access_fix_data_sanitisation_rule_user,fix.data.sanitisation.rule.user,model_fix_data_sanitisation_rule,base.group_user,1,0,0,0
 access_fix_data_sanitisation_rule_qm,fix.data.sanitisation.rule.qm,model_fix_data_sanitisation_rule,cd_device_registry.group_device_quality_manager,1,1,1,1
 access_fix_data_fee_reduction_operator,fix.data.fee.reduction operator,model_fix_data_fee_reduction,group_data_recovery_operator,1,1,1,0
+access_fix_data_case_tool_use_operator,fix.data.case.tool.use operator,model_fix_data_case_tool_use,group_data_recovery_operator,1,1,1,0
+access_fix_data_case_cost_line_operator,fix.data.case.cost.line operator,model_fix_data_case_cost_line,group_data_recovery_operator,1,1,1,0
