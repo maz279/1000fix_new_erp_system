@@ -142,8 +142,14 @@ class TestRuleSimulation:
         # It would run "all approve, 8 h" instead of the default "any, 24 h".
         assert sim.changed_count >= 1
         assert "would route differently" in sim.summary
-        assert "M63C-critical" in (sim.sample_differences or "")
-        assert "M63C-minor" not in (sim.sample_differences or "")
+        # ERP readiness ACL wave (decision 2): the DoA admin does not read
+        # complaints, so the sample names each one by its number only
+        samples = sim.sample_differences or ""
+        critical = complaints.filtered(lambda r: r.severity == "critical")
+        assert "#%d (" % critical.id in samples
+        assert "M63C-critical" not in samples
+        for minor in complaints - critical:
+            assert "#%d (" % minor.id not in samples
         assert rule.simulation_count == 1 and rule.last_simulated_at
 
     def test_a_simulation_has_no_side_effect(self, c):

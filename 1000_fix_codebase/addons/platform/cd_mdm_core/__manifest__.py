@@ -32,6 +32,7 @@ The rest of M64 (full workflow, data quality dashboards) stays in W2.
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
         "security/fix_mdm_rules.xml",
+        "security/fix_acl_self_service_rules.xml",
         "data/fix_mdm_core_data.xml",
         "data/fix_mdm_governed_data.xml",
         "data/fix_mdm_crons.xml",

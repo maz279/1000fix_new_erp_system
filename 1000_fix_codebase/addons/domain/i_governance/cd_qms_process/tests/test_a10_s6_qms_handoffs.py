@@ -131,7 +131,8 @@ def m(odoo_env):
     x = type("M", (), {})()
     x.env = env
     x.ou = _ou(env)
-    x.clerk = _user(env, "clerk", x.ou)
+    # ERP readiness ACL wave (decision 2): complaints are logged by a CX officer
+    x.clerk = _user(env, "clerk", x.ou, ["cd_cx_feedback.group_cx_officer"])
     x.qm = _user(env, "qm", x.ou, [QM])
     x.qm_emp = env["hr.employee"].create({"name": "A10 S6 QM", "user_id": x.qm.id})
     x.owner_emp = env["hr.employee"].create({"name": "A10 S6 Owner"})

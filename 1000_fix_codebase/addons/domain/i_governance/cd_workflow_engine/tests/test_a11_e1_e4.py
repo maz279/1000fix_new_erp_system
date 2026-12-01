@@ -163,7 +163,8 @@ def sub_vals(env, absent, delegate, **kw):
 
 
 def overdue(req):
-    req.task_ids.filtered(lambda t: t.state == "pending")._guarded().write(
+    # test surgery (the clock), not a user's edit
+    req.task_ids.filtered(lambda t: t.state == "pending").sudo()._guarded().write(
         {"due_at": fields.Datetime.now() - timedelta(hours=2)}
     )
 
@@ -664,7 +665,15 @@ class TestE4EngineSemantics:
         matrix_row(c.env, user=c.doa, approval_policy="all")
         rec = complaint(c)
         rec.with_user(c.clerk).action_request_approval()
-        c.t1.write({"group_ids": [(3, c.env.ref(T1).id)]})
+        # he keeps working complaints (CX officer), only his tier is gone
+        c.t1.write(
+            {
+                "group_ids": [
+                    (3, c.env.ref(T1).id),
+                    (4, c.env.ref("cd_cx_feedback.group_cx_officer").id),
+                ]
+            }
+        )
         with pytest.raises(UserError, match="DOFA authority"):
             task_of(rec, c.t1).with_user(c.t1).action_approve()
         assert task_of(rec, c.t1) and not rec.dofa_approved

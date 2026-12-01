@@ -394,12 +394,16 @@ def test_usage_decision_switch_withholds_fitness_until_accepted(c):
 
 
 def test_calibration_role_switch(c):
-    """B1: off on deploy (plain users record calibrations today); on, only a
-    Calibration Technician or the Quality Manager records one."""
+    """B1: off on deploy (the service staff who use the equipment record
+    calibrations today); on, only a Calibration Technician or the Quality
+    Manager records one. Since the ERP readiness ACL wave (decision 2) a plain
+    employee records none either way."""
     e = eq(c)
-    cal(c, e, user=c.clerk)
+    assert refused(c.env, lambda: cal(c, e, user=c.clerk))
+    staff = _user(c.env, "calstaff", ["cd_rbac_ext.group_ws_service_orders"])
+    cal(c, e, user=staff)
     c.env["ir.config_parameter"].sudo().set_param(PARAM_ROLE, "1")
-    assert refused(c.env, lambda: cal(c, e, user=c.clerk), "Calibration Technician")
+    assert refused(c.env, lambda: cal(c, e, user=staff), "Calibration Technician")
     cal(c, e, user=c.tech)
     cal(c, e, user=c.qm)
 

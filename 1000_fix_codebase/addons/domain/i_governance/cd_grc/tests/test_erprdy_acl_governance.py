@@ -65,9 +65,6 @@ CASES = [
     ("fix.iot.action.part", True, "1111", "cd_stream_registry.group_iot_operator"),
     ("fix.site.pm", True, "1110", "cd_facility.group_facility_manager"),
     ("fix.site.safety", True, "1110", "cd_facility.group_facility_manager"),
-    ("fix.site.incident", True, "1110", "cd_facility.group_facility_manager"),
-    ("fix.site.outage", True, "1110", "cd_facility.group_facility_manager"),
-    ("fix.site.power.test", True, "1110", "cd_facility.group_facility_manager"),
     ("fix.equipment", True, "1100", "cd_equipment_register.group_equipment_custodian"),
     ("fix.calibration", True, "1110", "cd_equipment_register.group_equipment_custodian"),
     ("fix.calibration.reading", True, "1010", "cd_equipment_register.group_equipment_custodian"),
@@ -81,7 +78,6 @@ CASES = [
     ("fix.equipment.audit", True, "1110", "cd_equipment_register.group_equipment_custodian"),
     ("fix.equipment.audit.line", True, "1111", "cd_equipment_register.group_equipment_custodian"),
     ("fix.equipment.retirement", True, "1110", "cd_equipment_register.group_equipment_custodian"),
-    ("fix.vehicle.pm", True, "1110", "cd_vehicle_ext.group_logistics_manager"),
     ("fix.device", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.warranty", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.history", True, "1010", "cd_device_registry.group_device_registry_user"),
@@ -117,6 +113,13 @@ CASES = [
 
 KEPT = [
     # (model, rights a plain employee keeps: self-service, own-record rule)
+    # an employee reports a site security incident / logs an outage or a
+    # generator test, and edits only their own (own-record rule)
+    ("fix.site.incident", ("read", "write", "create")),
+    ("fix.site.outage", ("read", "write", "create")),
+    ("fix.site.power.test", ("read", "write", "create")),
+    # a driver logs a service falling due on their vehicle (own-record rule)
+    ("fix.vehicle.pm", ("read", "write", "create")),
     (
         "fix.workflow.task",
         ("read", "write"),

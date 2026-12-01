@@ -140,10 +140,6 @@ CASES = [
     ("fix.contact.point", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.party.relationship", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.party.contact.role", False, "1110", "cd_party_master.group_party_data_steward"),
-    ("fix.mdm.change.request", False, "1110", "cd_entity_config.group_mdm_domain_steward"),
-    ("fix.mdm.parameter.change", False, "1110", "cd_entity_config.group_mdm_domain_steward"),
-    ("fix.mdm.change.batch", False, "1110", "cd_entity_config.group_mdm_domain_steward"),
-    ("fix.mdm.change.batch.line", False, "1111", "cd_entity_config.group_mdm_domain_steward"),
     ("fix.campaign", True, "1110", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.response", False, "1110", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.journey", True, "1111", "cd_campaign.group_marketing_manager"),
@@ -173,6 +169,13 @@ CASES = [
 
 KEPT = [
     # (model, rights a plain employee keeps: self-service, own-record rule)
+    # the M64 maker step: any employee proposes a master-data change; reads
+    # and edits only their own proposals (fix_acl_self_service_rules.xml +
+    # the A12 E5 rules), a domain steward applies it
+    ("fix.mdm.change.request", ("read", "write", "create")),
+    ("fix.mdm.parameter.change", ("read", "write", "create")),
+    ("fix.mdm.change.batch", ("read", "write", "create")),
+    ("fix.mdm.change.batch.line", ("read", "write", "create", "unlink")),
 ]
 
 _SEQ = itertools.count(1)
@@ -301,3 +304,22 @@ def test_self_service_rows_kept(odoo_env, plain):
             if _refused(lambda M=Model, r=right: M.check_access(r)):
                 lost.append("%s %s" % (model, right))
     assert not lost, "self-service lost: %s" % ", ".join(lost)
+
+
+def test_a_proposer_reads_only_their_own_master_data_proposals(odoo_env, plain):
+    """A proposal carries the proposed values (a customer's phone): a basic
+    employee reads their own, a domain steward reads every one."""
+    partner = odoo_env["res.partner"].create({"name": "ERPRDY MDM proposal target"})
+    steward = _user(odoo_env, ["cd_entity_config.group_mdm_domain_steward"])
+    vals = {
+        "title": "Correct the phone",
+        "model_name": "res.partner",
+        "record_id": partner.id,
+        "proposed_changes": '{"phone": "01711000999"}',
+    }
+    CR = odoo_env["fix.mdm.change.request"]
+    theirs = CR.with_user(steward).create(dict(vals))
+    mine = CR.with_user(plain).create(dict(vals))
+    seen = CR.with_user(plain).search([("id", "in", (theirs | mine).ids)])
+    assert seen == mine
+    assert CR.with_user(steward).search([("id", "in", (theirs | mine).ids)]) == theirs | mine

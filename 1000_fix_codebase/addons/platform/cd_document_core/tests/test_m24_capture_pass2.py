@@ -634,7 +634,8 @@ def test_external_release_is_approved_by_another_scoped_timeboxed_and_logged(w):
     )
     rel = w.env["fix.external.release"].browse(res["id"])
     assert act(w, w.clerk, "fix.external.release", rel.ids, "action_request").get("success")
-    with pytest.raises(AccessError):
+    # the maker (a Records Officer since the ACL wave) never grants their own
+    with pytest.raises(UserError, match="Segregation"):
         rel.with_user(w.clerk).action_grant()
     rel_by_records = (
         w.env["fix.external.release"]

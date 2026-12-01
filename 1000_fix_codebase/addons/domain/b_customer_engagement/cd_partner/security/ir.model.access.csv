@@ -79,3 +79,5 @@ access_fix_reseller_draw_read_rebapprover,fix.reseller.draw read rebapprover,mod
 access_fix_reseller_draw_read_finance,fix.reseller.draw read finance,model_fix_reseller_draw,account.group_account_invoice,1,0,0,0
 access_fix_partner_rate_change_tier3,fix.partner.rate.change tier 3,model_fix_partner_rate_change,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_partner_conflict_fix_channel_manager,fix.partner.conflict fix channel manager,model_fix_partner_conflict,cd_partner.group_fix_channel_manager,1,1,1,0
+access_fix_campaign_channel_officer,fix.campaign channel officer,cd_campaign.model_fix_campaign,cd_partner.group_fix_channel_officer,1,1,0,0
+access_fix_campaign_channel_manager,fix.campaign channel manager,cd_campaign.model_fix_campaign,cd_partner.group_fix_channel_manager,1,1,0,0

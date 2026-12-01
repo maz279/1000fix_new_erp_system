@@ -772,7 +772,10 @@ class FixEquipment(models.Model):
                 continue
             status = equipment._m45_released_status()
             if status != equipment.operational_status:
-                rec._guarded().write({"operational_status": status})
+                # ERP readiness ACL wave: the status follows the holds a
+                # permitted step changed (a holder's hand-in); it is derived,
+                # not the caller's edit, so it is written as the system
+                equipment._guarded().write({"operational_status": status})
 
     def _m45_has_calibration_hold(self):
         self.ensure_one()

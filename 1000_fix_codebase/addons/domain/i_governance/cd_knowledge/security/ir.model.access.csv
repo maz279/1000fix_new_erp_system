@@ -30,3 +30,4 @@ access_fix_knowledge_media_knowledge_author,fix.knowledge.media knowledge author
 access_fix_knowledge_link_knowledge_author,fix.knowledge.link knowledge author,model_fix_knowledge_link,cd_knowledge.group_knowledge_author,1,1,1,0
 access_fix_knowledge_review_knowledge_author,fix.knowledge.review knowledge author,model_fix_knowledge_review,cd_knowledge.group_knowledge_author,1,1,1,0
 access_fix_knowledge_capture_knowledge_author,fix.knowledge.capture knowledge author,model_fix_knowledge_capture,cd_knowledge.group_knowledge_author,1,1,1,0
+access_fix_knowledge_link_ws_service_orders,fix.knowledge.link ws service orders,model_fix_knowledge_link,cd_rbac_ext.group_ws_service_orders,1,1,1,0

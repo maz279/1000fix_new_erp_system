@@ -45,7 +45,9 @@ def _user(env, tag, groups=()):
 @pytest.fixture
 def ppl(odoo_env):
     class P:
-        clerk = _user(odoo_env, "clerk")
+        # ERP readiness ACL wave (decision 2): the clerk prices at the counter
+        # (M29 front-desk workspace role); price masters stay refused to it
+        clerk = _user(odoo_env, "clerk", ["cd_rbac_ext.group_ws_front_desk"])
         officer = _user(odoo_env, "officer", [OFFICER])
         officer2 = _user(odoo_env, "officer2", [OFFICER])
         releaser = _user(odoo_env, "rel", [RELEASER])
@@ -194,14 +196,14 @@ def test_override_flag_cannot_be_forged(odoo_env, ppl):
 def test_override_covers_only_the_depth_approved(odoo_env, ppl):
     """pf_07: approve 10% below the floor (Tier 2), then deepen to 90%."""
     floor = _floor(odoo_env, ppl.officer)
-    floor.with_user(ppl.clerk).write(
+    floor.with_user(ppl.officer).write(
         {"proposed_override_price": 900.0, "dofa_justification": "price match"}
     )
-    approve_via_inbox(floor, ppl.t2, requester=ppl.clerk)
+    approve_via_inbox(floor, ppl.t2, requester=ppl.officer)
     assert floor.dofa_approved and floor.dofa_override_approved
     assert floor.dofa_override_user_id == ppl.t2
     assert floor.validate_price_against_floor(900.0)
-    floor.with_user(ppl.clerk).write({"proposed_override_price": 100.0})
+    floor.with_user(ppl.officer).write({"proposed_override_price": 100.0})
     assert not floor.dofa_approved and not floor.dofa_override_approved
     with pytest.raises(UserError):
         floor.validate_price_against_floor(100.0)
@@ -214,7 +216,7 @@ def test_override_is_decided_from_the_inbox_by_the_right_tier(odoo_env, ppl):
         floor.with_user(ppl.t2).action_approve_dofa_override()
     with pytest.raises(UserError, match="approver's inbox"), odoo_env.cr.savepoint():
         floor.with_user(ppl.t4).action_approve_dofa_override()
-    floor.with_user(ppl.clerk).action_request_approval()
+    floor.with_user(ppl.officer).action_request_approval()
     assert ppl.t4 in floor.approval_request_id.task_ids.mapped("assigned_user_id")
     assert floor.dofa_tier == "tier4" and floor.dofa_tier_required == "tier_4"
 
@@ -385,10 +387,10 @@ def test_estimate_below_the_floor_is_refused(odoo_env, ppl):
     assert estimate
     # A04 ERP audit (20 Nov 2026) M11-F7: an override approved on the FLOOR is
     # no longer a standing permission for every sale ...
-    floor.with_user(ppl.clerk).write(
+    floor.with_user(ppl.officer).write(
         {"proposed_override_price": 850.0, "dofa_justification": "competitor match"}
     )
-    approve_via_inbox(floor, ppl.t2, requester=ppl.clerk)
+    approve_via_inbox(floor, ppl.t2, requester=ppl.officer)
     with pytest.raises(UserError, match="floor is BDT 900.00"), odoo_env.cr.savepoint():
         _estimate(odoo_env, ppl.clerk, product, 850.0)
     # ... an override approved for THIS line covers 850 on it, and not 800
@@ -554,8 +556,8 @@ def test_simulation_is_computed(odoo_env, ppl):
         )
     )
     with pytest.raises(UserError, match="cannot be set directly"), odoo_env.cr.savepoint():
-        sim.with_user(ppl.clerk).write({"state": "computed", "result_json": '{"price": 1}'})
-    sim.with_user(ppl.clerk).action_compute()
+        sim.with_user(ppl.officer).write({"state": "computed", "result_json": '{"price": 1}'})
+    sim.with_user(ppl.officer).action_compute()
     result = json.loads(sim.result_json)
     assert sim.state == "computed" and sim.computed_at
     assert result["gross"] == 2400.0 and result["proposed_below_floor"] is True

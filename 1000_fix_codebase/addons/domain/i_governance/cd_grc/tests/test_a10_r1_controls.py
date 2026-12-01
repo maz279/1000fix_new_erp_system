@@ -307,7 +307,8 @@ def test_r1_policy_approval_is_separated_and_never_typed(r):
         policy.with_user(policy_owner).action_approve()
     with pytest.raises(UserError, match=GUARD):
         policy.with_user(policy_owner).write({"state": "approved", "approved_on": "2026-01-01"})
-    policy.with_user(r.clerk).action_approve()
+    # ERP readiness ACL wave: approving a policy is a GRC role, not any employee
+    policy.with_user(r.officer).action_approve()
     assert (policy.state, policy.approved_on) == ("approved", fields.Date.context_today(policy))
     with pytest.raises(UserError, match="not a draft"):
         policy.with_user(r.clerk).action_approve()

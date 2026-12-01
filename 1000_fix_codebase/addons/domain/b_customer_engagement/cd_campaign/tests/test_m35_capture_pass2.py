@@ -218,6 +218,9 @@ def test_capacity_check_blocks_launch_until_the_ops_director_overrides(w, api):
 
 
 def test_the_ops_director_cannot_override_their_own_check(w):
+    # the director here also runs the campaign (Marketing Officer), which is
+    # what the self-override refusal is about
+    w.ops.write({"group_ids": [(4, w.env.ref("cd_campaign.group_marketing_officer").id)]})
     w.campaign.with_user(w.ops).action_estimate_audience()
     check = (
         w.env["fix.campaign.capacity.check"]

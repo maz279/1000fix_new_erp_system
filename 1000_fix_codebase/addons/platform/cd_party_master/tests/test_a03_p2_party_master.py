@@ -293,7 +293,8 @@ class TestDraftPartyPolicy:
 
     def test_the_module_applies_it_to_segments_and_active_roles(self, env, make_user):
         self._set(env, "refuse")
-        user = make_user(CONTACTS)
+        # ERP readiness ACL wave: segment membership is the data steward's
+        user = make_user(CONTACTS, STEWARD)
         draft = env["res.partner"].create({"name": "P2 Draft Seg"})
         segment = env["fix.segment"].create({"code": "P2-SEG", "name": "P2 Segment"})
         with pytest.raises(UserError, match="segment membership"):

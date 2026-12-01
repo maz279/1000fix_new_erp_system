@@ -378,7 +378,9 @@ class FixCampaignCapacityCheck(models.Model):
                     "override_at": fields.Datetime.now(),
                 }
             )
-            rec.campaign_id.message_post(
+            # ERP readiness ACL wave: the director notes it on a campaign
+            # they do not otherwise edit (the marketing register)
+            rec.campaign_id.sudo().message_post(
                 body="Capacity check overridden by %s: %s" % (self.env.user.name, reason)
             )
         return True

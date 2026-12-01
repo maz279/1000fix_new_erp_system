@@ -481,8 +481,9 @@ class TestCallerScope:
         ), "the X01 sudo-browse leak: the caller used to read any company's lead"
 
     def test_a_caller_scores_their_own_company_lead(self, env, make_user):
-        # decision 2 (ACL wave 1 Dec): runs are an ML role's, not base.group_user's
-        caller = make_user(SCIENTIST)
+        # decision 2 (ACL wave 1 Dec): runs are an ML role's, not base.group_user's;
+        # the engine reads the lead as the caller, so the caller works sales too
+        caller = make_user(SCIENTIST, "sales_team.group_sale_salesman_all_leads")
         lead = _lead(env)  # default company
         seeded = env["fix.ml.model"].search([("code", "=", "LEAD_SCORE_V1")], limit=1)
         run = (

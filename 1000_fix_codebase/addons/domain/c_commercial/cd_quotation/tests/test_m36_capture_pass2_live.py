@@ -69,7 +69,8 @@ def x(c):
     c.finance = _user(c.env, "m36p2_finance", [FINANCE])
     c.finance2 = _user(c.env, "m36p2_finance2", [FINANCE])
     c.agent = _user(c.env, "m36p2_agent", ["cd_quotation.group_quotation_user"])
-    c.tech = _user(c.env, "m36p2_tech")
+    # ERP readiness ACL wave: the named reviewer is a service-order technician
+    c.tech = _user(c.env, "m36p2_tech", ["cd_rbac_ext.group_ws_service_orders"])
     return c
 
 

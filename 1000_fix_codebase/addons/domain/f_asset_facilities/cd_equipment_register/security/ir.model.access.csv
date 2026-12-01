@@ -85,4 +85,14 @@ access_fix_equipment_loss_dofa_tier_2,fix.equipment.loss dofa tier 2,model_fix_e
 access_fix_equipment_loss_dofa_tier_3,fix.equipment.loss dofa tier 3,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_equipment_loss_dofa_tier_4,fix.equipment.loss dofa tier 4,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_equipment_loss_dofa_tier_5,fix.equipment.loss dofa tier 5,model_fix_equipment_loss,cd_entity_config.group_dofa_tier_5,1,1,0,0
-access_fix_equipment_loss_hr_manager,fix.equipment.loss hr manager,model_fix_equipment_loss,hr.group_hr_manager,1,1,0,0
+access_fix_equipment_loss_hr_manager,fix.equipment.loss hr manager,model_fix_equipment_loss,hr.group_hr_manager,1,1,1,0
+access_fix_equipment_issue_ws_service_orders,fix.equipment.issue ws service orders,model_fix_equipment_issue,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_usage_ws_service_orders,fix.equipment.usage ws service orders,model_fix_equipment_usage,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_loss_ws_service_orders,fix.equipment.loss ws service orders,model_fix_equipment_loss,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_oos_ws_service_orders,fix.equipment.oos ws service orders,model_fix_equipment_oos,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_verification_ws_service_orders,fix.equipment.verification ws service orders,model_fix_equipment_verification,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_audit_ws_service_orders,fix.equipment.audit ws service orders,model_fix_equipment_audit,cd_rbac_ext.group_ws_service_orders,1,1,0,0
+access_fix_equipment_audit_line_ws_service_orders,fix.equipment.audit.line ws service orders,model_fix_equipment_audit_line,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_calibration_ws_service_orders,fix.calibration ws service orders,model_fix_calibration,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_transfer_ws_service_orders,fix.equipment.transfer ws service orders,model_fix_equipment_transfer,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_equipment_account_manager,fix.equipment account manager,model_fix_equipment,account.group_account_manager,1,1,0,0

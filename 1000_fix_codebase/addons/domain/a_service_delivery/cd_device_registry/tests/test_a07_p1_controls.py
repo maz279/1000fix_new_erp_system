@@ -77,9 +77,11 @@ def c(odoo_env):
     )
     brand = env["fix.brand"].create({"name": f"{TAG} Brand", "code": TAG})
     x.model = env["fix.device.model"].create({"name": f"{TAG} Phone", "brand_id": brand.id})
-    x.clerk = _user(env, f"{TAG.lower()}_clerk", x.ou)
-    x.clerk2 = _user(env, f"{TAG.lower()}_clerk2", x.ou)
-    x.clerk_b = _user(env, f"{TAG.lower()}_clerk_b", x.ou2)
+    # ERP readiness ACL wave (decision 2): the desk registers devices as the
+    # M29 device workspace role; base.group_user alone no longer writes them
+    x.clerk = _user(env, f"{TAG.lower()}_clerk", x.ou, ["cd_rbac_ext.group_ws_devices"])
+    x.clerk2 = _user(env, f"{TAG.lower()}_clerk2", x.ou, ["cd_rbac_ext.group_ws_devices"])
+    x.clerk_b = _user(env, f"{TAG.lower()}_clerk_b", x.ou2, ["cd_rbac_ext.group_ws_devices"])
     x.agent = _user(env, f"{TAG.lower()}_agent", x.ou, [AGENT])
     x.bm = _user(env, f"{TAG.lower()}_bm", x.ou, [BM])
     x.bm2 = _user(env, f"{TAG.lower()}_bm2", x.ou, [BM])

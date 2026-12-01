@@ -205,7 +205,10 @@ class CrmLeadQuote(models.Model):
         # M36 discount requests (cd_quotation), read softly: this module does
         # not depend on it.
         if "approval_ids" in estimate._fields:
-            requests = estimate.approval_ids.sorted("id")
+            # ERP readiness ACL wave: the gate reads the requests' states even
+            # when the seller may not open the discount-approval register
+            # (a gate check only: it can block, never grant)
+            requests = estimate.sudo().approval_ids.sorted("id")
             if requests.filtered(lambda a: a.state == "pending"):
                 blockers.append("%s has a discount request still pending." % label)
             elif requests and requests[-1].state == "rejected":

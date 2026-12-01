@@ -98,7 +98,8 @@ def c(odoo_env):
     x.clerk2 = _user(env, "clerk2", desk)
     x.inspector = _user(env, "inspector", desk)
     x.t1 = _user(env, "t1", ["cd_entity_config.group_dofa_tier_1"])
-    x.t1b = _user(env, "t1b", ["cd_entity_config.group_dofa_tier_1"])
+    # the assessor inspects at the desk and holds tier 1
+    x.t1b = _user(env, "t1b", ["cd_entity_config.group_dofa_tier_1", *desk])
     x.t2 = _user(env, "t2", ["cd_entity_config.group_dofa_tier_2"])
     # A02 pass 2 review: the data lab records the wipe, a verifier verifies it
     x.wipe_tech = _user(env, "wipetech", ["cd_data_case.group_data_recovery_operator"])

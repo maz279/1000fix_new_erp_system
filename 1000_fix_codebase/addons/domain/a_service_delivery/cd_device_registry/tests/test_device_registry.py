@@ -28,7 +28,15 @@ def r(odoo_env):
             {
                 "name": f"{TAG} clerk",
                 "login": f"{TAG.lower()}_clerk",
-                "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+                # ERP readiness ACL wave (decision 2): the desk registers
+                # devices as the M29 device workspace role
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [env.ref("base.group_user").id, env.ref("cd_rbac_ext.group_ws_devices").id],
+                    )
+                ],
                 "assigned_operating_unit_ids": [(6, 0, ou.ids)],
                 "default_operating_unit_id": ou.id,
             }

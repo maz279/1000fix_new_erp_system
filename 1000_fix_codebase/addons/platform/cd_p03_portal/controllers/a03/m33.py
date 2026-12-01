@@ -300,20 +300,35 @@ def party_360(env, limit=50, **_kw):
     status_lbl = sel_labels("res.partner", "party_status")
     role_lbl = sel_labels("fix.party.role", "role_type")
     consent_lbl = sel_labels("fix.consent", "state")
+    # ERP readiness ACL wave (decision 2): roles, identity documents, consents
+    # and quality scores are party-master personal data; a viewer without the
+    # role sees "—" there, like the D9 counts.
+    see_roles = _readable(env, "fix.party.role")
+    see_ids = _readable(env, "fix.identity.document")
+    see_consent = _readable(env, "fix.consent")
+    see_quality = _readable(env, "fix.party.quality")
     rows = []
     for p in partners:
-        latest = p.consent_ids.filtered(lambda c: c.state in ("granted", "withdrawn"))[:1]
+        latest = (
+            p.consent_ids.filtered(lambda c: c.state in ("granted", "withdrawn"))[:1]
+            if see_consent
+            else None
+        )
         rows.append(
             {
                 "party": p.name,
                 "status": status_lbl.get(p.party_status, p.party_status),
-                "roles": ", ".join(
-                    sorted({role_lbl.get(r.role_type, r.role_type) for r in p.role_ids})
+                "roles": (
+                    ", ".join(sorted({role_lbl.get(r.role_type, r.role_type) for r in p.role_ids}))
+                    or "—"
                 )
-                or "—",
-                "identity_docs": len(p.identity_document_ids),
-                "consent": (consent_lbl.get(latest.state, latest.state) if latest else "none"),
-                "quality": next((q.composite for q in p.quality_ids), None),
+                if see_roles
+                else "—",
+                "identity_docs": len(p.identity_document_ids) if see_ids else "—",
+                "consent": (consent_lbl.get(latest.state, latest.state) if latest else "none")
+                if see_consent
+                else "—",
+                "quality": next((q.composite for q in p.quality_ids), None) if see_quality else "—",
                 "credit_hold": ("hold" if p.id in hold_ids else "none")
                 if p.id in profiled
                 else "—",

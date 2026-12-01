@@ -101,8 +101,10 @@ def c(odoo_env):
             "company_id": env.company.id,
         }
     )
-    x.clerk = _user(env, "clerk")
-    x.clerk2 = _user(env, "clerk2")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the technicians who hold
+    # and use the instruments work through the M29 service workspace role
+    x.clerk = _user(env, "clerk", ["cd_rbac_ext.group_ws_service_orders"])
+    x.clerk2 = _user(env, "clerk2", ["cd_rbac_ext.group_ws_service_orders"])
     x.tech = _user(env, "tech", [ROLE_CAL])
     x.qm = _user(env, "qm", [ROLE_QM])
     x.qm2 = _user(env, "qm2", [ROLE_QM])

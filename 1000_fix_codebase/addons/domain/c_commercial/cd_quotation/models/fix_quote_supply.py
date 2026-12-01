@@ -356,8 +356,12 @@ class FixQuotationSupply(models.Model):
     @api.depends("advance_receipt_ids.amount", "advance_receipt_ids.state", "advance_amount")
     def _compute_advance_received(self):
         for rec in self:
+            # ERP readiness ACL wave: the total is computed for whoever views
+            # the quotation; the receipts themselves stay Finance's register
             got = sum(
-                r.amount for r in rec.advance_receipt_ids if r.state not in ("draft", "reversed")
+                r.amount
+                for r in rec.sudo().advance_receipt_ids
+                if r.state not in ("draft", "reversed")
             )
             rec.advance_received = got
             rec.advance_outstanding = max(0.0, round((rec.advance_amount or 0.0) - got, 2))
@@ -894,7 +898,9 @@ class FixArInvoiceAdvance(models.Model):
     def _payment_terms_days(self) -> int:
         """An invoice a quotation raised is due by the quotation's payment
         term (its last instalment), not the customer's default."""
-        quote = self._fix_quotation_for_advances() if self.id else self.env["fix.quotation"]
+        # ERP readiness ACL wave: the term is looked up for whoever drafts the
+        # invoice (a billing-plan step), not only for AR users
+        quote = self.sudo()._fix_quotation_for_advances() if self.id else self.env["fix.quotation"]
         term = quote.payment_term_id if quote else False
         if term and term.line_ids:
             return max(term.line_ids.mapped("nb_days") or [0])

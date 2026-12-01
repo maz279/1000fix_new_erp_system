@@ -1585,6 +1585,7 @@ def test_changing_type_to_injury_starts_the_clock_and_opens_the_case(c, ui):
 
 # ===================================================== logic bugs: safety checks
 def test_a_safety_check_records_its_result_and_a_fail_raises_the_hazard(c, ui, js):
+    # ERP readiness ACL wave (decision 2): the branch operations lead inspects
     item = c.env["fix.site.safety"].create(
         {"site_id": c.site.id, "next_check": c.today + timedelta(days=90)}
     )
@@ -1595,12 +1596,12 @@ def test_a_safety_check_records_its_result_and_a_fail_raises_the_hazard(c, ui, j
         "finding",
     }
     date = str(c.today + timedelta(days=180))
-    ui.ok(c.clerk, item._name, item, "action_check_pass", next_check=date)
+    ui.ok(c.bol, item._name, item, "action_check_pass", next_check=date)
     assert item.last_result == "pass" and item.state == "ok" and str(item.next_check) == date
-    assert item.last_checked_by_id == c.clerk
-    ui.no(c.clerk, item._name, item, "action_check_fail", match="what failed", next_check=date)
+    assert item.last_checked_by_id == c.bol
+    ui.no(c.bol, item._name, item, "action_check_fail", match="what failed", next_check=date)
     ui.ok(
-        c.clerk,
+        c.bol,
         item._name,
         item,
         "action_check_fail",
@@ -1622,7 +1623,7 @@ def test_a_safety_check_records_its_result_and_a_fail_raises_the_hazard(c, ui, j
     item.sudo()._guarded().write({"site_id": planned.id})
     assert any("safety" in line for line in planned._site_readiness_items())
     # a later pass clears it
-    ui.ok(c.clerk, item._name, item, "action_check_pass", next_check=date)
+    ui.ok(c.bol, item._name, item, "action_check_pass", next_check=date)
     assert item.state == "ok"
 
 

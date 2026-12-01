@@ -400,7 +400,9 @@ class FixRentalExposureOverride(models.Model):
                     "decision_note": note or False,
                 }
             )
-            rec.reservation_id.message_post(
+            # ERP readiness ACL wave: the decision note lands on the
+            # reservation for the approver, who reads but does not edit it
+            rec.reservation_id.sudo().message_post(
                 body="Exposure override %s %s by %s%s"
                 % (rec.name, state, self.env.user.name, (": %s" % note) if note else "")
             )

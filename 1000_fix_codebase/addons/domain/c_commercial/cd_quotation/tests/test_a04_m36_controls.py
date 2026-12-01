@@ -542,13 +542,13 @@ def test_discount_approval_is_pinned_to_its_percent_and_estimate(c):
     small = req(3.0)
     assert (small.state, small.approved_pct) == ("approved", 3.0)
     with pytest.raises(UserError, match="decided"), c.env.cr.savepoint():
-        small.with_user(c.clerk).write({"discount_pct": 45.0})
+        small.with_user(c.author).write({"discount_pct": 45.0})
     mid = req(15.0)
-    mid.with_user(c.clerk).action_request_approval(justification="match")
+    mid.with_user(c.author).action_request_approval(justification="match")
     inbox_task(mid, c.t2).with_user(c.t2).action_approve(comment="ok")
     assert (mid.state, mid.approved_pct) == ("approved", 15.0)
     with pytest.raises(UserError, match="decided"), c.env.cr.savepoint():
-        mid.with_user(c.clerk).write({"discount_pct": 40.0})
+        mid.with_user(c.author).write({"discount_pct": 40.0})
     deep = _estimate(c, 10000.0, discount=4000.0)
     typed_low = req(2.0, deep)
     assert typed_low.discount_pct == pytest.approx(deep.discount_pct, abs=0.01)
@@ -881,7 +881,7 @@ def test_discount_band_comes_from_the_single_m11_ladder(c, pct, state, tier):
     if "fix.discount.policy" in c.env:
         assert a._discount_tier() == c.env["fix.discount.policy"].tier_for_discount(pct)
     if tier:
-        a.with_user(c.clerk).action_request_approval(justification="x")
+        a.with_user(c.author).action_request_approval(justification="x")
         routed = assigned(a)
         assert (c.t3 in routed) == (tier == "tier_3") and (c.t2 in routed) == (tier == "tier_2")
 

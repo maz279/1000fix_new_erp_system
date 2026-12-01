@@ -17,6 +17,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 T2 = "cd_entity_config.group_dofa_tier_2"
 T3 = "cd_entity_config.group_dofa_tier_3"
+MANAGER = "cd_loyalty.group_loyalty_manager"
 FIN = "account.group_account_manager"
 
 
@@ -171,8 +172,9 @@ def test_cancel_and_suspend_need_a_reason(env, clerk, program, tier):
 # ---------------------------------------------------------------------------
 # Page 2 - BRU-LOY-01
 # ---------------------------------------------------------------------------
-def test_privilege_discount_never_reaches_parts(env, clerk, tier):
-    B = env["fix.loyalty.benefit"].with_user(clerk)
+def test_privilege_discount_never_reaches_parts(env, make_user, tier):
+    manager = make_user(MANAGER)  # ERP readiness ACL wave: config is the manager's
+    B = env["fix.loyalty.benefit"].with_user(manager)
     with pytest.raises(ValidationError, match="BRU-LOY-01"), env.cr.savepoint():
         B.create(
             {
@@ -185,7 +187,7 @@ def test_privilege_discount_never_reaches_parts(env, clerk, tier):
             }
         )
     with pytest.raises(ValidationError, match="BRU-LOY-01"), env.cr.savepoint():
-        tier.with_user(clerk).write({"parts_discount_pct": 10.0})
+        tier.with_user(manager).write({"parts_discount_pct": 10.0})
     ok = B.create(
         {
             "tier_id": tier.id,
@@ -422,8 +424,8 @@ def test_batch_eligibility_is_enforced_at_redemption(env, clerk, program):
     assert not voucher._batch_eligibility_errors(a, amount=9000)
 
 
-def test_stacking_is_deterministic_and_capped(env, clerk, program):
-    S = env["fix.loyalty.stacking.rule"].with_user(clerk)
+def test_stacking_is_deterministic_and_capped(env, make_user, program):
+    S = env["fix.loyalty.stacking.rule"].with_user(make_user(MANAGER))
     S.create(
         {
             "program_id": program.id,
@@ -550,7 +552,7 @@ def test_liability_run_reconciles_and_is_published_by_another_finance_user(env, 
         }
     )
     line.action_post()
-    analyst, fin1, fin2 = make_user(), make_user(FIN), make_user(FIN)
+    analyst, fin1, fin2 = make_user(MANAGER), make_user(FIN), make_user(FIN)
     run = (
         env["fix.loyalty.liability.run"]
         .with_user(analyst)
@@ -591,10 +593,11 @@ def test_breakage_needs_its_basis_before_publication(env, make_user, program):
     assert run.state == "published"
 
 
-def test_aggregate_cap_is_a_director_decision(env, clerk, program):
+def test_aggregate_cap_is_a_director_decision(env, make_user, program):
+    manager = make_user(MANAGER)  # ERP readiness ACL wave: config is the manager's
     with pytest.raises(UserError, match="Tier 3"):
-        program.with_user(clerk).write({"max_aggregate_discount_pct": 60.0})
-    program.with_user(clerk).write({"max_aggregate_discount_pct": 100.0})  # unchanged re-post
+        program.with_user(manager).write({"max_aggregate_discount_pct": 60.0})
+    program.with_user(manager).write({"max_aggregate_discount_pct": 100.0})  # unchanged re-post
 
 
 def test_deferral_report_reads_the_memberships(env, clerk, program, tier):

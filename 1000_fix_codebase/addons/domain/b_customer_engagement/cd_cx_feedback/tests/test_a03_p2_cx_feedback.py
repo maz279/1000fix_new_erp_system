@@ -76,7 +76,8 @@ def customer(env):
 
 @pytest.fixture
 def agent(make_user):
-    return make_user()
+    # ERP readiness ACL wave: the conversation is the contact-centre agent's
+    return make_user("cd_contact_centre.group_cc_agent")
 
 
 @pytest.fixture

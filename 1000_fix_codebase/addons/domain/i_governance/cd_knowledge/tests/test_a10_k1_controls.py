@@ -293,6 +293,18 @@ def test_k1_p03_surface_takes_content_not_state(k):
     )
     assert "error" in out and GUARD in out["error"]
     # the action endpoint carries the gate; safety content needs its review
+    # ERP readiness ACL wave: a plain clerk no longer reaches the draft by id
+    # at all; an author (who sees drafts) meets the publisher gate
+    author_only = _user(k.env, "k1author", ["cd_knowledge.group_knowledge_author"])
+    out = p03(
+        k,
+        _MA,
+        user=author_only,
+        model="fix.knowledge.article",
+        ids=art.ids,
+        method="action_publish",
+    )
+    assert out.get("success") is False and "Knowledge Publisher" in out.get("error", "")
     out = p03(
         k,
         _MA,
@@ -301,7 +313,7 @@ def test_k1_p03_surface_takes_content_not_state(k):
         ids=art.ids,
         method="action_publish",
     )
-    assert out.get("success") is False and "Knowledge Publisher" in out.get("error", "")
+    assert out.get("success") is False
     out = p03(
         k,
         _MA,

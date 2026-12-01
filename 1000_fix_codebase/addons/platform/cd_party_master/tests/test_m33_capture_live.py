@@ -234,7 +234,8 @@ def test_processing_on_consent_must_name_the_consent(odoo_env, make_user):
 
 
 def test_a_notice_with_consents_keeps_its_wording(odoo_env, make_user):
-    clerk = make_user("clerk12")
+    # ERP readiness ACL wave: notice wording is the DPO's
+    clerk = make_user("clerk12", "cd_party_master.group_party_dpo")
     used = _notice(odoo_env, "m33cap-3")
     _consent(odoo_env, _partner(odoo_env, "M33 Notice Party"), used)
     with pytest.raises(UserError, match="new version"):

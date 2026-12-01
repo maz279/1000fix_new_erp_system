@@ -39,3 +39,7 @@ access_fix_mdm_parameter_change_dofa_tier_2,fix.mdm.parameter.change dofa tier 2
 access_fix_mdm_parameter_change_dofa_tier_3,fix.mdm.parameter.change dofa tier 3,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_mdm_parameter_change_dofa_tier_4,fix.mdm.parameter.change dofa tier 4,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_mdm_parameter_change_dofa_tier_5,fix.mdm.parameter.change dofa tier 5,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_mdm_change_request_user,fix.mdm.change.request user,model_fix_mdm_change_request,base.group_user,1,1,1,0
+access_fix_mdm_parameter_change_user,fix.mdm.parameter.change user,model_fix_mdm_parameter_change,base.group_user,1,1,1,0
+access_fix_mdm_change_batch_user,fix.mdm.change.batch user,model_fix_mdm_change_batch,base.group_user,1,1,1,0
+access_fix_mdm_change_batch_line_user,fix.mdm.change.batch.line user,model_fix_mdm_change_batch_line,base.group_user,1,1,1,1

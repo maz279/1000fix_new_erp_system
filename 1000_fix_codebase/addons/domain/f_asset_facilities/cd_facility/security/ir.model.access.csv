@@ -20,7 +20,7 @@ access_fix_site_pm,fix.site.pm,model_fix_site_pm,base.group_user,1,0,0,0
 access_fix_site_pm_bol,fix.site.pm branch operations lead,model_fix_site_pm,group_branch_operations_lead,1,1,1,1
 access_fix_site_safety,fix.site.safety,model_fix_site_safety,base.group_user,1,0,0,0
 access_fix_site_safety_bol,fix.site.safety branch operations lead,model_fix_site_safety,group_branch_operations_lead,1,1,1,1
-access_fix_site_incident,fix.site.incident,model_fix_site_incident,base.group_user,1,0,0,0
+access_fix_site_incident,fix.site.incident,model_fix_site_incident,base.group_user,1,1,1,0
 access_fix_site_incident_bol,fix.site.incident branch operations lead,model_fix_site_incident,group_branch_operations_lead,1,1,1,1
 access_fix_site_project,fix.site.project,model_fix_site_project,base.group_user,1,0,0,0
 access_fix_site_project_fm,fix.site.project facility manager,model_fix_site_project,group_facility_manager,1,1,1,0
@@ -39,8 +39,8 @@ access_fix_site_lease_event_dofa_t4,fix.site.lease.event CFO (DOFA tier 4),model
 access_fix_site_licence_renewal,fix.site.licence.renewal,model_fix_site_licence_renewal,base.group_user,1,0,0,0
 access_fix_site_licence_renewal_fm,fix.site.licence.renewal facility manager,model_fix_site_licence_renewal,group_facility_manager,1,1,1,0
 access_fix_site_utility_account_fm,fix.site.utility.account facility manager,model_fix_site_utility_account,group_facility_manager,1,1,1,0
-access_fix_site_outage,fix.site.outage,model_fix_site_outage,base.group_user,1,0,0,0
-access_fix_site_power_test,fix.site.power.test,model_fix_site_power_test,base.group_user,1,0,0,0
+access_fix_site_outage,fix.site.outage,model_fix_site_outage,base.group_user,1,1,1,0
+access_fix_site_power_test,fix.site.power.test,model_fix_site_power_test,base.group_user,1,1,1,0
 access_fix_site_charge_fm,fix.site.charge facility manager,model_fix_site_charge,group_facility_manager,1,1,0,0
 access_fix_site_project_cost_fm,fix.site.project.cost facility manager,model_fix_site_project_cost,group_facility_manager,1,1,1,0
 access_fix_site_outage_impact,fix.site.outage.impact,model_fix_site_outage_impact,base.group_user,1,0,0,0

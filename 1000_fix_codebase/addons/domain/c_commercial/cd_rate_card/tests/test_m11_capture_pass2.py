@@ -481,7 +481,7 @@ def test_the_simulation_takes_fields_and_names_the_premiums(odoo_env, ppl):
             }
         )
     )
-    sim.with_user(ppl.clerk).action_compute()
+    sim.with_user(ppl.officer).action_compute()
     out = json.loads(sim.result_json)
     assert out["quantity"] == 3.0
     assert [p["amount"] for p in out["premiums"]] == [100.0]

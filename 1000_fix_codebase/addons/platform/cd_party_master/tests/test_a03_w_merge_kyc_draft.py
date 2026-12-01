@@ -610,7 +610,9 @@ class TestKycIsRouted:
 
 class TestRegistrationChecksBindInsideTheInbox:
     def test_a_line_manager_who_loses_the_group_after_routing_is_refused(self, env, make_user):
-        clerk, lm = make_user(CONTACTS), make_user(LM)
+        # ERP readiness ACL wave: the line manager still works the party
+        # desk after losing the LM role, so the refusal is the line-manager one
+        clerk, lm = make_user(CONTACTS), make_user(LM, "cd_rbac_ext.group_ws_party_master")
         make_user(ADMIN)
         partner = (
             env["res.partner"]
@@ -708,8 +710,14 @@ def sites(env, make_user):
         )
 
     def conversion(partner):
+        # the clerk's own opportunity (a salesman sees only their own leads)
         lead = env["crm.lead"].create(
-            {"name": "W5 deal", "partner_id": partner.id, "contract_ref": "PO-W5"}
+            {
+                "name": "W5 deal",
+                "partner_id": partner.id,
+                "contract_ref": "PO-W5",
+                "user_id": clerk.id,
+            }
         )
         lead._guarded().write({"contract_verified": True, "rate_card_approved": True})
         env.cr.execute("UPDATE crm_lead SET probability = 100 WHERE id = %s", (lead.id,))

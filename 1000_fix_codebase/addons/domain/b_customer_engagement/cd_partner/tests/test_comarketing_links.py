@@ -155,7 +155,9 @@ def test_only_a_channel_officer_names_co_marketing_partners(cm):
     with _refused(cm.env, UserError, "Channel Officer"):
         cm.campaign.with_user(cm.clerk).write({"partner_ids": [Command.link(cm.p1.id)]})
     assert not cm.campaign.partner_ids
-    # a clerk may still edit the campaign's own fields
+    # a clerk who works the campaign (Marketing Officer, decision 2) may still
+    # edit the campaign's own fields
+    cm.clerk.write({"group_ids": [(4, cm.env.ref("cd_campaign.group_marketing_officer").id)]})
     cm.campaign.with_user(cm.clerk).write({"name_bn": "মনসুন"})
 
 

@@ -43,7 +43,12 @@ def ppl(odoo_env):
         clerk = _user(odoo_env, "clerk", ["cd_rbac_ext.group_ws_front_desk"])
         officer = _user(odoo_env, "officer", [OFFICER])
         releaser = _user(odoo_env, "rel", [RELEASER])
-        t2 = _user(odoo_env, "t2", ["cd_entity_config.group_dofa_tier_2"])
+        # the tier-2 seller prices at the counter too (front-desk role)
+        t2 = _user(
+            odoo_env,
+            "t2",
+            ["cd_entity_config.group_dofa_tier_2", "cd_rbac_ext.group_ws_front_desk"],
+        )
         t4 = _user(odoo_env, "t4", ["cd_entity_config.group_dofa_tier_4"])
 
     odoo_env["ir.config_parameter"].sudo().set_param("cd_rate_card.margin_floor_pct", "0")

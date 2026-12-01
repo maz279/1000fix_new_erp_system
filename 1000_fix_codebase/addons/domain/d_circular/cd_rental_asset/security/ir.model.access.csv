@@ -109,3 +109,5 @@ access_fix_rental_pm_plan_rental_officer,fix.rental.pm.plan rental officer,model
 access_fix_rental_redeployment_rental_officer,fix.rental.redeployment rental officer,model_fix_rental_redeployment,cd_rental_asset.group_rental_officer,1,1,1,0
 access_fix_rental_deposit_reduction_rental_officer,fix.rental.deposit.reduction rental officer,model_fix_rental_deposit_reduction,cd_rental_asset.group_rental_officer,1,1,1,0
 access_fix_rental_retirement_rental_officer,fix.rental.retirement rental officer,model_fix_rental_retirement,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_retirement_rental_csh,fix.rental.retirement rental csh,model_fix_rental_retirement,cd_rental_asset.group_rental_csh,1,1,0,0
+access_fix_rental_retirement_rental_cfo,fix.rental.retirement rental cfo,model_fix_rental_retirement,cd_rental_asset.group_rental_cfo,1,1,0,0

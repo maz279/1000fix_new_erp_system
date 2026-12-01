@@ -201,7 +201,8 @@ class TestF10DecidePathRace:
         setup = registry.cursor()
         try:
             senv = api.Environment(setup, SUPERUSER_ID, CTX)
-            raiser = _user(senv, "b5_race_raiser@m63.test")
+            # ERP readiness ACL wave: complaints are the CX officer's
+            raiser = _user(senv, "b5_race_raiser@m63.test", ["cd_cx_feedback.group_cx_officer"])
             first = _user(senv, "b5_race_first@m63.test", [T2])
             second = _user(senv, "b5_race_second@m63.test", [T2])
             customer = senv["res.partner"].create({"name": "B5 Race Customer"})

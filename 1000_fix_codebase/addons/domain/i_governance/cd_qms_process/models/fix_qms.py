@@ -347,7 +347,10 @@ class FixCapa(models.Model):
                 raise UserError("%s is closed: its CAPA no longer changes." % rec.ncr_id.name)
             if rec.severity in ("major", "critical") and not rec.preventive_action:
                 raise UserError("A MAJOR/CRITICAL CAPA requires a PREVENTIVE action")
-            rec._guarded().write(
+            # ERP readiness ACL wave: the implementer is whoever does the work
+            # (not yet named on the CAPA, so the own-record rule would refuse
+            # them); the step stamps them, after the checks above
+            rec.sudo()._guarded().write(
                 {
                     "state": "implemented",
                     "implemented_by_id": (self.env.user.employee_id or rec.implemented_by_id).id,
@@ -693,8 +696,11 @@ class FixComplaintM23Ext(models.Model):
                     "closes on the CAPA of its own non-conformance (A10 S6)."
                     % (capa.ncr_id.name, complaint.ncr_id.name)
                 )
-            complaint._guarded().write({"capa_id": capa.id})
-            complaint.message_post(
+            # ERP readiness ACL wave: the Quality Manager links the CAPA on a
+            # complaint they do not otherwise edit (the CX register); the link
+            # is this checked step's only write
+            complaint.sudo()._guarded().write({"capa_id": capa.id})
+            complaint.sudo().message_post(
                 body="CAPA of %s linked by %s (the closure gate now reads the "
                 "real corrective action)." % (capa.ncr_id.name, self.env.user.name)
             )
