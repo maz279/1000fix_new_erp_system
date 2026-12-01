@@ -67,5 +67,14 @@
             <field name="comment">Approves the write-off of the accumulated cost of a unit routed to parts only. Never a routing they made (M14 BRU-TRF-19, spec section 13).</field>
         </record>
 
+        <!-- A05 D6 (moved here from data/fix_tradein_ledger_data.xml at int5): the listing price and any markdown are approved by a pricing
+             manager who did not propose them. Ships EMPTY (a business
+             appointment). -->
+        <record id="group_refurb_pricing_manager" model="res.groups">
+            <field name="name">Refurbished Pricing Manager</field>
+            <field name="privilege_id" ref="privilege_tradein"/>
+            <field name="comment">Approves the listing price of a refurbished unit and any markdown below it, never one they proposed or entered; never below landed cost without an approved markdown (A05 owner decision D6).</field>
+        </record>
+
     </data>
 </odoo>

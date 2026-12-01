@@ -7,14 +7,9 @@
 <odoo>
     <data noupdate="1">
 
-        <!-- D6: the listing price and any markdown are approved by a pricing
-             manager who did not propose them. Ships EMPTY (a business
-             appointment). -->
-        <record id="group_refurb_pricing_manager" model="res.groups">
-            <field name="name">Refurbished Pricing Manager</field>
-            <field name="privilege_id" ref="privilege_tradein"/>
-            <field name="comment">Approves the listing price of a refurbished unit and any markdown below it, never one they proposed or entered; never below landed cost without an approved markdown (A05 owner decision D6).</field>
-        </record>
+        <!-- D6: the pricing role (group_refurb_pricing_manager) is defined in
+             security/fix_tradein_groups.xml, ahead of the ACL rows that
+             grant it (int5: a fresh install loads the CSV before this file). -->
 
         <!-- BRU-TRF-08: an offer not accepted within this many days lapses. -->
         <record id="param_offer_validity_days" model="ir.config_parameter">
