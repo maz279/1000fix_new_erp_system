@@ -98,6 +98,12 @@ def test_bench_qc_completes_the_order_checklist_the_gate_accepts(m31):
     with refused(env, UserError, "tick the item\\(s\\) you inspected"):
         job.with_user(m31.qc).action_pass_qc(notes="bench ok")
     assert job.state == "qc_pending" and so.state == "qc_pending"
+    # a result is an appointed inspector's to record (ERP readiness D2): the
+    # repairing technician cannot tick them
+    with refused(env, UserError, "Only a QC Inspector records"):
+        open_one.with_user(m31.tech).write(
+            {"item_ids": [Command.update(i.id, {"passed": True}) for i in open_one.item_ids]}
+        )
     # the inspector ticks them on the order's checklist (the P03 grid write)
     open_one.with_user(m31.qc).write(
         {"item_ids": [Command.update(i.id, {"passed": True}) for i in open_one.item_ids]}

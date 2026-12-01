@@ -270,15 +270,21 @@ class FixQCItem(models.Model):
         self._fix_assert_open(self.checklist_id)
         # ERP readiness D2: item results are now captured on the workspace QC
         # form; a result is the inspector's to record, as completing it is.
-        if (
-            {"passed", "notes"} & set(vals)
-            and not self.env.su
-            and not self.env.user.has_group(_QC_INSPECTOR_GROUP)
-        ):
+        if {"passed", "notes"} & set(vals) and not self.env.su and not self._fix_may_record():
             raise UserError(
                 "Only a QC Inspector records inspection results. Ask an appointed inspector."
             )
         return super().write(vals)
+
+    @api.model
+    def _fix_result_groups(self) -> tuple:
+        """The appointed inspector roles that record item results. A module
+        with its own inspector role (the M31 workshop bench) adds it."""
+        return (_QC_INSPECTOR_GROUP,)
+
+    def _fix_may_record(self) -> bool:
+        user = self.env.user
+        return any(user.has_group(group) for group in self._fix_result_groups())
 
     def unlink(self):
         self._fix_assert_open(self.checklist_id)

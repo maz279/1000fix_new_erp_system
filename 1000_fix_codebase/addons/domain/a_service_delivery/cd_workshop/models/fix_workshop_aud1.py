@@ -14,6 +14,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from .fix_workshop_capture2 import HELD_STATES, HIGH_VALUE_DEFAULT, HIGH_VALUE_PARAM, _param_float
+from .fix_workshop_job import GROUP_QC_INSPECTOR
 
 # OWNER-adjustable thresholds (safe defaults: they only raise prompts).
 BURN_IN_ESCALATE_PARAM = "cd_workshop.burn_in_escalate_minutes"
@@ -258,3 +259,16 @@ class FixWorkshopAud1(models.Model):
                 if ou:
                     rec.sudo().write({"operating_unit_id": ou.id})
         return result
+
+
+class FixQcItemWorkshopInspector(models.Model):
+    """Merge of the ERP readiness wave (D2: an item result is an appointed
+    inspector's to record) and A02-AUD1 M31-N1 (the bench QC inspector ticks
+    the gate's template items on the order's checklist): the workshop's QC
+    inspector is an appointed inspector of the depot repair."""
+
+    _inherit = "fix.qc.item"
+
+    @api.model
+    def _fix_result_groups(self) -> tuple:
+        return (*super()._fix_result_groups(), GROUP_QC_INSPECTOR)
