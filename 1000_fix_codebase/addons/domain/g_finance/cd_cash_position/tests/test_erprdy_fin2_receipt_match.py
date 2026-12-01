@@ -79,6 +79,10 @@ def test_n1_auto_match_confirms_customer_receipts_by_their_credit(c, bank):
     r2 = _transfer(c, bank, 30000.0, "BEFTN-N1-2")
     l1 = _line(c, bank, 10000.0, "BEFTN-N1-1", 1)
     l2 = _line(c, bank, 30000.0, "BEFTN-N1-2", 2)
+    # D5: the receipts sit on the receiving bank's own journal and account
+    for receipt in (r1, r2):
+        assert receipt.posted_move_id.journal_id == bank
+        assert receipt.account_id == bank.default_account_id
     Line = as_(c, c.acct)["fix.bank.statement.line"]
     assert Line.auto_match() == 2
     for line, receipt in ((l1, r1), (l2, r2)):

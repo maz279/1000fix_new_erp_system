@@ -1006,6 +1006,14 @@ class FixArReceipt(models.Model):
             ar = _ar_account(rec.env, rec.company_id, "ar")
             note = None
             move = None
+            # D5 (round-2 journeys): a bank transfer posts on the RECEIVING bank
+            # journal, not the general one, so the bank's own book, statement
+            # and reconciliation carry it; other methods keep the AR journal
+            bank_journal = None
+            if role == "bank":
+                landed = rec._fix_receiving_bank_journal()
+                if landed and landed.default_account_id == account:
+                    bank_journal = landed
             if ar:
                 try:
                     move, note = _post_ar_move(
@@ -1022,6 +1030,7 @@ class FixArReceipt(models.Model):
                             1: rec.env["fix.ar.invoice"]._ar_posting_dims(rec.branch_id.id),
                         },
                         source="receipt",
+                        journal=bank_journal,
                     )
                 except UserError as exc:
                     msg = str(exc)
@@ -1091,6 +1100,8 @@ class FixArReceipt(models.Model):
                             1: rec.env["fix.ar.invoice"]._ar_posting_dims(rec.branch_id.id),
                         },
                         source="receipt",
+                        # the mirror sits on the journal the receipt posted on
+                        journal=rec.posted_move_id.journal_id or None,
                     )
             rec._guarded().write(
                 {
