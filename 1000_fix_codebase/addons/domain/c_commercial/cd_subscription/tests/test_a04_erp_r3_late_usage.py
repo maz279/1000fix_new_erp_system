@@ -19,6 +19,7 @@ import uuid
 import pytest
 from dateutil.relativedelta import relativedelta
 from odoo import fields
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -94,7 +95,12 @@ def _sub(c, **kw):
             }
         )
     )
-    tariff.with_user(c.billing).action_approve()
+    # owner decision 4: a routed charge line is decided from the billing
+    # approver's M63 inbox, never pressed approved directly
+    with pytest.raises(UserError):
+        tariff.with_user(c.billing).action_approve()
+    tariff.with_user(c.officer).action_request_approval()
+    approve_via_inbox(tariff, c.billing, requester=c.officer)
     return sub
 
 

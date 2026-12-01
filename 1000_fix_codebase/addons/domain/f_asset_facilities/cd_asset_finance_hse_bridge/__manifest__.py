@@ -31,7 +31,7 @@ A separate module on purpose (P0 lesson, cd_vehicle_dispatch): the asset
 modules keep their dependencies, and a server that has not installed this
 bridge never loads it.
 """,
-    "version": "19.0.0.1.5",
+    "version": "19.0.0.1.6",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Asset & Facilities",
@@ -49,6 +49,8 @@ bridge never loads it.
         "cd_warranty_claims",
         # ERP readiness 30 Nov: the recovery decision is a routed M63 approval
         "cd_workflow_engine",
+        # the M52 cost line links fix.budget.line (budget consumption)
+        "cd_fpa",
     ],
     "data": [
         "security/ir.model.access.csv",
