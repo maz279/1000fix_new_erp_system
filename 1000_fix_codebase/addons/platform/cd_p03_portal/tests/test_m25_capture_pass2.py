@@ -27,8 +27,10 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import pytest
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as api
@@ -357,7 +359,9 @@ def test_p2_library_entry_certified_run_and_restatement(call, env):
     refused = _act(call, author, model, rid, "action_certify")
     assert not refused.get("success") and "independent" in refused["error"], refused
     assert _act(call, steward, model, rid, "action_certify").get("success")
-    gen = _act(call, author, model, rid, "action_generate_run", date_from="2026-11-01")
+    # the pack is month-to-date: date_from is the first of the current Dhaka month
+    month_start = datetime.now(ZoneInfo("Asia/Dhaka")).date().replace(day=1)
+    gen = _act(call, author, model, rid, "action_generate_run", date_from=month_start.isoformat())
     assert gen.get("success"), gen
     run = env["fix.bi.report.run"].search([("definition_id", "=", rid)])
     assert len(run) == 1 and run.definition_certified and run.requested_by.id == author.uid
