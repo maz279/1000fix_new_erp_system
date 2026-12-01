@@ -741,6 +741,20 @@ class HrEmployeeCdCoreExt(models.Model):
     emergency_phone_alt = fields.Char(
         string="Emergency Alternative Phone", help="Alternative Emergency Phone"
     )
+    # ERP readiness round 2, N6: the Bangladesh Statutory Workforce Master
+    # standard (AGENTS.md) names the next-of-kin relation and address
+    # emergency_relation / emergency_address. They are the same two facts the
+    # form's Emergency tab already captures, so they are aliases of those
+    # fields (one stored value each), never a second copy to keep in step.
+    emergency_relation = fields.Selection(
+        related="emergency_contact_relation", readonly=False, string="Emergency Relation"
+    )
+    emergency_address = fields.Text(
+        related="emergency_contact_address",
+        readonly=False,
+        string="Emergency Address",
+        groups=HR_PRIVATE,
+    )
 
     # Payroll, Banking & MFS (Bangladesh Electronic Fund Transfer Network & Mobile Wallets)
     bank_name = fields.Char(
