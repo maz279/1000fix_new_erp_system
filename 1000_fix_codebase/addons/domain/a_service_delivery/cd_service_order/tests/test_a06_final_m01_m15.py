@@ -122,6 +122,9 @@ def test_b2_an_issued_line_cannot_be_deleted_to_hide_it(world, mapped):
                         [
                             world.env.ref("base.group_user").id,
                             world.env.ref("base.group_system").id,
+                            # N1 (owner decision 2): the order's registers
+                            # are the service roles'
+                            world.env.ref("cd_rbac_ext.group_ws_service_orders").id,
                         ],
                     )
                 ],

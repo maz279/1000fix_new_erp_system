@@ -359,7 +359,9 @@ def test_jobs_take_the_workshop_ou_and_the_depot_flow_crosses_branches(m31):
         return u
 
     depot_tech = user("depot", depot_ou, [env.ref("cd_workshop.group_fix_workshop_user")])
-    counter = user("counter", branch_ou, [])
+    # N1 (owner decision 2): the counter is the front desk (a plain employee
+    # reads no job); the stranger below stays a plain employee
+    counter = user("counter", branch_ou, [env.ref("cd_rbac_ext.group_ws_front_desk")])
     stranger = user("stranger", depot_ou, [])
     # the depot technician (depot OU only) reaches the branch order of his job
     assert so.with_user(depot_tech).read(["name"])

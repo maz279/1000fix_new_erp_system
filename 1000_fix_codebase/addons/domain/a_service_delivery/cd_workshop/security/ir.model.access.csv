@@ -59,3 +59,4 @@ access_fix_sla_kpi_instance_workshop,fix.sla.kpi.instance workshop,cd_service_or
 access_fix_so_approval_workshop,fix.so.approval workshop,cd_service_order.model_fix_so_approval,group_fix_workshop_user,1,1,1,0
 access_fix_so_part_exemption_workshop,fix.so.part.exemption workshop,cd_service_order.model_fix_so_part_exemption,group_fix_workshop_user,1,1,1,0
 access_fix_escalation_event_workshop,fix.escalation.event workshop,cd_service_order.model_fix_escalation_event,group_fix_workshop_user,1,1,0,0
+access_fix_workshop_job_dofa_approver,fix.workshop.job dofa approver,model_fix_workshop_job,cd_entity_config.group_dofa_tier_1,1,0,0,0

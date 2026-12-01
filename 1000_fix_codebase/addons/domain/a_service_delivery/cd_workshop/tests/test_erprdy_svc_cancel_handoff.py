@@ -35,7 +35,13 @@ def _set_job_state(job, state):
 def svc(m31):
     env = m31.env
     m31.fd, _ = _user(env, "frontdesk", [env.ref(FRONT_DESK)])
-    m31.bm, _ = _user(env, "branchmgr", [env.ref(BRANCH_MANAGER)])
+    # the branch manager role (R-06): DOFA tier 2 and the M04 branch manager,
+    # which works the branch's service orders (N1, owner decision 2)
+    m31.bm, _ = _user(
+        env,
+        "branchmgr",
+        [env.ref(BRANCH_MANAGER), env.ref("cd_front_desk.group_fd_branch_manager")],
+    )
     return m31
 
 

@@ -302,7 +302,7 @@ def test_m01_10_rework_found_at_another_branch_and_published(w):
         }
     )
     first.sudo().write({"operating_unit_id": ou2.id})  # delivered at another branch
-    clerk = _user(w.env, "ou_clerk")
+    clerk = _user(w.env, "ou_clerk", ["cd_rbac_ext.group_ws_front_desk"])  # N1
     if "operating_unit_ids" in clerk._fields:
         clerk.write({"operating_unit_ids": [Command.set([w.branch.operating_unit_id.id])]})
     assert not w.env["fix.service.order"].with_user(clerk).search([("id", "=", first.id)])
@@ -394,7 +394,9 @@ def test_d1_delivery_leg_needs_payment_or_goes_cod(w):
     o = to_ready(w, order(w), 3000)
     ok, why = o._fix_delivery_leg_allowed()
     assert not ok and "cash-on-delivery" in why
-    rider = _user(w.env, "rider")
+    rider = _user(
+        w.env, "rider", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     due = o._fix_amount_due()
     o.with_user(rider)._fix_record_settlement(due, "COD-1", source="cod")
     assert (o.settlement_source, o.settlement_verified) == ("cod", False)
@@ -422,7 +424,9 @@ def test_d1_a_paid_order_may_travel(w):
 def test_d3_part_payment_is_recorded_not_refused(w):
     o = to_ready(w, order(w), 3000)
     due = o._fix_amount_due()
-    tech = _user(w.env, "fieldtech_d3")
+    tech = _user(
+        w.env, "fieldtech_d3", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     o.with_user(tech)._fix_record_settlement(1000, "BKASH-P1", source="field_collection")
     assert o.payment_settlement_state == "partial" and o.amount_settled_bdt == 1000
     assert not o.settlement_verified
@@ -456,10 +460,14 @@ def test_d3_part_payment_is_recorded_not_refused(w):
 def test_d1_cod_is_exactly_what_is_outstanding(w):
     _cod_clearing(w)
     o = to_ready(w, order(w), 3000)
-    tech = _user(w.env, "fieldtech_cod")
+    tech = _user(
+        w.env, "fieldtech_cod", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     o.with_user(tech)._fix_record_settlement(1000, "BKASH-C1", "field_collection")
     rest = o._fix_amount_outstanding()
-    rider = _user(w.env, "rider_cod")
+    rider = _user(
+        w.env, "rider_cod", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     assert "still to collect" in attempt(
         w, lambda: o.with_user(rider)._fix_record_settlement(rest + 100, "COD-X", "cod")
     )
@@ -473,7 +481,9 @@ def test_d1_cod_is_exactly_what_is_outstanding(w):
 
 def test_d3_cancel_voids_only_the_unverified_part(w):
     o = to_ready(w, order(w), 3000)
-    tech = _user(w.env, "fieldtech_d3b")
+    tech = _user(
+        w.env, "fieldtech_d3b", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     o.with_user(tech)._fix_record_settlement(1000, "BKASH-Q1", "field_collection")
     o.with_user(w.cashier).action_verify_settlement()
     o.with_user(tech)._fix_record_settlement(500, "BKASH-Q2", "field_collection")

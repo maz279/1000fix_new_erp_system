@@ -430,7 +430,9 @@ class TestDeployment:
         env = odoo_env
         cron = env.ref("cd_warranty_claims.ir_cron_warranty_claim_chase")
         assert cron.active and "cron_chase_oem_receivables" in cron.code
-        assert env.ref("cd_warranty_claims.access_fix_warranty_claim_submission").perm_read
+        # N1 (owner decision 2): read by the claim roles, no longer base.group_user
+        submission = "cd_warranty_claims.access_fix_warranty_claim_submission_clerk_read"
+        assert env.ref(submission).perm_read
         assert env.ref("cd_warranty_claims.rule_fix_warranty_claim_submission_company")
         matrix = dict(env["fix.approval.matrix"]._fields["decision_domain"].selection)
         assert "protection_claim_decision" in matrix

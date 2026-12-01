@@ -127,7 +127,9 @@ def test_a_used_receipt_does_not_verify_a_field_collection(w):
     if "fix.ar.receipt" not in w.env:
         pytest.skip("cd_billing_engine not installed")
     rcpt = _receipt(w, "BK-G3-88")
-    tech = _user(w.env, "fieldtech")
+    tech = _user(
+        w.env, "fieldtech", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     held = to_ready(w, order(w), 10000)
     held.with_user(tech)._fix_record_settlement(11500, "BK-G3-88", "field_collection")
     released = to_ready(w, order(w), 10000)
@@ -216,9 +218,13 @@ def test_list_price_floor_applies_to_a_labour_line_with_a_product(w):
     assert "floor is BDT 4000.00" in (
         attempt(
             w,
-            lambda: w.env["fix.estimate"]
-            .with_user(w.clerk)
-            .create({"order_id": o.id, "line_ids": [Command.create(dict(line, unit_price=10.0))]}),
+            lambda: (
+                w.env["fix.estimate"]
+                .with_user(w.clerk)
+                .create(
+                    {"order_id": o.id, "line_ids": [Command.create(dict(line, unit_price=10.0))]}
+                )
+            ),
         )
         or ""
     )
