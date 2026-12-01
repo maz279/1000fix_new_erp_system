@@ -4,7 +4,8 @@
 # roles. Each test states the rule it holds and the refusal that proves it.
 #   acct / acct2 : Accountant        mgr / mgr2 : Accounting Administrator
 #   billing      : billing clerk     plain      : internal user, no finance role
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from odoo.addons.cd_gl_ext.tests.routing_helpers import (
@@ -23,7 +24,9 @@ REFUSED = (UserError, ValidationError, AccessError)
 c_raw = _controls.c_raw
 c = _controls.c
 p03 = _controls.p03
-TODAY = date.today()
+# the product ages invoices on the Asia/Dhaka business day (X5-10); a UTC
+# date is the day before between 18:00 and 24:00 UTC
+TODAY = datetime.now(ZoneInfo("Asia/Dhaka")).date()
 
 
 def overdue(c, days=40, **kw):

@@ -16,7 +16,8 @@ from __future__ import annotations
 import base64
 import itertools
 import types
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from odoo import fields
@@ -849,12 +850,14 @@ def test_m49_60_lease_state_forged_refused(c):
 
 
 def test_m49_61_future_lease_months_refused(c):
-    lease = _lease(c, commencement_date=date(2026, 11, 1))
+    # commences this Dhaka month: only its first month is due, the rest are future
+    this_month = datetime.now(ZoneInfo("Asia/Dhaka")).date().replace(day=1)
+    lease = _lease(c, commencement_date=this_month)
     lease.with_user(c.acc1).action_activate()
     _refused(lease.schedule_line_ids.with_user(c.acc1).action_post, match="not yet reached")
-    lease.with_user(c.acc1).action_post_due()  # the due month (2026-11) only
+    lease.with_user(c.acc1).action_post_due()  # the due month only
     posted = lease.schedule_line_ids.filtered(lambda ln: ln.state == "posted")
-    assert posted.mapped("period_start") == [date(2026, 11, 1)]
+    assert posted.mapped("period_start") == [this_month]
 
 
 def test_m49_62_lease_terms_frozen_after_recognition(c):

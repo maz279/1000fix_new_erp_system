@@ -240,7 +240,9 @@ def test_f8_the_report_waits_until_every_alert_can_be_judged(m5):
 def test_f8_the_cron_defers_a_month_with_pending_alerts(m5):
     Contract = m5.env["fix.msp.contract"]
     period = Contract._msp_previous_month()
-    _alert(m5, period[1] - timedelta(minutes=5))
+    # two days before the month closed: its 24 h target has run out by now even
+    # on the 1st, so only the mocked pending count defers the first run
+    _alert(m5, period[1] - timedelta(days=2))
     with mock.patch.object(type(Contract), "_msp_period_pending", return_value=1):
         Contract.cron_monthly_service_reports()
     assert not m5.msp.report_ids.filtered(lambda r: r.period_label == period[2])
