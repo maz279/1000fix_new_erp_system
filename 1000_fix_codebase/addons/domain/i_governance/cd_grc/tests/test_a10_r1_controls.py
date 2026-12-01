@@ -19,6 +19,7 @@ import types
 import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as g
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError
 
 REFUSED = (UserError, AccessError)
@@ -299,15 +300,19 @@ def test_r1_policy_approval_is_separated_and_never_typed(r):
             "owner_id": owner_emp.id,
         }
     )
-    # the owner does not approve their own policy (M60-11)
-    with pytest.raises(UserError, match="does not approve their own policy"):
-        policy.with_user(policy_owner).action_approve()
+    # owner decision 4: nobody presses Approve; a Compliance Officer decides
+    # from the M63 inbox, and the owner is never routed it (M60-11)
+    with pytest.raises(UserError, match="approver's inbox"), r.env.cr.savepoint():
+        policy.with_user(r.officer).action_approve()
     with pytest.raises(UserError, match=GUARD):
         policy.with_user(policy_owner).write({"state": "approved", "approved_on": "2026-01-01"})
-    policy.with_user(r.clerk).action_approve()
+    policy.with_user(policy_owner).action_request_approval()
+    routed = assigned(policy)
+    assert r.officer in routed and policy_owner not in routed and r.clerk not in routed
+    approve_via_inbox(policy, r.officer)
     assert (policy.state, policy.approved_on) == ("approved", fields.Date.context_today(policy))
-    with pytest.raises(UserError, match="not a draft"):
-        policy.with_user(r.clerk).action_approve()
+    with pytest.raises(UserError, match="needs no approval"):
+        policy.with_user(policy_owner).action_request_approval()
     with pytest.raises(UserError, match="Only a Compliance Officer"):
         policy.with_user(r.clerk).action_retire()
     policy.with_user(r.officer).action_retire()

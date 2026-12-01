@@ -129,8 +129,9 @@ export const SCREENS = {
       { m: 'action_reinstate', l: 'Reinstate' }
     ] },
   'M60-policies': { kind: 'model_list', model: 'fix.grc.policy', stateField: 'state',
-    cols: ['code', 'name', 'policy_type', 'version', 'owner_id', 'review_due', 'attestation_required', 'attested_count', 'state'],
-    actions: [{ m: 'action_approve', l: 'Approve Policy' }, { m: 'action_retire', l: 'Retire Policy' }] },
+    cols: ['code', 'name', 'policy_type', 'version', 'owner_id', 'review_due', 'attestation_required', 'attested_count', 'approval_state', 'state'],
+    /* owner decision 4: a Compliance Officer approves from the M63 inbox */
+    actions: [{ m: 'action_request_approval', l: 'Request Approval (Compliance Officer inbox)', ask: 'Note for the Compliance Officer (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' }, { m: 'action_retire', l: 'Retire Policy' }] },
   'M60-legal': { kind: 'model_list', model: 'fix.grc.legal', stateField: 'state',
     cols: ['name', 'matter_type', 'counterparty', 'opened_on', 'counsel', 'exposure', 'provision', 'next_action_on', 'state'],
     actions: [{ m: 'action_close', l: 'Close Matter',
@@ -191,9 +192,10 @@ export const SCREENS = {
   'M60-attestations': { kind: 'model_list', model: 'fix.grc.policy.attestation',
     cols: ['policy_id', 'version', 'employee_id', 'acknowledged_at', 'method'] },
   'M60-policy-exceptions': { kind: 'model_list', model: 'fix.grc.policy.exception', stateField: 'state',
-    cols: ['name', 'policy_id', 'requested_by_id', 'valid_from', 'valid_to', 'decided_by_id', 'state'],
+    cols: ['name', 'policy_id', 'requested_by_id', 'valid_from', 'valid_to', 'decided_by_id', 'approval_state', 'state'],
+    /* owner decision 4: a Compliance Officer approves from the M63 inbox */
     actions: [
-      { m: 'action_approve', l: 'Approve (Officer)' },
+      { m: 'action_request_approval', l: 'Request Approval (Compliance Officer inbox)', ask: 'Note for the Compliance Officer (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject', asks: [{ label: 'Why is the exception rejected?', kwarg: 'reason' }] }
     ] },
   'M60-retention': { kind: 'model_list', model: 'fix.retention.class',
@@ -208,18 +210,20 @@ export const SCREENS = {
     cols: ['name', 'lawful_basis', 'subject_categories', 'retention_months', 'high_risk', 'owner_id', 'state'],
     actions: [{ m: 'action_activate', l: 'Put in Force' }, { m: 'action_retire', l: 'Retire' }] },
   'M60-transfers': { kind: 'model_list', model: 'fix.grc.data.transfer', stateField: 'state',
-    cols: ['name', 'activity_id', 'destination_country_id', 'recipient', 'basis', 'approved_by_id', 'state'],
+    cols: ['name', 'activity_id', 'destination_country_id', 'recipient', 'basis', 'approved_by_id', 'approval_state', 'state'],
+    /* owner decision 4: a Compliance Officer approves from the M63 inbox */
     actions: [
-      { m: 'action_approve', l: 'Approve' },
+      { m: 'action_request_approval', l: 'Request Approval (Compliance Officer inbox)', ask: 'Note for the Compliance Officer (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_suspend', l: 'Suspend', asks: [{ label: 'Why is the transfer suspended?', kwarg: 'reason' }] }
     ] },
   'M60-breaches': { kind: 'model_list', model: 'fix.grc.data.breach', stateField: 'state',
     cols: ['name', 'detected_on', 'data_categories', 'subjects_affected', 'notification_decision', 'state'],
     actions: [{ m: 'action_contain', l: 'Mark Contained' }, { m: 'action_close', l: 'Close (Officer)' }] },
   'M60-pias': { kind: 'model_list', model: 'fix.grc.privacy.impact', stateField: 'state',
-    cols: ['name', 'activity_id', 'residual_risk', 'author_id', 'approved_by_id', 'state'],
+    cols: ['name', 'activity_id', 'residual_risk', 'author_id', 'approved_by_id', 'approval_state', 'state'],
+    /* owner decision 4: a Compliance Officer approves from the M63 inbox */
     actions: [
-      { m: 'action_approve', l: 'Approve' },
+      { m: 'action_request_approval', l: 'Request Approval (Compliance Officer inbox)', ask: 'Note for the Compliance Officer (optional)', kwarg: 'justification' }, { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject', asks: [{ label: 'Why is the assessment rejected?', kwarg: 'reason' }] }
     ] },
 

@@ -190,9 +190,32 @@ class FixApprovalMatrixRiskAcceptance(models.Model):
     _inherit = "fix.approval.matrix"
 
     decision_domain = fields.Selection(
-        selection_add=[("risk_acceptance", "Risk Residual Acceptance")],
-        ondelete={"risk_acceptance": "cascade"},
+        selection_add=[
+            ("risk_acceptance", "Risk Residual Acceptance"),
+            # owner decision 4 (ERP readiness round 2): routed M60 approvals
+            ("grc_policy", "Corporate Policy Approval"),
+            ("grc_policy_exception", "Policy Exception"),
+            ("grc_data_transfer", "Cross-Border Data Transfer"),
+            ("grc_privacy_impact", "Privacy Impact Assessment"),
+        ],
+        ondelete={
+            "risk_acceptance": "cascade",
+            "grc_policy": "cascade",
+            "grc_policy_exception": "cascade",
+            "grc_data_transfer": "cascade",
+            "grc_privacy_impact": "cascade",
+        },
     )
+
+
+def require_grc_authority(rec, group, why):
+    """Owner decision 4: a routed M60 approval is decided on the authority of
+    the approver the engine routed it to (the absent approver's when a
+    delegate decides from the M63 inbox). Superuser code is trusted."""
+    if rec.env.su:
+        return
+    if not rec._approval_authority_user().has_group(group):
+        raise UserError(why)
 
 
 class FixGrcSodRule(models.Model):
@@ -688,8 +711,23 @@ class FixGrcLicence(models.Model):
 class FixGrcPolicy(models.Model):
     _name = "fix.grc.policy"
     _description = "Corporate Policy"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): a draft policy is approved
+    # from a Compliance Officer's M63 inbox, never by pressing Approve, and
+    # never by its owner; the mixin brings the guard.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "code"
+
+    _approval_domain = "grc_policy"
+    _approval_apply_method = "action_approve"
+    _approval_group = OFFICER_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_excluded(self):
+        owners = self.sudo().mapped("owner_id.user_id")
+        return (super()._approval_excluded() | owners).sudo()
 
     name = fields.Char(required=True)
     code = fields.Char(required=True)
@@ -731,17 +769,17 @@ class FixGrcPolicy(models.Model):
 
     def action_approve(self):
         """A policy is approved by someone other than its owner (M60-11); the
-        date is stamped, never typed. (Routing this through the M63 approval
-        inbox with read-and-understood attestations is P1-1/P1-6.)"""
+        date is stamped, never typed. Owner decision 4: decided from a
+        Compliance Officer's M63 inbox (Request Approval routes it)."""
+        self._approval_assert_routed()
         for rec in self:
+            require_grc_authority(
+                rec, OFFICER_GROUP, "Only a Compliance Officer approves a corporate policy."
+            )
             if rec.state != "draft":
                 raise UserError("%s is not a draft policy." % rec.name)
-            if (
-                not self.env.su
-                and rec.owner_id
-                and rec.owner_id.user_id
-                and rec.owner_id.user_id == self.env.user
-            ):
+            owner = rec.sudo().owner_id.user_id
+            if not self.env.su and owner and owner in rec._approval_acting_users():
                 raise UserError(
                     "%s's owner does not approve their own policy (A10 R1, M60-11)." % rec.code
                 )

@@ -50,6 +50,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .fix_grc import OFFICER_GROUP, RISK_CATEGORIES, RISK_OWNER_GROUP, _require_group
+from .fix_grc_ops import require_grc_authority
 
 LEGAL_GROUP = "cd_grc.group_grc_legal"
 SCORE = [(str(i), str(i)) for i in range(1, 6)]
@@ -869,8 +870,25 @@ class FixGrcPolicyAttestationLink(models.Model):
 class FixGrcPolicyException(models.Model):
     _name = "fix.grc.policy.exception"
     _description = "Policy Exception"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): a requested exception is
+    # approved from a Compliance Officer's M63 inbox, never by its requester
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "valid_to desc, id desc"
+
+    _approval_domain = "grc_policy_exception"
+    _approval_apply_method = "action_approve"
+    _approval_group = OFFICER_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "requested" for rec in self)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().mapped("requested_by_id")).sudo()
+
+    def _approval_on_rejected(self, comment):
+        """An inbox rejection rejects the exception, with the approver's reason."""
+        self.sudo()._decide("rejected", comment, routed=True)
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -946,14 +964,15 @@ class FixGrcPolicyException(models.Model):
             )
         return recs
 
-    def _decide(self, state, note):
-        _require_group(
-            self.env, OFFICER_GROUP, "Only a Compliance Officer decides a policy exception."
-        )
+    def _decide(self, state, note, routed=False):
         for rec in self:
+            if not routed:
+                require_grc_authority(
+                    rec, OFFICER_GROUP, "Only a Compliance Officer decides a policy exception."
+                )
             if rec.state != "requested":
                 raise UserError("'%s' is already %s." % (rec.name, rec.state))
-            if rec.requested_by_id == self.env.user and not self.env.su:
+            if not self.env.su and rec.sudo().requested_by_id in rec._approval_acting_users():
                 raise UserError("The requester of '%s' does not decide it." % rec.name)
             rec._guarded().write(
                 {
@@ -970,12 +989,17 @@ class FixGrcPolicyException(models.Model):
         return True
 
     def action_approve(self):
-        return self._decide("approved", "")
+        """Owner decision 4: decided from the Compliance Officer's M63 inbox."""
+        self._approval_assert_routed()
+        return self._decide("approved", self._approval_decision_comment())
 
     def action_reject(self, reason=None):
         if not (reason or "").strip():
             raise UserError("State why the exception is rejected.")
-        return self._decide("rejected", reason)
+        result = self._decide("rejected", reason)
+        # a refusal pressed on the record closes any request still pending
+        self._approval_void("rejected by %s: %s" % (self.env.user.name, reason.strip()))
+        return result
 
     @api.model
     def cron_expire(self):
@@ -1216,8 +1240,21 @@ class FixGrcProcessingActivity(models.Model):
 class FixGrcDataTransfer(models.Model):
     _name = "fix.grc.data.transfer"
     _description = "Cross-Border Data Transfer"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): approved from a Compliance
+    # Officer's M63 inbox, never by its requester
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
+
+    _approval_domain = "grc_data_transfer"
+    _approval_apply_method = "action_approve"
+    _approval_group = OFFICER_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().mapped("requested_by_id")).sudo()
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -1276,11 +1313,13 @@ class FixGrcDataTransfer(models.Model):
 
     def action_approve(self):
         """BRU-GRC-18: a transfer needs a registered basis and safeguards over
-        a processing activity that is in force."""
-        _require_group(
-            self.env, OFFICER_GROUP, "Only a Compliance Officer approves a cross-border transfer."
-        )
+        a processing activity that is in force. Owner decision 4: decided
+        from a Compliance Officer's M63 inbox."""
+        self._approval_assert_routed()
         for rec in self:
+            require_grc_authority(
+                rec, OFFICER_GROUP, "Only a Compliance Officer approves a cross-border transfer."
+            )
             if rec.state != "draft":
                 raise UserError("'%s' is %s." % (rec.name, rec.state))
             if rec.activity_id.state != "active":
@@ -1288,7 +1327,7 @@ class FixGrcDataTransfer(models.Model):
                     "'%s' transfers data of '%s', which is not in force (BRU-GRC-18)."
                     % (rec.name, rec.activity_id.name)
                 )
-            if rec.requested_by_id == self.env.user and not self.env.su:
+            if not self.env.su and rec.sudo().requested_by_id in rec._approval_acting_users():
                 raise UserError("The requester of '%s' does not approve it." % rec.name)
             rec._guarded().write({"state": "approved", "approved_by_id": self.env.uid})
         return True
@@ -1417,8 +1456,27 @@ class FixGrcDataBreach(models.Model):
 class FixGrcPrivacyImpact(models.Model):
     _name = "fix.grc.privacy.impact"
     _description = "Privacy Impact Assessment"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): approved from a Compliance
+    # Officer's M63 inbox, never by its author
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
+
+    _approval_domain = "grc_privacy_impact"
+    _approval_apply_method = "action_approve"
+    _approval_group = OFFICER_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().mapped("author_id")).sudo()
+
+    def _approval_on_rejected(self, comment):
+        """An inbox rejection rejects the assessment, with the approver's reason."""
+        for rec in self.sudo().filtered(lambda r: r.state == "draft"):
+            rec._guarded().write({"state": "rejected"})
+            rec.message_post(body="Rejected by %s: %s" % (self.env.user.name, comment or ""))
 
     name = fields.Char(required=True, default="New")
     company_id = fields.Many2one(
@@ -1469,11 +1527,13 @@ class FixGrcPrivacyImpact(models.Model):
         return recs
 
     def action_approve(self):
-        _require_group(self.env, OFFICER_GROUP, "Only a Compliance Officer approves a PIA.")
+        """Owner decision 4: decided from the Compliance Officer's M63 inbox."""
+        self._approval_assert_routed()
         for rec in self:
+            require_grc_authority(rec, OFFICER_GROUP, "Only a Compliance Officer approves a PIA.")
             if rec.state != "draft":
                 raise UserError("'%s' is %s." % (rec.name, rec.state))
-            if rec.author_id == self.env.user and not self.env.su:
+            if not self.env.su and rec.sudo().author_id in rec._approval_acting_users():
                 raise UserError("The author of '%s' does not approve it." % rec.name)
             if rec.residual_risk == "high":
                 raise UserError(
@@ -1497,4 +1557,6 @@ class FixGrcPrivacyImpact(models.Model):
                 raise UserError("'%s' is %s." % (rec.name, rec.state))
             rec._guarded().write({"state": "rejected"})
             rec.message_post(body="Rejected by %s: %s" % (self.env.user.name, reason.strip()))
+        # a refusal pressed on the record closes any request still pending
+        self._approval_void("rejected by %s: %s" % (self.env.user.name, reason.strip()))
         return True
