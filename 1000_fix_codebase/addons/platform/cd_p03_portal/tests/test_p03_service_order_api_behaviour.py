@@ -633,7 +633,18 @@ def test_sudo_reads_are_fenced_to_the_users_companies(world):
         {
             "name": "P03 Staff Probe",
             "login": "p03.staff.probe@example.test",
-            "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+            # ERP readiness N5 (1 Dec 2026, decision 2): the dispatch map is for
+            # the roles that work service operations, not a base.group_user login
+            "group_ids": [
+                (
+                    6,
+                    0,
+                    [
+                        env.ref("base.group_user").id,
+                        env.ref("cd_front_desk.group_fd_branch_manager").id,
+                    ],
+                )
+            ],
             "company_id": env.company.id,
             "company_ids": [(6, 0, [env.company.id])],
         }

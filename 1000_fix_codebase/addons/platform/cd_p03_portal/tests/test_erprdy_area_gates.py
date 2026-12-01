@@ -104,6 +104,9 @@ def who(odoo_env):
     w.plain = _user(env, "n5plain")
     w.auditor = _user(env, "n5auditor", "cd_rbac_ext.group_security_auditor")
     w.approver = _user(env, "n5approver", "cd_rbac_ext.group_access_approver")
+    # an AR clerk (Odoo invoicing) and a counter cashier: roles, not admins
+    w.billing = _user(env, "n5billing", "account.group_account_invoice")
+    w.cashier = _user(env, "n5cashier", "cd_front_desk.group_fd_cashier")
     w.admin = env.ref("base.user_admin")
     w.as_plain = env(user=w.plain.id)
     w.as_admin = env(user=w.admin.id)
@@ -180,8 +183,9 @@ def test_party_picker_is_for_document_roles(who):
         _call(p03_commercial_docs.P03CommercialDocs, "doc_customers", who.as_plain, q="N5 Picker")
     with pytest.raises(AccessError):
         _call(p03_commercial_docs.P03CommercialDocs, "doc_customer", who.as_plain, customer_id=1)
-    res = _call(p03_commercial_docs.P03CommercialDocs, "doc_customers", who.as_admin, q="N5 Picker")
-    assert any("01700000555" in row["label"] for row in res["choices"])
+    for env in (who.as_admin, who.env(user=who.billing.id)):
+        res = _call(p03_commercial_docs.P03CommercialDocs, "doc_customers", env, q="N5 Picker")
+        assert any("01700000555" in row["label"] for row in res["choices"])
 
 
 def test_dispatch_map_is_for_service_roles(who):
@@ -191,10 +195,9 @@ def test_dispatch_map_is_for_service_roles(who):
             "dispatch_map_data",
             who.as_plain,
         )
-    res = _call(
-        p03_service_order_api.P03ServiceOrderApiController, "dispatch_map_data", who.as_admin
-    )
-    assert "technicians" in res or "branches" in res
+    for env in (who.as_admin, who.env(user=who.cashier.id)):
+        res = _call(p03_service_order_api.P03ServiceOrderApiController, "dispatch_map_data", env)
+        assert "technicians" in res or "branches" in res
 
 
 def test_ar_customer_list_and_process_all_are_for_ar_roles(who):
@@ -204,6 +207,7 @@ def test_ar_customer_list_and_process_all_are_for_ar_roles(who):
     with pytest.raises(AccessError):
         _call(ctl, "ar_event_process_all", who.as_plain)
     assert "rows" in _call(ctl, "ar_customers", who.as_admin)
+    assert "rows" in _call(ctl, "ar_customers", who.env(user=who.billing.id))
 
 
 # --- N7: clean errors --------------------------------------------------------------
