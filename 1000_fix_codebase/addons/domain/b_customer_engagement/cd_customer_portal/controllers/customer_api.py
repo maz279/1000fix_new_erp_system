@@ -92,14 +92,87 @@ def _to_int(value):
         return None
 
 
-def _scoped_partner(kwargs):
-    """The customer this request acts for: the session user's partner,
-    unless an internal user explicitly passes one (admin support view)."""
-    partner_id = _to_int(kwargs.get("partner_id"))
+# ERP readiness round 2 (1 Dec 2026), N3: any internal login passed `partner_id`
+# here and the endpoint acted for that customer AS SUPERUSER - a plain employee
+# granted a customer's marketing consent with a made-up proof and read another
+# customer's consent proofs. Acting for a customer is now a role: the role the
+# action needs (the contact centre on the phone, the front desk at the counter,
+# customer experience on a complaint), and the act is recorded as the staff
+# member who did it. A portal session acts for its own partner only; naming
+# anybody else is refused. Group xmlids are looked up softly: a role whose
+# addon is not installed simply has no holders.
+CONTACT_CENTRE_ROLES = (
+    "cd_contact_centre.group_cc_agent",
+    "cd_contact_centre.group_cc_supervisor",
+)
+FRONT_DESK_ROLES = (
+    "cd_rbac_ext.group_ws_front_desk",
+    "cd_front_desk.group_fd_cashier",
+    "cd_front_desk.group_fd_queue_agent",
+    "cd_front_desk.group_fd_branch_manager",
+)
+CX_ROLES = (
+    "cd_cx_feedback.group_cx_manager",
+    "cd_cx_feedback.group_cx_officer",
+)
+ADMIN_ROLES = ("base.group_system",)
+# what each act for a customer needs
+ACT_FOR_CUSTOMER = {
+    # the customer's orders, estimates, invoices and consent dashboard
+    "read": CONTACT_CENTRE_ROLES + FRONT_DESK_ROLES + CX_ROLES + ADMIN_ROLES,
+    # a booking / an estimate decision taken on the customer's documented word
+    "book": CONTACT_CENTRE_ROLES + FRONT_DESK_ROLES + ADMIN_ROLES,
+    "estimate": CONTACT_CENTRE_ROLES + FRONT_DESK_ROLES + ADMIN_ROLES,
+    # a consent captured or withdrawn by staff (source "agent", with its proof)
+    "consent": CONTACT_CENTRE_ROLES + FRONT_DESK_ROLES + CX_ROLES + ADMIN_ROLES,
+}
+
+
+def _holds_any(user, xmlids):
+    """True when `user` holds one of the groups `xmlids` (missing xmlids are no
+    one's role)."""
+    held = user.sudo().all_group_ids
+    for xmlid in xmlids:
+        group = user.env.ref(xmlid, raise_if_not_found=False)
+        if group and group._name == "res.groups" and group in held:
+            return True
+    return False
+
+
+def _customer_scope(kwargs, need="read"):
+    """(partner id, env, error) for an act on a customer's records.
+
+    - a portal (or any) session acting for itself: its own partner (or its
+      commercial partner) through the superuser service env, as before;
+    - a portal session naming another partner: refused;
+    - an internal user naming a customer: only with a role in
+      ``ACT_FOR_CUSTOMER[need]``, and through an env that keeps the user's own
+      id (sudo, not superuser), so what they create and decide is theirs.
+    """
     user = request.env.user
-    if partner_id and user and user._is_internal():
-        return partner_id
-    return request.env.user.partner_id.id
+    own = user.partner_id
+    asked = _to_int(kwargs.get("partner_id")) if kwargs.get("partner_id") else None
+    if kwargs.get("partner_id") and asked is None:
+        return None, None, _error("invalid_partner", "partner_id must be a customer id")
+    if not asked or asked in (own.id, own.commercial_partner_id.id):
+        return asked or own.id, _su_env(), None
+    if not user._is_internal():
+        return (
+            None,
+            None,
+            _error("not_permitted", "A customer account acts for itself only"),
+        )
+    if not _holds_any(user, ACT_FOR_CUSTOMER[need]):
+        return (
+            None,
+            None,
+            _error(
+                "not_permitted",
+                "Acting for a customer needs a customer-facing role "
+                "(contact centre, front desk or customer experience)",
+            ),
+        )
+    return asked, request.env(su=True), None
 
 
 # A07 audit (2026-11-04) M17-6: any internal login passed `partner_id` to
@@ -437,7 +510,7 @@ class CustomerApiController(http.Controller):
         device = _su_env()["fix.device"].browse(_to_int(device_id) or 0).exists()
         if not device:
             return _error("no_device", "Device not found")
-        # The OWNER transfers, always as themself. `_scoped_partner` lets an internal
+        # The OWNER transfers, always as themself. `partner_id` lets a support role
         # user act for any customer (the support read view); for a transfer that
         # meant any staff login could give any customer's device away, as
         # superuser (A07 audit 2026-11-03, M17-1). Staff transfers go through the
@@ -479,8 +552,10 @@ class CustomerApiController(http.Controller):
         return self._list_bookings(**kwargs)
 
     def _list_bookings(self, **kwargs):
-        partner = _scoped_partner(kwargs)
-        orders = _su_env()["fix.service.order"].search(
+        partner, env, err = _customer_scope(kwargs, "read")
+        if err:
+            return err
+        orders = env["fix.service.order"].search(
             [("customer_id", "=", partner)], limit=50, order="id desc"
         )
         result = [
@@ -500,7 +575,9 @@ class CustomerApiController(http.Controller):
 
     def _create_booking(self, **kwargs):
         """<=3-step booking with appointment slot selection (DE-17: Bengali-first)."""
-        partner = _scoped_partner(kwargs)
+        partner, env, err = _customer_scope(kwargs, "book")
+        if err:
+            return err
         device_id = kwargs.get("device_id")
         if not device_id:
             return _error(
@@ -537,8 +614,8 @@ class CustomerApiController(http.Controller):
         try:
             # the model's gates (e.g. BRU-SRM-02) raise after the INSERT: a
             # rejected booking must not leave the order behind
-            with _su_env().cr.savepoint():
-                order = _su_env()["fix.service.order"].create(
+            with env.cr.savepoint():
+                order = env["fix.service.order"].create(
                     {
                         "customer_id": partner,
                         "device_id": device.id,
@@ -599,8 +676,10 @@ class CustomerApiController(http.Controller):
         else:
             if request.env.user._is_public():
                 return {"orders": [], "total": 0}
-            partner = _scoped_partner(kwargs)
-            orders = _su_env()["fix.service.order"].search(
+            partner, env, err = _customer_scope(kwargs, "read")
+            if err:
+                return err
+            orders = env["fix.service.order"].search(
                 [("customer_id", "=", partner)], limit=20, order="id desc"
             )
             result = [
@@ -696,9 +775,11 @@ class CustomerApiController(http.Controller):
         return self._list_estimates(**kwargs)
 
     def _list_estimates(self, **kwargs):
-        partner = _scoped_partner(kwargs)
-        orders = _su_env()["fix.service.order"].search([("customer_id", "=", partner)], limit=50)
-        estimates = _su_env()["fix.estimate"].search(
+        partner, env, err = _customer_scope(kwargs, "read")
+        if err:
+            return err
+        orders = env["fix.service.order"].search([("customer_id", "=", partner)], limit=50)
+        estimates = env["fix.estimate"].search(
             [("order_id", "in", orders.ids), ("state", "=", "sent")], limit=50, order="id desc"
         )
         result = [
@@ -730,10 +811,12 @@ class CustomerApiController(http.Controller):
         action = kwargs.get("action")
         if action not in ("approve", "reject"):
             return _error("invalid_action", "action must be approve|reject")
-        estimate = _su_env()["fix.estimate"].browse(_to_int(kwargs.get("estimate_id")) or 0)
+        partner, env, err = _customer_scope(kwargs, "estimate")
+        if err:
+            return err
+        estimate = env["fix.estimate"].browse(_to_int(kwargs.get("estimate_id")) or 0)
         if not estimate.exists():
             return _error("no_estimate", "Estimate not found")
-        partner = _scoped_partner(kwargs)
         if estimate.order_id.customer_id.id != partner:
             return _error("not_your_estimate", "This estimate belongs to another customer")
         if estimate.state != "sent":
@@ -750,7 +833,7 @@ class CustomerApiController(http.Controller):
                 "required (OTP id, e-sign ref or signed form ID)",
             )
         try:
-            with _su_env().cr.savepoint():  # a refused approval records nothing
+            with env.cr.savepoint():  # a refused approval records nothing
                 if action == "reject":
                     estimate.action_reject()
                 else:
@@ -789,8 +872,10 @@ class CustomerApiController(http.Controller):
         partner (EA-05). Internal drafts, cancelled and written-off documents
         are not customer-facing and never leave the back office. Money arrives
         as BN-007-formatted strings (AS-09/AS-10)."""
-        partner = _scoped_partner(kwargs)
-        invoices = _su_env()["fix.ar.invoice"].search(
+        partner, env, err = _customer_scope(kwargs, "read")
+        if err:
+            return err
+        invoices = env["fix.ar.invoice"].search(
             [
                 ("customer_id", "=", partner),
                 ("state", "in", ("issued", "paid", "credited")),
@@ -827,8 +912,10 @@ class CustomerApiController(http.Controller):
         otherwise the full per-channel dashboard."""
         if kwargs.get("action"):
             return self._act_on_consent(**kwargs)
-        partner = _scoped_partner(kwargs)
-        rows = _su_env()["fix.consent"].search(
+        partner, env, err = _customer_scope(kwargs, "read")
+        if err:
+            return err
+        rows = env["fix.consent"].search(
             [("partner_id", "=", partner)], limit=100, order="channel, date_granted desc"
         )
         result = [
@@ -848,11 +935,31 @@ class CustomerApiController(http.Controller):
         action = kwargs.get("action")
         if action not in ("grant", "withdraw"):
             return _error("invalid_action", "action must be grant|withdraw")
+        partner, env, err = _customer_scope(kwargs, "consent")
+        if err:
+            return err
+        Consent = env["fix.consent"]
+        # a member of staff records what the customer said on the phone or on a
+        # signed form: the consent model's own channels and sources apply, and
+        # the row says it was agent-captured (N3, 1 Dec 2026)
+        on_behalf = env.uid != SUPERUSER_ID
+        channels = (
+            tuple(dict(Consent._fields["channel"].selection))
+            if on_behalf
+            else ("sms", "whatsapp", "email", "push", "marketing")
+        )
         channel = kwargs.get("channel")
-        if channel not in ("sms", "whatsapp", "email", "push", "marketing"):
-            return _error("invalid_channel", "channel must be sms|whatsapp|email|push|marketing")
-        partner = _scoped_partner(kwargs)
-        Consent = _su_env()["fix.consent"]
+        if channel not in channels:
+            return _error("invalid_channel", "channel must be %s" % "|".join(channels))
+        source = "web"
+        if on_behalf:
+            source = kwargs.get("source") or "agent"
+            if source not in ("agent", "form"):
+                return _error(
+                    "invalid_source",
+                    "A consent taken by staff is agent-captured or a signed paper form "
+                    "(source agent|form)",
+                )
         if action == "withdraw":
             rows = Consent.search(
                 [("partner_id", "=", partner), ("channel", "=", channel), ("state", "=", "granted")]
@@ -886,16 +993,20 @@ class CustomerApiController(http.Controller):
                 "No published transparency notice to capture consent against "
                 "(BRU-CPM-08) — publish a notice version before collecting consent",
             )
-        row = Consent.create(
-            {
-                "partner_id": partner,
-                "channel": channel,
-                "state": "granted",
-                "proof": proof,
-                "source": "web",
-                "notice_version_id": notice.id,
-            }
-        )
+        try:
+            with env.cr.savepoint():  # a refused grant leaves no row behind
+                row = Consent.create(
+                    {
+                        "partner_id": partner,
+                        "channel": channel,
+                        "state": "granted",
+                        "proof": proof,
+                        "source": source,
+                        "notice_version_id": notice.id,
+                    }
+                )
+        except (UserError, ValidationError) as exc:
+            return _error("consent_rejected", str(exc))
         return {
             "consent": {
                 "id": row.id,
