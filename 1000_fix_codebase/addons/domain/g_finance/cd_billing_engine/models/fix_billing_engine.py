@@ -550,11 +550,15 @@ class FixArInvoice(models.Model):
         from .fix_ar_engine import PARTS_LINE_TYPES, _ar_account
 
         self.ensure_one()
-        label = (
-            "Contract liability (deferred revenue)"
-            if self._revenue_role() == "deferred_revenue"
-            else "Service revenue"
-        )
+        if self._revenue_role() == "deferred_revenue":
+            label = "Contract liability (deferred revenue)"
+        elif self.revenue_account_id:
+            # round-2 finance journey: an explicit account (an asset sale's
+            # disposal proceeds, 200128) is not service revenue: the line
+            # carries the account's own name
+            label = self.revenue_account_id.name or "Revenue"
+        else:
+            label = "Service revenue"
         whole = [(revenue, label, amount)]
         if self.revenue_account_id or self._revenue_role() != "revenue" or amount <= 0.005:
             return whole
