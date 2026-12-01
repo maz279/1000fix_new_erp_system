@@ -992,9 +992,14 @@ class FixConversation(models.Model):
                     or ("Hotline 16743 Call Dispatch: " + (rec.intent or "Emergency Repair")),
                 }
             )
-            fwo = order.field_order_ids.filtered(lambda f: f.state != "cancelled")[:1]
+            # ERP readiness int5 (decision 2): the agent opens the service
+            # order (their own create row); handing it to M02 dispatch is the
+            # service order's own bridge, a system step the agent's role does
+            # not otherwise hold (field orders are field service's register)
+            fwo = order.sudo().field_order_ids.filtered(lambda f: f.state != "cancelled")[:1]
             if not fwo:
-                fwo = order.action_create_field_order()
+                fwo = order.sudo().action_create_field_order()
+            fwo = fwo.sudo()
             fwo.write(
                 {
                     "priority": "3" if critical else "2",

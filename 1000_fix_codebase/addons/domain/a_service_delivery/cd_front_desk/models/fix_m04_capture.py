@@ -13,6 +13,7 @@ import secrets
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.addons.cd_service_order.models.fix_service_order import SO_RECIPIENT_NID_READERS
 from odoo.exceptions import AccessError, UserError
 
 from .fix_cash_shift import fill_operating_unit
@@ -204,6 +205,15 @@ class FixServiceOrderCounterRating(models.Model):
     customer's stars and comment, once. Staff cannot type or change it."""
 
     _inherit = "fix.service.order"
+
+    # ERP readiness int5: the counter roles that hand the device over also read
+    # and record the collecting recipient's NID (cd_service_order guards it)
+    recipient_nid_phone = fields.Char(
+        groups=(
+            SO_RECIPIENT_NID_READERS + ",cd_front_desk.group_fd_cashier,"
+            "cd_front_desk.group_fd_branch_manager,cd_front_desk.group_fd_queue_agent"
+        )
+    )
 
     counter_rating = fields.Selection(
         COUNTER_RATINGS, string="Customer Rating at Handover", copy=False, tracking=True

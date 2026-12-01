@@ -160,6 +160,12 @@ WORK_ORDER_LIVE_ORDER_STATES = (
     "qc_failed",
 )
 
+SO_RECIPIENT_NID_READERS = (
+    "cd_rbac_ext.group_ws_front_desk,cd_rbac_ext.group_ws_service_orders,"
+    "cd_service_order.group_so_cashier,cd_service_order.group_so_supervisor,"
+    "cd_entity_config.group_pii_unmasked,base.group_system"
+)
+
 # Fields frozen once the order is handed over or cancelled (A1): the record of
 # what was repaired, for whom, and the handover evidence.
 _FROZEN_WHEN_DONE = frozenset(
@@ -1015,7 +1021,14 @@ class FixServiceOrder(models.Model):
     cancel_note = fields.Text(string="Cancellation Note", readonly=True, copy=False)
     cancelled_by = fields.Many2one("res.users", readonly=True, copy=False)
     recipient_name = fields.Char(string="Collecting Recipient Name")
-    recipient_nid_phone = fields.Char(string="Recipient Phone / NID Reference")
+    # ERP readiness int5 (owner decision 2): the collecting recipient's NID is
+    # read and written only by the roles that hand the device over (front
+    # desk / service orders / the order supervisor) and the PII-unmasked
+    # role - the same field guard the acl wave put on the trade-in seller NID.
+    # cd_front_desk adds its counter roles.
+    recipient_nid_phone = fields.Char(
+        string="Recipient Phone / NID Reference", groups=SO_RECIPIENT_NID_READERS
+    )
     service_report_attachment_id = fields.Many2one(
         "ir.attachment",
         string="Signed Service Delivery Report (PDF)",

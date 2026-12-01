@@ -845,6 +845,36 @@ class TestFieldDispatchHandOff:
         with pytest.raises(UserError):
             conv.with_user(env.ref("base.user_admin")).write({"field_work_order_ref": "FAKE"})
 
+    def test_a_contact_centre_agent_dispatches_as_themselves(
+        self, env, make_user, customer, ou, dispatchable
+    ):
+        """ERP readiness int5 (decision 2): the acl wave took fix.service.order
+        away from base.group_user; the hotline agent who works the call still
+        opens the on-site order (cd_crm_ext grants the agent read + create) and
+        the M02 hand-off runs as the order's own bridge."""
+        agent = make_user()
+        agent.sudo().write({"operating_unit_ids": [(4, ou.id)]})
+        conv = self._conversation(env, customer, ou)
+        conv.with_user(agent).action_create_field_work_order()
+        fwo = env["fix.field.order"].search([("name", "=", conv.field_work_order_ref)])
+        assert fwo and fwo.order_id.create_uid == agent
+        # the agent reads the order they opened (order status on the call)
+        assert env["fix.service.order"].with_user(agent).search([("id", "=", fwo.order_id.id)])
+        # a plain employee does not
+        plain = (
+            env["res.users"]
+            .with_context(no_reset_password=True)
+            .create(
+                {
+                    "name": "Dispatch Plain",
+                    "login": "dispatch.plain@a03.test",
+                    "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+                }
+            )
+        )
+        with pytest.raises(AccessError):
+            env["fix.service.order"].with_user(plain).search([("id", "=", fwo.order_id.id)])
+
     def test_dispatch_without_a_registered_device_is_refused(self, env, ou):
         stranger = env["res.partner"].create({"name": "No Device Customer"})
         conv = self._conversation(env, stranger, ou)
