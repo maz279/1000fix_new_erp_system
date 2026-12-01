@@ -328,6 +328,15 @@ class CrmLeadExt(models.Model):
                 "Cannot mark opportunity as Won: Linked customer party '%s' is on credit hold or blocked."
                 % partner.name
             )
+        # ERP readiness round 2 (N7): party_status is not where Finance holds a
+        # customer; the M20 credit profile is (the conversion already reads it).
+        hold = self._fix_credit_hold_for(partner)
+        if hold:
+            raise ValidationError(
+                "Cannot mark opportunity as Won: customer '%s' is on credit hold in M20 (%s). "
+                "Finance lifts the hold first (REQ-07.1)."
+                % (partner.name, hold.hold_reason or "no reason recorded")
+            )
         # A03 audit W5 (M33-3): the draft-party switch (no-op under 'allow').
         if partner and hasattr(partner, "_fix_assert_party_usable_downstream"):
             partner._fix_assert_party_usable_downstream("a won opportunity")
@@ -609,9 +618,13 @@ class CrmLeadExt(models.Model):
         Read as the system: the seller may not read credit profiles, and is
         told only that a hold exists and why, never the limit."""
         self.ensure_one()
-        if not self.partner_id or "fix.credit.profile" not in self.env:
+        return self._fix_credit_hold_for(self.partner_id)
+
+    @api.model
+    def _fix_credit_hold_for(self, party):
+        """The M20 credit profile holding `party` (or its company), if any."""
+        if not party or "fix.credit.profile" not in self.env:
             return None
-        party = self.partner_id
         return (
             self.env["fix.credit.profile"]
             .sudo()
