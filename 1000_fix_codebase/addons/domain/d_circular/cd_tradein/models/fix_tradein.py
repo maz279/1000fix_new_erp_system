@@ -2343,7 +2343,31 @@ class FixRefurbishment(models.Model):
 
     _name = "fix.refurbishment"
     _description = "Refurbishment Step"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): a typed step cost is approved
+    # from a Refurbishment Supervisor's M63 inbox (Request Cost Approval routes
+    # it, never to who typed the cost or did the work); nobody presses Approve.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+
+    _approval_domain = "other"
+    _approval_apply_method = "action_approve_cost"
+    _approval_group = "cd_tradein.group_refurb_supervisor"
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(
+            rec.state == "done"
+            and rec.total_cost > 0
+            and not rec.cost_approved_by_id
+            and not rec._tradein_closed()
+            for rec in self
+        )
+
+    def _approval_amount(self) -> float:
+        return (self.total_cost or 0.0) if len(self) == 1 else 0.0
+
+    def _approval_excluded(self):
+        makers = self.sudo().mapped("cost_typed_by_id") | self.sudo().mapped("completed_by_id")
+        return (super()._approval_excluded() | makers).sudo()
 
     _FROZEN_WHEN_DONE = frozenset(
         {"tradein_id", "step", "parts_cost", "labor_cost", "technician_id", "currency_id"}
@@ -2508,8 +2532,13 @@ class FixRefurbishment(models.Model):
     def action_approve_cost(self):
         """M14-12: a typed step cost (no M15 issue / M31 clock behind it)
         counts in the unit's cost only once a refurbishment supervisor who
-        neither typed nor did the work approves it."""
-        if not (self.env.su or self.env.user.has_group("cd_tradein.group_refurb_supervisor")):
+        neither typed nor did the work approves it. Owner decision 4: decided
+        from the supervisor's M63 inbox."""
+        self._approval_assert_routed()
+        if not (
+            self.env.su
+            or self._approval_authority_user().has_group("cd_tradein.group_refurb_supervisor")
+        ):
             raise AccessError(
                 "Approving a typed refurbishment cost needs the Refurbishment Supervisor role."
             )
@@ -2522,15 +2551,17 @@ class FixRefurbishment(models.Model):
                 raise UserError("Step %s has no typed cost to approve." % rec.name)
             if rec._tradein_closed():
                 raise UserError("Step %s: its trade-in's cost basis is closed." % rec.name)
-            if not self.env.su and self.env.user in (
-                rec.cost_typed_by_id | rec.completed_by_id | rec.create_uid
-            ):
+            makers = rec.sudo().cost_typed_by_id | rec.sudo().completed_by_id
+            if not self.env.su and (makers | rec.sudo().create_uid) & rec._approval_acting_users():
                 raise UserError(
                     "Segregation of duties: a typed step cost is approved by a supervisor who "
                     "did not type it or do the work."
                 )
             rec._guarded().write(
-                {"cost_approved_by_id": self.env.uid, "cost_approved_at": fields.Datetime.now()}
+                {
+                    "cost_approved_by_id": rec._approval_authority_user().id,
+                    "cost_approved_at": fields.Datetime.now(),
+                }
             )
         return True
 

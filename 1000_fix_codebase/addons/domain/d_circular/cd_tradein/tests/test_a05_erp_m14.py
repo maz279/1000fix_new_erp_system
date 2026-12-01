@@ -740,8 +740,12 @@ def test_markdown_reprices_and_writes_down_to_nrv(w):
         .create({"tradein_id": rec.id, "new_price": 11500.0, "reason": "Aged 180 days"})
     )
     md.with_user(w.pricer).action_request()
-    refused(lambda: md.with_user(w.pricer).action_approve(), "another pricing manager")
-    md.with_user(w.pricer2).action_approve()
+    # owner decision 4: the request routes it to ANOTHER pricing manager's
+    # M63 inbox; a press on the record is refused, the asker's included
+    assert w.pricer not in assigned(md) and w.pricer2 in assigned(md)
+    refused(lambda: md.with_user(w.pricer2).action_approve(), "approver's inbox")
+    approve_via_inbox(md, w.pricer2)
+    assert md.state == "approved" and md.approved_by_id == w.pricer2
     assert rec.listing_price == 11500.0 and rec.graded_stock_id.resale_price == 11500.0
     down = rec._ledger_row("markdown:%d" % md.id)
     assert down.amount == pytest.approx(carrying - rec.sudo().carrying_cost)
@@ -761,8 +765,12 @@ def test_typed_step_cost_counts_only_once_approved_and_is_absorbed(w):
     finish_steps(w, rec)
     assert rec.steps_cost == 0.0
     w.supervisor.group_ids |= w.env.ref("base.group_user")
-    refused(lambda: step.with_user(w.tech).action_approve_cost(), "Supervisor")
-    step.with_user(w.supervisor).action_approve_cost()
+    # owner decision 4: the typed cost is approved from a supervisor's M63
+    # inbox, never routed to who typed it; a press on the record is refused
+    refused(lambda: step.with_user(w.supervisor).action_approve_cost(), "approver's inbox")
+    step.with_user(w.tech).action_request_approval()
+    assert w.tech not in assigned(step) and w.supervisor in assigned(step)
+    approve_via_inbox(step, w.supervisor)
     assert rec.steps_cost == 700.0
     qa(w, rec)
     w.env["fix.tradein.grade"].with_user(w.clerk).create(

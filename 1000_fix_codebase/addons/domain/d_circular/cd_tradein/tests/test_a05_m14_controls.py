@@ -801,7 +801,9 @@ def test_step_costs_roll_up_into_the_request_and_the_stock(m):
     assert steps_total == 4 * 1500.0
     # A05 ERP M14-12: a typed step cost counts once a supervisor approves it
     assert rec.sudo().refurbishment_cost == 0.0
-    rec.refurbishment_ids.filtered("total_cost").with_user(m.supervisor).action_approve_cost()
+    # owner decision 4: each typed cost is approved from the supervisor's M63 inbox
+    for step in rec.refurbishment_ids.filtered("total_cost"):
+        approve_via_inbox(step, m.supervisor, requester=m.tech)
     assert rec.sudo().refurbishment_cost == steps_total
     qa(m, rec)
     certify(m, rec)

@@ -285,8 +285,41 @@ class FixRefurbMarkdown(models.Model):
 
     _name = "fix.refurb.markdown"
     _description = "Refurbished Unit Markdown"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): Request Approval routes the
+    # markdown to a pricing manager's M63 inbox (never the one who asked for
+    # it); nobody presses Approve.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "id desc"
+
+    _approval_domain = "other"
+    _approval_apply_method = "action_approve"
+    _approval_group = GROUP_PRICING_MANAGER
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "pending" for rec in self)
+
+    def _approval_amount(self) -> float:
+        """The price the markdown takes off the unit."""
+        if len(self) != 1:
+            return 0.0
+        rec = self.sudo()
+        return max((rec.current_price or 0.0) - (rec.new_price or 0.0), 0.0)
+
+    def _approval_excluded(self):
+        return (super()._approval_excluded() | self.sudo().mapped("requested_by_id")).sudo()
+
+    def _approval_on_rejected(self, comment):
+        """An inbox rejection rejects the markdown; the unit keeps its price."""
+        for rec in self.sudo().filtered(lambda r: r.state == "pending"):
+            rec._guarded().write({"state": "rejected"})
+            rec.message_post(body="Markdown rejected: %s" % (comment or ""))
+
+    def action_recall_approval(self):
+        """The requester withdraws the markdown: it goes back to draft."""
+        result = super().action_recall_approval()
+        self.sudo().filtered(lambda r: r.state == "pending")._guarded().write({"state": "draft"})
+        return result
 
     _INPUTS = frozenset({"tradein_id", "new_price", "reason", "company_id"})
 
@@ -397,16 +430,24 @@ class FixRefurbMarkdown(models.Model):
                     "landed_cost": tradein._tradein_landed_cost(),
                 }
             )
+            # owner decision 4: the request routes it to another pricing
+            # manager's M63 inbox (the system itself decides directly)
+            if not self.env.su:
+                rec.action_request_approval(justification=rec.reason)
         return True
 
     def action_approve(self):
-        _assert_role(self.env, GROUP_PRICING_MANAGER, "Approving a markdown")
+        """Owner decision 4: decided from a pricing manager's M63 inbox."""
+        self._approval_assert_routed()
+        if not self.env.su and not self._approval_authority_user().has_group(GROUP_PRICING_MANAGER):
+            raise AccessError("Approving a markdown needs the Refurbished Pricing Manager role.")
         for rec in self:
             if rec.state != "pending":
                 raise UserError(
                     "Markdown %s is %s: only a pending one is approved." % (rec.name, rec.state)
                 )
-            if not self.env.su and self.env.user in (rec.requested_by_id | rec.create_uid):
+            makers = rec.sudo().requested_by_id | rec.sudo().create_uid
+            if not self.env.su and makers & rec._approval_acting_users():
                 raise UserError(
                     "Segregation of duties: a markdown you asked for is approved by another "
                     "pricing manager (D6)."
@@ -416,7 +457,7 @@ class FixRefurbMarkdown(models.Model):
             rec.sudo()._guarded().write(
                 {
                     "state": "approved",
-                    "approved_by_id": self.env.uid,
+                    "approved_by_id": rec._approval_authority_user().id,
                     "approved_at": fields.Datetime.now(),
                     "nrv_writedown": writedown,
                 }
@@ -429,6 +470,8 @@ class FixRefurbMarkdown(models.Model):
             if rec.state != "pending":
                 raise UserError("Markdown %s is %s." % (rec.name, rec.state))
             rec._guarded().write({"state": "rejected"})
+        # a refusal pressed on the record closes the request still pending
+        self._approval_void("markdown rejected by %s" % self.env.user.name)
         return True
 
 

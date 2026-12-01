@@ -70,7 +70,9 @@ SURFACES = {
             "action_start",
             "action_request_parts",
             "action_complete_repair",
-            "action_approve_cost",
+            # owner decision 4: the typed cost is approved from the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
         },
     },
     "fix.tradein.valuation": {
@@ -129,7 +131,8 @@ SURFACES = {
     "fix.refurb.markdown": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_request", "action_approve", "action_reject"},
+        # owner decision 4: Request Approval routes it to a pricing manager's M63 inbox
+        "actions": {"action_request", "action_recall_approval", "action_reject"},
         "pickers": {"tradein_id": [("state", "in", ("graded", "resale_ready"))]},
     },
     # M14 capture pass 2 (2026-11-19): physical intake verification
