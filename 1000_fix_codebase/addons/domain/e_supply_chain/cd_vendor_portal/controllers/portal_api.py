@@ -16,7 +16,7 @@ from datetime import timedelta
 from odoo import fields, http
 from odoo.http import request
 
-from .vendor_api import _fmt_bdt, _is_staff, _vendor_partner
+from .vendor_api import _fmt_bdt, _vendor_partner
 
 
 def _error(code, message):
@@ -33,7 +33,8 @@ def _vendor_supplier():
     Staff sessions have no vendor partner and get the structured refusal;
     this is a vendor portal, not the procurement back office.
     """
-    if _is_staff():
+    if request.env.user._is_internal():
+        # any internal login (role or not): a member of staff is not a vendor
         return None
     partner = _vendor_partner()
     if not partner:

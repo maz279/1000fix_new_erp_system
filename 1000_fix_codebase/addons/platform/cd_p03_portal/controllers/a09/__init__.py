@@ -3,6 +3,7 @@ from odoo import http
 from odoo.exceptions import AccessError
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from . import m21, m22, m55, m56, m57, m58, m59
 from .writable import WRITABLE
@@ -54,4 +55,4 @@ class P03PeopleApi(http.Controller):
     @http.route("/p03/people/kpis", type="jsonrpc", auth="user", readonly=True)
     def people_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return kpis(request.env, module)
+        return read_scope.area_kpis(request.env, module, MODULES, lambda: kpis(request.env, module))

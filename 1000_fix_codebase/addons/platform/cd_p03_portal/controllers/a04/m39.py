@@ -8,6 +8,7 @@ import logging
 from odoo import fields, http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from ._scope import scoped
 
@@ -631,4 +632,4 @@ class P03SubscriptionApi(http.Controller):
     @http.route("/p03/subscription/kpis", type="jsonrpc", auth="user", readonly=True)
     def subscription_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return {"M39": kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M39", kpis)

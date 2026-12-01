@@ -3,6 +3,7 @@
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 
 # A05 ERP audit XC-10: `documents` holds the A05 printable documents'
@@ -63,4 +64,6 @@ class P03CircularApi(http.Controller):
     @http.route("/p03/circular/kpis", type="jsonrpc", auth="user", readonly=True)
     def circular_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return gated_kpis(request.env, module)
+        return read_scope.area_kpis(
+            request.env, module, MODULES, lambda: gated_kpis(request.env, module)
+        )

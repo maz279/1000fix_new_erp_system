@@ -15,6 +15,7 @@ from odoo.exceptions import AccessError
 from odoo.http import request
 
 from . import a03, a04, a08
+from . import p03_read_scope as read_scope
 from .p03_service_order_api import _require_internal
 
 _logger = logging.getLogger(__name__)
@@ -226,4 +227,7 @@ class P03FinanceApiController(http.Controller):
                     )
                 except Exception:
                     _logger.exception("p03 finance kpis hook failed for %s", code)
-        return out
+        # ERP readiness N5 (1 Dec 2026): the tiles of a module go to the roles
+        # that work it (decision 2) - a basic employee read active customers,
+        # catalogue size and referral partners here
+        return read_scope.kpi_payload(env, out)

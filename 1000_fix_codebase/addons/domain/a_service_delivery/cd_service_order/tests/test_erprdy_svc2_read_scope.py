@@ -283,7 +283,7 @@ def p03(w):
             consoles=lambda u: call(u, orders, "consoles_data"),
             dispatch_map=lambda u: call(u, orders, "dispatch_map_data"),
             tellme=lambda u, q: call(u, tellme, "search", query=q),
-            tile=lambda u, code: call(u, tiles[code][1], tiles[code][2])[code],
+            tile=lambda u, code: call(u, tiles[code][1], tiles[code][2]).get(code, {}),
         )
     finally:
         for module, request in zip(patched, old, strict=True):

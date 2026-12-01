@@ -14,7 +14,7 @@ P04 W4 slice (roadmap P07-M09-T01/T02):
   and the M27 conversation model respectively — published through events,
   consumed through the API
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Sales/Portal",

@@ -32,6 +32,8 @@
 # surface may also name `readers` - group xmlids, one of which the caller must
 # hold to read the whole register (M29 audit trail, users, roles, keys); anyone
 # else sees only their own rows there (their own login on the user list).
+import re
+
 from odoo.exceptions import AccessError
 
 # Groups every internal user may carry that are capabilities, not roles: a
@@ -280,4 +282,92 @@ def assert_works_module(env, module):
     raise AccessError(
         "The %s reports are for the roles that work %s. Ask an Access Approver for "
         "the role if you need them." % (module, module)
+    )
+
+
+# ---------------------------------------------------------------------------
+# ERP readiness round 2 (1 Dec 2026), N5: the same role map gates the routes
+# that read an area outside the generic engine - the KPI tiles (a plain user
+# saw headcount, SoD failures, DOFA countersigns awaited, active customers),
+# the party picker of the commercial documents, the dispatch map, the AR
+# customer list.
+# ---------------------------------------------------------------------------
+
+_MODULE_SURFACES = None
+_MODULE_CODE = re.compile(r"^M\d{2,3}[a-z]?$")
+
+
+def _module_surface_confs(module):
+    """The surface confs (SURFACES values) of workspace module `module`."""
+    global _MODULE_SURFACES
+    if _MODULE_SURFACES is None:
+        import importlib
+
+        from ..models.fix_jml_event_permissions import AREAS
+
+        out = {}
+        for area in AREAS:
+            pkg = importlib.import_module("odoo.addons.cd_p03_portal.controllers.%s" % area)
+            for code, mod in getattr(pkg, "MODULES", {}).items():
+                out.setdefault(code, []).extend(getattr(mod, "SURFACES", {}).values())
+        _MODULE_SURFACES = out
+    return _MODULE_SURFACES.get(module, [])
+
+
+def kpis_visible(env, module):
+    """A module's KPI tiles aggregate its registers company-wide: only the roles
+    that work the module see them, and where its registers name their readers
+    (the M29 user, role and audit lists) only one of those readers. A basic
+    employee sees none."""
+    if is_admin(env):
+        return True
+    if not works_module(env, module):
+        return False
+    restricted = [c for c in _module_surface_confs(module) if (c or {}).get("readers")]
+    return not restricted or any(is_reader(env, c) for c in restricted)
+
+
+def kpi_payload(env, payload):
+    """`payload` keyed by module code, without the modules the caller may not
+    see (other keys pass through)."""
+    if not isinstance(payload, dict):
+        return payload
+    return {
+        key: value
+        for key, value in payload.items()
+        if not _MODULE_CODE.match(str(key)) or kpis_visible(env, key)
+    }
+
+
+def area_kpis(env, module, codes, compute):
+    """An area KPI route: nothing (and nothing computed) for a caller who sees
+    none of the requested modules' tiles, else compute() without the modules
+    the caller may not see."""
+    wanted = [module] if module else list(codes)
+    if not any(kpis_visible(env, code) for code in wanted):
+        return {}
+    return kpi_payload(env, compute())
+
+
+def module_kpis(env, module, compute):
+    """{module: compute(env)} for a caller who may see the module's tiles,
+    else {} - computed only when shown."""
+    if not kpis_visible(env, module):
+        return {}
+    return {module: compute(env)}
+
+
+def works_any_model(env, models_):
+    """True when the caller works one of `models_`."""
+    return any(works_model(env, m) for m in models_ if m in env)
+
+
+def assert_works_model(env, model, what):
+    """Refuse a route that reads or runs `model`'s register company-wide for a
+    caller without a role that works it."""
+    if env.su or works_model(env, model):
+        return
+    raise AccessError(
+        "%s is for the roles that work %s. Ask an Access Approver for the role if "
+        "you need it." % (what, env[model]._description or model)
     )

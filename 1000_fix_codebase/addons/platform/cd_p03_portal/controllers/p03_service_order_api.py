@@ -836,10 +836,12 @@ class P03ServiceOrderApiController(http.Controller):
         never invented (null when absent)."""
         env = request.env
         _require_internal(env)
-        if not env["fix.service.order"].has_access("read"):
-            # N1 (owner decision 2): the map reads orders and work orders as
-            # superuser and lists their customers; it is a service role's.
-            return {"success": False, "error": "The dispatch map is for the service roles."}
+        # ERP readiness N5 (1 Dec 2026): technicians' phones and live positions
+        # are for the roles that work service operations (decision 2), not any
+        # internal login
+        from . import p03_read_scope
+
+        p03_read_scope.assert_works_model(env, "fix.service.order", "The dispatch map")
         known_coords = {
             "khulna": (22.8456, 89.5403),
             "chittagong": (22.3569, 91.7832),

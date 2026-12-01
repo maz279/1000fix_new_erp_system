@@ -7,6 +7,7 @@ import logging
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from ._scope import dhaka_day, dhaka_today, period_note, scope_domain, scoped
 
@@ -923,7 +924,7 @@ class P03M03Controller(http.Controller):
     def logistics_kpis(self, **kw):
         _require_internal(request.env)
         try:
-            return {"M03": kpis(request.env)}
+            return read_scope.module_kpis(request.env, "M03", kpis)
         except Exception:
             _logger.exception("p03 logistics_kpis failed")
             return {"error": "KPI computation failed"}

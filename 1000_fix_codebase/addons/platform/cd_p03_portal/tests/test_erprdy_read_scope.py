@@ -426,6 +426,8 @@ def test_a_kpi_refusal_is_a_clean_answer_not_a_server_error(u, module, caplog):
     caplog.set_level(logging.INFO, logger=fin._logger.name)
     with mock.patch.object(fin, "request", FakeRequest(_as(u, u.plain))):
         out = fn(fin.P03FinanceApiController(), module=module)
-    assert isinstance(out, dict) and module in out
+    # ERP readiness N5 (1 Dec 2026, decision 2): a basic employee is shown no
+    # tile of a module they do not work (it used to be an empty one)
+    assert isinstance(out, dict) and not out.get(module)
     mine = [r for r in caplog.records if r.name == fin._logger.name]
     assert not [r for r in mine if r.levelno >= logging.ERROR], [r.getMessage() for r in mine]

@@ -373,8 +373,12 @@ def test_tracking_requires_ownership_staff_or_signed_token(world):
     assert own["tracking"]["id"] == order.id
     assert staff["tracking"]["id"] == order.id
     assert anon_list == {"orders": [], "total": 0}
-    assert [o["id"] for o in bob_list["orders"]] == [world.bob_order.id]
-    assert [o["id"] for o in staff_list["orders"]] == [order.id]
+    # ERP readiness N3 (1 Dec 2026): naming another customer is refused - a
+    # portal customer acts for itself only (it used to be silently ignored),
+    # and an internal login needs a customer-facing role (it used to be any
+    # internal user); see test_erprdy_customer_scope.py
+    assert bob_list["error"]["code"] == "not_permitted"
+    assert staff_list["error"]["code"] == "not_permitted"
 
 
 def test_tracking_refs_are_matched_literally(world):

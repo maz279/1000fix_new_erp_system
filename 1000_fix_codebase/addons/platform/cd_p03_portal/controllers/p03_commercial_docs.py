@@ -18,13 +18,14 @@ from odoo.addons.cd_catalogue.models.fix_commercial_line import (
     line_kind,
 )
 from odoo.addons.cd_tax_engine_bd.models.statutory_format import amount_in_words
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
 # A02 ERP audit X-17: the A02 document payload builders (report.* models,
 # registered with this module when its controllers load; nothing in the models
 # package depends on them).
 from ..models import p03_a02_documents  # noqa: F401
+from . import p03_read_scope as read_scope
 from .p03_service_order_api import _require_internal, _user_error
 
 SEARCH_LIMIT = 40
@@ -76,6 +77,23 @@ def _item_row(product, with_stock=True):
         "line_type": product._fix_line_type_for(),
         "on_hand": on_hand,
     }
+
+
+def _require_document_role(env):
+    """ERP readiness N5 (1 Dec 2026): the party picker searched every customer
+    by name, phone and BIN and returned their phones to any internal login. It
+    serves the roles that raise commercial documents (quotations, invoices,
+    counter documents): the roles that work one of the document models
+    (p03_read_scope, decision 2)."""
+    if env.su:
+        return
+    mixin = env.registry.get("fix.commercial.document.mixin")
+    documents = sorted(getattr(mixin, "_inherit_children", None) or ())
+    if not read_scope.works_any_model(env, documents):
+        raise AccessError(
+            "The customer picker is for the roles that raise commercial documents. "
+            "Ask an Access Approver for the role if you need it."
+        )
 
 
 class P03CommercialDocs(http.Controller):
@@ -135,6 +153,7 @@ class P03CommercialDocs(http.Controller):
     def doc_customers(self, q="", limit=SEARCH_LIMIT, **kw):
         """Every usable party, by name, phone, BIN or legacy code."""
         _require_internal(request.env)
+        _require_document_role(request.env)
         env = request.env
         domain = [("party_status", "not in", ("merged", "blacklisted", "blocked"))]
         term = (q or "").strip()
@@ -168,6 +187,7 @@ class P03CommercialDocs(http.Controller):
     def doc_customer(self, customer_id=None, **kw):
         """What the header defaults to for a picked customer."""
         _require_internal(request.env)
+        _require_document_role(request.env)
         env = request.env
         partner = env["res.partner"].browse(int(customer_id or 0)).exists()
         if not partner:

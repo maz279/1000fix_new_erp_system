@@ -24,7 +24,23 @@ from odoo.addons.cd_billing_engine.models.fix_ar_engine import (
 from odoo.exceptions import UserError
 from odoo.http import request
 
+from . import p03_read_scope as read_scope
 from .p03_service_order_api import _require_internal, _user_error
+
+
+def _rid(value):
+    """A record id sent by the workspace. ERP readiness N7 (1 Dec 2026): a
+    missing or malformed id was ``int(None)`` - an unhandled 500 with a
+    traceback on 25 AR/GL routes; it is now the clean refusal every route
+    already answers with (a UserError, shown as such)."""
+    try:
+        rid = int(value)
+    except (TypeError, ValueError):
+        raise UserError("A record reference is missing or malformed.") from None
+    if rid <= 0:
+        raise UserError("A record reference is missing or malformed.")
+    return rid
+
 
 # ERP readiness D3/D11 (fin): the ageing columns, the take-on bucket last.
 AGE_COLS = ("current", "d1_30", "d31_60", "d61_90", "d90_plus", "takeon")
@@ -240,7 +256,7 @@ class P03ArApiController(http.Controller):
         if state:
             domain.append(("state", "=", state))
         if customer_id:
-            domain.append(("customer_id", "=", int(customer_id)))
+            domain.append(("customer_id", "=", _rid(customer_id)))
         if source:
             domain.append(("source_model", "=", source))
         invoices = env["fix.ar.invoice"].search(
@@ -251,7 +267,7 @@ class P03ArApiController(http.Controller):
     @http.route("/p03/ar/invoice", type="jsonrpc", auth="user", readonly=True)
     def ar_invoice(self, invoice_id=None, **kw):
         _require_internal(request.env)
-        inv = request.env["fix.ar.invoice"].browse(int(invoice_id))
+        inv = request.env["fix.ar.invoice"].browse(_rid(invoice_id))
         if not inv.exists():
             return {"invoice": None}
         return {
@@ -409,7 +425,7 @@ class P03ArApiController(http.Controller):
         env = request.env
         domain = [("state", "=", "issued")]
         if customer_id:
-            domain.append(("customer_id", "=", int(customer_id)))
+            domain.append(("customer_id", "=", _rid(customer_id)))
         invoices = (
             env["fix.ar.invoice"]
             .search(domain, order="invoice_date asc")
@@ -548,7 +564,7 @@ class P03ArApiController(http.Controller):
     @http.route("/p03/ar/aging/snapshot", type="jsonrpc", auth="user", readonly=True)
     def ar_aging_snapshot(self, snapshot_id=None, **kw):
         _require_internal(request.env)
-        snap = request.env["fix.ar.aging.snapshot"].browse(int(snapshot_id))
+        snap = request.env["fix.ar.aging.snapshot"].browse(_rid(snapshot_id))
         if not snap.exists():
             return {"snapshot": None, "rows": []}
         return {
@@ -608,13 +624,15 @@ class P03ArApiController(http.Controller):
         date_to = (
             datetime.date.fromisoformat(str(date_to)[:10]) if date_to else datetime.date.today()
         )
-        stmt = compute_customer_statement(env, int(customer_id), date_from, date_to)
-        stmt["customer"] = env["res.partner"].browse(int(customer_id)).name
+        stmt = compute_customer_statement(env, _rid(customer_id), date_from, date_to)
+        stmt["customer"] = env["res.partner"].browse(_rid(customer_id)).name
         return {"statement": stmt}
 
     @http.route("/p03/ar/customers", type="jsonrpc", auth="user", readonly=True)
     def ar_customers(self, **kw):
         _require_internal(request.env)
+        # ERP readiness N5 (1 Dec 2026): the AR customer list is the AR roles'
+        read_scope.assert_works_model(request.env, "fix.ar.invoice", "The AR customer list")
         env = request.env
         # customers that matter for AR: those with invoices/receipts/profiles
         invoiced = env["fix.ar.invoice"].search([]).mapped("customer_id")
@@ -657,7 +675,7 @@ class P03ArApiController(http.Controller):
         try:
             with env.cr.savepoint():
                 vals = {
-                    "customer_id": int(customer_id),
+                    "customer_id": _rid(customer_id),
                     "operating_unit_id": (
                         getattr(env.user, "default_operating_unit_id", False)
                         or env["operating.unit"].search(
@@ -699,7 +717,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                invoice = request.env["fix.ar.invoice"].browse(int(invoice_id))
+                invoice = request.env["fix.ar.invoice"].browse(_rid(invoice_id))
                 invoice.action_issue()
                 return {"success": True, "state": invoice.state, "name": invoice.name}
         except UserError as exc:
@@ -710,7 +728,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                invoice = request.env["fix.ar.invoice"].browse(int(invoice_id))
+                invoice = request.env["fix.ar.invoice"].browse(_rid(invoice_id))
                 invoice.action_cancel(reason or "")
                 return {"success": True, "state": invoice.state}
         except UserError as exc:
@@ -725,7 +743,7 @@ class P03ArApiController(http.Controller):
         recovery_history = recovery_history or recovery
         try:
             with request.env.cr.savepoint():
-                invoice = request.env["fix.ar.invoice"].browse(int(invoice_id))
+                invoice = request.env["fix.ar.invoice"].browse(_rid(invoice_id))
                 requests = invoice.action_write_off(
                     reason or "", recovery_history=recovery_history or ""
                 )
@@ -743,7 +761,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                row = request.env["fix.billable.event"].browse(int(event_id))
+                row = request.env["fix.billable.event"].browse(_rid(event_id))
                 row.action_generate_invoice()
                 return {
                     "success": True,
@@ -757,6 +775,10 @@ class P03ArApiController(http.Controller):
     @http.route("/p03/ar/event/process-all", type="jsonrpc", auth="user")
     def ar_event_process_all(self, **kw):
         _require_internal(request.env)
+        # N5: invoicing every due billable event is billing work, not anyone's
+        read_scope.assert_works_model(
+            request.env, "fix.billable.event", "Processing the billable events"
+        )
         try:
             with request.env.cr.savepoint():
                 result = request.env["fix.billable.event"].action_process_all_due()
@@ -783,7 +805,7 @@ class P03ArApiController(http.Controller):
         try:
             with env.cr.savepoint():
                 vals = {
-                    "customer_id": int(customer_id),
+                    "customer_id": _rid(customer_id),
                     "amount": round(float(amount or 0.0), 2),
                     "reference": reference or "",
                     "nid_captured": nid or "",
@@ -792,11 +814,11 @@ class P03ArApiController(http.Controller):
                     else datetime.date.today(),
                 }
                 if branch_id:
-                    vals["branch_id"] = int(branch_id)
+                    vals["branch_id"] = _rid(branch_id)
                 if payment_method_id:
                     # the payment method sets the tender; a tender sent with
                     # it must agree (the receipt refuses a mismatch)
-                    vals["payment_method_id"] = int(payment_method_id)
+                    vals["payment_method_id"] = _rid(payment_method_id)
                     if method:
                         vals["method"] = method
                 else:
@@ -805,7 +827,7 @@ class P03ArApiController(http.Controller):
                     # fin D5: a bank transfer posts to the bank account it
                     # landed in (the receipt refuses a confirm without one
                     # when the company keeps several bank journals)
-                    vals["bank_journal_id"] = int(bank_journal_id)
+                    vals["bank_journal_id"] = _rid(bank_journal_id)
                 receipt = env["fix.ar.receipt"].create(vals)
                 return {"success": True, "receipt_id": receipt.id, "name": receipt.name}
         except UserError as exc:
@@ -816,7 +838,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                receipt = request.env["fix.ar.receipt"].browse(int(receipt_id))
+                receipt = request.env["fix.ar.receipt"].browse(_rid(receipt_id))
                 receipt.action_confirm()
                 return {
                     "success": True,
@@ -832,7 +854,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                receipt = request.env["fix.ar.receipt"].browse(int(receipt_id))
+                receipt = request.env["fix.ar.receipt"].browse(_rid(receipt_id))
                 receipt.action_reverse(reason or "")
                 return {"success": True, "state": receipt.state}
         except UserError as exc:
@@ -845,8 +867,8 @@ class P03ArApiController(http.Controller):
             with request.env.cr.savepoint():
                 allocation = request.env["fix.ar.allocation"].create(
                     {
-                        "receipt_id": int(receipt_id),
-                        "invoice_id": int(invoice_id),
+                        "receipt_id": _rid(receipt_id),
+                        "invoice_id": _rid(invoice_id),
                         "amount": round(float(amount or 0.0), 2),
                     }
                 )
@@ -865,7 +887,7 @@ class P03ArApiController(http.Controller):
         env = request.env
         try:
             with env.cr.savepoint():
-                invoice = env["fix.ar.invoice"].browse(int(invoice_id))
+                invoice = env["fix.ar.invoice"].browse(_rid(invoice_id))
                 note = env["fix.credit.note"].create(
                     {
                         "operating_unit_id": invoice.operating_unit_id.id,
@@ -884,7 +906,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                note = request.env["fix.credit.note"].browse(int(note_id))
+                note = request.env["fix.credit.note"].browse(_rid(note_id))
                 # A08 S3 (M20-1/7): a credit note is approved by someone other
                 # than its raiser, through its own approval (a second
                 # Accountant within the band, the M63 inbox above it). Issuing
@@ -920,7 +942,7 @@ class P03ArApiController(http.Controller):
         try:
             with env.cr.savepoint():
                 profile = env["fix.credit.profile"].search(
-                    [("customer_id", "=", int(customer_id)), ("company_id", "=", env.company.id)],
+                    [("customer_id", "=", _rid(customer_id)), ("company_id", "=", env.company.id)],
                     limit=1,
                 )
                 vals = {
@@ -936,7 +958,7 @@ class P03ArApiController(http.Controller):
                 else:
                     vals.update(
                         {
-                            "customer_id": int(customer_id),
+                            "customer_id": _rid(customer_id),
                             "credit_hold": bool(hold),
                             "hold_reason": hold_reason or "",
                         }
@@ -971,7 +993,7 @@ class P03ArApiController(http.Controller):
             }
         try:
             with request.env.cr.savepoint():
-                row = request.env["fix.dunning"].browse(int(dunning_id))
+                row = request.env["fix.dunning"].browse(_rid(dunning_id))
                 row.action_suppress(code, until=until or typed_until, note=note or typed_note)
                 return {
                     "success": True,
@@ -989,7 +1011,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                row = request.env["fix.dunning"].browse(int(dunning_id))
+                row = request.env["fix.dunning"].browse(_rid(dunning_id))
                 row.action_lift_suppression(note=note or "")
                 return {"success": True, "suppressed": row.suppressed}
         except UserError as exc:
@@ -1002,7 +1024,7 @@ class P03ArApiController(http.Controller):
             with request.env.cr.savepoint():
                 dispute = request.env["fix.ar.dispute"].create(
                     {
-                        "invoice_id": int(invoice_id),
+                        "invoice_id": _rid(invoice_id),
                         "amount_disputed": round(float(amount or 0.0), 2),
                         "reason": reason or "",
                     }
@@ -1030,7 +1052,7 @@ class P03ArApiController(http.Controller):
                 }
         try:
             with request.env.cr.savepoint():
-                dispute = request.env["fix.ar.dispute"].browse(int(dispute_id))
+                dispute = request.env["fix.ar.dispute"].browse(_rid(dispute_id))
                 dispute.action_resolve(note or "", outcome_code=outcome_code)
                 return {
                     "success": True,
@@ -1063,7 +1085,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                link = request.env["fix.ar.payment.link"].create({"invoice_id": int(invoice_id)})
+                link = request.env["fix.ar.payment.link"].create({"invoice_id": _rid(invoice_id)})
                 return {"success": True, "token": link.token}
         except UserError as exc:
             return {"success": False, "error": _user_error(exc)}
@@ -1078,7 +1100,7 @@ class P03ArApiController(http.Controller):
             with env.cr.savepoint():
                 bill = env["fix.ar.consolidated.bill"].create(
                     {
-                        "customer_id": int(customer_id),
+                        "customer_id": _rid(customer_id),
                         "bill_ref": ref or "CB/%s" % datetime.date.today().strftime("%Y%m"),
                         "period_start": datetime.date.fromisoformat(str(period_start)[:10]),
                         "period_end": datetime.date.fromisoformat(str(period_end)[:10]),
@@ -1099,7 +1121,7 @@ class P03ArApiController(http.Controller):
         _require_internal(request.env)
         try:
             with request.env.cr.savepoint():
-                bill = request.env["fix.ar.consolidated.bill"].browse(int(bill_id))
+                bill = request.env["fix.ar.consolidated.bill"].browse(_rid(bill_id))
                 bill.action_send()
                 return {"success": True, "state": bill.state}
         except UserError as exc:

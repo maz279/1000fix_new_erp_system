@@ -1275,6 +1275,9 @@ class FixStorefrontOrderChange(models.Model):
         Order = self.env["fix.storefront.order"]
         for vals in vals_list:
             order = Order.browse(vals.get("order_id") or [])
+            if not order:
+                # ERP readiness N7 (1 Dec 2026): a blank form was a KeyError (a 500)
+                raise ValidationError("An order change names the order it changes.")
             self._sf_check_window(order, vals.get("change_type") or "address")
             vals.setdefault("company_id", order.sudo().company_id.id)
             vals.setdefault("operating_unit_id", order.sudo().operating_unit_id.id or False)

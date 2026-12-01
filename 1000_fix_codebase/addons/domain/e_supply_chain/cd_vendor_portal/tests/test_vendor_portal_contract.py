@@ -35,7 +35,9 @@ class TestVendorScoping(unittest.TestCase):
         self.assertIn('("partner_id", "child_of", partner.id)', PORTAL)
 
     def test_staff_have_no_vendor_profile(self):
-        self.assertIn("_is_staff()", PORTAL)
+        # ERP readiness N6 (1 Dec 2026): any internal login is not-a-vendor
+        # (staff became a role); behaviour in test_erprdy_vendor_staff.py
+        self.assertIn("request.env.user._is_internal()", PORTAL)
         self.assertIn("no_supplier_profile", PORTAL)
 
     def test_reads_are_sudo_after_scoping(self):

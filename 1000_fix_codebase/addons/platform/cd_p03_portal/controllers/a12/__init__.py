@@ -2,6 +2,7 @@
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from . import m28, m29, m30, m64, m65, m66, m67
 
@@ -64,10 +65,10 @@ class P03PlatformApi(http.Controller):
     @http.route("/p03/platform/kpis", type="jsonrpc", auth="user", readonly=True)
     def platform_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return kpis(request.env, module)
+        return read_scope.area_kpis(request.env, module, MODULES, lambda: kpis(request.env, module))
 
     @http.route("/p03/security/kpis", type="jsonrpc", auth="user", readonly=True)
     def security_kpis(self, **kw):
         # The workspace reads res[<module code>], so the payload is keyed by it.
         _require_internal(request.env)
-        return {"M29": m29.kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M29", m29.kpis)

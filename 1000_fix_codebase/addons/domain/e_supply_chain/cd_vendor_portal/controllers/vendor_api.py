@@ -53,9 +53,50 @@ def _error(code, message):
     return {"error": {"code": code, "message": message}}
 
 
+# ERP readiness round 2 (1 Dec 2026), N6: "staff" was any internal login, and a
+# staff session saw every vendor's POs and could name any vendor_id. The
+# procurement support view is for the procurement roles; any other internal
+# user is refused (an employee is not a vendor). Soft xmlid lookups: a role
+# whose addon is not installed has no holders.
+STAFF_ROLES = (
+    "base.group_system",
+    "cd_requisition.group_fix_procurement_buyer",
+    "cd_requisition.group_fix_procurement_manager",
+    "cd_requisition.group_fix_procurement_approver",
+    "cd_requisition.group_fix_procurement_receiver",
+    "cd_vendor_portal.group_fix_supplier_steward",
+    "cd_vendor_portal.group_fix_supplier_approver",
+)
+
+
+def _holds_any(user, xmlids):
+    held = user.sudo().all_group_ids
+    for xmlid in xmlids:
+        group = user.env.ref(xmlid, raise_if_not_found=False)
+        if group and group._name == "res.groups" and group in held:
+            return True
+    return False
+
+
 def _is_staff():
-    user = request.env.user
-    return bool(user) and user._is_internal()
+    """An internal user holding a procurement role (the support view)."""
+    env = request.env
+    if env.user._is_superuser():
+        return True
+    user = env.user
+    return bool(user) and user._is_internal() and _holds_any(user, STAFF_ROLES)
+
+
+def _no_role():
+    """The refusal for an internal user without a procurement role, else None."""
+    env = request.env
+    user = env.user
+    if user and user._is_internal() and not _is_staff():
+        return _error(
+            "not_permitted",
+            "The vendor support view is for the procurement roles",
+        )
+    return None
 
 
 def _vendor_partner():
@@ -120,6 +161,9 @@ class VendorApiController(http.Controller):
     def purchase_orders(self, **kwargs):
         """Combined endpoint: acknowledge when `po_id`+`action` are present,
         otherwise list (M16). RFQ response = acknowledging a `sent` PO."""
+        denied = _no_role()
+        if denied:
+            return denied
         if kwargs.get("po_id") and kwargs.get("action"):
             return self._act_on_po(**kwargs)
         domain = _vendor_domain(kwargs)
@@ -199,6 +243,9 @@ class VendorApiController(http.Controller):
     def invoices(self, **kwargs):
         """Combined endpoint: submit when `invoice_ref` is present,
         otherwise list. Submission runs the three-way match (G3-06)."""
+        denied = _no_role()
+        if denied:
+            return denied
         if kwargs.get("invoice_ref"):
             return self._submit_invoice(**kwargs)
         domain = _vendor_domain(kwargs)

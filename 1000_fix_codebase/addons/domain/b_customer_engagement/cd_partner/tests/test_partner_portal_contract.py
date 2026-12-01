@@ -20,8 +20,10 @@ class TestPortalProfile(unittest.TestCase):
         self.assertIn('search([("partner_id", "=", partner.id)]', API)
 
     def test_staff_override_is_the_only_profile_id_path(self):
-        self.assertIn('user.has_group("base.group_user")', API)
-        self.assertIn("profile.sudo().partner_id != user.partner_id", API)
+        # ERP readiness N6 (1 Dec 2026): the override is the channel roles', not
+        # any internal login; behaviour in test_partner_live.py
+        self.assertIn("not _is_staff()", API)
+        self.assertIn("profile.partner_id != user.partner_id", API)
 
 
 class TestLeadContract(unittest.TestCase):

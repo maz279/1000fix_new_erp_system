@@ -44,9 +44,48 @@ def _error(code, message):
     return {"error": {"code": code, "message": message}}
 
 
+# ERP readiness round 2 (1 Dec 2026), N6: "staff" was any internal login, and
+# staff got no tenant fence - a plain employee read every corporate estate. The
+# support view is for the roles that work B2B accounts; any other internal user
+# is refused (an employee is not a corporate tenant). Soft xmlid lookups: a role
+# whose addon is not installed has no holders.
+STAFF_ROLES = (
+    "base.group_system",
+    "cd_contract_core.group_contract_manager",
+    "cd_contract_core.group_contract_officer",
+    "cd_subscription.group_subscription_officer",
+    "cd_device_registry.group_device_registry_user",
+    "cd_partner.group_fix_referral_manager",
+)
+
+
+def _holds_any(user, xmlids):
+    held = user.sudo().all_group_ids
+    for xmlid in xmlids:
+        group = user.env.ref(xmlid, raise_if_not_found=False)
+        if group and group._name == "res.groups" and group in held:
+            return True
+    return False
+
+
 def _is_staff():
+    """An internal user holding a role that works corporate accounts."""
+    env = request.env
+    user = env.user
+    if env.user._is_superuser():
+        return True
+    return bool(user) and user._is_internal() and _holds_any(user, STAFF_ROLES)
+
+
+def _no_role():
+    """The refusal for an internal user without a B2B role, else None."""
     user = request.env.user
-    return bool(user) and user._is_internal()
+    if user and user._is_internal() and not _is_staff():
+        return _error(
+            "not_permitted",
+            "The corporate support view is for the roles that work B2B accounts",
+        )
+    return None
 
 
 def _corporate_partner():
@@ -78,6 +117,9 @@ class CorporateApiController(http.Controller):
     def estate(self, **kwargs):
         """The corporate asset estate: devices grouped by brand/model with
         warranty status (M17 + M09 read) and the site the asset lives at."""
+        denied = _no_role()
+        if denied:
+            return denied
         env = _tenant_env()
         devices = env["fix.device"].search(_tenant_domain("owner_id"), limit=200)
         result = []
@@ -120,6 +162,9 @@ class CorporateApiController(http.Controller):
         back office — drafts, cancellations and write-offs are internal. Each
         row carries its due date, paid amount, balance, days overdue and aging
         bucket; totals are backend-computed strings (AS-09/AS-10)."""
+        denied = _no_role()
+        if denied:
+            return denied
         invoices = _tenant_env()["fix.ar.invoice"].search(
             [
                 *_tenant_domain("customer_id"),
@@ -208,6 +253,9 @@ class CorporateApiController(http.Controller):
         """Contracts and their SLA coverage for the signed-in corporate
         account (M08 read). Drafts and pre-signature states are internal; the
         customer sees active, expiring, expired, suspended and terminated."""
+        denied = _no_role()
+        if denied:
+            return denied
         contracts = _tenant_env()["fix.contract"].search(
             [
                 *_tenant_domain("customer_id"),
@@ -267,6 +315,9 @@ class CorporateApiController(http.Controller):
         """Tenders where this account is the procuring client, plus the
         quotations 1000 FiX has issued to it (M36 read). Internal bid
         preparation (draft / no-bid) never leaves the back office."""
+        denied = _no_role()
+        if denied:
+            return denied
         env = _tenant_env()
         tenders = env["fix.tender"].search(
             [
@@ -324,6 +375,9 @@ class CorporateApiController(http.Controller):
     @http.route("/corporate/profile", type="jsonrpc", auth="user", readonly=True)
     def profile(self, **kwargs):
         """The corporate account master data (own commercial partner only)."""
+        denied = _no_role()
+        if denied:
+            return denied
         partner = _corporate_partner()
         env = _tenant_env()
         partner = partner.with_env(env)
@@ -370,6 +424,9 @@ class CorporateApiController(http.Controller):
     def reports_summary(self, **kwargs):
         """Spend, service volume, estate distribution and AR aging for the
         account — every monetary value is a backend-computed BN-007 string."""
+        denied = _no_role()
+        if denied:
+            return denied
         env = _tenant_env()
         today = fields.Date.context_today(request.env.user)
         invoices = env["fix.ar.invoice"].search(
@@ -492,6 +549,9 @@ class CorporateApiController(http.Controller):
         otherwise → list. (JSON-RPC routes are always POST; two routes
         at the same path conflict in Odoo's dispatcher.)
         """
+        denied = _no_role()
+        if denied:
+            return denied
         if kwargs.get("order_category"):
             return self._create_service_request(**kwargs)
         return self._list_service_requests(**kwargs)

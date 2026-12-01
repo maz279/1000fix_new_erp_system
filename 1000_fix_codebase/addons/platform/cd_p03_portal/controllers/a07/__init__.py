@@ -2,6 +2,7 @@
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from . import m17, m45, m46, m47, m48
 from .writable import WRITABLE
@@ -47,4 +48,4 @@ class P03AssetApi(http.Controller):
     @http.route("/p03/asset/kpis", type="jsonrpc", auth="user", readonly=True)
     def asset_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return kpis(request.env, module)
+        return read_scope.area_kpis(request.env, module, MODULES, lambda: kpis(request.env, module))

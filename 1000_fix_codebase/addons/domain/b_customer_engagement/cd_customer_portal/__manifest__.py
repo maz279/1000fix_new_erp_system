@@ -19,7 +19,7 @@ P01 PP5 slice (roadmap PP5-M01):
 - PDPA consent dashboard: grant/withdraw per channel on fix.consent
   with the state visible — closes the audit gap surfaced in PP0
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Sales/Portal",

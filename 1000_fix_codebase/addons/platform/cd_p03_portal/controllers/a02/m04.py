@@ -8,7 +8,7 @@ import logging
 from odoo import http
 from odoo.http import request
 
-from ..p03_read_scope import works_module
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from ._scope import (
     DHAKA,
@@ -935,12 +935,7 @@ class P03M04Controller(http.Controller):
     def branch_kpis(self, **kw):
         _require_internal(request.env)
         try:
-            # ERP readiness round 2 (N1, owner decision 2): the tiles aggregate
-            # the module's registers as superuser; a caller whose role does
-            # not work the module sees none of them
-            if not works_module(request.env, "M04"):
-                return {"M04": {}}
-            return {"M04": kpis(request.env)}
+            return read_scope.module_kpis(request.env, "M04", kpis)
         except Exception:
             _logger.exception("p03 branch_kpis failed")
             return {"error": "KPI computation failed"}

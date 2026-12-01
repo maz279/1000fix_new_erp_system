@@ -182,7 +182,20 @@ def test_profile_is_the_callers_own(world):
         assert res["error"]["code"] == "no_partner_profile"
 
 
-def test_internal_staff_may_open_any_profile(world):
+def test_channel_staff_may_open_any_profile(world):
+    """ERP readiness N6 (1 Dec 2026, decision 2): the partnership support view
+    is the channel roles'. A plain internal login (base.group_user only) used to
+    open any partner's standing, referrals and commissions; it now gets none."""
+    with _as(world.env, world.staff) as ctrl:
+        plain = [
+            ctrl.profile(partner_profile_id=world.nadia_profile.id),
+            ctrl.referrals(partner_profile_id=world.nadia_profile.id),
+            ctrl.commissions(partner_profile_id=world.nadia_profile.id),
+        ]
+    for res in plain:
+        assert res["error"]["code"] == "no_partner_profile"
+        assert "Nadia" not in str(res)
+    world.staff.group_ids = [Command.link(world.env.ref("cd_partner.group_fix_channel_officer").id)]
     with _as(world.env, world.staff) as ctrl:
         res = ctrl.profile(partner_profile_id=world.nadia_profile.id)
         commissions = ctrl.commissions(partner_profile_id=world.nadia_profile.id)

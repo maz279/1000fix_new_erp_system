@@ -197,6 +197,14 @@ def sql1(env, q, args=()):
     return env.cr.fetchone()[0]
 
 
+def _bi_role(c):
+    """ERP readiness N5 (1 Dec 2026, decision 2): the /p03/bi/kpis tiles are for
+    the roles that work M25; a base.group_user-only clerk gets none. These
+    tests are about the OU / company scope of the figures, so the clerk holds a
+    BI role that widens no scope (author)."""
+    c.clerk.group_ids = [(4, c.env.ref("cd_bi_reporting.group_bi_author").id)]
+
+
 @pytest.fixture
 def p03(c):
     import odoo.addons.cd_p03_portal.controllers.p03_generic_api as g
@@ -253,6 +261,7 @@ def test_m25_k02_kpi_scoped_to_users_operating_unit(c):
 
 def test_m25_k03_p03_bi_kpis_route_scoped(c, p03):
     """Attack (c) path: /p03/bi/kpis in-process as the clerk. Safe: open_orders == clerk's scope."""
+    _bi_role(c)
     cenv = c.env(user=c.clerk.id)
     own = cenv["fix.service.order"].search_count([("state", "in", list(OPEN))])
     out = p03.bi_kpis()
@@ -442,6 +451,7 @@ def test_m25_k10_revenue_tile_named_what_it_measures(c):
 
 def test_m25_k11_dashboards_live_is_measured(c, p03):
     """Typed KPI: 'Dashboards Live' with ZERO saved dashboards in the company. Safe: 0."""
+    _bi_role(c)
     c.env["fix.bi.dashboard"].search([]).unlink()
     out = p03.bi_kpis()["M25"]
     assert out["dashboards_live"] == 0, (
@@ -454,6 +464,7 @@ def test_m25_k12_scheduled_distributions_company_scoped(c, p03):
     """(G8 + scoping) recipients are an INTERNAL allow-list — every address
     must be an active internal user of the schedule's own company — and a
     company-B schedule never moves company A's KPI."""
+    _bi_role(c)
     ops_b = _user(c.env, "a11m25_cob_ops", c.ou_cb, c.co_b)
     ops_b.write({"email": "ops@cob.example"})
     # an external address is refused outright (the allow-list is the control)

@@ -26,6 +26,7 @@ from odoo import http
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 
 _logger = logging.getLogger(__name__)
@@ -557,6 +558,8 @@ class P03BiApi(http.Controller):
     def bi_kpis(self, module=None, **kw):
         _require_internal(request.env)
         env = request.env
+        if not read_scope.kpis_visible(env, "M25"):
+            return {}
         payload = _exec_payload(env)
         fresh = payload["kpis"]["bi_data_freshness"]
         # A1-F01: each optional KPI probe runs in its own savepoint and a

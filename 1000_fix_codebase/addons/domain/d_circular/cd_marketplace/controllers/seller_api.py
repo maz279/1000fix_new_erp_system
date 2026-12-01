@@ -6,11 +6,12 @@
 # ledger lives — one surface per owning module (FL-03).
 # Money is backend-computed BN-007 strings (AS-10).
 
+import functools
 import math
 from decimal import ROUND_HALF_UP, Decimal
 
 from odoo import http
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
 # Jobs a seller may still quote on: an order stays biddable after its first
@@ -50,6 +51,30 @@ def _error(code, message):
     return {"error": {"code": code, "message": message}}
 
 
+# ERP readiness round 2 (1 Dec 2026): a seller naming another seller's id got
+# the raw AccessError text of the record rule (N7), and any internal login could
+# act for any seller (N6). Another seller is "no seller" unless the caller works
+# the marketplace (operator, compliance, arbitrator); soft xmlid lookups.
+STAFF_ROLES = (
+    "base.group_system",
+    "cd_marketplace.group_marketplace_operator",
+    "cd_marketplace.group_marketplace_compliance",
+    "cd_marketplace.group_marketplace_arbitrator",
+)
+
+
+def _is_staff():
+    env = request.env
+    if env.user._is_superuser():
+        return True
+    user = env.user
+    held = user.sudo().all_group_ids
+    return user._is_internal() and any(
+        (group := env.ref(xmlid, raise_if_not_found=False)) and group in held
+        for xmlid in STAFF_ROLES
+    )
+
+
 def _seller(kwargs):
     """The seller this request acts for. EA-05: the seller surface is
     scoped by seller_id; portal-user binding rides the session partner.
@@ -60,13 +85,14 @@ def _seller(kwargs):
         seller_id = _to_int(seller_id)
         if seller_id is None:
             return None
-        seller = request.env["fix.marketplace.seller"].browse(seller_id)
-        if not seller.exists():
+        # ownership is decided on the raw row: another seller is "none", never
+        # the record rule's AccessError text
+        seller = request.env["fix.marketplace.seller"].sudo().browse(seller_id).exists()
+        if not seller:
             return None
-        # Defense-in-depth: portal users MUST match their session partner
-        if not user.has_group("base.group_user") and seller.partner_id.id != user.partner_id.id:
+        if seller.partner_id != user.partner_id and not _is_staff():
             return None
-        return seller
+        return seller.with_env(request.env)
     partner = request.env.user.partner_id
     return (
         request.env["fix.marketplace.seller"].search([("partner_id", "=", partner.id)], limit=1)
@@ -74,10 +100,25 @@ def _seller(kwargs):
     )
 
 
+def _refused_cleanly(endpoint):
+    """A record the seller's access rules hide answers as a structured refusal,
+    never the AccessError text (N7)."""
+
+    @functools.wraps(endpoint)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return endpoint(self, *args, **kwargs)
+        except AccessError:
+            return _error("not_permitted", "This account cannot open that seller record")
+
+    return wrapper
+
+
 class SellerApiController(http.Controller):
     """The P07 marketplace seller API (W4 contract)."""
 
     @http.route("/seller/dashboard", type="jsonrpc", auth="user", readonly=True)
+    @_refused_cleanly
     def dashboard(self, **kwargs):
         """Onboarding state + headline numbers (the seller's home)."""
         seller = _seller(kwargs)
@@ -102,6 +143,7 @@ class SellerApiController(http.Controller):
         }
 
     @http.route("/seller/orders", type="jsonrpc", auth="user", readonly=True)
+    @_refused_cleanly
     def orders(self, **kwargs):
         """The open jobs board + this seller's quotes on each (M12).
         A quote already submitted is VISIBLE as `my_quote` — the seller
@@ -142,6 +184,7 @@ class SellerApiController(http.Controller):
         return {"orders": result, "total": len(result)}
 
     @http.route("/seller/awards", type="jsonrpc", auth="user", readonly=True)
+    @_refused_cleanly
     def awards(self, **kwargs):
         """The jobs awarded to this seller (M12-F7 / F15): the full job, the
         customer's contact while it is revealed, and the acceptance window."""
@@ -168,6 +211,7 @@ class SellerApiController(http.Controller):
         return {"awards": result, "total": len(result)}
 
     @http.route("/seller/awards/accept", type="jsonrpc", auth="user", readonly=False)
+    @_refused_cleanly
     def accept_award(self, order_id=None, **kwargs):
         """M12-F15: the awarded seller accepts the job inside its window."""
         seller = _seller(kwargs)
@@ -188,6 +232,7 @@ class SellerApiController(http.Controller):
         return {"award": {"id": order.id, "state": order.state, "accepted": True}}
 
     @http.route("/seller/quotes", type="jsonrpc", auth="user", readonly=False)
+    @_refused_cleanly
     def quotes(self, **kwargs):
         """Combined endpoint: submit when `order_id` is present, otherwise
         list the seller's quotes. Submission validates server-side (AS-09)."""
@@ -248,6 +293,7 @@ class SellerApiController(http.Controller):
         return {"quote": {"id": quote.id, "state": quote.state}}
 
     @http.route("/seller/scorecard", type="jsonrpc", auth="user", readonly=True)
+    @_refused_cleanly
     def scorecard(self, **kwargs):
         """The seller's scorecard history (M12 performance)."""
         seller = _seller(kwargs)
@@ -270,6 +316,7 @@ class SellerApiController(http.Controller):
         return {"scorecard": result, "total": len(result)}
 
     @http.route("/seller/disputes", type="jsonrpc", auth="user", readonly=True)
+    @_refused_cleanly
     def disputes(self, **kwargs):
         """The seller's disputes history and active SLA timers (M12 / BRU-BIL-03)."""
         seller = _seller(kwargs)
@@ -294,6 +341,7 @@ class SellerApiController(http.Controller):
         return {"disputes": result, "total": len(result)}
 
     @http.route("/seller/stock", type="jsonrpc", auth="user", readonly=False)
+    @_refused_cleanly
     def stock(self, **kwargs):
         """The seller's stock positions (M12-stock). With `listing_id` and
         `sku` it reports one position (on hand, reserved) first; the server
