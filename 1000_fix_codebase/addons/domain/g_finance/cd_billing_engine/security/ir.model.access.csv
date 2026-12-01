@@ -1,9 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_ar_invoice,fix.ar.invoice,model_fix_ar_invoice,base.group_user,1,0,0,0
 access_fix_ar_invoice_account_readonly,fix.ar.invoice.account.readonly,model_fix_ar_invoice,account.group_account_readonly,1,0,0,0
 access_fix_ar_invoice_account_user,fix.ar.invoice.account.user,model_fix_ar_invoice,account.group_account_user,1,1,1,0
 access_fix_ar_invoice_account_manager,fix.ar.invoice.account.manager,model_fix_ar_invoice,account.group_account_manager,1,1,1,0
-access_fix_ar_invoice_line,fix.ar.invoice.line,model_fix_ar_invoice_line,base.group_user,1,0,0,0
 access_fix_ar_invoice_line_account_readonly,fix.ar.invoice.line.account.readonly,model_fix_ar_invoice_line,account.group_account_readonly,1,0,0,0
 access_fix_ar_invoice_line_account_user,fix.ar.invoice.line.account.user,model_fix_ar_invoice_line,account.group_account_user,1,1,1,1
 access_fix_ar_invoice_line_account_manager,fix.ar.invoice.line.account.manager,model_fix_ar_invoice_line,account.group_account_manager,1,1,1,1
@@ -16,11 +14,9 @@ access_fix_credit_note_account_manager,fix.credit.note.account.manager,model_fix
 access_fix_ar_consolidated_bill_account_readonly,fix.ar.consolidated.bill.account.readonly,model_fix_ar_consolidated_bill,account.group_account_readonly,1,0,0,0
 access_fix_ar_consolidated_bill_account_user,fix.ar.consolidated.bill.account.user,model_fix_ar_consolidated_bill,account.group_account_user,1,1,1,0
 access_fix_ar_consolidated_bill_account_manager,fix.ar.consolidated.bill.account.manager,model_fix_ar_consolidated_bill,account.group_account_manager,1,1,1,0
-access_fix_billable_event,fix.billable.event,model_fix_billable_event,base.group_user,1,0,0,0
 access_fix_billable_event_account_readonly,fix.billable.event.account.readonly,model_fix_billable_event,account.group_account_readonly,1,0,0,0
 access_fix_billable_event_account_user,fix.billable.event.account.user,model_fix_billable_event,account.group_account_user,1,1,1,0
 access_fix_billable_event_account_manager,fix.billable.event.account.manager,model_fix_billable_event,account.group_account_manager,1,1,1,0
-access_fix_ar_receipt,fix.ar.receipt,model_fix_ar_receipt,base.group_user,1,0,0,0
 access_fix_ar_receipt_account_readonly,fix.ar.receipt.account.readonly,model_fix_ar_receipt,account.group_account_readonly,1,0,0,0
 access_fix_ar_receipt_account_user,fix.ar.receipt.account.user,model_fix_ar_receipt,account.group_account_user,1,1,1,0
 access_fix_ar_receipt_account_manager,fix.ar.receipt.account.manager,model_fix_ar_receipt,account.group_account_manager,1,1,1,0
@@ -30,19 +26,15 @@ access_fix_ar_allocation_account_manager,fix.ar.allocation.account.manager,model
 access_fix_credit_profile_account_readonly,fix.credit.profile.account.readonly,model_fix_credit_profile,account.group_account_readonly,1,0,0,0
 access_fix_credit_profile_account_user,fix.credit.profile.account.user,model_fix_credit_profile,account.group_account_user,1,1,1,0
 access_fix_credit_profile_account_manager,fix.credit.profile.account.manager,model_fix_credit_profile,account.group_account_manager,1,1,1,0
-access_fix_ar_dispute,fix.ar.dispute,model_fix_ar_dispute,base.group_user,1,0,0,0
 access_fix_ar_dispute_account_readonly,fix.ar.dispute.account.readonly,model_fix_ar_dispute,account.group_account_readonly,1,0,0,0
 access_fix_ar_dispute_account_user,fix.ar.dispute.account.user,model_fix_ar_dispute,account.group_account_user,1,1,1,0
 access_fix_ar_dispute_account_manager,fix.ar.dispute.account.manager,model_fix_ar_dispute,account.group_account_manager,1,1,1,0
-access_fix_ar_aging_snapshot,fix.ar.aging.snapshot,model_fix_ar_aging_snapshot,base.group_user,1,0,0,0
 access_fix_ar_aging_snapshot_account_readonly,fix.ar.aging.snapshot.account.readonly,model_fix_ar_aging_snapshot,account.group_account_readonly,1,0,0,0
 access_fix_ar_aging_snapshot_account_user,fix.ar.aging.snapshot.account.user,model_fix_ar_aging_snapshot,account.group_account_user,1,1,1,0
 access_fix_ar_aging_snapshot_account_manager,fix.ar.aging.snapshot.account.manager,model_fix_ar_aging_snapshot,account.group_account_manager,1,1,1,0
-access_fix_ar_aging_line,fix.ar.aging.line,model_fix_ar_aging_line,base.group_user,1,0,0,0
 access_fix_ar_aging_line_account_readonly,fix.ar.aging.line.account.readonly,model_fix_ar_aging_line,account.group_account_readonly,1,0,0,0
 access_fix_ar_aging_line_account_user,fix.ar.aging.line.account.user,model_fix_ar_aging_line,account.group_account_user,1,1,1,1
 access_fix_ar_aging_line_account_manager,fix.ar.aging.line.account.manager,model_fix_ar_aging_line,account.group_account_manager,1,1,1,1
-access_fix_ar_payment_link,fix.ar.payment.link,model_fix_ar_payment_link,base.group_user,1,0,0,0
 access_fix_ar_payment_link_account_readonly,fix.ar.payment.link.account.readonly,model_fix_ar_payment_link,account.group_account_readonly,1,0,0,0
 access_fix_ar_payment_link_account_user,fix.ar.payment.link.account.user,model_fix_ar_payment_link,account.group_account_user,1,1,1,0
 access_fix_ar_payment_link_account_manager,fix.ar.payment.link.account.manager,model_fix_ar_payment_link,account.group_account_manager,1,1,1,0
@@ -72,51 +64,40 @@ access_fix_payment_method_manager,fix.payment.method.manager,model_fix_payment_m
 access_fix_tds_certificate_received_account_readonly,fix.tds.certificate.received.account.readonly,model_fix_tds_certificate_received,account.group_account_readonly,1,0,0,0
 access_fix_tds_certificate_received_account_user,fix.tds.certificate.received.account.user,model_fix_tds_certificate_received,account.group_account_user,1,1,1,0
 access_fix_tds_certificate_received_account_manager,fix.tds.certificate.received.account.manager,model_fix_tds_certificate_received,account.group_account_manager,1,1,1,0
-access_fix_ar_dunning_policy_user,fix.ar.dunning.policy.user,model_fix_ar_dunning_policy,base.group_user,1,0,0,0
 access_fix_ar_dunning_policy_account_readonly,fix.ar.dunning.policy.account.readonly,model_fix_ar_dunning_policy,account.group_account_readonly,1,0,0,0
 access_fix_ar_dunning_policy_account_user,fix.ar.dunning.policy.account.user,model_fix_ar_dunning_policy,account.group_account_user,1,1,1,0
 access_fix_ar_dunning_policy_account_manager,fix.ar.dunning.policy.account.manager,model_fix_ar_dunning_policy,account.group_account_manager,1,1,1,0
-access_fix_ar_collection_case_user,fix.ar.collection.case.user,model_fix_ar_collection_case,base.group_user,1,0,0,0
 access_fix_ar_collection_case_account_readonly,fix.ar.collection.case.account.readonly,model_fix_ar_collection_case,account.group_account_readonly,1,0,0,0
 access_fix_ar_collection_case_account_invoice,fix.ar.collection.case.account.invoice,model_fix_ar_collection_case,account.group_account_invoice,1,1,1,0
 access_fix_ar_collection_case_account_user,fix.ar.collection.case.account.user,model_fix_ar_collection_case,account.group_account_user,1,1,1,0
 access_fix_ar_collection_case_account_manager,fix.ar.collection.case.account.manager,model_fix_ar_collection_case,account.group_account_manager,1,1,1,0
-access_fix_ar_promise_user,fix.ar.promise.user,model_fix_ar_promise,base.group_user,1,0,0,0
 access_fix_ar_promise_account_readonly,fix.ar.promise.account.readonly,model_fix_ar_promise,account.group_account_readonly,1,0,0,0
 access_fix_ar_promise_account_user,fix.ar.promise.account.user,model_fix_ar_promise,account.group_account_user,1,1,1,0
 access_fix_ar_promise_account_manager,fix.ar.promise.account.manager,model_fix_ar_promise,account.group_account_manager,1,1,1,0
-access_fix_ar_payment_plan_user,fix.ar.payment.plan.user,model_fix_ar_payment_plan,base.group_user,1,0,0,0
 access_fix_ar_payment_plan_account_readonly,fix.ar.payment.plan.account.readonly,model_fix_ar_payment_plan,account.group_account_readonly,1,0,0,0
 access_fix_ar_payment_plan_account_user,fix.ar.payment.plan.account.user,model_fix_ar_payment_plan,account.group_account_user,1,1,1,0
 access_fix_ar_payment_plan_account_manager,fix.ar.payment.plan.account.manager,model_fix_ar_payment_plan,account.group_account_manager,1,1,1,0
-access_fix_ar_payment_plan_line_user,fix.ar.payment.plan.line.user,model_fix_ar_payment_plan_line,base.group_user,1,0,0,0
 access_fix_ar_payment_plan_line_account_readonly,fix.ar.payment.plan.line.account.readonly,model_fix_ar_payment_plan_line,account.group_account_readonly,1,0,0,0
 access_fix_ar_payment_plan_line_account_user,fix.ar.payment.plan.line.account.user,model_fix_ar_payment_plan_line,account.group_account_user,1,1,1,1
 access_fix_ar_payment_plan_line_account_manager,fix.ar.payment.plan.line.account.manager,model_fix_ar_payment_plan_line,account.group_account_manager,1,1,1,1
-access_fix_ar_invoice_delivery_user,fix.ar.invoice.delivery.user,model_fix_ar_invoice_delivery,base.group_user,1,0,0,0
 access_fix_ar_invoice_delivery_account_readonly,fix.ar.invoice.delivery.account.readonly,model_fix_ar_invoice_delivery,account.group_account_readonly,1,0,0,0
 access_fix_ar_invoice_delivery_account_invoice,fix.ar.invoice.delivery.account.invoice,model_fix_ar_invoice_delivery,account.group_account_invoice,1,1,1,0
 access_fix_ar_invoice_delivery_account_user,fix.ar.invoice.delivery.account.user,model_fix_ar_invoice_delivery,account.group_account_user,1,1,1,0
 access_fix_ar_invoice_delivery_account_manager,fix.ar.invoice.delivery.account.manager,model_fix_ar_invoice_delivery,account.group_account_manager,1,1,1,0
-access_fix_ar_statement_user,fix.ar.statement.user,model_fix_ar_statement,base.group_user,1,0,0,0
 access_fix_ar_statement_account_readonly,fix.ar.statement.account.readonly,model_fix_ar_statement,account.group_account_readonly,1,0,0,0
 access_fix_ar_statement_account_invoice,fix.ar.statement.account.invoice,model_fix_ar_statement,account.group_account_invoice,1,1,1,0
 access_fix_ar_statement_account_user,fix.ar.statement.account.user,model_fix_ar_statement,account.group_account_user,1,1,1,0
 access_fix_ar_statement_account_manager,fix.ar.statement.account.manager,model_fix_ar_statement,account.group_account_manager,1,1,1,0
-access_fix_ar_deposit_user,fix.ar.deposit.user,model_fix_ar_deposit,base.group_user,1,0,0,0
 access_fix_ar_deposit_account_readonly,fix.ar.deposit.account.readonly,model_fix_ar_deposit,account.group_account_readonly,1,0,0,0
 access_fix_ar_deposit_account_user,fix.ar.deposit.account.user,model_fix_ar_deposit,account.group_account_user,1,1,1,0
 access_fix_ar_deposit_account_manager,fix.ar.deposit.account.manager,model_fix_ar_deposit,account.group_account_manager,1,1,1,0
-access_fix_ar_refund_user,fix.ar.refund.user,model_fix_ar_refund,base.group_user,1,0,0,0
 access_fix_ar_refund_account_readonly,fix.ar.refund.account.readonly,model_fix_ar_refund,account.group_account_readonly,1,0,0,0
 access_fix_ar_refund_account_user,fix.ar.refund.account.user,model_fix_ar_refund,account.group_account_user,1,1,1,0
 access_fix_ar_refund_account_manager,fix.ar.refund.account.manager,model_fix_ar_refund,account.group_account_manager,1,1,1,0
-access_fix_ar_unbilled_exception_user,fix.ar.unbilled.exception.user,model_fix_ar_unbilled_exception,base.group_user,1,0,0,0
 access_fix_ar_unbilled_exception_account_readonly,fix.ar.unbilled.exception.account.readonly,model_fix_ar_unbilled_exception,account.group_account_readonly,1,0,0,0
 access_fix_ar_unbilled_exception_account_invoice,fix.ar.unbilled.exception.account.invoice,model_fix_ar_unbilled_exception,account.group_account_invoice,1,1,1,0
 access_fix_ar_unbilled_exception_account_user,fix.ar.unbilled.exception.account.user,model_fix_ar_unbilled_exception,account.group_account_user,1,1,1,0
 access_fix_ar_unbilled_exception_account_manager,fix.ar.unbilled.exception.account.manager,model_fix_ar_unbilled_exception,account.group_account_manager,1,1,1,0
-access_fix_credit_limit_change,fix.credit.limit.change,model_fix_credit_limit_change,base.group_user,1,1,1,0
 access_fix_ar_dunning_action_account_readonly,fix.ar.dunning.action.account.readonly,model_fix_ar_dunning_action,account.group_account_readonly,1,0,0,0
 access_fix_ar_dunning_action_account_invoice,fix.ar.dunning.action.account.invoice,model_fix_ar_dunning_action,account.group_account_invoice,1,0,0,0
 access_fix_ar_dunning_action_account_user,fix.ar.dunning.action.account.user,model_fix_ar_dunning_action,account.group_account_user,1,1,1,0
@@ -131,3 +112,73 @@ access_fix_ar_revenue_deferral_account_manager,fix.ar.revenue.deferral.account.m
 access_fix_ar_revenue_deferral_log_account_readonly,fix.ar.revenue.deferral.log.account.readonly,model_fix_ar_revenue_deferral_log,account.group_account_readonly,1,0,0,0
 access_fix_ar_revenue_deferral_log_account_user,fix.ar.revenue.deferral.log.account.user,model_fix_ar_revenue_deferral_log,account.group_account_user,1,0,0,0
 access_fix_ar_revenue_deferral_log_account_manager,fix.ar.revenue.deferral.log.account.manager,model_fix_ar_revenue_deferral_log,account.group_account_manager,1,0,0,0
+access_fix_ar_invoice_so_cashier,fix.ar.invoice so cashier,model_fix_ar_invoice,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_invoice_so_supervisor,fix.ar.invoice so supervisor,model_fix_ar_invoice,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_invoice_warranty_claims_officer,fix.ar.invoice warranty claims officer,model_fix_ar_invoice,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_invoice_line_so_cashier,fix.ar.invoice.line so cashier,model_fix_ar_invoice_line,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_invoice_line_so_supervisor,fix.ar.invoice.line so supervisor,model_fix_ar_invoice_line,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_invoice_line_warranty_claims_officer,fix.ar.invoice.line warranty claims officer,model_fix_ar_invoice_line,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_billable_event_account_invoice,fix.billable.event account invoice,model_fix_billable_event,account.group_account_invoice,1,0,0,0
+access_fix_billable_event_so_cashier,fix.billable.event so cashier,model_fix_billable_event,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_billable_event_so_supervisor,fix.billable.event so supervisor,model_fix_billable_event,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_billable_event_warranty_claims_officer,fix.billable.event warranty claims officer,model_fix_billable_event,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_receipt_so_cashier,fix.ar.receipt so cashier,model_fix_ar_receipt,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_receipt_so_supervisor,fix.ar.receipt so supervisor,model_fix_ar_receipt,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_receipt_warranty_claims_officer,fix.ar.receipt warranty claims officer,model_fix_ar_receipt,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_dispute_so_cashier,fix.ar.dispute so cashier,model_fix_ar_dispute,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_dispute_so_supervisor,fix.ar.dispute so supervisor,model_fix_ar_dispute,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_dispute_warranty_claims_officer,fix.ar.dispute warranty claims officer,model_fix_ar_dispute,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_aging_snapshot_account_invoice,fix.ar.aging.snapshot account invoice,model_fix_ar_aging_snapshot,account.group_account_invoice,1,0,0,0
+access_fix_ar_aging_snapshot_so_cashier,fix.ar.aging.snapshot so cashier,model_fix_ar_aging_snapshot,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_aging_snapshot_so_supervisor,fix.ar.aging.snapshot so supervisor,model_fix_ar_aging_snapshot,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_aging_snapshot_warranty_claims_officer,fix.ar.aging.snapshot warranty claims officer,model_fix_ar_aging_snapshot,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_aging_line_account_invoice,fix.ar.aging.line account invoice,model_fix_ar_aging_line,account.group_account_invoice,1,0,0,0
+access_fix_ar_aging_line_so_cashier,fix.ar.aging.line so cashier,model_fix_ar_aging_line,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_aging_line_so_supervisor,fix.ar.aging.line so supervisor,model_fix_ar_aging_line,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_aging_line_warranty_claims_officer,fix.ar.aging.line warranty claims officer,model_fix_ar_aging_line,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_payment_link_so_cashier,fix.ar.payment.link so cashier,model_fix_ar_payment_link,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_payment_link_so_supervisor,fix.ar.payment.link so supervisor,model_fix_ar_payment_link,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_payment_link_warranty_claims_officer,fix.ar.payment.link warranty claims officer,model_fix_ar_payment_link,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_dunning_policy_account_invoice,fix.ar.dunning.policy account invoice,model_fix_ar_dunning_policy,account.group_account_invoice,1,0,0,0
+access_fix_ar_dunning_policy_so_cashier,fix.ar.dunning.policy so cashier,model_fix_ar_dunning_policy,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_dunning_policy_so_supervisor,fix.ar.dunning.policy so supervisor,model_fix_ar_dunning_policy,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_dunning_policy_warranty_claims_officer,fix.ar.dunning.policy warranty claims officer,model_fix_ar_dunning_policy,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_collection_case_so_cashier,fix.ar.collection.case so cashier,model_fix_ar_collection_case,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_collection_case_so_supervisor,fix.ar.collection.case so supervisor,model_fix_ar_collection_case,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_collection_case_warranty_claims_officer,fix.ar.collection.case warranty claims officer,model_fix_ar_collection_case,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_promise_account_invoice,fix.ar.promise account invoice,model_fix_ar_promise,account.group_account_invoice,1,0,0,0
+access_fix_ar_promise_so_cashier,fix.ar.promise so cashier,model_fix_ar_promise,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_promise_so_supervisor,fix.ar.promise so supervisor,model_fix_ar_promise,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_promise_warranty_claims_officer,fix.ar.promise warranty claims officer,model_fix_ar_promise,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_payment_plan_account_invoice,fix.ar.payment.plan account invoice,model_fix_ar_payment_plan,account.group_account_invoice,1,0,0,0
+access_fix_ar_payment_plan_so_cashier,fix.ar.payment.plan so cashier,model_fix_ar_payment_plan,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_payment_plan_so_supervisor,fix.ar.payment.plan so supervisor,model_fix_ar_payment_plan,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_payment_plan_warranty_claims_officer,fix.ar.payment.plan warranty claims officer,model_fix_ar_payment_plan,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_payment_plan_line_account_invoice,fix.ar.payment.plan.line account invoice,model_fix_ar_payment_plan_line,account.group_account_invoice,1,0,0,0
+access_fix_ar_payment_plan_line_so_cashier,fix.ar.payment.plan.line so cashier,model_fix_ar_payment_plan_line,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_payment_plan_line_so_supervisor,fix.ar.payment.plan.line so supervisor,model_fix_ar_payment_plan_line,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_payment_plan_line_warranty_claims_officer,fix.ar.payment.plan.line warranty claims officer,model_fix_ar_payment_plan_line,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_invoice_delivery_so_cashier,fix.ar.invoice.delivery so cashier,model_fix_ar_invoice_delivery,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_invoice_delivery_so_supervisor,fix.ar.invoice.delivery so supervisor,model_fix_ar_invoice_delivery,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_invoice_delivery_warranty_claims_officer,fix.ar.invoice.delivery warranty claims officer,model_fix_ar_invoice_delivery,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_statement_so_cashier,fix.ar.statement so cashier,model_fix_ar_statement,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_statement_so_supervisor,fix.ar.statement so supervisor,model_fix_ar_statement,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_statement_warranty_claims_officer,fix.ar.statement warranty claims officer,model_fix_ar_statement,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_deposit_account_invoice,fix.ar.deposit account invoice,model_fix_ar_deposit,account.group_account_invoice,1,0,0,0
+access_fix_ar_deposit_so_cashier,fix.ar.deposit so cashier,model_fix_ar_deposit,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_deposit_so_supervisor,fix.ar.deposit so supervisor,model_fix_ar_deposit,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_deposit_warranty_claims_officer,fix.ar.deposit warranty claims officer,model_fix_ar_deposit,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_refund_account_invoice,fix.ar.refund account invoice,model_fix_ar_refund,account.group_account_invoice,1,0,0,0
+access_fix_ar_refund_so_cashier,fix.ar.refund so cashier,model_fix_ar_refund,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_refund_so_supervisor,fix.ar.refund so supervisor,model_fix_ar_refund,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_refund_warranty_claims_officer,fix.ar.refund warranty claims officer,model_fix_ar_refund,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_unbilled_exception_so_cashier,fix.ar.unbilled.exception so cashier,model_fix_ar_unbilled_exception,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_ar_unbilled_exception_so_supervisor,fix.ar.unbilled.exception so supervisor,model_fix_ar_unbilled_exception,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_ar_unbilled_exception_warranty_claims_officer,fix.ar.unbilled.exception warranty claims officer,model_fix_ar_unbilled_exception,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_credit_limit_change_account_invoice,fix.credit.limit.change account invoice,model_fix_credit_limit_change,account.group_account_invoice,1,1,1,0
+access_fix_credit_limit_change_account_user,fix.credit.limit.change account user,model_fix_credit_limit_change,account.group_account_user,1,1,1,0
+access_fix_credit_limit_change_account_manager,fix.credit.limit.change account manager,model_fix_credit_limit_change,account.group_account_manager,1,1,1,0
+access_fix_credit_limit_change_account_readonly,fix.credit.limit.change account readonly,model_fix_credit_limit_change,account.group_account_readonly,1,0,0,0
+access_fix_credit_limit_change_so_cashier,fix.credit.limit.change so cashier,model_fix_credit_limit_change,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_credit_limit_change_so_supervisor,fix.credit.limit.change so supervisor,model_fix_credit_limit_change,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_credit_limit_change_warranty_claims_officer,fix.credit.limit.change warranty claims officer,model_fix_credit_limit_change,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
