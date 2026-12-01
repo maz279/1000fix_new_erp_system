@@ -251,11 +251,20 @@ def test_reconciliation_records_the_brands_money(m09):
     assert sub["model"] == "fix.warranty.claim"
     remit = m09["screens"]["M09-remit"]
     assert {"action_record_remittance", "action_record_remittance_advice"} <= set(remit["actions"])
-    # both server methods take (amount, bank_ref)
-    for asks in remit["asks"][:2]:
-        assert asks == ["amount", "bank_ref"]
+    # ERP readiness round 2 (N2): the bank receipt names the receiving bank
+    # journal too, and a remittance not yet on AR is booked by naming it; the
+    # brand's advice takes (amount, bank_ref)
+    assert remit["asks"][:3] == [
+        ["amount", "bank_ref", "bank_journal_id"],
+        ["bank_journal_id"],
+        ["amount", "bank_ref"],
+    ]
     allowed = _surfaces()["fix.warranty.claim"]["actions"]
-    assert {"action_record_remittance", "action_record_remittance_advice"} <= allowed
+    assert {
+        "action_record_remittance",
+        "action_record_remittance_advice",
+        "action_book_remittance",
+    } <= allowed
 
 
 def test_protection_policy_chip_is_the_sold_plan(m09):

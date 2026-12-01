@@ -149,8 +149,12 @@ def c(odoo_env):
             "partner_id": x.co_b.partner_id.id,
         }
     )
-    x.clerk = _user(env, "a11m25_clerk", x.ou_a, x.co)
-    x.clerk2 = _user(env, "a11m25_clerk2", x.ou_a, x.co)
+    # N1 (owner decision 2, 30 Nov 2026): the branch clerks are the front desk,
+    # the role that reads the branch's service orders; the OU scoping under test
+    # is the front desk's
+    desk = ("cd_rbac_ext.group_ws_front_desk",)
+    x.clerk = _user(env, "a11m25_clerk", x.ou_a, x.co, desk)
+    x.clerk2 = _user(env, "a11m25_clerk2", x.ou_a, x.co, desk)
     x.customer = env["res.partner"].create({"name": "A11 M25 Customer"})
     x.br_a = _branch(env, x.ou_a, "A11A")
     x.br_b = _branch(env, x.ou_b, "A11B")
