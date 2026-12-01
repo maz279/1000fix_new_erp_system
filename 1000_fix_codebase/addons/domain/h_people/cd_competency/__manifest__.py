@@ -43,7 +43,7 @@ degrades to M61, accepted AR-006 5.4):
   (M22-F11); business dates are Asia/Dhaka (M22-F13); the catalogue
   skill-profile gate covers service operations (M22-F10)
 """,
-    "version": "19.0.0.5.3",
+    "version": "19.0.0.5.4",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Human Resources/Learning",

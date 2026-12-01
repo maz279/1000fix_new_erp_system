@@ -5,7 +5,7 @@
     "description": """
 CD-M40-01 (P10) — Partner, Channel & Franchise.
 """,
-    "version": "19.0.0.3.4",
+    "version": "19.0.0.3.5",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Partner, Channel & Franchise",

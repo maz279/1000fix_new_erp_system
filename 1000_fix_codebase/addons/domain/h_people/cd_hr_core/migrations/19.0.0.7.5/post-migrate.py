@@ -1,4 +1,4 @@
-# cd_hr_core 19.0.0.7.4 - ERP readiness round 2 (N2/N3): stamp the employee
+# cd_hr_core 19.0.0.7.5 (folder renamed from 19.0.0.7.4 at the int5 merge so it runs) - ERP readiness round 2 (N2/N3): stamp the employee
 # work contacts hr already created as internal (res.partner
 # fix_internal_work_contact, cd_party_master).
 #
