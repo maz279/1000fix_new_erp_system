@@ -16,7 +16,15 @@ PARAM = "cd_party_master.require_verified_contact"
 @pytest.fixture
 def make_user(odoo_env):
     def _make(login, *groups):
-        xmlids = ("base.group_user", "base.group_partner_manager", *groups)
+        # decision 2 (ERP readiness ACL wave): party capture is the counter /
+        # party-master workspace role's, no longer every employee's
+        xmlids = (
+            "base.group_user",
+            "base.group_partner_manager",
+            "cd_rbac_ext.group_ws_party_master",
+            "cd_rbac_ext.group_ws_front_desk",
+            *groups,
+        )
         return (
             odoo_env["res.users"]
             .with_context(no_reset_password=True)

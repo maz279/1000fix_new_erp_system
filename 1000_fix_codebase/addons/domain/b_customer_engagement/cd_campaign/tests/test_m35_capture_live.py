@@ -87,7 +87,9 @@ def api():
 def w(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "m35_clerk")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): campaign work is the
+    # Marketing Officer role's, no longer every employee's
+    x.clerk = _user(env, "m35_clerk", "cd_campaign.group_marketing_officer")
     x.manager = _user(env, "m35_manager", MANAGER)
     x.clerk_env = env(user=x.clerk.id)
     Partner = env["res.partner"]

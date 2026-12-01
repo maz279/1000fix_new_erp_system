@@ -70,8 +70,10 @@ def attachment(env, name="evidence.pdf", raw=b"evidence"):
 class M18:
     def __init__(self, env):
         self.env = env
-        self.clerk = make_user(env, "clerk")
-        self.clerk2 = make_user(env, "clerk2")
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the counter clerks
+        # take e-waste in through the M29 front-desk workspace role
+        self.clerk = make_user(env, "clerk", ["cd_rbac_ext.group_ws_front_desk"])
+        self.clerk2 = make_user(env, "clerk2", ["cd_rbac_ext.group_ws_front_desk"])
         self.assessor = make_user(env, "assessor", [G.assessor], employee=True)
         self.hse = make_user(env, "hse", [G.hse])
         self.dispatcher = make_user(env, "dispatcher", [G.dispatcher])

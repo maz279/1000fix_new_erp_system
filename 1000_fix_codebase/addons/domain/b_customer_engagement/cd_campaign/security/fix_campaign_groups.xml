@@ -9,9 +9,16 @@
 -->
 <odoo>
     <data noupdate="1">
+        <!-- ERP readiness ACL wave (1 Dec 2026, owner decision 2): building
+             and running campaigns is a role, no longer every employee's. -->
+        <record id="group_marketing_officer" model="res.groups">
+            <field name="name">Marketing Officer (M35)</field>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+            <field name="comment">Builds and runs campaigns: programmes, creatives, offers, journeys, ads, experiments, spend and responses. Attribution models and capacity overrides stay with the manager and the Operations Director.</field>
+        </record>
         <record id="group_marketing_manager" model="res.groups">
             <field name="name">Marketing Manager (M35)</field>
-            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('group_marketing_officer'))]"/>
             <field name="user_ids" eval="[(4, ref('base.user_admin'))]"/>
             <field name="comment">Puts attribution models in force (a new version never restates a closed campaign).</field>
         </record>

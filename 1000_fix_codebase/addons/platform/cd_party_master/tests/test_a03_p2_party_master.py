@@ -38,6 +38,9 @@ def make_user(env):
 
     def _make(*xmlids):
         counter["n"] += 1
+        # decision 2 (ERP readiness ACL wave): party capture is the counter /
+        # party-master workspace role's, no longer every employee's
+        xmlids = ("cd_rbac_ext.group_ws_party_master", "cd_rbac_ext.group_ws_front_desk", *xmlids)
         groups = [env.ref("base.group_user").id] + [env.ref(x).id for x in xmlids]
         return (
             env["res.users"]

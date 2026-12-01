@@ -182,3 +182,13 @@ access_fix_credit_limit_change_account_readonly,fix.credit.limit.change account 
 access_fix_credit_limit_change_so_cashier,fix.credit.limit.change so cashier,model_fix_credit_limit_change,cd_service_order.group_so_cashier,1,0,0,0
 access_fix_credit_limit_change_so_supervisor,fix.credit.limit.change so supervisor,model_fix_credit_limit_change,cd_service_order.group_so_supervisor,1,0,0,0
 access_fix_credit_limit_change_warranty_claims_officer,fix.credit.limit.change warranty claims officer,model_fix_credit_limit_change,cd_warranty_claims.group_warranty_claims_officer,1,0,0,0
+access_fix_ar_refund_dofa_tier_1,fix.ar.refund dofa tier 1,model_fix_ar_refund,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_ar_refund_dofa_tier_2,fix.ar.refund dofa tier 2,model_fix_ar_refund,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_ar_refund_dofa_tier_3,fix.ar.refund dofa tier 3,model_fix_ar_refund,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_ar_refund_dofa_tier_4,fix.ar.refund dofa tier 4,model_fix_ar_refund,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_ar_refund_dofa_tier_5,fix.ar.refund dofa tier 5,model_fix_ar_refund,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_credit_limit_change_dofa_tier_1,fix.credit.limit.change dofa tier 1,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_credit_limit_change_dofa_tier_2,fix.credit.limit.change dofa tier 2,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_credit_limit_change_dofa_tier_3,fix.credit.limit.change dofa tier 3,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_credit_limit_change_dofa_tier_4,fix.credit.limit.change dofa tier 4,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_credit_limit_change_dofa_tier_5,fix.credit.limit.change dofa tier 5,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_5,1,0,0,0

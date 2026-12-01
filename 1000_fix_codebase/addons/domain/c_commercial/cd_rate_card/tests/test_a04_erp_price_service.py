@@ -38,7 +38,9 @@ def _user(env, tag, groups=()):
 @pytest.fixture
 def ppl(odoo_env):
     class P:
-        clerk = _user(odoo_env, "clerk")
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the clerk prices at
+        # the counter (M29 front-desk workspace role) and asks for overrides
+        clerk = _user(odoo_env, "clerk", ["cd_rbac_ext.group_ws_front_desk"])
         officer = _user(odoo_env, "officer", [OFFICER])
         releaser = _user(odoo_env, "rel", [RELEASER])
         t2 = _user(odoo_env, "t2", ["cd_entity_config.group_dofa_tier_2"])
@@ -653,7 +655,14 @@ class TestDeployment:
         assert env.ref("cd_rate_card.rule_fix_price_floor_company")
         assert env.ref("cd_rate_card.rule_fix_price_version_company")
         acl = env["ir.model.access"].search([("model_id.model", "=", "fix.price.override")])
-        assert acl.filtered(lambda a: a.group_id == env.ref("base.group_user") and a.perm_create)
+        # decision 2 (ERP readiness ACL wave): counter / service staff and the
+        # pricing roles raise overrides; base.group_user alone no longer does
+        assert acl.filtered(
+            lambda a: a.group_id == env.ref("cd_rbac_ext.group_ws_front_desk") and a.perm_create
+        )
+        assert not acl.filtered(
+            lambda a: a.group_id == env.ref("base.group_user") and a.perm_create
+        )
         from odoo.addons.cd_p03_portal.controllers.a04 import m11 as surface
         from odoo.addons.cd_p03_portal.controllers.a04.writable import WRITABLE
 

@@ -43,6 +43,11 @@ def make_user(env):
     def _make(*xmlids, portal=False):
         counter["n"] += 1
         base = "base.group_portal" if portal else "base.group_user"
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the internal users of
+        # this suite work complaints, so they hold the Customer Experience
+        # Officer role; base.group_user alone no longer reads or writes them.
+        if not portal:
+            xmlids = ("cd_cx_feedback.group_cx_officer", *xmlids)
         groups = [env.ref(base).id] + [env.ref(x).id for x in xmlids]
         return (
             env["res.users"]

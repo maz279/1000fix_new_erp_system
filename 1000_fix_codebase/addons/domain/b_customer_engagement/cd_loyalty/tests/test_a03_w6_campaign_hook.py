@@ -29,7 +29,17 @@ def clerk(env):
             {
                 "name": "W6 Loyalty Clerk",
                 "login": "w6.clerk@a03.test",
-                "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+                # decision 2 (ERP readiness ACL wave): a Loyalty Officer
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            env.ref("base.group_user").id,
+                            env.ref("cd_loyalty.group_loyalty_officer").id,
+                        ],
+                    )
+                ],
             }
         )
     )

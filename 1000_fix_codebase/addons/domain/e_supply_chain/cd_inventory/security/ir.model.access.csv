@@ -190,3 +190,13 @@ access_fix_purchase_receipt_line_warehouse_supervisor,fix.purchase.receipt.line 
 access_fix_purchase_receipt_line_inventory_controller,fix.purchase.receipt.line inventory controller,cd_requisition.model_fix_purchase_receipt_line,cd_wms_structure.group_inventory_controller,1,0,0,0
 access_fix_purchase_receipt_line_inventory_approver_branch,fix.purchase.receipt.line inventory approver branch,cd_requisition.model_fix_purchase_receipt_line,cd_wms_structure.group_inventory_approver_branch,1,0,0,0
 access_fix_purchase_receipt_line_inventory_approver_finance,fix.purchase.receipt.line inventory approver finance,cd_requisition.model_fix_purchase_receipt_line,cd_wms_structure.group_inventory_approver_finance,1,0,0,0
+access_fix_stock_count_dofa_tier_1,fix.stock.count dofa tier 1,model_fix_stock_count,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_stock_count_dofa_tier_2,fix.stock.count dofa tier 2,model_fix_stock_count,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_stock_count_dofa_tier_3,fix.stock.count dofa tier 3,model_fix_stock_count,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_stock_count_dofa_tier_4,fix.stock.count dofa tier 4,model_fix_stock_count,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_stock_count_dofa_tier_5,fix.stock.count dofa tier 5,model_fix_stock_count,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_stock_quarantine_dofa_tier_1,fix.stock.quarantine dofa tier 1,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_stock_quarantine_dofa_tier_2,fix.stock.quarantine dofa tier 2,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_stock_quarantine_dofa_tier_3,fix.stock.quarantine dofa tier 3,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_stock_quarantine_dofa_tier_4,fix.stock.quarantine dofa tier 4,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_stock_quarantine_dofa_tier_5,fix.stock.quarantine dofa tier 5,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_5,1,0,0,0

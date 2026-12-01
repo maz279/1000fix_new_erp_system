@@ -22,7 +22,8 @@ def officer(odoo_env):
 def _request(c, pct, **vals):  # noqa: F811
     return (
         c.env["fix.discount.approval"]
-        .with_user(c.clerk)
+        # decision 2 (ERP readiness ACL wave): the seller raises the request
+        .with_user(c.author)
         .create(
             dict(
                 {

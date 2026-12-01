@@ -117,3 +117,7 @@ access_fix_party_role_cc_agent,fix.party.role cc agent,cd_party_master.model_fix
 access_fix_consent_cc_agent,fix.consent cc agent,cd_party_master.model_fix_consent,cd_contact_centre.group_cc_agent,1,0,0,0
 access_fix_party_contact_role_cc_agent,fix.party.contact.role cc agent,cd_party_master.model_fix_party_contact_role,cd_contact_centre.group_cc_agent,1,0,0,0
 access_fix_party_relationship_cc_agent,fix.party.relationship cc agent,cd_party_master.model_fix_party_relationship,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_assistant_dataset_dofa_tier_1,fix.assistant.dataset dofa tier 1,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_assistant_dataset_dofa_tier_2,fix.assistant.dataset dofa tier 2,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_assistant_dataset_dofa_tier_4,fix.assistant.dataset dofa tier 4,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_assistant_dataset_dofa_tier_5,fix.assistant.dataset dofa tier 5,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_5,1,1,0,0

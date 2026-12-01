@@ -81,7 +81,9 @@ def w(odoo_env, monkeypatch):
     rider2, _e = mk("a2p0_rider2", "cd_consignment.group_fix_logistics_rider")
     hub, _e = mk("a2p0_hub", "cd_consignment.group_fix_logistics_hub")
     manager, _e = mk("a2p0_mgr", "cd_consignment.group_fix_logistics_manager")
-    clerk, _e = mk("a2p0_clerk")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the counter clerk raises
+    # damage claims through the M29 front-desk workspace role
+    clerk, _e = mk("a2p0_clerk", "cd_rbac_ext.group_ws_front_desk")
     approver, _e = mk(
         "a2p0_approver",
         "cd_consignment.group_fix_damage_claim_approver",
@@ -311,9 +313,11 @@ def test_state_cannot_be_written_but_the_workflow_delivers(w):
     """M03-1 (probe S2a): a plain write to 'delivered' is refused; the POD
     flow delivers."""
     c = w.cons()
-    for user in (w.clerk, w.rider, w.manager):
+    for user in (w.rider, w.manager):
         err = refused(w.env, lambda u=user: c.with_user(u).write({"state": "delivered"}))
         assert err and GUARD in err
+    # the counter clerk no longer writes consignments at all (decision 2)
+    assert refused(w.env, lambda: c.with_user(w.clerk).write({"state": "delivered"}))
     c, code = w.at_door()
     c.with_user(w.rider).action_verify_pod(otp=code)
     assert c.state == "delivered" and c.delivered_at
@@ -322,15 +326,17 @@ def test_state_cannot_be_written_but_the_workflow_delivers(w):
 def test_consignment_cannot_be_born_delivered(w):
     err = refused(
         w.env,
-        lambda: w.env["fix.consignment"]
-        .with_user(w.hub)
-        .create(
-            {
-                "consignment_type": "delivery",
-                "scheduled_date": fields.Datetime.now(),
-                "operating_unit_id": w.ou.id,
-                "state": "delivered",
-            }
+        lambda: (
+            w.env["fix.consignment"]
+            .with_user(w.hub)
+            .create(
+                {
+                    "consignment_type": "delivery",
+                    "scheduled_date": fields.Datetime.now(),
+                    "operating_unit_id": w.ou.id,
+                    "state": "delivered",
+                }
+            )
         ),
     )
     assert err and GUARD in err
@@ -470,9 +476,11 @@ def test_a_rider_cannot_type_a_terminal_scan(w):
     c = w.moving()
     err = refused(
         w.env,
-        lambda: w.env["fix.custody.scan"]
-        .with_user(w.rider)
-        .create({"consignment_id": c.id, "step": "delivered"}),
+        lambda: (
+            w.env["fix.custody.scan"]
+            .with_user(w.rider)
+            .create({"consignment_id": c.id, "step": "delivered"})
+        ),
     )
     assert err and "recorded by its transition" in err
 
@@ -517,9 +525,11 @@ def test_scans_are_server_stamped(w):
     assert err
     assert refused(
         w.env,
-        lambda: w.env["fix.custody.scan"]
-        .with_user(w.clerk)
-        .create({"consignment_id": c.id, "step": "hub_scan"}),
+        lambda: (
+            w.env["fix.custody.scan"]
+            .with_user(w.clerk)
+            .create({"consignment_id": c.id, "step": "hub_scan"})
+        ),
     )
     # A02 ERP audit M03-F1: a hub scan is the intake's; a typed step still
     # gets the server's stamps
@@ -654,9 +664,11 @@ def test_seal_mismatch_verdict_persists_and_holds(w, monkeypatch):
     assert refused(w.env, lambda: c.with_user(w.rider).action_out_for_delivery())
     assert refused(
         w.env,
-        lambda: w.env["fix.custody.scan"]
-        .with_user(w.rider)
-        .create({"consignment_id": c.id, "step": "hub_scan"}),
+        lambda: (
+            w.env["fix.custody.scan"]
+            .with_user(w.rider)
+            .create({"consignment_id": c.id, "step": "hub_scan"})
+        ),
     )
     # only a manager releases it, with a reason; the verdict stays
     assert refused(w.env, lambda: c.with_user(w.hub).action_release_hold(reason="ok"))

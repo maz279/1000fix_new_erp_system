@@ -42,6 +42,10 @@ def make_user(env):
 
     def _make(*xmlids):
         counter["n"] += 1
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the staff of this
+        # suite work members' accounts and ledgers as Loyalty Officers;
+        # base.group_user alone no longer reads or writes them.
+        xmlids = ("cd_loyalty.group_loyalty_officer", *xmlids)
         groups = [env.ref("base.group_user").id] + [env.ref(x).id for x in xmlids]
         return (
             env["res.users"]

@@ -188,7 +188,14 @@ def test_critical_complaints_close_only_through_capa(env, ou):
         {
             "name": "CX RCA Verifier",
             "login": "cx.rca.verifier@test",
-            "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+            # decision 2 (ERP readiness ACL wave): the verifier is a CX officer
+            "group_ids": [
+                (
+                    6,
+                    0,
+                    [env.ref("base.group_user").id, env.ref("cd_cx_feedback.group_cx_officer").id],
+                )
+            ],
         }
     )
     critical.with_user(verifier).action_verify_root_cause()

@@ -24,3 +24,18 @@ access_fix_mdm_change_batch_mdm_domain_steward,fix.mdm.change.batch mdm domain s
 access_fix_mdm_change_batch_platform_admin,fix.mdm.change.batch platform admin,model_fix_mdm_change_batch,cd_entity_config.group_platform_admin,1,1,1,0
 access_fix_mdm_change_batch_line_mdm_domain_steward,fix.mdm.change.batch.line mdm domain steward,model_fix_mdm_change_batch_line,cd_entity_config.group_mdm_domain_steward,1,1,1,1
 access_fix_mdm_change_batch_line_platform_admin,fix.mdm.change.batch.line platform admin,model_fix_mdm_change_batch_line,cd_entity_config.group_platform_admin,1,1,1,1
+access_fix_mdm_change_batch_dofa_tier_1,fix.mdm.change.batch dofa tier 1,model_fix_mdm_change_batch,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_mdm_change_batch_dofa_tier_2,fix.mdm.change.batch dofa tier 2,model_fix_mdm_change_batch,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_mdm_change_batch_dofa_tier_3,fix.mdm.change.batch dofa tier 3,model_fix_mdm_change_batch,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_mdm_change_batch_dofa_tier_4,fix.mdm.change.batch dofa tier 4,model_fix_mdm_change_batch,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_mdm_change_batch_dofa_tier_5,fix.mdm.change.batch dofa tier 5,model_fix_mdm_change_batch,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_mdm_change_request_dofa_tier_1,fix.mdm.change.request dofa tier 1,model_fix_mdm_change_request,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_mdm_change_request_dofa_tier_2,fix.mdm.change.request dofa tier 2,model_fix_mdm_change_request,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_mdm_change_request_dofa_tier_3,fix.mdm.change.request dofa tier 3,model_fix_mdm_change_request,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_mdm_change_request_dofa_tier_4,fix.mdm.change.request dofa tier 4,model_fix_mdm_change_request,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_mdm_change_request_dofa_tier_5,fix.mdm.change.request dofa tier 5,model_fix_mdm_change_request,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_mdm_parameter_change_dofa_tier_1,fix.mdm.parameter.change dofa tier 1,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_mdm_parameter_change_dofa_tier_2,fix.mdm.parameter.change dofa tier 2,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_mdm_parameter_change_dofa_tier_3,fix.mdm.parameter.change dofa tier 3,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_mdm_parameter_change_dofa_tier_4,fix.mdm.parameter.change dofa tier 4,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_mdm_parameter_change_dofa_tier_5,fix.mdm.parameter.change dofa tier 5,model_fix_mdm_parameter_change,cd_entity_config.group_dofa_tier_5,1,1,0,0

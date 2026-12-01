@@ -699,7 +699,10 @@ def test_new_records_are_read_by_staff_and_written_only_by_their_roles(x):
         "fix.tender.document",
         "fix.tender.outcome",
     ):
-        c.env[model].with_user(c.clerk).check_access("read")
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): commercial data -
+        # a plain user no longer reads it; the quotation roles do
+        with pytest.raises(AccessError):
+            c.env[model].with_user(c.clerk).check_access("read")
     for model in (
         "fix.quotation.standard.term",
         "fix.quotation.term",

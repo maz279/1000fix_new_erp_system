@@ -56,3 +56,56 @@ access_fix_rental_deposit_reduction_rental_fleet_manager,fix.rental.deposit.redu
 access_fix_rental_deposit_reduction_rental_finance,fix.rental.deposit.reduction rental finance,model_fix_rental_deposit_reduction,cd_rental_asset.group_rental_finance,1,1,1,0
 access_fix_rental_retirement_rental_fleet_manager,fix.rental.retirement rental fleet manager,model_fix_rental_retirement,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
 access_fix_rental_retirement_rental_finance,fix.rental.retirement rental finance,model_fix_rental_retirement,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_asset_dofa_tier_1,fix.rental.asset dofa tier 1,model_fix_rental_asset,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_asset_dofa_tier_2,fix.rental.asset dofa tier 2,model_fix_rental_asset,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_asset_dofa_tier_3,fix.rental.asset dofa tier 3,model_fix_rental_asset,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_asset_dofa_tier_4,fix.rental.asset dofa tier 4,model_fix_rental_asset,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_asset_dofa_tier_5,fix.rental.asset dofa tier 5,model_fix_rental_asset,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_charge_approval_dofa_tier_1,fix.rental.charge.approval dofa tier 1,model_fix_rental_charge_approval,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_charge_approval_dofa_tier_2,fix.rental.charge.approval dofa tier 2,model_fix_rental_charge_approval,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_charge_approval_dofa_tier_3,fix.rental.charge.approval dofa tier 3,model_fix_rental_charge_approval,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_charge_approval_dofa_tier_4,fix.rental.charge.approval dofa tier 4,model_fix_rental_charge_approval,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_charge_approval_dofa_tier_5,fix.rental.charge.approval dofa tier 5,model_fix_rental_charge_approval,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_damage_dofa_tier_1,fix.rental.damage dofa tier 1,model_fix_rental_damage,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_damage_dofa_tier_2,fix.rental.damage dofa tier 2,model_fix_rental_damage,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_damage_dofa_tier_3,fix.rental.damage dofa tier 3,model_fix_rental_damage,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_damage_dofa_tier_4,fix.rental.damage dofa tier 4,model_fix_rental_damage,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_damage_dofa_tier_5,fix.rental.damage dofa tier 5,model_fix_rental_damage,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_deposit_reduction_dofa_tier_1,fix.rental.deposit.reduction dofa tier 1,model_fix_rental_deposit_reduction,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_deposit_reduction_dofa_tier_2,fix.rental.deposit.reduction dofa tier 2,model_fix_rental_deposit_reduction,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_deposit_reduction_dofa_tier_3,fix.rental.deposit.reduction dofa tier 3,model_fix_rental_deposit_reduction,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_deposit_reduction_dofa_tier_4,fix.rental.deposit.reduction dofa tier 4,model_fix_rental_deposit_reduction,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_deposit_reduction_dofa_tier_5,fix.rental.deposit.reduction dofa tier 5,model_fix_rental_deposit_reduction,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_deposit_reduction_account_manager,fix.rental.deposit.reduction account manager,model_fix_rental_deposit_reduction,account.group_account_manager,1,1,0,0
+access_fix_rental_exposure_override_dofa_tier_1,fix.rental.exposure.override dofa tier 1,model_fix_rental_exposure_override,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_exposure_override_dofa_tier_2,fix.rental.exposure.override dofa tier 2,model_fix_rental_exposure_override,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_exposure_override_dofa_tier_3,fix.rental.exposure.override dofa tier 3,model_fix_rental_exposure_override,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_exposure_override_dofa_tier_4,fix.rental.exposure.override dofa tier 4,model_fix_rental_exposure_override,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_exposure_override_dofa_tier_5,fix.rental.exposure.override dofa tier 5,model_fix_rental_exposure_override,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_loss_dofa_tier_1,fix.rental.loss dofa tier 1,model_fix_rental_loss,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_loss_dofa_tier_2,fix.rental.loss dofa tier 2,model_fix_rental_loss,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_loss_dofa_tier_3,fix.rental.loss dofa tier 3,model_fix_rental_loss,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_loss_dofa_tier_4,fix.rental.loss dofa tier 4,model_fix_rental_loss,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_loss_dofa_tier_5,fix.rental.loss dofa tier 5,model_fix_rental_loss,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_retirement_dofa_tier_1,fix.rental.retirement dofa tier 1,model_fix_rental_retirement,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_rental_retirement_dofa_tier_2,fix.rental.retirement dofa tier 2,model_fix_rental_retirement,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_rental_retirement_dofa_tier_3,fix.rental.retirement dofa tier 3,model_fix_rental_retirement,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_rental_retirement_dofa_tier_4,fix.rental.retirement dofa tier 4,model_fix_rental_retirement,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_rental_retirement_dofa_tier_5,fix.rental.retirement dofa tier 5,model_fix_rental_retirement,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_rental_reservation_rental_officer,fix.rental.reservation rental officer,model_fix_rental_reservation,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_damage_rental_officer,fix.rental.damage rental officer,model_fix_rental_damage,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_asset_rental_officer,fix.rental.asset rental officer,model_fix_rental_asset,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_kit_rental_officer,fix.rental.kit rental officer,model_fix_rental_kit,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_deposit_rental_officer,fix.rental.deposit rental officer,model_fix_rental_deposit,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_condition_rental_officer,fix.rental.condition rental officer,model_fix_rental_condition,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_turnaround_rental_officer,fix.rental.turnaround rental officer,model_fix_rental_turnaround,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_charge_approval_rental_officer,fix.rental.charge.approval rental officer,model_fix_rental_charge_approval,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_exposure_override_rental_officer,fix.rental.exposure.override rental officer,model_fix_rental_exposure_override,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_extension_rental_officer,fix.rental.extension rental officer,model_fix_rental_extension,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_condition_photo_rental_officer,fix.rental.condition.photo rental officer,model_fix_rental_condition_photo,cd_rental_asset.group_rental_officer,1,1,1,1
+access_fix_rental_loss_rental_officer,fix.rental.loss rental officer,model_fix_rental_loss,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_swap_rental_officer,fix.rental.swap rental officer,model_fix_rental_swap,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_pm_plan_rental_officer,fix.rental.pm.plan rental officer,model_fix_rental_pm_plan,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_redeployment_rental_officer,fix.rental.redeployment rental officer,model_fix_rental_redeployment,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_deposit_reduction_rental_officer,fix.rental.deposit.reduction rental officer,model_fix_rental_deposit_reduction,cd_rental_asset.group_rental_officer,1,1,1,0
+access_fix_rental_retirement_rental_officer,fix.rental.retirement rental officer,model_fix_rental_retirement,cd_rental_asset.group_rental_officer,1,1,1,0

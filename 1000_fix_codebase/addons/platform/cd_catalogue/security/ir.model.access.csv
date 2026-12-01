@@ -37,3 +37,8 @@ access_fix_brand_catalogue_officer,fix.brand catalogue officer,model_fix_brand,c
 access_fix_brand_catalogue_publisher,fix.brand catalogue publisher,model_fix_brand,cd_catalogue.group_catalogue_publisher,1,1,1,0
 access_fix_device_model_catalogue_officer,fix.device.model catalogue officer,model_fix_device_model,cd_catalogue.group_catalogue_officer,1,1,1,0
 access_fix_device_model_catalogue_publisher,fix.device.model catalogue publisher,model_fix_device_model,cd_catalogue.group_catalogue_publisher,1,1,1,0
+access_fix_brand_dofa_tier_1,fix.brand dofa tier 1,model_fix_brand,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_brand_dofa_tier_2,fix.brand dofa tier 2,model_fix_brand,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_brand_dofa_tier_3,fix.brand dofa tier 3,model_fix_brand,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_brand_dofa_tier_4,fix.brand dofa tier 4,model_fix_brand,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_brand_dofa_tier_5,fix.brand dofa tier 5,model_fix_brand,cd_entity_config.group_dofa_tier_5,1,1,0,0

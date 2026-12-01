@@ -543,7 +543,8 @@ def test_simulation_is_computed(odoo_env, ppl):
     _floor(odoo_env, ppl.officer, price=1000.0, product_code=code)
     sim = (
         odoo_env["fix.price.simulation"]
-        .with_user(ppl.clerk)
+        # decision 2 (ERP readiness ACL wave): simulations are the pricing role's
+        .with_user(ppl.officer)
         .create(
             {
                 "name": "%s sim" % TAG,

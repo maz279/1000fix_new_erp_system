@@ -58,7 +58,9 @@ def make_user(env):
 
 @pytest.fixture
 def marketer(make_user):
-    return make_user()
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): campaign work is the
+    # Marketing Officer role's, no longer every employee's
+    return make_user("cd_campaign.group_marketing_officer")
 
 
 def _notice(env):

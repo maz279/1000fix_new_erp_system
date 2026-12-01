@@ -97,3 +97,24 @@ access_fix_refurb_markdown_tradein_provenance_officer,fix.refurb.markdown tradei
 access_fix_refurb_markdown_tradein_qa_inspector,fix.refurb.markdown tradein qa inspector,model_fix_refurb_markdown,cd_tradein.group_tradein_qa_inspector,1,1,1,0
 access_fix_refurb_markdown_refurb_supervisor,fix.refurb.markdown refurb supervisor,model_fix_refurb_markdown,cd_tradein.group_refurb_supervisor,1,1,1,0
 access_fix_refurb_markdown_refurb_pricing_manager,fix.refurb.markdown refurb pricing manager,model_fix_refurb_markdown,cd_tradein.group_refurb_pricing_manager,1,1,1,0
+access_fix_refurb_writeoff_dofa_tier_1,fix.refurb.writeoff dofa tier 1,model_fix_refurb_writeoff,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_refurb_writeoff_dofa_tier_2,fix.refurb.writeoff dofa tier 2,model_fix_refurb_writeoff,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_refurb_writeoff_dofa_tier_3,fix.refurb.writeoff dofa tier 3,model_fix_refurb_writeoff,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_refurb_writeoff_dofa_tier_4,fix.refurb.writeoff dofa tier 4,model_fix_refurb_writeoff,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_refurb_writeoff_dofa_tier_5,fix.refurb.writeoff dofa tier 5,model_fix_refurb_writeoff,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_refurb_writeoff_refurb_writeoff_approver,fix.refurb.writeoff refurb writeoff approver,model_fix_refurb_writeoff,cd_tradein.group_refurb_writeoff_approver,1,1,0,0
+access_fix_tradein_price_grid_dofa_tier_1,fix.tradein.price.grid dofa tier 1,model_fix_tradein_price_grid,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_tradein_price_grid_dofa_tier_2,fix.tradein.price.grid dofa tier 2,model_fix_tradein_price_grid,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_tradein_price_grid_dofa_tier_3,fix.tradein.price.grid dofa tier 3,model_fix_tradein_price_grid,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_tradein_price_grid_dofa_tier_4,fix.tradein.price.grid dofa tier 4,model_fix_tradein_price_grid,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_tradein_price_grid_dofa_tier_5,fix.tradein.price.grid dofa tier 5,model_fix_tradein_price_grid,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_tradein_request_dofa_tier_1,fix.tradein.request dofa tier 1,model_fix_tradein_request,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_tradein_request_dofa_tier_2,fix.tradein.request dofa tier 2,model_fix_tradein_request,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_tradein_request_dofa_tier_3,fix.tradein.request dofa tier 3,model_fix_tradein_request,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_tradein_request_dofa_tier_4,fix.tradein.request dofa tier 4,model_fix_tradein_request,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_tradein_request_dofa_tier_5,fix.tradein.request dofa tier 5,model_fix_tradein_request,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_tradein_valuation_dofa_tier_1,fix.tradein.valuation dofa tier 1,model_fix_tradein_valuation,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_tradein_valuation_dofa_tier_2,fix.tradein.valuation dofa tier 2,model_fix_tradein_valuation,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_tradein_valuation_dofa_tier_3,fix.tradein.valuation dofa tier 3,model_fix_tradein_valuation,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_tradein_valuation_dofa_tier_4,fix.tradein.valuation dofa tier 4,model_fix_tradein_valuation,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_tradein_valuation_dofa_tier_5,fix.tradein.valuation dofa tier 5,model_fix_tradein_valuation,cd_entity_config.group_dofa_tier_5,1,1,0,0

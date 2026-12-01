@@ -68,7 +68,12 @@ class FixDiscountReason(models.Model):
         for vals in vals_list:
             if vals.get("code"):
                 vals["code"] = vals["code"].strip().upper()
-        return super().create(vals_list)
+        # The keeper is checked above: the Pricing Officer (M11) governs the
+        # list, but cd_quotation cannot name that cd_rate_card role in its ACL
+        # (no dependency), and base.group_user no longer writes it (ERP
+        # readiness ACL wave, 1 Dec 2026) - so the checked act is written as a
+        # service.
+        return super(FixDiscountReason, self.sudo()).create(vals_list).with_env(self.env)
 
     def write(self, vals):
         _require_keeper(self.env, "Changing a discount reason code")
@@ -81,13 +86,15 @@ class FixDiscountReason(models.Model):
                 )
             if vals.get("code"):
                 vals = dict(vals, code=vals["code"].strip().upper())
-        return super().write(vals)
+        # the keeper is checked above (see create)
+        return super(FixDiscountReason, self.sudo()).write(vals)
 
     def unlink(self):
         _require_keeper(self.env, "Removing a discount reason code")
         if self.filtered(lambda r: r.use_count):
             raise UserError("A reason code that was used is archived, never deleted.")
-        return super().unlink()
+        # the keeper is checked above (see create)
+        return super(FixDiscountReason, self.sudo()).unlink()
 
     @api.model
     def threshold(self):
@@ -127,8 +134,12 @@ class FixDiscountApprovalReason(models.Model):
     def write(self, vals):
         if "reason_code_id" in vals and not self._fix_guard_open():
             decided = self.filtered(
-                lambda a: a.state != "pending"
-                and a._fix_guard_differs("reason_code_id", vals["reason_code_id"], a.reason_code_id)
+                lambda a: (
+                    a.state != "pending"
+                    and a._fix_guard_differs(
+                        "reason_code_id", vals["reason_code_id"], a.reason_code_id
+                    )
+                )
             )
             if decided:
                 raise UserError("A decided discount request keeps the reason it was decided on.")

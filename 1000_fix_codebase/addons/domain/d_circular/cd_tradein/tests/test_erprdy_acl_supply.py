@@ -44,7 +44,7 @@ CASES = [
     ("fix.quotation.counter.line", False, "1000", "cd_quotation.group_quotation_user"),
     ("fix.sales.proforma", False, "1000", "cd_quotation.group_quotation_user"),
     ("fix.sales.proforma.line", False, "1000", "cd_quotation.group_quotation_user"),
-    ("fix.discount.reason", False, "1111", "cd_quotation.group_quotation_manager"),
+    ("fix.discount.reason", True, "1111", "cd_quotation.group_quotation_manager"),
     ("fix.quotation.standard.term", False, "1000", "cd_quotation.group_quotation_user"),
     ("fix.quotation.term", False, "1000", "cd_quotation.group_quotation_user"),
     ("fix.quotation.credit.override", False, "1000", "cd_quotation.group_quotation_user"),

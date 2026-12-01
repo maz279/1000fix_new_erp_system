@@ -102,3 +102,8 @@ access_fix_ar_invoice_fix_field_service_user,fix.ar.invoice fix field service us
 access_fix_ar_invoice_fix_field_service_manager,fix.ar.invoice fix field service manager,cd_billing_engine.model_fix_ar_invoice,cd_field_service.group_fix_field_service_manager,1,0,0,0
 access_fix_ar_invoice_fix_storefront_payment_officer,fix.ar.invoice fix storefront payment officer,cd_billing_engine.model_fix_ar_invoice,cd_storefront.group_fix_storefront_payment_officer,1,0,0,0
 access_fix_ar_invoice_fix_storefront_manager,fix.ar.invoice fix storefront manager,cd_billing_engine.model_fix_ar_invoice,cd_storefront.group_fix_storefront_manager,1,0,0,0
+access_fix_payment_execution_dofa_tier_1,fix.payment.execution dofa tier 1,model_fix_payment_execution,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_payment_execution_dofa_tier_2,fix.payment.execution dofa tier 2,model_fix_payment_execution,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_payment_execution_dofa_tier_3,fix.payment.execution dofa tier 3,model_fix_payment_execution,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_payment_execution_dofa_tier_4,fix.payment.execution dofa tier 4,model_fix_payment_execution,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_payment_execution_dofa_tier_5,fix.payment.execution dofa tier 5,model_fix_payment_execution,cd_entity_config.group_dofa_tier_5,1,0,0,0

@@ -58,3 +58,8 @@ access_fix_esignature_signer_contract_officer,fix.esignature.signer contract off
 access_fix_esignature_signer_contract_manager,fix.esignature.signer contract manager,cd_esignature.model_fix_esignature_signer,cd_contract_core.group_contract_manager,1,1,1,0
 access_fix_esignature_wet_signature_contract_officer,fix.esignature.wet.signature contract officer,cd_esignature.model_fix_esignature_wet_signature,cd_contract_core.group_contract_officer,1,1,1,0
 access_fix_esignature_wet_signature_contract_manager,fix.esignature.wet.signature contract manager,cd_esignature.model_fix_esignature_wet_signature,cd_contract_core.group_contract_manager,1,1,1,0
+access_fix_contract_dofa_tier_1,fix.contract dofa tier 1,model_fix_contract,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_contract_dofa_tier_2,fix.contract dofa tier 2,model_fix_contract,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_contract_dofa_tier_3,fix.contract dofa tier 3,model_fix_contract,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_contract_dofa_tier_4,fix.contract dofa tier 4,model_fix_contract,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_contract_dofa_tier_5,fix.contract dofa tier 5,model_fix_contract,cd_entity_config.group_dofa_tier_5,1,0,0,0
