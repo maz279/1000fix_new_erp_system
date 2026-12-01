@@ -212,13 +212,19 @@ export const SCREENS = {
    * own advice is noted separately and settles nothing. No page offered
    * either, so an approved claim could never be remitted or closed. */
   'M09-remit': { kind: 'model_list', model: 'fix.warranty.claim', create: false,
-    cols: ['claim_no', 'brand_id', 'approved_amount', 'remittance_advice_amount', 'remittance_amount', 'remittance_ref', 'remittance_mismatch', 'state'],
+    cols: ['claim_no', 'brand_id', 'approved_amount', 'remittance_advice_amount', 'remittance_amount', 'remittance_ref', 'remittance_bank_journal_id', 'remittance_mismatch', 'state'],
     domain: [['state', 'in', ['approved', 'partially_approved', 'remitted']]],
     stateField: 'state',
     actions: [
+      /* ERP readiness round 2 (N2): the brand's transfer posts to the ONE bank
+       * account it landed in; with several bank accounts the receipt names it
+       * (the refusal lists each account with its id). */
       { m: 'action_record_remittance', l: 'Record Bank Receipt', states: ['approved', 'partially_approved'],
         asks: [{ kwarg: 'amount', label: 'Amount received from the brand (BDT)', number: true },
-          { kwarg: 'bank_ref', label: 'Bank reference it arrived under' }] },
+          { kwarg: 'bank_ref', label: 'Bank reference it arrived under' },
+          { kwarg: 'bank_journal_id', label: 'Bank account it landed in: bank journal id (blank when the company has one bank account)', number: true }] },
+      { m: 'action_book_remittance', l: 'Book Remittance on AR', states: ['approved', 'partially_approved', 'remitted'],
+        asks: [{ kwarg: 'bank_journal_id', label: 'Bank account the remittance landed in: bank journal id', number: true }] },
       { m: 'action_record_remittance_advice', l: 'Note Brand Remittance Advice', states: ['approved', 'partially_approved', 'remitted'],
         asks: [{ kwarg: 'amount', label: 'Amount the brand advises it paid (BDT)', number: true },
           { kwarg: 'bank_ref', label: 'Reference on the brand\'s advice' }] },
@@ -854,6 +860,7 @@ export const SCREENS = {
         { name: 'bank_ref', label: 'Bank Reference', required: true },
         { name: 'received_on', label: 'Received On', required: true },
         { name: 'total_amount', label: 'Amount Received (BDT)', required: true },
+        { name: 'bank_journal_id', label: 'Received Into (the company bank account credited; required with several)', domain: [['type', '=', 'bank']] },
         { name: 'advice_document_id', label: 'Brand Remittance Advice' },
         { name: 'allocated_amount', label: 'Allocated', readonly: true },
         { name: 'unmatched_amount', label: 'Unmatched', readonly: true },

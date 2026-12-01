@@ -39,6 +39,8 @@ SURFACES = {
             # was reachable, so an approved claim could never be remitted.
             "action_record_remittance",
             "action_record_remittance_advice",
+            # ERP readiness round 2 (N2): name the bank of a remittance not on AR
+            "action_book_remittance",
             # A04 ERP M09-F5 / F10: withdraw a claim; extend a lapsed window
             "action_cancel",
             "action_extend_deadline",
