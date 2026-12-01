@@ -476,6 +476,11 @@ class P03GenericApiController(http.Controller):
                 if (conf.get("rules") or conf.get("caller_scoped"))
                 else env[model].sudo()
             )
+            # A02 lead gaps M04-N9: a model whose figures are hidden from some
+            # callers (the blind drawer count) refuses a client filter by them
+            # here - the read below runs sudo, where the ORM guard does not.
+            if domain and hasattr(env[model], "_p03_check_domain"):
+                env[model]._p03_check_domain(domain)
             search_domain += _company_fence(env, model, conf)
             search_domain += self._records_search_domain(env[model], cols, search)
             offset = max(int(offset or 0), 0)
@@ -1047,6 +1052,10 @@ class P03GenericApiController(http.Controller):
             record = None
             if rec:
                 record = self._form_record(rec, out_fields)
+                # A02 lead gaps M04-N9: the form reads by attribute (sudo); a
+                # model that hides figures from this caller masks them here
+                if hasattr(rec, "_p03_mask_form_values"):
+                    rec._p03_mask_form_values(record)
                 if policy:
                     env["fix.field.rule"]._fix_apply_policy(record, policy)
             for entry in out_fields:

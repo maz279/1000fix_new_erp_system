@@ -295,6 +295,9 @@ def kpis(env):
 
     shift_domain = fenced(Shift)
     counted_today = Shift.search([*shift_domain, *_COUNTED, ("shift_date", "=", today)])
+    # A02 lead gaps M04-N9: a drawer still counted blind by the reader adds
+    # nothing to the variance tiles (the tile showed its variance)
+    counted_today = counted_today.filtered(lambda s: not _blind_for_reader(env, s))
     shortage = round(sum(s.variance for s in counted_today if s.variance < 0), 2)
     overage = round(sum(s.variance for s in counted_today if s.variance > 0), 2)
 
@@ -742,6 +745,13 @@ def _sales_category_report(env, **params):
     }
 
 
+def _blind_for_reader(env, shift) -> bool:
+    """A02 lead gaps M04-N9: the drawer is counted blind by the reader (the
+    report reads sudo on his behalf)."""
+    check = getattr(shift, "_fd_blind_for", None)
+    return bool(check and check(env.user))
+
+
 def _variance_register_report(env, **params):
     rows = [
         {
@@ -761,6 +771,9 @@ def _variance_register_report(env, **params):
             *_period(params),
             order="shift_date desc, id desc",
         )
+        # A02 lead gaps M04-N9: a drawer the reader counts blind is not listed
+        # until its count is confirmed (its variance told him the expected)
+        if not _blind_for_reader(env, s)
     ]
     return {
         "title": "Shift Variance Register",
@@ -837,6 +850,7 @@ def _shift_checklists_report(env, **params):
         env, "fix.cash.shift", [], "shift_date", *_period(params), order="shift_date desc, id desc"
     ):
         needs = s.blind_count_submitted and abs(s.variance) > s._fd_tolerance()
+        blind = _blind_for_reader(env, s)  # A02 lead gaps M04-N9
         rows.append(
             {
                 "shift": "%s · %s"
@@ -850,10 +864,14 @@ def _shift_checklists_report(env, **params):
                 "float_staged": "Yes" if s.opening_float else "—",
                 "blind_count": "Yes" if s.blind_count_submitted else "No",
                 "counted": "Yes" if s.counted_at else "—",
-                "variance": s.variance if s.variance else None,
+                "variance": s.variance if s.variance and not blind else None,
                 "variance_approved": "Yes"
                 if s.supervisor_variance_approved_by
-                else ("Pending" if needs else "Not required"),
+                else (
+                    "Hidden until the count is confirmed"
+                    if blind
+                    else ("Pending" if needs else "Not required")
+                ),
             }
         )
     return {

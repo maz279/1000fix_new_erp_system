@@ -212,7 +212,9 @@ export const SCREENS = {
     ] },
   /* FR-FRD-015: every movement of the drawer; cash-outs are recorded here */
   'M04-movements': { kind: 'model_list', model: 'fix.cash.movement',
-    cols: ['name', 'shift_id', 'branch_id', 'movement_type', 'direction', 'amount', 'reason', 'employee_id', 'reference', 'state', 'posting_state', 'recorded_by_id', 'approved_by_id', 'posted_at'],
+    /* A02 lead gaps M04-N9: amount_shown - hidden from the drawer's cashiers
+     * while the drawer is counted blind (their own cash-outs excepted) */
+    cols: ['name', 'shift_id', 'branch_id', 'movement_type', 'direction', 'amount_shown', 'reason', 'employee_id', 'reference', 'state', 'posting_state', 'recorded_by_id', 'approved_by_id', 'posted_at'],
     stateField: 'state',
     empty: 'No drawer movement yet. Sales, refunds and settlements write theirs; a cash-out is recorded with + New.',
     actions: [
