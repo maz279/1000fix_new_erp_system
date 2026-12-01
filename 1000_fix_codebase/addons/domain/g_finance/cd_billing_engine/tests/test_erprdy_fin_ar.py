@@ -179,6 +179,8 @@ def test_d5_bank_transfer_debits_the_receiving_bank_account(c):
     debit = r.posted_move_id.line_ids.filtered(lambda ln: ln.debit)
     assert debit.account_id == banks[1].default_account_id
     assert debit.account_id != c.acc["bank"]
+    # ... on that bank's own journal, not the general one (round-2 journeys)
+    assert r.posted_move_id.journal_id == banks[1]
     # the statement credit of that bank, naming the reference, confirms it
     Line = c.env["fix.bank.statement.line"]
     line = Line._guarded().create(

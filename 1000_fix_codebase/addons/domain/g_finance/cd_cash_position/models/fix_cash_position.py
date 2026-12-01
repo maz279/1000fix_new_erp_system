@@ -2140,6 +2140,10 @@ class FixBankStatementLine(models.Model):
         "matched_cheque_id",
         "matched_gateway_id",
         "matched_instalment_id",
+        # round-2 finance journey N1: a customer bank-transfer receipt is a
+        # document a statement credit matches (D5); without it here the
+        # integrity check below refused every receipt match
+        "matched_receipt_id",
     )
     _EVIDENCE = (
         "amount",
@@ -2827,7 +2831,10 @@ class FixBankStatementLine(models.Model):
         for line in pending:
             try:
                 # one line that cannot take its match (an account not
-                # configured, a closed period) must not stop the others
+                # configured, a closed period, a match the integrity check
+                # refuses) must not stop the others: the line's own write is
+                # inside the savepoint too (round-2 N1), so a refused match
+                # rolls back that line alone and the run goes on
                 with self.env.cr.savepoint():
                     vals = (
                         line._match_payment(taken)
@@ -2837,6 +2844,9 @@ class FixBankStatementLine(models.Model):
                         or line._match_gateway()
                         or line._match_receipt(taken_receipts)
                     )
+                    if vals:
+                        vals["match_state"] = "auto"
+                        line._guarded().write(vals)
             except (UserError, ValidationError) as exc:
                 self.env.invalidate_all(flush=False)
                 _logger.warning("auto-match skipped statement line %s: %s", line.id, exc)
@@ -2848,8 +2858,6 @@ class FixBankStatementLine(models.Model):
                     taken_instalments.add(vals["matched_instalment_id"])
                 if vals.get("matched_receipt_id"):
                     taken_receipts.add(vals["matched_receipt_id"])
-                vals["match_state"] = "auto"
-                line._guarded().write(vals)
                 matched += 1
         return matched
 
@@ -2942,6 +2950,13 @@ class FixBankStatementLine(models.Model):
                 )
             doc._confirm_paid_from_statement(self)
             kind = "instalment"
+        elif field == "matched_receipt_id":
+            self._fix_assert_receipt_credit(doc)
+            doc.message_post(
+                body="Confirmed by the bank statement credit of %s (%s), matched by hand."
+                % (self.date, self.reference or self.narration or self.id)
+            )
+            kind = "receipt"
         else:
             if self.amount <= 0 or abs(self.amount - doc.total_net) > 0.005:
                 raise UserError(
@@ -2960,6 +2975,43 @@ class FixBankStatementLine(models.Model):
                 "matched_by_id": self.env.uid,
             }
         )
+
+    def _fix_assert_receipt_credit(self, receipt):
+        """D5 / round-2 N1: the rules a hand match of a customer receipt
+        keeps, the same ones the auto-match applies: a CREDIT of the receipt's
+        amount, on the bank account the receipt was booked to, for a confirmed
+        bank-transfer receipt of this company no other line confirms."""
+        self.ensure_one()
+        if self.amount <= 0:
+            raise UserError("A customer receipt is confirmed by a bank CREDIT, not a debit.")
+        if receipt.company_id != self.company_id:
+            raise UserError("Receipt %s belongs to another company." % receipt.name)
+        if receipt.state != "confirmed" or receipt.method != "bank_transfer":
+            raise UserError(
+                "Only a confirmed bank-transfer receipt is confirmed by a statement credit "
+                "(%s is %s, %s)." % (receipt.name, receipt.state, receipt.method)
+            )
+        if abs(self.amount - receipt.amount) > 0.005:
+            raise UserError(
+                "Amounts differ (line %s vs receipt %s): a match needs the same amount."
+                % (self.amount, receipt.amount)
+            )
+        account = self.journal_id.default_account_id
+        if account and receipt.account_id != account:
+            raise UserError(
+                "Receipt %s was booked to %s, not to this statement's bank account %s."
+                % (receipt.name, receipt.account_id.display_name, account.display_name)
+            )
+        other = (
+            self.sudo()
+            .search([("matched_receipt_id", "=", receipt.id), ("id", "!=", self.id)], limit=1)
+            .filtered(lambda ln: ln.match_state != "unmatched")
+        )
+        if other:
+            raise UserError(
+                "Receipt %s is already confirmed by statement line %s."
+                % (receipt.name, other.reference or other.id)
+            )
 
     def action_confirm_manual_match(self):
         """A human paired the line with a document on the form: the amount and

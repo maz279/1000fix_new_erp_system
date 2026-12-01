@@ -62,6 +62,8 @@ CD-M52-01: the accounts-payable core.
         "data/fix_ap_lc_settlement_data.xml",
         # FR-APE-027 / FR-APE-030: retention and consignment settlement
         "views/fix_ap_money_views.xml",
+        # round-2 N4: the bill's matrix level decided from the M63 inbox
+        "security/fix_ap_bill_routing_rules.xml",
     ],
     "installable": True,
     "application": False,

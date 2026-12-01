@@ -27,7 +27,7 @@ CD-M51-01..05 (W3 slice per MV-03) + the P07-M04 completion:
 
 VAT returns and filing (Mushak 9.1) are explicitly W4 (roadmap P06-M02-T09).
 """,
-    "version": "19.0.1.4.1",
+    "version": "19.0.1.4.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Finance/Tax",

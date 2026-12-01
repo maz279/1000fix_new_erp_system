@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta
 import pytest
 from odoo import fields
 from odoo.addons.cd_ap_ext.models.fix_ap_capture import BUCKETS, ageing_by_vendor
+from odoo.addons.cd_ap_ext.tests.bill_routing_helpers import bill_approve
 from odoo.addons.cd_gl_ext.tests.routing_helpers import (
     approve_routed,
     assert_maker_refused,
@@ -213,9 +214,9 @@ def bill(c, price, by=None, qty=1.0, **vals):
 
 def approve(c, b, submit_by=None, approve_by=None):
     b.with_user(submit_by or c.acc1).action_submit_approval()
-    b.with_user(approve_by or c.acc2).action_approve()
+    bill_approve(b, approve_by or c.acc2)
     if b.approval_state != "approved":
-        b.with_user(c.mgr).action_approve()
+        bill_approve(b, c.mgr)
     return b
 
 
@@ -595,7 +596,7 @@ def test_retention_limit_and_missing_role_fail_closed(c):
     c.env["ir.config_parameter"].sudo().set_param("cd_ap_ext.retention_max_percent", "")
     c.env["ir.config_parameter"].sudo().set_param("cd_ap_ext.account_code.retention_payable", "")
     b.with_user(c.acc1).action_submit_approval()
-    exc = refused(c.env, lambda: b.with_user(c.acc2).action_approve())
+    exc = refused(c.env, lambda: bill_approve(b, c.acc2))
     assert exc and "cd_ap_ext.account_code.retention_payable" in str(exc)
     b.invalidate_recordset()
     assert not b.move_id

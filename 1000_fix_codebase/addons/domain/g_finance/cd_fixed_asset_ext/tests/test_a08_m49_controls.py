@@ -441,6 +441,12 @@ def test_ref_03_disposal_sale_invoiced_with_loss(c):
     assert balance(c, c.a["accum"]) == 0.0
     inv = c.env["fix.ar.invoice"].browse(d.sale_invoice_res_id)
     assert inv.exists() and inv.customer_id == c.buyer and inv.taxable_amount == 30000.0
+    # round-2 finance journey: the proceeds line the issue posts is the asset
+    # sale, not "Service revenue" (this suite's company posts no AR GL, so the
+    # split the issue posts from is read directly)
+    split = inv._revenue_split(inv._revenue_account(), 30000.0)
+    assert split == [(d.proceeds_account_id, d.proceeds_account_id.name, 30000.0)]
+    assert split[0][1] != "Service revenue"
 
 
 def test_ref_04_revaluation_surplus_maths(c):

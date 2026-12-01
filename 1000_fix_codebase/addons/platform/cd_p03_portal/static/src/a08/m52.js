@@ -110,7 +110,8 @@ export const SCREENS = {
   'M52-approval': { kind: 'model_list', model: 'fix.vendor.invoice', create: false,
     cols: ['vendor_id','invoice_ref','invoice_date','gross_amount','approval_level','approval_levels_required','submitted_by','approval_state'],
     stateField: 'approval_state', domain: [['approval_state','!=','draft']],
-    actions: [{m:'action_approve',l:'Approve Level'},{m:'action_reject',l:'Reject'},{m:'action_reset_draft',l:'Reset to Draft'}] },
+    /* round-2 N4 (owner decision 4): the level is decided from the approver's M63 inbox */
+    actions: [{m:'action_request_approval',l:'Request Approval',ask:'Justification for the approver (optional)',kwarg:'justification'},{m:'action_recall_approval',l:'Recall Approval Request'},{m:'action_reject',l:'Reject'},{m:'action_reset_draft',l:'Reset to Draft'}] },
   'M52-matrix': { empty: 'The approval matrix changes only through an approved rule change (Approval Matrix Changes).', kind: 'model_list', model: 'fix.ap.approval.rule', create: false,
     cols: ['level','name','amount_min','group_id','active'] },
   'M52-matrix-change': { kind: 'model_list', model: 'fix.ap.approval.rule.change',

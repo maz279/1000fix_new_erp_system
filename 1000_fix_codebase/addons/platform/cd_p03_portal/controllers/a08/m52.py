@@ -34,7 +34,9 @@ SURFACES = {
         "actions": {
             "action_request_payment",
             "action_submit_approval",
-            "action_approve",
+            # round-2 N4: the matrix level is decided from the M63 inbox
+            "action_request_approval",
+            "action_recall_approval",
             "action_reject",
             "action_reset_draft",
             "action_confirm_tds_category",

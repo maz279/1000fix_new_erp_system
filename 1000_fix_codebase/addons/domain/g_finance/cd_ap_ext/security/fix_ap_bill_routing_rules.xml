@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Round-2 N4 (owner decisions 2 and 4): the routed level request of a vendor
+  bill. Any company it belongs to; a basic employee sees only the requests
+  routed to them or raised by them (they decide from their inbox), the AP and
+  finance roles see them all.
+-->
+<odoo>
+    <record id="rule_fix_vendor_invoice_approval_company" model="ir.rule">
+        <field name="name">fix.vendor.invoice.approval: allowed companies</field>
+        <field name="model_id" ref="model_fix_vendor_invoice_approval"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_fix_vendor_invoice_approval_own" model="ir.rule">
+        <field name="name">fix.vendor.invoice.approval: routed to or raised by me</field>
+        <field name="model_id" ref="model_fix_vendor_invoice_approval"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">['|', '|', ('create_uid', '=', user.id), ('approval_request_id.requested_by_id', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_vendor_invoice_approval_finance" model="ir.rule">
+        <field name="name">fix.vendor.invoice.approval: AP and finance roles</field>
+        <field name="model_id" ref="model_fix_vendor_invoice_approval"/>
+        <field name="groups" eval="[(4, ref('account.group_account_readonly')), (4, ref('account.group_account_invoice')), (4, ref('account.group_account_user')), (4, ref('account.group_account_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+</odoo>

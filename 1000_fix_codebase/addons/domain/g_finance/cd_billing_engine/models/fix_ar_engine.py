@@ -232,13 +232,15 @@ def takeon_ar_items(env, company, as_of=None):
     ]
     if as_of:
         domain.append(("date", "<=", as_of))
-    groups = (
-        env["account.move.line"]
-        .sudo()
-        ._read_group(
-            domain, ["partner_id", "date:day", "date_maturity:day"], ["amount_residual:sum"]
+        groups = _takeon_groups_as_of(env, domain, as_of)
+    else:
+        groups = (
+            env["account.move.line"]
+            .sudo()
+            ._read_group(
+                domain, ["partner_id", "date:day", "date_maturity:day"], ["amount_residual:sum"]
+            )
         )
-    )
     out = []
     for partner, posted_on, due, residual in groups:
         if abs(residual or 0.0) <= 0.005:
@@ -249,6 +251,20 @@ def takeon_ar_items(env, company, as_of=None):
             {"customer_id": key, "residual": residual, "due": due, "bucket_date": legacy_due}
         )
     return out
+
+
+def _takeon_groups_as_of(env, domain, as_of):
+    """Round-2 N2: the take-on lines grouped like the _read_group above, each
+    at its residual as of `as_of`: a partial reconciliation dated after it
+    has not yet settled the line."""
+    sums = {}
+    for line in env["account.move.line"].sudo().search(domain):
+        residual = line.balance
+        residual -= sum(p.amount for p in line.matched_credit_ids if p.max_date <= as_of)
+        residual += sum(p.amount for p in line.matched_debit_ids if p.max_date <= as_of)
+        key = (line.partner_id, line.date, line.date_maturity)
+        sums[key] = sums.get(key, 0.0) + residual
+    return [(partner, on, due, residual) for (partner, on, due), residual in sums.items()]
 
 
 def ar_open_items(env, company, as_of=None):
@@ -272,7 +288,8 @@ def ar_open_items(env, company, as_of=None):
     if as_of:
         inv_domain.append(("invoice_date", "<=", as_of))
     for inv in env["fix.ar.invoice"].sudo().search(inv_domain):
-        amount = round(inv._raw_residual(), 2)
+        # round-2 N2: as of a past day, at the residual of that day
+        amount = round(inv._raw_residual_as_of(as_of), 2)
         if abs(amount) <= 0.005:
             continue
         items.append(
@@ -290,11 +307,16 @@ def ar_open_items(env, company, as_of=None):
         ("company_id", "=", company.id),
         ("state", "=", "confirmed"),
         ("posted_move_id", "!=", False),
-        ("unapplied_amount", ">", 0.005),
     ]
     if as_of:
+        # round-2 N2: a receipt applied AFTER as_of was still unapplied then
         rcp_domain.append(("receipt_date", "<=", as_of))
+    else:
+        rcp_domain.append(("unapplied_amount", ">", 0.005))
     for rcp in env["fix.ar.receipt"].sudo().search(rcp_domain):
+        unapplied = round(rcp._unapplied_as_of(as_of), 2)
+        if unapplied <= 0.005:
+            continue
         if ar and ar not in rcp.posted_move_id.line_ids.mapped("account_id"):
             continue  # posted elsewhere (not the AR control): not this ledger's
         items.append(
@@ -302,7 +324,7 @@ def ar_open_items(env, company, as_of=None):
                 "customer_id": rcp.customer_id.commercial_partner_id.id or rcp.customer_id.id,
                 "kind": "unapplied",
                 "ref": rcp.name,
-                "amount": -round(rcp.unapplied_amount, 2),
+                "amount": -unapplied,
                 "age_from": rcp.receipt_date,
                 "terms_days": 0,
             }
@@ -805,6 +827,17 @@ class FixArReceipt(models.Model):
                     )
                 )
 
+    def _unapplied_as_of(self, as_of) -> float:
+        """Round-2 N2: what this receipt had unapplied at the end of `as_of`:
+        an allocation that took effect after it is not counted."""
+        self.ensure_one()
+        if not as_of:
+            return self.unapplied_amount
+        if self.state == "reversed":
+            return 0.0
+        applied = sum(a.amount for a in self.allocation_ids if a._fix_effective_date() <= as_of)
+        return self.amount - applied
+
     @api.depends("amount", "allocation_ids.amount", "state")
     def _compute_allocation(self):
         for rec in self:
@@ -973,6 +1006,14 @@ class FixArReceipt(models.Model):
             ar = _ar_account(rec.env, rec.company_id, "ar")
             note = None
             move = None
+            # D5 (round-2 journeys): a bank transfer posts on the RECEIVING bank
+            # journal, not the general one, so the bank's own book, statement
+            # and reconciliation carry it; other methods keep the AR journal
+            bank_journal = None
+            if role == "bank":
+                landed = rec._fix_receiving_bank_journal()
+                if landed and landed.default_account_id == account:
+                    bank_journal = landed
             if ar:
                 try:
                     move, note = _post_ar_move(
@@ -989,6 +1030,7 @@ class FixArReceipt(models.Model):
                             1: rec.env["fix.ar.invoice"]._ar_posting_dims(rec.branch_id.id),
                         },
                         source="receipt",
+                        journal=bank_journal,
                     )
                 except UserError as exc:
                     msg = str(exc)
@@ -1058,6 +1100,8 @@ class FixArReceipt(models.Model):
                             1: rec.env["fix.ar.invoice"]._ar_posting_dims(rec.branch_id.id),
                         },
                         source="receipt",
+                        # the mirror sits on the journal the receipt posted on
+                        journal=rec.posted_move_id.journal_id or None,
                     )
             rec._guarded().write(
                 {
@@ -1181,6 +1225,18 @@ class FixArAllocation(models.Model):
     amount = fields.Monetary(currency_field="currency_id", required=True)
     allocated_at = fields.Datetime(default=fields.Datetime.now, required=True)
     allocated_by = fields.Many2one("res.users", default=lambda self: self.env.user)
+
+    def _fix_effective_date(self):
+        """Round-2 N2: the day this application took effect in the sub-ledger:
+        the Dhaka day it was made, never before its receipt or its invoice.
+        The invoice residual and the receipt's unapplied amount both read it,
+        so a past AR proof splits the same money the same way on both sides."""
+        self.ensure_one()
+        from .fix_billing_engine import dhaka_date
+
+        days = [dhaka_date(self.allocated_at), self.receipt_id.receipt_date]
+        days.append(self.invoice_id.invoice_date)
+        return max(d for d in days if d)
 
     @api.model
     def _fix_check_totals(self, receipts, invoices):

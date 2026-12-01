@@ -4,7 +4,7 @@
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol, TypedDict, TypeVar
@@ -144,6 +144,13 @@ def _company_bin(company: Any) -> str:
 VAT_OUTPUT_ACCOUNT_PARAM = "cd_tax_engine_bd.vat_output_account_code"
 VAT_INPUT_ACCOUNT_PARAM = "cd_tax_engine_bd.vat_input_account_code"
 DEFAULT_VAT_OUTPUT_ACCOUNT = "210100"  # VAT Output Payable
+
+
+def _dhaka_today() -> date:
+    """The Asia/Dhaka business day (a statutory period ends on a Dhaka day)."""
+    import pytz
+
+    return pytz.utc.localize(fields.Datetime.now()).astimezone(pytz.timezone("Asia/Dhaka")).date()
 
 
 def _period_bounds(period: str) -> tuple[date, date]:
@@ -896,6 +903,22 @@ class FixTdsReturn(models.Model):
         )
         return record.with_env(self.env)
 
+    def _fix_assert_quarter_ended(self) -> None:
+        """Round-2 finance journey N3: a quarterly return reports the WHOLE
+        quarter, so it is filed only once the quarter's last Dhaka day has
+        passed (a return filed mid-quarter misses the rest of its deductions
+        and cannot be amended here)."""
+        from .fix_tax_compliance import quarter_bounds
+
+        for ret in self:
+            _start, last = quarter_bounds(ret.quarter)
+            if _dhaka_today() <= last:
+                raise UserError(
+                    "TDS return %s cannot be filed before its quarter ends: the quarter's "
+                    "last day is %s. File it from %s."
+                    % (ret.quarter, last, last + timedelta(days=1))
+                )
+
     def action_file(self, nbr_acknowledgment: str = "") -> None:
         """Mark the TDS quarterly return as filed with the NBR tax circle.
 
@@ -936,6 +959,7 @@ class FixTdsReturn(models.Model):
                     "TDS return %s reports %d deduction(s) not yet deposited by challan: "
                     "deposit them, re-prepare, then file." % (ret.quarter, len(undeposited))
                 )
+            ret._fix_assert_quarter_ended()
             ret._guarded().write(
                 {
                     "state": "filed",

@@ -378,6 +378,25 @@ class AccountMove(models.Model):
             % (reversal.display_name or reversal.id)
         }
 
+    def action_fix_reverse_manual_original(self, reason=None):
+        """Round-2 finance journey (P3): reverse a posted manual journal ON ITS
+        OWN DATE, so a wrong entry leaves no trace in the period it hit. Offered
+        only while that period is open; a closed period is reversed today
+        (action_fix_reverse_manual). Drafted and routed for approval alike."""
+        from .fix_gl_ext import reverse_journal_entry
+
+        self.ensure_one()
+        if self._get_violated_lock_dates(self.date, self._affect_tax_report()):
+            raise UserError(
+                "The period of %s (%s) is closed: reverse it on today's date instead."
+                % (self.display_name, self.date)
+            )
+        reversal = reverse_journal_entry(self.env, self, reversal_date=self.date, reason=reason)
+        return {
+            "message": "Reversal %s dated %s drafted and routed for approval."
+            % (reversal.display_name or reversal.id, reversal.date)
+        }
+
     # ---- the documented M19 API for sub-ledgers (B4/B5 contract) -----------
     @api.model
     def _fix_post_via_m19(

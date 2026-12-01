@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 from odoo.addons.cd_ap_ext.models.ap_gl import ap_journal
+from odoo.addons.cd_ap_ext.tests.bill_routing_helpers import bill_approve
 from odoo.addons.cd_ap_ext.tests.test_a08_m52_controls import (
     D,
     approve,
@@ -179,7 +180,7 @@ def test_bill_blocked_after_submission_is_not_approved_or_posted(c):  # noqa: F8
     second.with_user(c.acc1).action_submit_approval()
     first.with_user(c.acc1).action_reset_draft()
     assert second.match_state == "blocked" and second.approval_state == "to_approve"
-    err = refused(c.env, lambda: second.with_user(c.acc2).action_approve())
+    err = refused(c.env, lambda: bill_approve(second, c.acc2))
     assert err and "G3-06" in str(err), "approved: %s, GL %s" % (
         second.approval_state,
         second.move_id.name,
@@ -190,7 +191,7 @@ def test_bill_blocked_after_submission_is_not_approved_or_posted(c):  # noqa: F8
     assert not second.move_id
     # proper path: the bill that holds the receipt goes through
     first.with_user(c.acc1).action_submit_approval()
-    first.with_user(c.acc2).action_approve()
+    bill_approve(first, c.acc2)
     assert first.approval_state == "approved" and first.move_id.state == "posted"
 
 
@@ -316,7 +317,7 @@ def test_purchase_journal_is_never_guessed_between_two(c):  # noqa: F811
         ap_journal(c.env, c.company, "purchase")
     b = bill(c, 10000.0)
     b.with_user(c.acc1).action_submit_approval()
-    assert refused(c.env, lambda: b.with_user(c.acc2).action_approve())
+    assert refused(c.env, lambda: bill_approve(b, c.acc2))
     assert b.approval_state == "to_approve" and not b.move_id
 
 

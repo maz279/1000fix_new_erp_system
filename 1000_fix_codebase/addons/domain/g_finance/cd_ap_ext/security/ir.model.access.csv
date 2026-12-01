@@ -127,3 +127,6 @@ access_fix_ap_retention_account_invoice,fix.ap.retention account invoice,model_f
 access_fix_ap_retention_fix_procurement_buyer,fix.ap.retention fix procurement buyer,model_fix_ap_retention,cd_requisition.group_fix_procurement_buyer,1,0,0,0
 access_fix_ap_retention_fix_procurement_approver,fix.ap.retention fix procurement approver,model_fix_ap_retention,cd_requisition.group_fix_procurement_approver,1,0,0,0
 access_fix_ap_retention_fix_procurement_manager,fix.ap.retention fix procurement manager,model_fix_ap_retention,cd_requisition.group_fix_procurement_manager,1,0,0,0
+access_fix_vendor_invoice_approval_employee,fix.vendor.invoice.approval.employee,model_fix_vendor_invoice_approval,base.group_user,1,1,0,0
+access_fix_vendor_invoice_approval_account_user,fix.vendor.invoice.approval.account.user,model_fix_vendor_invoice_approval,account.group_account_user,1,1,1,0
+access_fix_vendor_invoice_approval_account_manager,fix.vendor.invoice.approval.account.manager,model_fix_vendor_invoice_approval,account.group_account_manager,1,1,1,0

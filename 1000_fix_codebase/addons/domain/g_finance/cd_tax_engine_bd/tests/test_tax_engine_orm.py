@@ -769,8 +769,9 @@ class TestTdsReturn:
                 "state": "prepared",
             }
         )
-        q2 = model.create({"quarter": "2026-Q2", "fiscal_year": "FY2027", "state": "prepared"})
-        q3 = model.create({"quarter": "2026-Q3", "fiscal_year": "FY2027", "state": "prepared"})
+        # round-2 N3: only a quarter already over can be filed
+        q2 = model.create({"quarter": "2025-Q4", "fiscal_year": "FY2026", "state": "prepared"})
+        q3 = model.create({"quarter": "2025-Q3", "fiscal_year": "FY2026", "state": "prepared"})
         q1.action_file("NBR-ACK-778")
         with (
             pytest.raises(UserError, match="Enter the NBR acknowledgment number"),

@@ -16,7 +16,7 @@ from datetime import timedelta
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
-from .fix_ar_engine import _ar_account
+from .fix_ar_engine import _ar_account, _dhaka_today
 
 PARAM = "cd_billing_engine.account_code.%s"
 # The revenue account each contract family earns into, by role. Defaults are
@@ -464,17 +464,35 @@ class FixArInvoiceRetention(models.Model):
         string="Retention Released", currency_field="currency_id", readonly=True, copy=False
     )
     retention_move_id = fields.Many2one("account.move", readonly=True, copy=False)
+    # round-2 N2: the day the retention was released, for the AR "as of" view
+    retention_released_on = fields.Date(string="Retention Released On", readonly=True, copy=False)
 
     def _fix_guarded_fields(self) -> set:
         return super()._fix_guarded_fields() | {
             "retention_withheld",
             "retention_released",
             "retention_move_id",
+            "retention_released_on",
         }
 
     def _raw_residual(self) -> float:
         held = (self.retention_withheld or 0.0) - (self.retention_released or 0.0)
         return super()._raw_residual() - held
+
+    def _raw_residual_as_of(self, as_of) -> float:
+        """Round-2 N2: the retention held at the end of `as_of` (withheld at
+        issue, released on its own day; a release with no day is older data
+        and counts)."""
+        if not as_of:
+            return super()._raw_residual_as_of(as_of)
+        withheld = self.retention_withheld or 0.0
+        withheld_on = self.retention_move_id.date or self.invoice_date
+        if withheld_on and withheld_on > as_of:
+            withheld = 0.0
+        released = self.retention_released or 0.0
+        if self.retention_released_on and self.retention_released_on > as_of:
+            released = 0.0
+        return super()._raw_residual_as_of(as_of) - (withheld - released)
 
     @api.depends(
         "total_payable",
@@ -558,7 +576,12 @@ class FixArInvoiceRetention(models.Model):
             if open_ <= 0.005:
                 raise UserError("Invoice %s holds no retention to release." % inv.name)
             move, note = inv.sudo()._fix_post_retention(open_, release=True)
-            inv.sudo()._guarded().write({"retention_released": inv.retention_withheld})
+            inv.sudo()._guarded().write(
+                {
+                    "retention_released": inv.retention_withheld,
+                    "retention_released_on": move.date if move else _dhaka_today(),
+                }
+            )
             inv.message_post(
                 body="Retention BDT %.2f released (%s)." % (open_, move.name if move else note)
             )

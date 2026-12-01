@@ -34,7 +34,7 @@ SURFACES = {
     "account.move": {
         "order": "date desc, id desc",
         "limit": 200,
-        "actions": {"action_fix_reverse_manual"},
+        "actions": {"action_fix_reverse_manual", "action_fix_reverse_manual_original"},
     },
     "fix.fx.revaluation": {
         "order": "rate_date desc, id desc",

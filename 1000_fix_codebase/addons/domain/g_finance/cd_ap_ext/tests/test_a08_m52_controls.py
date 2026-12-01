@@ -15,6 +15,7 @@ from datetime import date
 
 import pytest
 from odoo import fields
+from odoo.addons.cd_ap_ext.tests.bill_routing_helpers import bill_approve
 from odoo.addons.cd_ap_ext.tests.p2p_fixtures import register_supplier
 from odoo.addons.cd_gl_ext.tests.routing_helpers import (
     approve_routed,
@@ -291,9 +292,9 @@ def _bill(c, price, by=None, qty=1.0, ref=None, po=None, vendor=None, **vals):
 
 def approve(c, b, submit_by=None, approve_by=None):
     b.with_user(submit_by or c.acc1).action_submit_approval()
-    b.with_user(approve_by or c.acc2).action_approve()
+    bill_approve(b, approve_by or c.acc2)
     if b.approval_state != "approved":
-        b.with_user(c.mgr).action_approve()
+        bill_approve(b, c.mgr)
     return b
 
 
@@ -490,7 +491,7 @@ def test_bill_payment_requested_payload(c):
 def test_m52_01_submitter_cannot_approve(c):
     b = bill(c, 10000.0)
     b.with_user(c.acc1).action_submit_approval()
-    assert refused(c.env, lambda: b.with_user(c.acc1).action_approve())
+    assert refused(c.env, lambda: bill_approve(b, c.acc1))
 
 
 def test_m52_01b_submitter_who_is_not_the_creator_cannot_approve(c):
@@ -498,18 +499,20 @@ def test_m52_01b_submitter_who_is_not_the_creator_cannot_approve(c):
     which hid the submitter rule. Here only the submitter rule applies."""
     b = bill(c, 10000.0, by=c.acc2)
     b.with_user(c.acc1).action_submit_approval()
-    assert "submitter" in str(refused(c.env, lambda: b.with_user(c.acc1).action_approve()))
-    b.with_user(c.acc3).action_approve()
+    # owner decision 4 (round-2 N4): the submitter is never routed the level
+    err = refused(c.env, lambda: bill_approve(b, c.acc1))
+    assert err and "received no inbox task" in str(err)
+    bill_approve(b, c.acc3)
     assert b.approval_state == "approved"
 
 
 def test_m52_02_level_two_needs_manager(c):
     b = bill(c, 600000.0)
     b.with_user(c.acc1).action_submit_approval()
-    b.with_user(c.acc2).action_approve()
+    bill_approve(b, c.acc2)
     assert b.approval_levels_required == 2 and b.approval_state == "to_approve"
-    assert refused(c.env, lambda: b.with_user(c.acc3).action_approve())
-    b.with_user(c.mgr).action_approve()
+    assert refused(c.env, lambda: bill_approve(b, c.acc3))
+    bill_approve(b, c.mgr)
     assert b.approval_state == "approved" and b.move_id.state == "posted"
 
 
@@ -523,16 +526,16 @@ def test_m52_04_submitted_by_cannot_be_rewritten(c):
     b = bill(c, 10000.0)
     b.with_user(c.acc1).action_submit_approval()
     assert refused(c.env, lambda: b.with_user(c.acc1).write({"submitted_by": c.acc2.id}))
-    assert refused(c.env, lambda: b.with_user(c.acc1).action_approve())
+    assert refused(c.env, lambda: bill_approve(b, c.acc1))
     assert b.submitted_by == c.acc1 and b.approval_state == "to_approve"
 
 
 def test_m52_05_creator_cannot_approve_when_colleague_submits(c):
     b = bill(c, 10000.0, by=c.acc1)
     b.with_user(c.acc2).action_submit_approval()
-    err = refused(c.env, lambda: b.with_user(c.acc1).action_approve())
+    err = refused(c.env, lambda: bill_approve(b, c.acc1))
     assert err and "Segregation of duties" in str(err)
-    b.with_user(c.acc3).action_approve()  # a third person approves
+    bill_approve(b, c.acc3)  # a third person approves
     assert b.approval_state == "approved"
 
 
@@ -543,7 +546,7 @@ def test_m52_06_levels_are_rederived_not_trusted(c):
     b.with_user(c.acc1).action_submit_approval()
     assert refused(c.env, lambda: b.with_user(c.acc1).write({"approval_levels_required": 1}))
     b.sudo()._guarded().write({"approval_levels_required": 1})
-    b.with_user(c.acc2).action_approve()
+    bill_approve(b, c.acc2)
     assert b.approval_state == "to_approve" and not b.move_id
     assert b.approval_levels_required == 2
 
@@ -603,18 +606,18 @@ def test_m52_09_manager_can_clear_level_one(c):
     the only level-1 approver); still one user, one level."""
     b = bill(c, 10000.0)
     b.with_user(c.acc1).action_submit_approval()
-    b.with_user(c.mgr).action_approve()
+    bill_approve(b, c.mgr)
     assert b.approval_state == "approved"
     big = bill(c, 600000.0)
     big.with_user(c.acc1).action_submit_approval()
-    big.with_user(c.mgr).action_approve()
-    assert refused(c.env, lambda: big.with_user(c.mgr).action_approve())  # one level each
-    big.with_user(c.mgr2).action_approve()
+    bill_approve(big, c.mgr)
+    assert refused(c.env, lambda: bill_approve(big, c.mgr))  # one level each
+    bill_approve(big, c.mgr2)
     assert big.approval_state == "approved"
     c.env["ir.config_parameter"].sudo().set_param("cd_ap_ext.higher_level_may_approve_lower", "0")
     off = bill(c, 10000.0)
     off.with_user(c.acc1).action_submit_approval()
-    assert refused(c.env, lambda: off.with_user(c.mgr).action_approve())
+    assert refused(c.env, lambda: bill_approve(off, c.mgr))
 
 
 def test_m52_06b_ruled_dofa_ladder_overrides_the_matrix_bands(c):
@@ -646,7 +649,7 @@ def test_m52_06b_ruled_dofa_ladder_overrides_the_matrix_bands(c):
     b = bill(c, 200000.0)
     b.with_user(c.acc1).action_submit_approval()
     assert b.approval_levels_required == 1
-    b.with_user(c.acc2).action_approve()
+    bill_approve(b, c.acc2)
     assert b.approval_state == "approved"
 
 
@@ -654,7 +657,7 @@ def test_m52_10_billing_user_cannot_create_or_approve(c):
     assert refused(c.env, lambda: bill(c, 1000.0, by=c.bill))
     b = bill(c, 1000.0)
     b.with_user(c.acc1).action_submit_approval()
-    assert refused(c.env, lambda: b.with_user(c.bill).action_approve())
+    assert refused(c.env, lambda: bill_approve(b, c.bill))
 
 
 # ============================================================ TDS (M52-10)
@@ -751,9 +754,10 @@ def test_m52_18_vendor_creator_cannot_approve_vendor_bill(c):
     v = c.env["res.partner"].with_user(accpm).create({"name": "A08B2 Vendor made by accpm"})
     b = bill(c, 10000.0, vendor=v)
     b.with_user(c.acc1).action_submit_approval()
-    err = refused(c.env, lambda: b.with_user(accpm).action_approve())
-    assert err and "SOD-01" in str(err)
-    b.with_user(c.acc2).action_approve()
+    err = refused(c.env, lambda: bill_approve(b, accpm))
+    # owner decision 4 (round-2 N4): the vendor's creator is never routed it (SOD-01)
+    assert err and "received no inbox task" in str(err)
+    bill_approve(b, c.acc2)
     assert b.approval_state == "approved"
 
 
@@ -774,8 +778,8 @@ def test_m52_19_po_raiser_receiver_and_approver_never_one_user(c):
     b = bill(c, 2500.0, qty=4.0, po=p)
     assert b.match_state == "matched"
     b.with_user(c.acc1).action_submit_approval()
-    assert refused(c.env, lambda: b.with_user(buyer).action_approve())
-    b.with_user(c.acc2).action_approve()
+    assert refused(c.env, lambda: bill_approve(b, buyer))
+    bill_approve(b, c.acc2)
     assert b.approval_state == "approved"
 
 
