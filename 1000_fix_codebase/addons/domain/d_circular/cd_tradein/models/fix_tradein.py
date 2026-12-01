@@ -135,6 +135,17 @@ def nid_placeholder(nid: str) -> bool:
     return False
 
 
+TRADEIN_NID_READERS = (
+    # ERP readiness ACL wave (1 Dec 2026): customer NID data is read only by
+    # the trade-in roles that verify and pay the seller, not by every
+    # employee who reads the request.
+    "cd_tradein.group_tradein_valuation_manager,cd_tradein.group_tradein_provenance_officer,"
+    "cd_tradein.group_tradein_qa_inspector,cd_tradein.group_refurb_supervisor,"
+    "cd_tradein.group_refurb_pricing_manager,cd_tradein.group_tradein_payout_approver,"
+    "cd_entity_config.group_pii_unmasked"
+)
+
+
 class FixTradeinRequest(models.Model):
     """Journey 9: trade-in -> offer -> intake -> data wipe -> refurbishment
     -> grading -> resale -> payout. The circular business's money path.
@@ -370,7 +381,9 @@ class FixTradeinRequest(models.Model):
     payout_approved_tds = fields.Monetary(
         string="Approved TDS", currency_field="currency_id", readonly=True, copy=False
     )
-    payout_approved_nid = fields.Char(string="Approved Payee NID", readonly=True, copy=False)
+    payout_approved_nid = fields.Char(
+        string="Approved Payee NID", readonly=True, copy=False, groups=TRADEIN_NID_READERS
+    )
     paid_at = fields.Datetime(string="Payout Queued On", readonly=True, copy=False)
 
     # Statutory Compliance (BTRC NEIR, ITA 2023 TDS & Customer NID)
@@ -378,6 +391,7 @@ class FixTradeinRequest(models.Model):
         string="Customer Smart NID",
         copy=False,
         tracking=True,
+        groups=TRADEIN_NID_READERS,
         help="10-digit Smart NID or 17-digit NID — required, verified by the provenance "
         "officer and bound to this customer before any payout leaves (AML / ITA 2023)",
     )
@@ -917,8 +931,10 @@ class FixTradeinRequest(models.Model):
         result = super().write(vals)
         # M14-10: a PSR is verified against one e-TIN and one document.
         stale = self.filtered(
-            lambda r: r.id in psr
-            and ((r.taxpayer_tin or "").strip(), r.psr_attachment_id.id) != psr[r.id]
+            lambda r: (
+                r.id in psr
+                and ((r.taxpayer_tin or "").strip(), r.psr_attachment_id.id) != psr[r.id]
+            )
         )
         if stale:
             stale._guarded().write(
@@ -1326,8 +1342,7 @@ class FixTradeinRequest(models.Model):
                 body="Trade-in rejected: %s%s"
                 % (
                     reason.strip(),
-                    " The collected device is returned to the seller through the consignment "
-                    "desk."
+                    " The collected device is returned to the seller through the consignment desk."
                     if rec.consignment_id
                     else "",
                 )

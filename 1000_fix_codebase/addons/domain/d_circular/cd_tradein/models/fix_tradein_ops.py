@@ -21,6 +21,7 @@ from .fix_tradein import (
     GROUP_WARRANTY_OFFICER,
     PARAM_HARVEST_LOCATION,
     PARAM_QA_MIN_PASS_PCT,
+    TRADEIN_NID_READERS,
     _param,
     _param_float,
     nid_placeholder,
@@ -625,7 +626,7 @@ class FixTradeinProvenance(models.Model):
         "res.users", string="NEIR Result Recorded By", readonly=True, copy=False
     )
     neir_result_at = fields.Datetime(string="NEIR Result Recorded At", readonly=True, copy=False)
-    customer_nid_no = fields.Char(string="Customer Smart NID")
+    customer_nid_no = fields.Char(string="Customer Smart NID", groups=TRADEIN_NID_READERS)
     customer_nid_verified = fields.Boolean(
         string="Customer NID Verified", default=False, readonly=True
     )

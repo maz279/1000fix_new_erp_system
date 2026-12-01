@@ -1,24 +1,58 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_rental_reservation,fix.rental.reservation,model_fix_rental_reservation,base.group_user,1,1,1,0
-access_fix_rental_damage,fix.rental.damage,model_fix_rental_damage,base.group_user,1,1,1,0
-access_fix_rental_asset,fix.rental.asset,model_fix_rental_asset,base.group_user,1,1,1,0
-access_fix_rental_kit,fix.rental.kit,model_fix_rental_kit,base.group_user,1,1,1,0
-access_fix_rental_deposit,fix.rental.deposit,model_fix_rental_deposit,base.group_user,1,1,1,0
-access_fix_rental_condition,fix.rental.condition,model_fix_rental_condition,base.group_user,1,1,1,0
-access_fix_rental_turnaround,fix.rental.turnaround,model_fix_rental_turnaround,base.group_user,1,1,1,0
-access_fix_rental_charge_approval,fix.rental.charge.approval,model_fix_rental_charge_approval,base.group_user,1,1,1,0
+access_fix_rental_reservation,fix.rental.reservation,model_fix_rental_reservation,base.group_user,1,0,0,0
+access_fix_rental_damage,fix.rental.damage,model_fix_rental_damage,base.group_user,1,0,0,0
+access_fix_rental_asset,fix.rental.asset,model_fix_rental_asset,base.group_user,1,0,0,0
+access_fix_rental_kit,fix.rental.kit,model_fix_rental_kit,base.group_user,1,0,0,0
+access_fix_rental_deposit,fix.rental.deposit,model_fix_rental_deposit,base.group_user,1,0,0,0
+access_fix_rental_condition,fix.rental.condition,model_fix_rental_condition,base.group_user,1,0,0,0
+access_fix_rental_turnaround,fix.rental.turnaround,model_fix_rental_turnaround,base.group_user,1,0,0,0
+access_fix_rental_charge_approval,fix.rental.charge.approval,model_fix_rental_charge_approval,base.group_user,1,0,0,0
 access_fix_rental_exposure_finance,fix.rental.exposure finance,model_fix_rental_exposure,group_rental_finance,1,1,1,0
 access_fix_rental_exposure_acc_manager,fix.rental.exposure accounting admin,model_fix_rental_exposure,account.group_account_manager,1,1,1,0
-access_fix_rental_exposure_override,fix.rental.exposure.override,model_fix_rental_exposure_override,base.group_user,1,1,1,0
-access_fix_rental_extension,fix.rental.extension,model_fix_rental_extension,base.group_user,1,1,1,0
+access_fix_rental_exposure_override,fix.rental.exposure.override,model_fix_rental_exposure_override,base.group_user,1,0,0,0
+access_fix_rental_extension,fix.rental.extension,model_fix_rental_extension,base.group_user,1,0,0,0
 access_fix_rental_waiver_plan,fix.rental.waiver.plan,model_fix_rental_waiver_plan,base.group_user,1,0,0,0
 access_fix_rental_waiver_plan_finance,fix.rental.waiver.plan finance,model_fix_rental_waiver_plan,group_rental_finance,1,1,1,1
 access_fix_rental_waiver_plan_acc_manager,fix.rental.waiver.plan accounting admin,model_fix_rental_waiver_plan,account.group_account_manager,1,1,1,1
-access_fix_rental_condition_photo,fix.rental.condition.photo,model_fix_rental_condition_photo,base.group_user,1,1,1,1
-access_fix_rental_loss,fix.rental.loss,model_fix_rental_loss,base.group_user,1,1,1,0
-access_fix_rental_swap,fix.rental.swap,model_fix_rental_swap,base.group_user,1,1,1,0
-access_fix_rental_pm_plan,fix.rental.pm.plan,model_fix_rental_pm_plan,base.group_user,1,1,1,1
-access_fix_rental_redeployment,fix.rental.redeployment,model_fix_rental_redeployment,base.group_user,1,1,1,0
+access_fix_rental_condition_photo,fix.rental.condition.photo,model_fix_rental_condition_photo,base.group_user,1,0,0,0
+access_fix_rental_loss,fix.rental.loss,model_fix_rental_loss,base.group_user,1,0,0,0
+access_fix_rental_swap,fix.rental.swap,model_fix_rental_swap,base.group_user,1,0,0,0
+access_fix_rental_pm_plan,fix.rental.pm.plan,model_fix_rental_pm_plan,base.group_user,1,0,0,0
+access_fix_rental_redeployment,fix.rental.redeployment,model_fix_rental_redeployment,base.group_user,1,0,0,0
 access_fix_rental_billing,fix.rental.billing,model_fix_rental_billing,base.group_user,1,0,0,0
-access_fix_rental_deposit_reduction,fix.rental.deposit.reduction,model_fix_rental_deposit_reduction,base.group_user,1,1,1,0
-access_fix_rental_retirement,fix.rental.retirement,model_fix_rental_retirement,base.group_user,1,1,1,0
+access_fix_rental_deposit_reduction,fix.rental.deposit.reduction,model_fix_rental_deposit_reduction,base.group_user,1,0,0,0
+access_fix_rental_retirement,fix.rental.retirement,model_fix_rental_retirement,base.group_user,1,0,0,0
+access_fix_rental_reservation_rental_fleet_manager,fix.rental.reservation rental fleet manager,model_fix_rental_reservation,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_reservation_rental_finance,fix.rental.reservation rental finance,model_fix_rental_reservation,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_damage_rental_fleet_manager,fix.rental.damage rental fleet manager,model_fix_rental_damage,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_damage_rental_finance,fix.rental.damage rental finance,model_fix_rental_damage,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_asset_rental_fleet_manager,fix.rental.asset rental fleet manager,model_fix_rental_asset,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_asset_rental_finance,fix.rental.asset rental finance,model_fix_rental_asset,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_kit_rental_fleet_manager,fix.rental.kit rental fleet manager,model_fix_rental_kit,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_kit_rental_finance,fix.rental.kit rental finance,model_fix_rental_kit,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_deposit_rental_fleet_manager,fix.rental.deposit rental fleet manager,model_fix_rental_deposit,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_deposit_rental_finance,fix.rental.deposit rental finance,model_fix_rental_deposit,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_condition_rental_fleet_manager,fix.rental.condition rental fleet manager,model_fix_rental_condition,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_condition_rental_finance,fix.rental.condition rental finance,model_fix_rental_condition,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_turnaround_rental_fleet_manager,fix.rental.turnaround rental fleet manager,model_fix_rental_turnaround,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_turnaround_rental_finance,fix.rental.turnaround rental finance,model_fix_rental_turnaround,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_charge_approval_rental_fleet_manager,fix.rental.charge.approval rental fleet manager,model_fix_rental_charge_approval,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_charge_approval_rental_finance,fix.rental.charge.approval rental finance,model_fix_rental_charge_approval,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_exposure_override_rental_fleet_manager,fix.rental.exposure.override rental fleet manager,model_fix_rental_exposure_override,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_exposure_override_rental_finance,fix.rental.exposure.override rental finance,model_fix_rental_exposure_override,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_extension_rental_fleet_manager,fix.rental.extension rental fleet manager,model_fix_rental_extension,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_extension_rental_finance,fix.rental.extension rental finance,model_fix_rental_extension,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_condition_photo_rental_fleet_manager,fix.rental.condition.photo rental fleet manager,model_fix_rental_condition_photo,cd_rental_asset.group_rental_fleet_manager,1,1,1,1
+access_fix_rental_condition_photo_rental_finance,fix.rental.condition.photo rental finance,model_fix_rental_condition_photo,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_loss_rental_fleet_manager,fix.rental.loss rental fleet manager,model_fix_rental_loss,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_loss_rental_finance,fix.rental.loss rental finance,model_fix_rental_loss,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_swap_rental_fleet_manager,fix.rental.swap rental fleet manager,model_fix_rental_swap,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_swap_rental_finance,fix.rental.swap rental finance,model_fix_rental_swap,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_pm_plan_rental_fleet_manager,fix.rental.pm.plan rental fleet manager,model_fix_rental_pm_plan,cd_rental_asset.group_rental_fleet_manager,1,1,1,1
+access_fix_rental_pm_plan_rental_finance,fix.rental.pm.plan rental finance,model_fix_rental_pm_plan,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_redeployment_rental_fleet_manager,fix.rental.redeployment rental fleet manager,model_fix_rental_redeployment,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_redeployment_rental_finance,fix.rental.redeployment rental finance,model_fix_rental_redeployment,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_deposit_reduction_rental_fleet_manager,fix.rental.deposit.reduction rental fleet manager,model_fix_rental_deposit_reduction,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_deposit_reduction_rental_finance,fix.rental.deposit.reduction rental finance,model_fix_rental_deposit_reduction,cd_rental_asset.group_rental_finance,1,1,1,0
+access_fix_rental_retirement_rental_fleet_manager,fix.rental.retirement rental fleet manager,model_fix_rental_retirement,cd_rental_asset.group_rental_fleet_manager,1,1,1,0
+access_fix_rental_retirement_rental_finance,fix.rental.retirement rental finance,model_fix_rental_retirement,cd_rental_asset.group_rental_finance,1,1,1,0

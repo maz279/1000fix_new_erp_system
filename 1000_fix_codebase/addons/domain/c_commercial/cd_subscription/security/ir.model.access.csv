@@ -1,5 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_subscription,fix.subscription,model_fix_subscription,base.group_user,1,0,0,0
 access_fix_subscription_account_readonly,fix.subscription.account.readonly,model_fix_subscription,account.group_account_readonly,1,0,0,0
 access_fix_subscription_account_user,fix.subscription.account.user,model_fix_subscription,account.group_account_user,1,1,1,0
 access_fix_revenue_schedule,fix.revenue.schedule,model_fix_revenue_schedule,base.group_user,1,0,0,0
@@ -8,7 +7,6 @@ access_fix_revenue_schedule_account_user,fix.revenue.schedule.account.user,model
 access_fix_revenue_schedule_account_manager,fix.revenue.schedule.account.manager,model_fix_revenue_schedule,account.group_account_manager,1,1,1,0
 access_fix_revenue_recognition_line_account_readonly,fix.revenue.recognition.line.account.readonly,model_fix_revenue_recognition_line,account.group_account_readonly,1,0,0,0
 access_fix_revenue_recognition_line_account_user,fix.revenue.recognition.line.account.user,model_fix_revenue_recognition_line,account.group_account_user,1,0,0,0
-access_fix_subscription_charge,fix.subscription.charge,model_fix_subscription_charge,base.group_user,1,0,0,0
 access_fix_subscription_charge_account_readonly,fix.subscription.charge.account.readonly,model_fix_subscription_charge,account.group_account_readonly,1,0,0,0
 access_fix_subscription_charge_account_user,fix.subscription.charge.account.user,model_fix_subscription_charge,account.group_account_user,1,1,1,0
 access_fix_performance_obligation_account_readonly,fix.performance.obligation.account.readonly,model_fix_performance_obligation,account.group_account_readonly,1,0,0,0
@@ -56,3 +54,9 @@ access_fix_subscription_lifecycle_officer,fix.subscription.lifecycle.officer,mod
 access_fix_subscription_lifecycle_billing,fix.subscription.lifecycle.billing,model_fix_subscription_lifecycle,account.group_account_user,1,1,0,0
 access_fix_subscription_churn,fix.subscription.churn,model_fix_subscription_churn,base.group_user,1,0,0,0
 access_fix_subscription_churn_officer,fix.subscription.churn.officer,model_fix_subscription_churn,group_subscription_officer,1,1,1,0
+access_fix_subscription_subscription_officer,fix.subscription subscription officer,model_fix_subscription,cd_subscription.group_subscription_officer,1,0,0,0
+access_fix_subscription_charge_subscription_officer,fix.subscription.charge subscription officer,model_fix_subscription_charge,cd_subscription.group_subscription_officer,1,0,0,0
+access_fix_contract_subscription_officer,fix.contract subscription officer,cd_contract_core.model_fix_contract,cd_subscription.group_subscription_officer,1,0,0,0
+access_fix_contract_coverage_rule_subscription_officer,fix.contract.coverage.rule subscription officer,cd_contract_core.model_fix_contract_coverage_rule,cd_subscription.group_subscription_officer,1,0,0,0
+access_fix_contract_billing_period_subscription_officer,fix.contract.billing.period subscription officer,cd_contract_core.model_fix_contract_billing_period,cd_subscription.group_subscription_officer,1,0,0,0
+access_fix_contract_renewal_subscription_officer,fix.contract.renewal subscription officer,cd_contract_core.model_fix_contract_renewal,cd_subscription.group_subscription_officer,1,0,0,0
