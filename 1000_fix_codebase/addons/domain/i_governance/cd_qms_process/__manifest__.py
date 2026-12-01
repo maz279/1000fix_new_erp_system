@@ -22,7 +22,7 @@ management-system patterns:
 - fix.complaint EXTENSION — the M34 -> M23 stubs close: ncr_stub_ref /
   capa_stub_ref become real relations; action_raise_ncr creates the NCR
 """,
-    "version": "19.0.0.3.2",
+    "version": "19.0.0.3.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Quality/Management System",

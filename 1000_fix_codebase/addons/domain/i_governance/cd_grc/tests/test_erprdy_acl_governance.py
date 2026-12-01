@@ -1,0 +1,355 @@
+# ERP readiness ACL wave (1 Dec 2026), owner decision 2 - governance area.
+#
+# Read scope is role-based. A user holding ONLY base.group_user (a basic
+# employee) used to read - and in places create, change and delete - this
+# area's registers through JSON-RPC, because the model ACL granted
+# base.group_user. The rows now grant the role groups that work each
+# register; a plain employee keeps read only where the register is not
+# sensitive (the next wave moves those), and keeps write only on the
+# self-service rows listed in KEPT (each limited by an own-record rule).
+#
+# Every case runs the real ORM call as the user: a plain employee is refused
+# create / write / unlink (and read on a sensitive register); a holder of one
+# role group that works the register still reads it (and writes it where the
+# role writes).
+import itertools
+
+import pytest
+from odoo.exceptions import AccessError
+
+CASES = [
+    # (model, plain employee keeps read, the rights base.group_user had (rwcu), a role group that works it)
+    ("fix.sod.test", True, "1110", "cd_rbac_ext.group_security_officer"),
+    ("fix.privileged.session", True, "1110", "cd_rbac_ext.group_security_officer"),
+    ("fix.jml.event", True, "1110", "hr.group_hr_user"),
+    ("fix.sod.mitigation", True, "1110", "cd_rbac_ext.group_security_officer"),
+    ("fix.jml.permission.line", True, "1100", "cd_rbac_ext.group_access_approver"),
+    ("fix.risk.register", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.control", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.compliance.framework", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.compliance.obligation", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.audit.finding", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.grc.control.test", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.grc.sod.rule", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.grc.licence", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.grc.policy", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.grc.pdpa", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.risk.treatment", True, "1100", "cd_grc.group_grc_officer"),
+    ("fix.risk.event", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.compliance.obligation.occurrence", True, "1100", "cd_grc.group_grc_officer"),
+    ("fix.grc.policy.exception", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.document.template", True, "1110", "cd_document_core.group_document_controller"),
+    ("fix.document.distribution", True, "1110", "cd_document_core.group_document_controller"),
+    ("fix.evidence.pack", True, "1110", "cd_document_core.group_document_controller"),
+    ("fix.evidence.pack.requirement", True, "1111", "cd_document_core.group_document_controller"),
+    ("fix.external.release", True, "1110", "cd_document_core.group_document_controller"),
+    ("fix.knowledge.article", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.tree", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.media", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.bulletin", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.review", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.capture", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.tree.node", True, "1111", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.knowledge.link", True, "1110", "cd_knowledge.group_knowledge_publisher"),
+    ("fix.esignature.envelope", True, "1110", "cd_document_core.group_document_controller"),
+    ("fix.esignature.signer", True, "1111", "cd_document_core.group_document_controller"),
+    ("fix.esignature.wet.signature", True, "1110", "cd_document_core.group_document_controller"),
+    ("fix.data.pipeline", True, "1110", "cd_metric_registry.group_data_governance_officer"),
+    ("fix.data.run", True, "1110", "cd_metric_registry.group_data_governance_officer"),
+    ("fix.data.incident", True, "1110", "cd_metric_registry.group_data_governance_officer"),
+    ("fix.ml.inference.run", True, "1110", "cd_ml_services.group_ml_data_scientist"),
+    ("fix.predictive.maintenance", True, "1110", "cd_stream_registry.group_iot_operator"),
+    ("fix.iot.downsample", True, "1110", "cd_stream_registry.group_iot_operator"),
+    ("fix.iot.action", True, "1110", "cd_stream_registry.group_iot_operator"),
+    ("fix.iot.consent", True, "1110", "cd_stream_registry.group_iot_consent_officer"),
+    ("fix.iot.retention.change", True, "1110", "cd_stream_registry.group_iot_admin"),
+    ("fix.iot.action.part", True, "1111", "cd_stream_registry.group_iot_operator"),
+    ("fix.hse.permit", True, "1110", "cd_hse.group_hse_officer"),
+    ("fix.hse.location.hazard", True, "1110", "cd_hse.group_hse_officer"),
+    ("fix.facility.work.order", True, "1110", "cd_facility.group_facility_manager"),
+    ("fix.site.pm", True, "1110", "cd_facility.group_facility_manager"),
+    ("fix.site.safety", True, "1110", "cd_facility.group_facility_manager"),
+    ("fix.site.incident", True, "1110", "cd_facility.group_facility_manager"),
+    ("fix.site.outage", True, "1110", "cd_facility.group_facility_manager"),
+    ("fix.site.power.test", True, "1110", "cd_facility.group_facility_manager"),
+    ("fix.equipment", True, "1100", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.calibration", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.calibration.reading", True, "1010", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.issue", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.transfer", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.verification", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.oos", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.pm", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.usage", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.loss", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.audit", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.audit.line", True, "1111", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.equipment.retirement", True, "1110", "cd_equipment_register.group_equipment_custodian"),
+    ("fix.vehicle.offroad", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
+    ("fix.vehicle.check", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
+    ("fix.vehicle.pm", True, "1110", "cd_vehicle_ext.group_logistics_manager"),
+    ("fix.vehicle.fuel", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
+    ("fix.vehicle.accident", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
+    ("fix.vehicle.defect", True, "1110", "cd_vehicle_ext.group_fleet_driver"),
+    ("fix.device", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.warranty", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.history", True, "1010", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.estate", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.pm", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.condition", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.identity", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.custody", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.component", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.bulk.load", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.label", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.accessory", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.configuration", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.estate.node", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.estate.placement", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.eol.decision", True, "1111", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.quality.issue", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.maintenance.demand", True, "1100", "cd_facility.group_facility_manager"),
+    ("fix.ncr", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.capa", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.internal.audit", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.policy", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.process", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.review", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.copq", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.review.action", True, "1100", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.objective", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.change.assessment", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.rca", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.capa.action", True, "1111", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.audit.programme", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.audit.finding", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    ("fix.qms.evidence.release", True, "1110", "cd_qms_process.group_qms_quality_manager"),
+    # lead 1 Dec (platform probe): the key register is the security admin roles' only
+    ("fix.encryption.key", False, "1000", "cd_rbac_ext.group_key_custodian"),
+]
+
+KEPT = [
+    # (model, rights a plain employee keeps: self-service, own-record rule)
+    (
+        "fix.workflow.task",
+        ("read", "write"),
+    ),  # an approver decides the inbox task assigned to them (own-rec
+    (
+        "fix.approval.substitution",
+        ("read", "write", "create"),
+    ),  # an approver delegates their own approvals while absent (own-
+    (
+        "fix.access.request",
+        ("read", "write", "create"),
+    ),  # an employee requests access for themselves (own-record rule
+    (
+        "fix.security.incident",
+        ("read", "create"),
+    ),  # any employee reports a security incident (existing rule: own
+    (
+        "fix.vulnerability",
+        ("read", "create"),
+    ),  # any employee reports a vulnerability (existing rule: reporte
+    (
+        "fix.grc.policy.attestation",
+        ("read", "create"),
+    ),  # an employee attests a policy for themselves (own-record rule
+    (
+        "fix.document",
+        ("read", "write", "create"),
+    ),  # an employee files evidence on the records they work, a porta
+    (
+        "fix.document.acknowledgement",
+        ("read", "write"),
+    ),  # a recipient acknowledges a distributed document (own-record
+    (
+        "fix.knowledge.bulletin.recipient",
+        ("read", "write", "create"),
+    ),  # a recipient acknowledges a bulletin (own-record rule in secu
+    (
+        "fix.knowledge.feedback",
+        ("read", "create"),
+    ),  # an employee rates an article they used (own-record rule in s
+    (
+        "fix.itsm.ticket",
+        ("read", "create"),
+    ),  # an employee raises own IT tickets (existing rule: an employe
+    (
+        "fix.hse.incident",
+        ("read", "write", "create"),
+    ),  # any worker reports an incident (A09 rule: own reports unless
+    (
+        "fix.hse.loneworker",
+        ("read", "write", "create"),
+    ),  # a lone worker runs their own check-in session (A09 rule)
+    (
+        "fix.hse.roadcheck",
+        ("read", "write", "create"),
+    ),  # a driver records their own road check (A09 rule)
+    (
+        "fix.hse.work.refusal",
+        ("read", "write", "create"),
+    ),  # a worker records their own right-to-refuse (A09 rule)
+]
+
+_SEQ = itertools.count(1)
+_MISSING_ID = 2_000_000_000
+
+
+def _user(env, groups=()):
+    n = next(_SEQ)
+    ids = [env.ref("base.group_user").id] + [env.ref(g).id for g in groups]
+    return (
+        env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "ACL governance %d" % n,
+                "login": "acl.gov.%d@acl.test" % n,
+                "group_ids": [(6, 0, ids)],
+            }
+        )
+    )
+
+
+def _target(env, model):
+    """An existing row when there is one, else an id no row has: the ACL is
+    checked before the row is looked up, so either proves the refusal."""
+    rec = env[model].sudo().with_context(active_test=False).search([], limit=1)
+    return env[model].browse(rec.id or _MISSING_ID)
+
+
+@pytest.fixture
+def plain(odoo_env):
+    user = _user(odoo_env)
+    baseline = set(odoo_env.ref("base.group_user").all_implied_ids.ids)
+    assert set(user.all_group_ids.ids) <= baseline, "the plain employee must hold nothing else"
+    return user
+
+
+def _acl_refuses(model, right):
+    if model is None:
+        return False
+    try:
+        model.check_access(right)
+    except AccessError:
+        return True
+    return False
+
+
+def _refused(call, model=None, right=None):
+    """True when the ORM refuses the call on access rights. A model whose
+    override raises a business error, or returns early, before the ORM's
+    access check (a create that validates first, an empty write) is then
+    asked the same question by the ORM's own check_access(right). The
+    savepoint keeps the transaction usable either way."""
+    try:
+        with _CR[0].savepoint():
+            call()
+    except AccessError:
+        return True
+    except Exception:  # a business refusal raised before the ACL check
+        return _acl_refuses(model, right)
+    return _acl_refuses(model, right)
+
+
+_CR = [None]
+
+
+@pytest.fixture(autouse=True)
+def _cursor(odoo_env):
+    _CR[0] = odoo_env.cr
+    yield
+    _CR[0] = None
+
+
+def test_plain_employee_cannot_change_any_register(odoo_env, plain):
+    """create / write / unlink as a basic employee: refused on every register."""
+    allowed = []
+    for model, _plain_reads, _perms, _role in CASES:
+        Model = odoo_env[model].with_user(plain)
+        target = _target(odoo_env, model).with_user(plain)
+        for op, call in (
+            ("create", lambda M=Model: M.create({})),
+            ("write", lambda t=target: t.write({})),
+            ("unlink", lambda t=target: t.unlink()),
+        ):
+            if not _refused(call, Model, op):
+                allowed.append("%s.%s" % (model, op))
+    assert not allowed, "a plain employee may still change: %s" % ", ".join(allowed)
+
+
+def test_plain_employee_read_scope(odoo_env, plain):
+    """Read: refused on a sensitive register, kept (for the next wave) on the rest."""
+    wrong = []
+    for model, plain_reads, _perms, _role in CASES:
+        Model = odoo_env[model].with_user(plain)
+        refused = _refused(lambda M=Model: M.search([], limit=1))
+        if refused == plain_reads:
+            wrong.append("%s (%s)" % (model, "refused" if refused else "readable"))
+    assert not wrong, "read scope wrong for a plain employee: %s" % ", ".join(wrong)
+
+
+def test_role_holders_still_work_their_registers(odoo_env):
+    """One holder of a role that works each register still reads it, and
+    creates / writes it where the role writes."""
+    holders, failed = {}, []
+    for model, _plain_reads, perms, role in CASES:
+        holder = holders.get(role) or holders.setdefault(role, _user(odoo_env, [role]))
+        Model = odoo_env[model].with_user(holder)
+        rights = ["read"] + [
+            r for r, p in zip(("write", "create"), perms[1:3], strict=False) if p == "1"
+        ]
+        if _refused(lambda M=Model: M.search([], limit=1)):
+            failed.append("%s read (%s)" % (model, role))
+        for right in rights:
+            if _refused(lambda M=Model, r=right: M.check_access(r)):
+                failed.append("%s %s (%s)" % (model, right, role))
+    assert not failed, "role holders lost access: %s" % ", ".join(failed)
+
+
+def test_self_service_rows_kept(odoo_env, plain):
+    """The self-service rows a basic employee keeps (each one row-limited by
+    an own-record rule)."""
+    lost = []
+    for model, rights in KEPT:
+        Model = odoo_env[model].with_user(plain)
+        for right in rights:
+            if _refused(lambda M=Model, r=right: M.check_access(r)):
+                lost.append("%s %s" % (model, right))
+    assert not lost, "self-service lost: %s" % ", ".join(lost)
+
+
+# ---------------------------------------------------------------------------
+# A kept self-service row is limited to the employee's own rows: an employee
+# raises and edits their own access request, never a colleague's; the Access
+# Approver works every request.
+def test_access_request_is_own_record_self_service(odoo_env, plain):
+    env = odoo_env
+    role = env["fix.role"].search([], limit=1)
+    assert role, "the test database has an M29 role"
+    request_type = env["fix.access.request"]._fields["request_type"].selection
+    request_type = (
+        request_type(env["fix.access.request"]) if callable(request_type) else request_type
+    )
+    mine = (
+        env["fix.access.request"]
+        .with_user(plain)
+        .create(
+            {
+                "request_type": request_type[0][0],
+                "user_id": plain.id,
+                "role_id": role.id,
+                "reason": "need the M15 screens",
+            }
+        )
+    )
+    mine.with_user(plain).write({"reason": "need the M15 screens (edited)"})
+    # the own-record rule: a colleague may not change it, the Access Approver may
+    colleague = _user(env)
+    with pytest.raises(AccessError):
+        mine.with_user(colleague).check_access("write")
+    with pytest.raises(AccessError):
+        mine.with_user(colleague).unlink()
+    approver = _user(env, ["cd_rbac_ext.group_access_approver"])
+    mine.with_user(approver).check_access("write")

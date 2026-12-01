@@ -14,7 +14,7 @@ CD-M63-01/02/04: process automation.
 - Notifying automations PUBLISH EVENTS consumed by the W1 notification
   dispatcher (closes the M63 -> M27 violation — no direct calls)
 """,
-    "version": "19.0.1.2.3",
+    "version": "19.0.1.2.4",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Operations/Automation",
@@ -23,6 +23,7 @@ CD-M63-01/02/04: process automation.
         "security/fix_workflow_engine_groups.xml",
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/workflow_ops_sequences.xml",
         "data/approval_engine_cron.xml",
         "data/fix_aut_event_consumers.xml",

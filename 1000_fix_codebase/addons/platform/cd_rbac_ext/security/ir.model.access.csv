@@ -7,11 +7,11 @@ access_fix_sod_control_system,fix.sod.control.system,model_fix_sod_control,base.
 access_fix_field_rule,fix.field.rule,model_fix_field_rule,base.group_user,1,0,0,0
 access_fix_field_rule_system,fix.field.rule.system,model_fix_field_rule,base.group_system,1,1,1,1
 access_fix_access_request,fix.access.request,model_fix_access_request,base.group_user,1,1,1,0
-access_fix_sod_test,fix.sod.test,model_fix_sod_test,base.group_user,1,1,1,0
-access_fix_privileged_session,fix.privileged.session,model_fix_privileged_session,base.group_user,1,1,1,0
+access_fix_sod_test,fix.sod.test,model_fix_sod_test,base.group_user,1,0,0,0
+access_fix_privileged_session,fix.privileged.session,model_fix_privileged_session,base.group_user,1,0,0,0
 access_fix_sensitive_field,fix.sensitive.field,model_fix_sensitive_field,base.group_user,1,0,0,0
 access_fix_sensitive_field_system,fix.sensitive.field.system,model_fix_sensitive_field,base.group_system,1,1,1,1
-access_fix_jml_event,fix.jml.event,model_fix_jml_event,base.group_user,1,1,1,0
+access_fix_jml_event,fix.jml.event,model_fix_jml_event,base.group_user,1,0,0,0
 access_fix_access_certification,fix.access.certification,model_fix_access_certification,base.group_user,1,0,0,0
 access_fix_access_certification_approver,fix.access.certification.approver,model_fix_access_certification,cd_rbac_ext.group_access_approver,1,1,1,0
 access_fix_access_certification_admin,fix.access.certification.admin,model_fix_access_certification,base.group_erp_manager,1,1,1,0
@@ -24,7 +24,6 @@ access_fix_role_assignment_auditor,fix.role.assignment.auditor,model_fix_role_as
 access_fix_security_audit_anchor,fix.security.audit.anchor,model_fix_security_audit_anchor,base.group_system,1,0,0,0
 access_fix_isolation_tier_system,fix.isolation.tier.system,model_fix_isolation_tier,base.group_system,1,1,1,1
 access_res_partner_access_admin,res.partner.access.admin,base.model_res_partner,base.group_erp_manager,1,1,1,0
-access_fix_encryption_key,fix.encryption.key,model_fix_encryption_key,base.group_user,1,0,0,0
 access_fix_encryption_key_custodian,fix.encryption.key.custodian,model_fix_encryption_key,cd_rbac_ext.group_key_custodian,1,1,1,0
 access_fix_encryption_key_system,fix.encryption.key.system,model_fix_encryption_key,base.group_system,1,1,1,1
 access_fix_security_audit,fix.security.audit.auditor,model_fix_security_audit,cd_rbac_ext.group_security_auditor,1,0,0,0
@@ -32,14 +31,14 @@ access_fix_security_audit_system,fix.security.audit.system,model_fix_security_au
 access_fix_security_incident,fix.security.incident,model_fix_security_incident,base.group_user,1,0,1,0
 access_fix_security_incident_officer,fix.security.incident.officer,model_fix_security_incident,cd_rbac_ext.group_security_officer,1,1,1,0
 access_fix_security_incident_system,fix.security.incident.system,model_fix_security_incident,base.group_system,1,1,1,0
-access_fix_sod_mitigation,fix.sod.mitigation,model_fix_sod_mitigation,base.group_user,1,1,1,0
+access_fix_sod_mitigation,fix.sod.mitigation,model_fix_sod_mitigation,base.group_user,1,0,0,0
 access_fix_sod_mitigation_system,fix.sod.mitigation.system,model_fix_sod_mitigation,base.group_system,1,1,1,1
 access_fix_vulnerability,fix.vulnerability,model_fix_vulnerability,base.group_user,1,0,1,0
 access_fix_vulnerability_officer,fix.vulnerability.officer,model_fix_vulnerability,cd_rbac_ext.group_security_officer,1,1,1,0
 access_fix_vulnerability_system,fix.vulnerability.system,model_fix_vulnerability,base.group_system,1,1,1,0
 access_fix_module_permission,fix.module.permission,model_fix_module_permission,base.group_user,1,0,0,0
 access_fix_module_permission_system,fix.module.permission.system,model_fix_module_permission,base.group_system,1,1,1,1
-access_fix_jml_permission_line,fix.jml.permission.line,model_fix_jml_permission_line,base.group_user,1,1,0,0
+access_fix_jml_permission_line,fix.jml.permission.line,model_fix_jml_permission_line,base.group_user,1,0,0,0
 access_fix_jml_permission_line_system,fix.jml.permission.line.system,model_fix_jml_permission_line,base.group_system,1,1,1,1
 access_fix_service_account_owner,fix.service.account.owner,model_fix_service_account,base.group_user,1,0,0,0
 access_fix_service_account_officer,fix.service.account.officer,model_fix_service_account,cd_rbac_ext.group_security_officer,1,1,1,0
@@ -47,3 +46,15 @@ access_fix_service_account_approver,fix.service.account.approver,model_fix_servi
 access_fix_service_account_system,fix.service.account.system,model_fix_service_account,base.group_system,1,1,1,0
 access_fix_security_pentest_officer,fix.security.pentest.officer,model_fix_security_pentest,cd_rbac_ext.group_security_officer,1,1,1,0
 access_fix_security_pentest_system,fix.security.pentest.system,model_fix_security_pentest,base.group_system,1,1,1,0
+access_fix_sod_test_security_officer,fix.sod.test security officer,model_fix_sod_test,cd_rbac_ext.group_security_officer,1,1,1,0
+access_fix_sod_test_security_auditor,fix.sod.test security auditor,model_fix_sod_test,cd_rbac_ext.group_security_auditor,1,1,1,0
+access_fix_privileged_session_security_officer,fix.privileged.session security officer,model_fix_privileged_session,cd_rbac_ext.group_security_officer,1,1,1,0
+access_fix_privileged_session_key_custodian,fix.privileged.session key custodian,model_fix_privileged_session,cd_rbac_ext.group_key_custodian,1,1,1,0
+access_fix_jml_event_hr_user,fix.jml.event hr user,model_fix_jml_event,hr.group_hr_user,1,1,1,0
+access_fix_jml_event_access_approver,fix.jml.event access approver,model_fix_jml_event,cd_rbac_ext.group_access_approver,1,1,1,0
+access_fix_jml_event_hr_manager,fix.jml.event hr manager,model_fix_jml_event,hr.group_hr_manager,1,1,1,0
+access_fix_sod_mitigation_security_officer,fix.sod.mitigation security officer,model_fix_sod_mitigation,cd_rbac_ext.group_security_officer,1,1,1,0
+access_fix_sod_mitigation_fix_sod_exception_approver,fix.sod.mitigation fix sod exception approver,model_fix_sod_mitigation,cd_rbac_ext.group_fix_sod_exception_approver,1,1,1,0
+access_fix_jml_permission_line_access_approver,fix.jml.permission.line access approver,model_fix_jml_permission_line,cd_rbac_ext.group_access_approver,1,1,0,0
+access_fix_encryption_key_security_officer,fix.encryption.key security officer,model_fix_encryption_key,cd_rbac_ext.group_security_officer,1,0,0,0
+access_fix_encryption_key_security_auditor,fix.encryption.key security auditor,model_fix_encryption_key,cd_rbac_ext.group_security_auditor,1,0,0,0

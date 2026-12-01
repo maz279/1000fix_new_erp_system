@@ -1,31 +1,98 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_device,fix.device,model_fix_device,base.group_user,1,1,1,0
-access_fix_warranty,fix.warranty,model_fix_warranty,base.group_user,1,1,1,0
+access_fix_device,fix.device,model_fix_device,base.group_user,1,0,0,0
+access_fix_warranty,fix.warranty,model_fix_warranty,base.group_user,1,0,0,0
 access_fix_device_ownership,fix.device.ownership,model_fix_device_ownership,base.group_user,1,0,0,0
 access_fix_device_ownership_agent,fix.device.ownership agent,model_fix_device_ownership,group_device_registry_user,1,1,1,0
-access_fix_device_history,fix.device.history,model_fix_device_history,base.group_user,1,0,1,0
+access_fix_device_history,fix.device.history,model_fix_device_history,base.group_user,1,0,0,0
 access_fix_device_part_compatibility,fix.device.part.compatibility,model_fix_device_part_compatibility,base.group_user,1,0,0,0
 access_fix_device_part_compatibility_manager,fix.device.part.compatibility manager,model_fix_device_part_compatibility,group_device_branch_manager,1,1,1,1
-access_fix_device_estate,fix.device.estate,model_fix_device_estate,base.group_user,1,1,1,0
+access_fix_device_estate,fix.device.estate,model_fix_device_estate,base.group_user,1,0,0,0
 access_fix_device_estate_manager,fix.device.estate manager,model_fix_device_estate,group_device_branch_manager,1,1,1,1
-access_fix_device_pm,fix.device.pm,model_fix_device_pm,base.group_user,1,1,1,0
+access_fix_device_pm,fix.device.pm,model_fix_device_pm,base.group_user,1,0,0,0
 access_fix_device_pm_manager,fix.device.pm manager,model_fix_device_pm,group_device_branch_manager,1,1,1,1
-access_fix_device_condition,fix.device.condition,model_fix_device_condition,base.group_user,1,1,1,0
-access_fix_device_identity,fix.device.identity,model_fix_device_identity,base.group_user,1,1,1,0
-access_fix_device_custody,fix.device.custody,model_fix_device_custody,base.group_user,1,1,1,0
-access_fix_device_component,fix.device.component,model_fix_device_component,base.group_user,1,1,1,0
+access_fix_device_condition,fix.device.condition,model_fix_device_condition,base.group_user,1,0,0,0
+access_fix_device_identity,fix.device.identity,model_fix_device_identity,base.group_user,1,0,0,0
+access_fix_device_custody,fix.device.custody,model_fix_device_custody,base.group_user,1,0,0,0
+access_fix_device_component,fix.device.component,model_fix_device_component,base.group_user,1,0,0,0
 access_fix_device_identifier,fix.device.identifier,model_fix_device_identifier,base.group_user,1,0,0,0
 access_fix_device_merge,fix.device.merge,model_fix_device_merge,base.group_user,1,0,0,0
-access_fix_device_bulk_load,fix.device.bulk.load,model_fix_device_bulk_load,base.group_user,1,1,1,0
+access_fix_device_bulk_load,fix.device.bulk.load,model_fix_device_bulk_load,base.group_user,1,0,0,0
 access_fix_device_bulk_load_manager,fix.device.bulk.load manager,model_fix_device_bulk_load,group_device_branch_manager,1,1,1,1
 access_fix_device_bulk_line,fix.device.bulk.line,model_fix_device_bulk_line,base.group_user,1,0,0,0
-access_fix_device_label,fix.device.label,model_fix_device_label,base.group_user,1,1,1,0
-access_fix_device_accessory,fix.device.accessory,model_fix_device_accessory,base.group_user,1,1,1,0
-access_fix_device_configuration,fix.device.configuration,model_fix_device_configuration,base.group_user,1,1,1,0
+access_fix_device_label,fix.device.label,model_fix_device_label,base.group_user,1,0,0,0
+access_fix_device_accessory,fix.device.accessory,model_fix_device_accessory,base.group_user,1,0,0,0
+access_fix_device_configuration,fix.device.configuration,model_fix_device_configuration,base.group_user,1,0,0,0
 access_fix_device_population_change,fix.device.population.change,model_fix_device_population_change,base.group_user,1,0,0,0
 access_fix_device_population_change_agent,fix.device.population.change agent,model_fix_device_population_change,group_device_registry_user,1,1,1,0
-access_fix_device_estate_node,fix.device.estate.node,model_fix_device_estate_node,base.group_user,1,1,1,0
+access_fix_device_estate_node,fix.device.estate.node,model_fix_device_estate_node,base.group_user,1,0,0,0
 access_fix_device_estate_node_manager,fix.device.estate.node manager,model_fix_device_estate_node,group_device_branch_manager,1,1,1,1
-access_fix_device_estate_placement,fix.device.estate.placement,model_fix_device_estate_placement,base.group_user,1,1,1,0
-access_fix_device_eol_decision,fix.device.eol.decision,model_fix_device_eol_decision,base.group_user,1,1,1,1
-access_fix_device_quality_issue,fix.device.quality.issue,model_fix_device_quality_issue,base.group_user,1,1,1,0
+access_fix_device_estate_placement,fix.device.estate.placement,model_fix_device_estate_placement,base.group_user,1,0,0,0
+access_fix_device_eol_decision,fix.device.eol.decision,model_fix_device_eol_decision,base.group_user,1,0,0,0
+access_fix_device_quality_issue,fix.device.quality.issue,model_fix_device_quality_issue,base.group_user,1,0,0,0
+access_fix_device_device_registry_user,fix.device device registry user,model_fix_device,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_ws_front_desk,fix.device ws front desk,model_fix_device,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_ws_service_orders,fix.device ws service orders,model_fix_device,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_ws_devices,fix.device ws devices,model_fix_device,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_device_branch_manager,fix.device device branch manager,model_fix_device,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_warranty_device_registry_user,fix.warranty device registry user,model_fix_warranty,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_warranty_warranty_officer,fix.warranty warranty officer,model_fix_warranty,cd_device_registry.group_warranty_officer,1,1,1,0
+access_fix_warranty_ws_front_desk,fix.warranty ws front desk,model_fix_warranty,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_warranty_ws_service_orders,fix.warranty ws service orders,model_fix_warranty,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_warranty_ws_devices,fix.warranty ws devices,model_fix_warranty,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_warranty_device_branch_manager,fix.warranty device branch manager,model_fix_warranty,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_history_device_registry_user,fix.device.history device registry user,model_fix_device_history,cd_device_registry.group_device_registry_user,1,0,1,0
+access_fix_device_history_ws_front_desk,fix.device.history ws front desk,model_fix_device_history,cd_rbac_ext.group_ws_front_desk,1,0,1,0
+access_fix_device_history_ws_service_orders,fix.device.history ws service orders,model_fix_device_history,cd_rbac_ext.group_ws_service_orders,1,0,1,0
+access_fix_device_history_ws_devices,fix.device.history ws devices,model_fix_device_history,cd_rbac_ext.group_ws_devices,1,0,1,0
+access_fix_device_history_device_branch_manager,fix.device.history device branch manager,model_fix_device_history,cd_device_registry.group_device_branch_manager,1,0,1,0
+access_fix_device_estate_device_registry_user,fix.device.estate device registry user,model_fix_device_estate,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_pm_device_registry_user,fix.device.pm device registry user,model_fix_device_pm,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_condition_device_registry_user,fix.device.condition device registry user,model_fix_device_condition,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_condition_ws_front_desk,fix.device.condition ws front desk,model_fix_device_condition,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_condition_ws_service_orders,fix.device.condition ws service orders,model_fix_device_condition,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_condition_ws_devices,fix.device.condition ws devices,model_fix_device_condition,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_condition_device_branch_manager,fix.device.condition device branch manager,model_fix_device_condition,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_identity_device_registry_user,fix.device.identity device registry user,model_fix_device_identity,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_identity_ws_front_desk,fix.device.identity ws front desk,model_fix_device_identity,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_identity_ws_service_orders,fix.device.identity ws service orders,model_fix_device_identity,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_identity_ws_devices,fix.device.identity ws devices,model_fix_device_identity,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_identity_device_branch_manager,fix.device.identity device branch manager,model_fix_device_identity,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_custody_device_registry_user,fix.device.custody device registry user,model_fix_device_custody,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_custody_ws_front_desk,fix.device.custody ws front desk,model_fix_device_custody,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_custody_ws_service_orders,fix.device.custody ws service orders,model_fix_device_custody,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_custody_ws_devices,fix.device.custody ws devices,model_fix_device_custody,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_custody_device_branch_manager,fix.device.custody device branch manager,model_fix_device_custody,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_component_device_registry_user,fix.device.component device registry user,model_fix_device_component,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_component_ws_front_desk,fix.device.component ws front desk,model_fix_device_component,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_component_ws_service_orders,fix.device.component ws service orders,model_fix_device_component,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_component_ws_devices,fix.device.component ws devices,model_fix_device_component,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_component_device_branch_manager,fix.device.component device branch manager,model_fix_device_component,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_bulk_load_device_registry_user,fix.device.bulk.load device registry user,model_fix_device_bulk_load,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_label_device_registry_user,fix.device.label device registry user,model_fix_device_label,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_label_ws_front_desk,fix.device.label ws front desk,model_fix_device_label,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_label_ws_service_orders,fix.device.label ws service orders,model_fix_device_label,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_label_ws_devices,fix.device.label ws devices,model_fix_device_label,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_label_device_branch_manager,fix.device.label device branch manager,model_fix_device_label,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_accessory_device_registry_user,fix.device.accessory device registry user,model_fix_device_accessory,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_accessory_ws_front_desk,fix.device.accessory ws front desk,model_fix_device_accessory,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_accessory_ws_service_orders,fix.device.accessory ws service orders,model_fix_device_accessory,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_accessory_ws_devices,fix.device.accessory ws devices,model_fix_device_accessory,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_accessory_device_branch_manager,fix.device.accessory device branch manager,model_fix_device_accessory,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_configuration_device_registry_user,fix.device.configuration device registry user,model_fix_device_configuration,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_configuration_ws_front_desk,fix.device.configuration ws front desk,model_fix_device_configuration,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_configuration_ws_service_orders,fix.device.configuration ws service orders,model_fix_device_configuration,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_configuration_ws_devices,fix.device.configuration ws devices,model_fix_device_configuration,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_configuration_device_branch_manager,fix.device.configuration device branch manager,model_fix_device_configuration,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_estate_node_device_registry_user,fix.device.estate.node device registry user,model_fix_device_estate_node,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_estate_placement_device_registry_user,fix.device.estate.placement device registry user,model_fix_device_estate_placement,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_estate_placement_ws_front_desk,fix.device.estate.placement ws front desk,model_fix_device_estate_placement,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_estate_placement_ws_service_orders,fix.device.estate.placement ws service orders,model_fix_device_estate_placement,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_estate_placement_ws_devices,fix.device.estate.placement ws devices,model_fix_device_estate_placement,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_estate_placement_device_branch_manager,fix.device.estate.placement device branch manager,model_fix_device_estate_placement,cd_device_registry.group_device_branch_manager,1,1,1,0
+access_fix_device_eol_decision_device_registry_user,fix.device.eol.decision device registry user,model_fix_device_eol_decision,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_eol_decision_device_branch_manager,fix.device.eol.decision device branch manager,model_fix_device_eol_decision,cd_device_registry.group_device_branch_manager,1,1,1,1
+access_fix_device_quality_issue_device_registry_user,fix.device.quality.issue device registry user,model_fix_device_quality_issue,cd_device_registry.group_device_registry_user,1,1,1,0
+access_fix_device_quality_issue_ws_front_desk,fix.device.quality.issue ws front desk,model_fix_device_quality_issue,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_device_quality_issue_ws_service_orders,fix.device.quality.issue ws service orders,model_fix_device_quality_issue,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_device_quality_issue_ws_devices,fix.device.quality.issue ws devices,model_fix_device_quality_issue,cd_rbac_ext.group_ws_devices,1,1,1,0
+access_fix_device_quality_issue_device_branch_manager,fix.device.quality.issue device branch manager,model_fix_device_quality_issue,cd_device_registry.group_device_branch_manager,1,1,1,0
