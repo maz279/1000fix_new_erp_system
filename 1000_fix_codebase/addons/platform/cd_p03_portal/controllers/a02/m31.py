@@ -8,6 +8,7 @@ import logging
 from odoo import fields, http
 from odoo.http import request
 
+from ..p03_read_scope import works_module
 from ..p03_service_order_api import _require_internal
 from ._scope import dhaka_today, period_note, scope_domain, scoped, scoped_count
 
@@ -662,6 +663,11 @@ class P03M31Controller(http.Controller):
     def workshop_kpis(self, **kw):
         _require_internal(request.env)
         try:
+            # ERP readiness round 2 (N1, owner decision 2): the tiles aggregate
+            # the module's registers as superuser; a caller whose role does
+            # not work the module sees none of them
+            if not works_module(request.env, "M31"):
+                return {"M31": {}}
             return {"M31": kpis(request.env)}
         except Exception:
             _logger.exception("p03 workshop_kpis failed")

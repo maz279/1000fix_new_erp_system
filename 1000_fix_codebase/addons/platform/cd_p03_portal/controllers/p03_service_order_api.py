@@ -133,6 +133,12 @@ class P03ServiceOrderApiController(http.Controller):
         _require_internal(env)
         Order = env["fix.service.order"]
         today = fields.Date.context_today(env.user)
+        if not Order.has_access("read"):
+            # ERP readiness round 2 (N1, owner decision 2): service orders are
+            # read by the roles that work them. Every signed-in user lands on
+            # the Role Center: one who works no service order sees no service
+            # figure, never a refusal of the whole page.
+            return self._stats_without_service_orders(env)
 
         day_start = _utc_midnight(env, today)
         open_count = Order.search_count([("state", "not in", list(_DONE_STATES))])
@@ -250,6 +256,50 @@ class P03ServiceOrderApiController(http.Controller):
             ],
             "branches": [b["name"] for b in branches],
             "technicians": [t["name"] for t in technicians],
+            "company": {
+                "name": company.name,
+                "vat": company.vat or "",
+                "phone": company.phone or "",
+            },
+        }
+
+    @staticmethod
+    def _stats_without_service_orders(env):
+        """The Role Center of a user outside the service roles: the service
+        figures are absent (None), the user's own activities and the company
+        are shown."""
+        activities = env["mail.activity"].search_read(
+            [("user_id", "=", env.uid)],
+            ["res_model", "res_id", "res_name", "summary", "activity_type_id", "date_deadline"],
+            order="date_deadline asc",
+            limit=10,
+        )
+        company = env.company
+        return {
+            "service_orders_visible": False,
+            "open_orders": None,
+            "intake_today": None,
+            "delivered_today": None,
+            "sla_at_risk": None,
+            "revenue_mtd": None,
+            "first_time_fix": None,
+            "by_state": {},
+            "channel_mix": {},
+            "trend": {"labels": [], "values": []},
+            "worklist": {"sla_at_risk": None, "unassigned_wos": None, "awaiting_approval": None},
+            "my_activities": [
+                {
+                    "res_model": a["res_model"],
+                    "res_id": a["res_id"],
+                    "res_name": a["res_name"] or a["summary"] or a["res_model"] or "Activity",
+                    "summary": a["summary"]
+                    or (a["activity_type_id"][1] if a["activity_type_id"] else ""),
+                    "deadline": a["date_deadline"],
+                }
+                for a in activities
+            ],
+            "branches": [],
+            "technicians": [],
             "company": {
                 "name": company.name,
                 "vat": company.vat or "",
@@ -783,6 +833,10 @@ class P03ServiceOrderApiController(http.Controller):
         never invented (null when absent)."""
         env = request.env
         _require_internal(env)
+        if not env["fix.service.order"].has_access("read"):
+            # N1 (owner decision 2): the map reads orders and work orders as
+            # superuser and lists their customers; it is a service role's.
+            return {"success": False, "error": "The dispatch map is for the service roles."}
         known_coords = {
             "khulna": (22.8456, 89.5403),
             "chittagong": (22.3569, 91.7832),
@@ -1011,6 +1065,14 @@ class P03ServiceOrderApiController(http.Controller):
         env = request.env
         _require_internal(env)
         today = fields.Date.context_today(env.user)
+        if not env["fix.service.order"].has_access("read"):
+            # N1 (owner decision 2): the consoles read orders as superuser for
+            # their aggregates, and list customers and devices. Only a user
+            # whose role reads service orders opens them.
+            return {
+                "success": False,
+                "error": "The branch and workshop consoles are for the service roles.",
+            }
         Order = env["fix.service.order"].sudo()
 
         try:

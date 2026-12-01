@@ -47,7 +47,12 @@ def _event(env, claim, event_type):
 
 def test_plain_users_read_claims_and_the_roles_do_the_work(wc):
     claim = wc.claim()
-    assert _as(claim, wc.plain).claim_no == claim.claim_no  # read is kept
+    # ERP readiness round 2 (N1, owner decision 2 of 30 Nov 2026): read scope is
+    # role-based, so a plain employee no longer reads claims (read was kept here
+    # before that decision); the clerk who works them does
+    with wc.refused(AccessError):
+        _as(claim, wc.plain).read(["claim_no"])
+    assert _as(claim, wc.clerk).claim_no == claim.claim_no
     with wc.refused(AccessError):
         _as(claim, wc.plain).write({"warranty_product_id": False, "brand_id": wc.other_brand.id})
     with wc.refused(AccessError):
