@@ -578,8 +578,9 @@ def test_a12f_e7_violation_report_sees_dual_holder(c):
         {"group_ids": [(4, g.id) for g in rg(c, "R-19") | rg(c, "R-26")]}
     )
     control = c.env["fix.sod.control"].sudo().search([("code", "=", "SOD-01")])
-    run = c.env["fix.sod.test"].with_user(c.p).create({"control_id": control.id})
-    run.with_user(c.p).action_run()
+    # ERP readiness ACL wave: a control test is run by the security officer
+    run = c.env["fix.sod.test"].with_user(c.off1).create({"control_id": control.id})
+    run.with_user(c.off1).action_run()
     assert run.result == "fail"
     rows = c.env["fix.sod.control"].sudo().fix_report_violations()["violations"]
     assert [r for r in rows if r["control"] == "SOD-01" and r["user_id"] == c.tgt.id]
@@ -836,21 +837,23 @@ def test_a12f_e12_applier_is_neither_beneficiary_nor_filer(c):
 
 
 def test_a12f_e12_leaver_for_a_cannot_name_b(c):
+    # ERP readiness ACL wave: JML events are filed by HR (the employee is still
+    # resolved from the event, never from the typed user)
     ev = (
         c.env["fix.jml.event"]
-        .with_user(c.p)
+        .with_user(c.hr)
         .create({"event_type": "leaver", "employee_id": c.e_p.id, "user_id": c.mgr.id})
     )
     assert ev.user_id == c.p
     nologin = _emp(c.env, False, "a12f nologin")
     ev2 = (
         c.env["fix.jml.event"]
-        .with_user(c.p)
+        .with_user(c.hr)
         .create({"event_type": "leaver", "employee_id": nologin.id, "user_id": c.mgr.id})
     )
     assert not ev2.user_id
     with pytest.raises(REFUSED):
-        ev.with_user(c.p).write({"user_id": c.mgr.id})
+        ev.with_user(c.hr).write({"user_id": c.mgr.id})
 
 
 def test_a12f_e12_walk_filed_by_hr_applied_by_approver(c, p03):
@@ -1246,7 +1249,12 @@ def _seed_rows(c, tag):
 def test_a12f_e20_clean_chain_is_a_result_not_an_error(c, p03):
     _seed_rows(c, "clean")
     row = c.env["fix.security.audit"].sudo().search([], limit=1)
-    res = p03.action(c.p, model="fix.security.audit", ids=[row.id], method="action_verify_chain")
+    res = p03.action(
+        c.off1,  # the security office verifies the chain (ACL wave)
+        model="fix.security.audit",
+        ids=[row.id],
+        method="action_verify_chain",
+    )
     assert res["success"], res
     assert "0 discontinuity" in res["result"]["note"] and "legacy-format" in res["result"]["note"]
 
@@ -1344,7 +1352,7 @@ def test_a12f_e20_each_action_writes_a_row(c, act):
 def test_a12f_e21_run_stamps_itself_and_stays_on_its_control(c, p03):
     control = c.env["fix.sod.control"].sudo().search([("code", "=", "SOD-01")])
     res = p03.write(
-        c.p,
+        c.off1,  # ERP readiness ACL wave: a control test is the security officer's
         model="fix.sod.test",
         values={
             "control_id": control.id,
@@ -1356,16 +1364,16 @@ def test_a12f_e21_run_stamps_itself_and_stays_on_its_control(c, p03):
     assert res.get("id"), res
     run = c.env["fix.sod.test"].sudo().browse(res["id"])
     assert run.tested_by_id != c.admin and run.users_checked != 999 and run.tested_on.year != 2020
-    ok = p03.action(c.p, model="fix.sod.test", ids=[run.id], method="action_run")
+    ok = p03.action(c.off1, model="fix.sod.test", ids=[run.id], method="action_run")
     assert ok["success"], ok
-    assert run.tested_by_id == c.p and run.users_checked > 0
+    assert run.tested_by_id == c.off1 and run.users_checked > 0
     other = c.env["fix.sod.control"].sudo().search([("code", "=", "SOD-02")])
     with pytest.raises(UserError):
-        run.with_user(c.p).write({"control_id": other.id})
+        run.with_user(c.off1).write({"control_id": other.id})
     with pytest.raises(REFUSED):
-        run.with_user(c.p).write({"tested_on": str(c.today + timedelta(days=30))})
+        run.with_user(c.off1).write({"tested_on": str(c.today + timedelta(days=30))})
     with pytest.raises(UserError):
-        run.with_user(c.p).action_run()
+        run.with_user(c.off1).action_run()
 
 
 def test_a12f_e21_scheduled_measurement_ships_and_runs(c):
@@ -1743,12 +1751,16 @@ def test_a12f_e28_masked_rule_and_write_back_cannot_overwrite(c, p03):
     entry = next(f for f in form["fields"] if f["name"] == "description")
     assert entry["readonly"] and form["record"]["description"] == "***"
     # someone who may write the model but is not cleared posts the form back
+    # (a role of its own: since the ERP readiness ACL wave the workspace acts
+    # by id only for a role that works the register, not base.group_user)
+    editor_group = c.env["res.groups"].sudo().create({"name": "a12f role editor group"})
     editor = _user(c.env, "a12f_editor")
+    editor.sudo().write({"group_ids": [(4, editor_group.id)]})
     c.env["ir.model.access"].sudo().create(
         {
             "name": "a12f role editor",
             "model_id": c.env["ir.model"]._get("fix.role").id,
-            "group_id": c.env.ref("base.group_user").id,
+            "group_id": editor_group.id,
             "perm_read": True,
             "perm_write": True,
         }

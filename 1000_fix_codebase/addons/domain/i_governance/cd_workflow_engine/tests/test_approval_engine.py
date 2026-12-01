@@ -16,6 +16,9 @@ REFUSED = (UserError, ValidationError, AccessError)
 T2 = "cd_entity_config.group_dofa_tier_2"
 T3 = "cd_entity_config.group_dofa_tier_3"
 
+# the roles that raise the engine's probe records (ERP readiness ACL wave)
+WORKING_ROLES = ("cd_cx_feedback.group_cx_officer", "cd_rbac_ext.group_ws_front_desk")
+
 
 @pytest.fixture
 def env(odoo_env):
@@ -30,6 +33,10 @@ def make_user(env):
 
     def _make(*xmlids, employee=False):
         counter["n"] += 1
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the engine's probe
+        # records (complaints, discounts) are raised by the roles that work
+        # them, no longer by base.group_user alone
+        xmlids = (*WORKING_ROLES, *xmlids)
         groups = [env.ref("base.group_user").id] + [env.ref(x).id for x in xmlids]
         user = (
             env["res.users"]

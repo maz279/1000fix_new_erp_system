@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness ACL wave (1 Dec 2026, owner decision 2): the self-service
+  rows a basic employee (base.group_user) keeps write on. Each rule limits
+  create / write / unlink to the employee's own rows; the roles that work the
+  register act on every row. Read is untouched (perm_read False).
+
+  GLOBAL on purpose: a rule on base.group_user would be OR-ed with the
+  generated operating-unit rule of the same group and narrow nothing.
+-->
+<odoo>
+    <record id="rule_fix_facility_work_order_self_service" model="ir.rule">
+        <field name="name">fix.facility.work.order: an employee reports a fault and the assigned engineer works it</field>
+        <field name="model_id" ref="model_fix_facility_work_order"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_facility.group_facility_manager') or user.has_group('cd_facility.group_branch_operations_lead') or user.has_group('cd_facility.group_operations_director') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('create_uid', '=', user.id), ('assigned_to.user_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_site_incident_self_service" model="ir.rule">
+        <field name="name">fix.site.incident: an employee reports a site security incident and edits only their own report</field>
+        <field name="model_id" ref="model_fix_site_incident"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_facility.group_facility_manager') or user.has_group('cd_facility.group_branch_operations_lead') or user.has_group('cd_facility.group_operations_director') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('create_uid', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_site_outage_self_service" model="ir.rule">
+        <field name="name">fix.site.outage: an employee logs a branch outage and edits only their own log</field>
+        <field name="model_id" ref="model_fix_site_outage"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_facility.group_facility_manager') or user.has_group('cd_facility.group_branch_operations_lead') or user.has_group('cd_facility.group_operations_director') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('create_uid', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_site_power_test_self_service" model="ir.rule">
+        <field name="name">fix.site.power.test: an employee records a generator / UPS test and edits only their own record</field>
+        <field name="model_id" ref="model_fix_site_power_test"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_facility.group_facility_manager') or user.has_group('cd_facility.group_branch_operations_lead') or user.has_group('cd_facility.group_operations_director') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('create_uid', '=', user.id)]</field>
+    </record>
+</odoo>

@@ -344,7 +344,8 @@ class TestServingAndRuns:
             assert model.serving_version_id, "%s must have a deployed baseline" % xmlid
 
     def test_a_run_is_born_draft_and_the_engine_half_is_not_typeable(self, env, make_user):
-        plain = make_user()
+        # decision 2 (ACL wave 1 Dec): runs are an ML role's, not base.group_user's
+        plain = make_user(SCIENTIST)
         model = _model(env)
         with pytest.raises(UserError, match="(?i)created as a DRAFT"):
             env["fix.ml.inference.run"].with_user(plain).create(
@@ -359,7 +360,8 @@ class TestServingAndRuns:
         assert run.state == "draft"
 
     def test_the_engine_half_is_not_writable_but_the_human_half_is(self, env, make_user):
-        plain = make_user()
+        # decision 2 (ACL wave 1 Dec): runs are an ML role's, not base.group_user's
+        plain = make_user(SCIENTIST)
         # a computed run with a suggestion, on the seeded engine
         seeded = env["fix.ml.model"].search([("code", "=", "LEAD_SCORE_V1")], limit=1)
         run = env["fix.ml.inference.run"].create(
@@ -464,7 +466,8 @@ class TestCallerScope:
     def test_a_caller_cannot_score_another_companys_lead(self, env, make_user):
         company_b = env["res.company"].create({"name": "M26 Probe Co B"})
         lead_b = _lead(env, company_id=company_b.id)
-        caller = make_user()  # allowed companies: the default company only
+        # decision 2 (ACL wave 1 Dec): runs are an ML role's, not base.group_user's
+        caller = make_user(SCIENTIST)
         seeded = env["fix.ml.model"].search([("code", "=", "LEAD_SCORE_V1")], limit=1)
         run = (
             env["fix.ml.inference.run"]
@@ -478,7 +481,9 @@ class TestCallerScope:
         ), "the X01 sudo-browse leak: the caller used to read any company's lead"
 
     def test_a_caller_scores_their_own_company_lead(self, env, make_user):
-        caller = make_user()
+        # decision 2 (ACL wave 1 Dec): runs are an ML role's, not base.group_user's;
+        # the engine reads the lead as the caller, so the caller works sales too
+        caller = make_user(SCIENTIST, "sales_team.group_sale_salesman_all_leads")
         lead = _lead(env)  # default company
         seeded = env["fix.ml.model"].search([("code", "=", "LEAD_SCORE_V1")], limit=1)
         run = (

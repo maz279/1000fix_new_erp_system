@@ -1,28 +1,110 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_party_role,fix.party.role,model_fix_party_role,base.group_user,1,1,1,0
-access_fix_party_hierarchy,fix.party.hierarchy,model_fix_party_hierarchy,base.group_user,1,1,1,0
-access_fix_identity_document,fix.identity.document,model_fix_identity_document,base.group_user,1,1,1,0
-access_fix_consent,fix.consent,model_fix_consent,base.group_user,1,1,1,0
-access_fix_dedup_rule,fix.dedup.rule,model_fix_dedup_rule,base.group_user,1,1,1,0
-access_fix_transparency_notice,fix.transparency.notice,model_fix_transparency_notice,base.group_user,1,1,1,0
-access_fix_otp_log,fix.otp.log,model_fix_otp_log,base.group_user,1,1,1,0
-access_fix_registration_approval,fix.registration.approval,model_fix_registration_approval,base.group_user,1,1,1,0
-access_fix_party_duplicate,fix.party.duplicate,model_fix_party_duplicate,base.group_user,1,1,1,0
-access_fix_party_merge,fix.party.merge,model_fix_party_merge,base.group_user,1,1,1,0
-access_fix_party_quality,fix.party.quality,model_fix_party_quality,base.group_user,1,1,1,0
-access_fix_rights_request,fix.rights.request,model_fix_rights_request,base.group_user,1,1,1,0
-access_fix_segment,fix.segment,model_fix_segment,base.group_user,1,1,1,0
-access_fix_segment_membership,fix.segment.membership,model_fix_segment_membership,base.group_user,1,1,1,0
-access_fix_bd_address_party,fix.bd.address party use,cd_entity_config.model_fix_bd_address,base.group_user,1,1,1,0
-access_fix_dedup_job,fix.dedup.job,model_fix_dedup_job,base.group_user,1,1,1,0
+access_fix_dedup_rule,fix.dedup.rule,model_fix_dedup_rule,base.group_user,1,0,0,0
+access_fix_transparency_notice,fix.transparency.notice,model_fix_transparency_notice,base.group_user,1,0,0,0
+access_fix_segment,fix.segment,model_fix_segment,base.group_user,1,0,0,0
+access_fix_bd_address_party,fix.bd.address party use,cd_entity_config.model_fix_bd_address,base.group_user,1,0,0,0
 access_fix_dedup_job_mgr,fix.dedup.job manager,model_fix_dedup_job,cd_entity_config.group_dofa_tier_2,1,1,1,1
-access_fix_party_repoint_log,fix.party.repoint.log,model_fix_party_repoint_log,base.group_user,1,0,0,0
-access_fix_party_import_batch,fix.party.import.batch,model_fix_party_import_batch,base.group_user,1,0,0,0
-access_fix_party_import_line,fix.party.import.line,model_fix_party_import_line,base.group_user,1,0,0,0
 access_fix_party_import_batch_loader,fix.party.import.batch loader,model_fix_party_import_batch,cd_party_master.group_party_registration_admin,1,1,1,1
 access_fix_party_import_line_loader,fix.party.import.line loader,model_fix_party_import_line,cd_party_master.group_party_registration_admin,1,1,1,1
-access_fix_processing_record,fix.processing.record,model_fix_processing_record,base.group_user,1,0,0,0
 access_fix_processing_record_dpo,fix.processing.record dpo,model_fix_processing_record,cd_party_master.group_party_dpo,1,0,1,0
-access_fix_contact_point,fix.contact.point,model_fix_contact_point,base.group_user,1,1,1,0
-access_fix_party_relationship,fix.party.relationship,model_fix_party_relationship,base.group_user,1,1,1,0
-access_fix_party_contact_role,fix.party.contact.role,model_fix_party_contact_role,base.group_user,1,1,1,0
+access_fix_party_role_party_data_steward,fix.party.role party data steward,model_fix_party_role,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_role_party_registration_admin,fix.party.role party registration admin,model_fix_party_role,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_role_party_dpo,fix.party.role party dpo,model_fix_party_role,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_hierarchy_party_data_steward,fix.party.hierarchy party data steward,model_fix_party_hierarchy,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_hierarchy_party_registration_admin,fix.party.hierarchy party registration admin,model_fix_party_hierarchy,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_hierarchy_party_dpo,fix.party.hierarchy party dpo,model_fix_party_hierarchy,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_identity_document_party_data_steward,fix.identity.document party data steward,model_fix_identity_document,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_identity_document_party_registration_admin,fix.identity.document party registration admin,model_fix_identity_document,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_identity_document_party_dpo,fix.identity.document party dpo,model_fix_identity_document,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_consent_party_dpo,fix.consent party dpo,model_fix_consent,cd_party_master.group_party_dpo,1,1,1,0
+access_fix_consent_party_data_steward,fix.consent party data steward,model_fix_consent,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_dedup_rule_party_data_steward,fix.dedup.rule party data steward,model_fix_dedup_rule,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_transparency_notice_party_dpo,fix.transparency.notice party dpo,model_fix_transparency_notice,cd_party_master.group_party_dpo,1,1,1,0
+access_fix_otp_log_party_data_steward,fix.otp.log party data steward,model_fix_otp_log,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_otp_log_party_registration_admin,fix.otp.log party registration admin,model_fix_otp_log,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_otp_log_party_dpo,fix.otp.log party dpo,model_fix_otp_log,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_registration_approval_party_registration_admin,fix.registration.approval party registration admin,model_fix_registration_approval,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_registration_approval_party_registration_lm,fix.registration.approval party registration lm,model_fix_registration_approval,cd_party_master.group_party_registration_lm,1,1,1,0
+access_fix_registration_approval_party_data_steward,fix.registration.approval party data steward,model_fix_registration_approval,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_duplicate_party_data_steward,fix.party.duplicate party data steward,model_fix_party_duplicate,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_duplicate_party_registration_admin,fix.party.duplicate party registration admin,model_fix_party_duplicate,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_duplicate_party_dpo,fix.party.duplicate party dpo,model_fix_party_duplicate,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_merge_party_data_steward,fix.party.merge party data steward,model_fix_party_merge,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_merge_party_registration_admin,fix.party.merge party registration admin,model_fix_party_merge,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_merge_party_dpo,fix.party.merge party dpo,model_fix_party_merge,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_quality_party_data_steward,fix.party.quality party data steward,model_fix_party_quality,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_quality_party_registration_admin,fix.party.quality party registration admin,model_fix_party_quality,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_quality_party_dpo,fix.party.quality party dpo,model_fix_party_quality,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_rights_request_party_dpo,fix.rights.request party dpo,model_fix_rights_request,cd_party_master.group_party_dpo,1,1,1,0
+access_fix_rights_request_party_data_steward,fix.rights.request party data steward,model_fix_rights_request,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_segment_party_data_steward,fix.segment party data steward,model_fix_segment,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_segment_membership_party_data_steward,fix.segment.membership party data steward,model_fix_segment_membership,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_segment_membership_party_registration_admin,fix.segment.membership party registration admin,model_fix_segment_membership,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_segment_membership_party_dpo,fix.segment.membership party dpo,model_fix_segment_membership,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_bd_address_party_data_steward,fix.bd.address party data steward,cd_entity_config.model_fix_bd_address,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_bd_address_party_registration_admin,fix.bd.address party registration admin,cd_entity_config.model_fix_bd_address,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_dedup_job_party_data_steward,fix.dedup.job party data steward,model_fix_dedup_job,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_dedup_job_party_registration_admin,fix.dedup.job party registration admin,model_fix_dedup_job,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_dedup_job_party_dpo,fix.dedup.job party dpo,model_fix_dedup_job,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_repoint_log_party_data_steward,fix.party.repoint.log party data steward,model_fix_party_repoint_log,cd_party_master.group_party_data_steward,1,0,0,0
+access_fix_party_repoint_log_party_registration_admin,fix.party.repoint.log party registration admin,model_fix_party_repoint_log,cd_party_master.group_party_registration_admin,1,0,0,0
+access_fix_party_repoint_log_party_dpo,fix.party.repoint.log party dpo,model_fix_party_repoint_log,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_import_batch_party_data_steward,fix.party.import.batch party data steward,model_fix_party_import_batch,cd_party_master.group_party_data_steward,1,0,0,0
+access_fix_party_import_batch_party_dpo,fix.party.import.batch party dpo,model_fix_party_import_batch,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_import_line_party_data_steward,fix.party.import.line party data steward,model_fix_party_import_line,cd_party_master.group_party_data_steward,1,0,0,0
+access_fix_party_import_line_party_dpo,fix.party.import.line party dpo,model_fix_party_import_line,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_processing_record_party_data_steward,fix.processing.record party data steward,model_fix_processing_record,cd_party_master.group_party_data_steward,1,0,0,0
+access_fix_contact_point_party_data_steward,fix.contact.point party data steward,model_fix_contact_point,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_contact_point_party_registration_admin,fix.contact.point party registration admin,model_fix_contact_point,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_contact_point_party_dpo,fix.contact.point party dpo,model_fix_contact_point,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_relationship_party_data_steward,fix.party.relationship party data steward,model_fix_party_relationship,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_relationship_party_registration_admin,fix.party.relationship party registration admin,model_fix_party_relationship,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_relationship_party_dpo,fix.party.relationship party dpo,model_fix_party_relationship,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_party_contact_role_party_data_steward,fix.party.contact.role party data steward,model_fix_party_contact_role,cd_party_master.group_party_data_steward,1,1,1,0
+access_fix_party_contact_role_party_registration_admin,fix.party.contact.role party registration admin,model_fix_party_contact_role,cd_party_master.group_party_registration_admin,1,1,1,0
+access_fix_party_contact_role_party_dpo,fix.party.contact.role party dpo,model_fix_party_contact_role,cd_party_master.group_party_dpo,1,0,0,0
+access_fix_contact_point_ws_front_desk,fix.contact.point ws front desk,model_fix_contact_point,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_contact_point_ws_party_master,fix.contact.point ws party master,model_fix_contact_point,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_contact_point_ws_service_orders,fix.contact.point ws service orders,model_fix_contact_point,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_party_role_ws_front_desk,fix.party.role ws front desk,model_fix_party_role,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_party_role_ws_party_master,fix.party.role ws party master,model_fix_party_role,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_party_role_ws_service_orders,fix.party.role ws service orders,model_fix_party_role,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_party_contact_role_ws_front_desk,fix.party.contact.role ws front desk,model_fix_party_contact_role,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_party_contact_role_ws_party_master,fix.party.contact.role ws party master,model_fix_party_contact_role,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_party_contact_role_ws_service_orders,fix.party.contact.role ws service orders,model_fix_party_contact_role,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_consent_ws_front_desk,fix.consent ws front desk,model_fix_consent,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_consent_ws_party_master,fix.consent ws party master,model_fix_consent,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_consent_ws_service_orders,fix.consent ws service orders,model_fix_consent,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_identity_document_ws_front_desk,fix.identity.document ws front desk,model_fix_identity_document,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_identity_document_ws_party_master,fix.identity.document ws party master,model_fix_identity_document,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_identity_document_ws_service_orders,fix.identity.document ws service orders,model_fix_identity_document,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_bd_address_ws_front_desk,fix.bd.address ws front desk,model_fix_bd_address,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_bd_address_ws_party_master,fix.bd.address ws party master,model_fix_bd_address,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_identity_document_dofa_tier_1,fix.identity.document dofa tier 1,model_fix_identity_document,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_identity_document_dofa_tier_2,fix.identity.document dofa tier 2,model_fix_identity_document,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_identity_document_dofa_tier_3,fix.identity.document dofa tier 3,model_fix_identity_document,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_identity_document_dofa_tier_4,fix.identity.document dofa tier 4,model_fix_identity_document,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_identity_document_dofa_tier_5,fix.identity.document dofa tier 5,model_fix_identity_document,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_party_merge_dofa_tier_1,fix.party.merge dofa tier 1,model_fix_party_merge,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_party_merge_dofa_tier_2,fix.party.merge dofa tier 2,model_fix_party_merge,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_party_merge_dofa_tier_3,fix.party.merge dofa tier 3,model_fix_party_merge,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_party_merge_dofa_tier_4,fix.party.merge dofa tier 4,model_fix_party_merge,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_party_merge_dofa_tier_5,fix.party.merge dofa tier 5,model_fix_party_merge,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_registration_approval_dofa_tier_1,fix.registration.approval dofa tier 1,model_fix_registration_approval,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_registration_approval_dofa_tier_2,fix.registration.approval dofa tier 2,model_fix_registration_approval,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_registration_approval_dofa_tier_3,fix.registration.approval dofa tier 3,model_fix_registration_approval,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_registration_approval_dofa_tier_4,fix.registration.approval dofa tier 4,model_fix_registration_approval,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_registration_approval_dofa_tier_5,fix.registration.approval dofa tier 5,model_fix_registration_approval,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_party_merge_ws_party_master,fix.party.merge ws party master,model_fix_party_merge,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_party_duplicate_ws_party_master,fix.party.duplicate ws party master,model_fix_party_duplicate,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_registration_approval_ws_party_master,fix.registration.approval ws party master,model_fix_registration_approval,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_party_merge_ws_front_desk,fix.party.merge ws front desk,model_fix_party_merge,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_party_duplicate_ws_front_desk,fix.party.duplicate ws front desk,model_fix_party_duplicate,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_registration_approval_ws_front_desk,fix.registration.approval ws front desk,model_fix_registration_approval,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_party_relationship_ws_party_master,fix.party.relationship ws party master,model_fix_party_relationship,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_party_relationship_ws_front_desk,fix.party.relationship ws front desk,model_fix_party_relationship,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_rights_request_ws_front_desk,fix.rights.request ws front desk,model_fix_rights_request,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_rights_request_ws_party_master,fix.rights.request ws party master,model_fix_rights_request,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_otp_log_ws_front_desk,fix.otp.log ws front desk,model_fix_otp_log,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_otp_log_ws_party_master,fix.otp.log ws party master,model_fix_otp_log,cd_rbac_ext.group_ws_party_master,1,1,1,0
+access_fix_party_merge_mdm_domain_steward,fix.party.merge mdm domain steward,model_fix_party_merge,cd_entity_config.group_mdm_domain_steward,1,1,1,0

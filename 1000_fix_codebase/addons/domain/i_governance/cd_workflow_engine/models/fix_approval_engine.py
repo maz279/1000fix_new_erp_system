@@ -1214,8 +1214,11 @@ class FixApprovalRequest(models.Model):
         )
 
     def _close_tasks(self, except_task=None):
+        # The other approvers' open tasks are closed by the engine, not by the
+        # user whose decision completed the request: since the ERP readiness
+        # ACL wave (1 Dec 2026) a user changes only the tasks assigned to them.
         for task in self.task_ids.filtered(lambda t: t.state == "pending" and t != except_task):
-            task._guarded().write({"state": "cancelled"})
+            task.sudo()._guarded().write({"state": "cancelled"})
             if task.activity_id:
                 task.activity_id.sudo().unlink()
 

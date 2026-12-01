@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness ACL wave (1 Dec 2026, owner decision 2): any employee may
+  propose a master-data change (the M64 maker step, self-service), and edits
+  only their own proposals (A12 E5 rules in fix_mdm_rules.xml). A proposal
+  carries the proposed values (a customer's phone, an employee's bank
+  account), so a basic employee now also READS only their own; the domain
+  steward, the platform administrator and the DOFA tiers read every
+  proposal; whoever the inbox routed it to (or the parameter's business
+  owner) reads that one. Applying stays the steward's (code check).
+
+  GLOBAL on purpose: a base.group_user rule is OR-ed with every other group
+  rule the user holds and would narrow nothing for a role holder's peers.
+-->
+<odoo>
+    <record id="rule_fix_mdm_change_request_own_read" model="ir.rule">
+        <field name="name">fix.mdm.change.request: a proposer reads their own (roles: all)</field>
+        <field name="model_id" ref="model_fix_mdm_change_request"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_entity_config.group_mdm_domain_steward') or user.has_group('cd_entity_config.group_platform_admin') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', '|', '|', ('create_uid', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id), ('approval_request_id.task_ids.assigned_to_id.user_id', '=', user.id), ('approval_request_id.task_ids.on_behalf_of_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_mdm_parameter_change_own_read" model="ir.rule">
+        <field name="name">fix.mdm.parameter.change: a proposer reads their own (roles: all)</field>
+        <field name="model_id" ref="model_fix_mdm_parameter_change"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_entity_config.group_mdm_domain_steward') or user.has_group('cd_entity_config.group_platform_admin') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', '|', '|', '|', ('create_uid', '=', user.id), ('owner_id', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id), ('approval_request_id.task_ids.assigned_to_id.user_id', '=', user.id), ('approval_request_id.task_ids.on_behalf_of_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_mdm_change_batch_own_read" model="ir.rule">
+        <field name="name">fix.mdm.change.batch: a proposer reads their own (roles: all)</field>
+        <field name="model_id" ref="model_fix_mdm_change_batch"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_entity_config.group_mdm_domain_steward') or user.has_group('cd_entity_config.group_platform_admin') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', '|', '|', ('create_uid', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id), ('approval_request_id.task_ids.assigned_to_id.user_id', '=', user.id), ('approval_request_id.task_ids.on_behalf_of_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_mdm_change_batch_line_own" model="ir.rule">
+        <field name="name">fix.mdm.change.batch.line: a proposer works the lines of their own sets (roles: all)</field>
+        <field name="model_id" ref="model_fix_mdm_change_batch_line"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_entity_config.group_mdm_domain_steward') or user.has_group('cd_entity_config.group_platform_admin') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('batch_id.create_uid', '=', user.id)]</field>
+    </record>
+</odoo>

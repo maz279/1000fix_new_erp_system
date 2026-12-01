@@ -9,7 +9,7 @@ Built on the existing estate (the layered model: compose, never
 duplicate). AS-02 chatter + AS-03 company/OU on every transactional
 model; AS-10 Monetary on every money field; events registered (AS-08).
 """,
-    "version": "19.0.0.4.0",
+    "version": "19.0.0.4.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Knowledge Management & Technical Library",
@@ -41,6 +41,7 @@ model; AS-10 Monetary on every money field; events registered (AS-08).
         "security/fix_m61_capture_rules.xml",
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/knowledge_ops_sequences.xml",
         "data/fix_m61_capture_sequences.xml",
         "data/fix_knowledge_consumers.xml",

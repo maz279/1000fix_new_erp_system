@@ -255,9 +255,16 @@ class FixStorefrontOrderBooks(models.Model):
     )
     # G9 (owner decision 12 Nov 2026): high-value cash collected on delivery
     # carries the customer's NID, as counter cash does (FR-ARB-026).
+    # ERP readiness ACL wave (1 Dec 2026): NID data is read only by the roles
+    # that take or book the cash, not by every employee who reads the order.
     cod_customer_nid = fields.Char(
         string="Customer NID (cash above BDT 50,000)",
         copy=False,
+        groups="cd_storefront.group_fix_storefront_operator,"
+        "cd_storefront.group_fix_storefront_payment_officer,"
+        "cd_storefront.group_fix_storefront_manager,"
+        "account.group_account_user,"
+        "cd_entity_config.group_pii_unmasked",
         help="The National ID the customer showed when paying cash on delivery above the "
         "high-value threshold. Carried to the M20 receipt; final once it is booked. Empty: the "
         "customer's verified NID is used, else the receipt waits for it.",
@@ -285,7 +292,7 @@ class FixStorefrontOrderBooks(models.Model):
                 )
             for order in self:
                 if order.sudo().ar_receipt_id and order._fix_guard_differs(
-                    "cod_customer_nid", vals["cod_customer_nid"], order.cod_customer_nid
+                    "cod_customer_nid", vals["cod_customer_nid"], order.sudo().cod_customer_nid
                 ):
                     raise UserError(
                         "Order %s: its receipt is booked; the NID it carries is final." % order.name
@@ -392,10 +399,12 @@ class FixStorefrontOrderBooks(models.Model):
             if order.state not in ("draft", "pending_payment", "paid"):
                 continue
             for line in order.line_ids.filtered(
-                lambda ln: not ln.graded_stock_id
-                and ln.line_type == "product"
-                and ln.stock_state == "none"
-                and ln.reserved_qty <= 1e-9
+                lambda ln: (
+                    not ln.graded_stock_id
+                    and ln.line_type == "product"
+                    and ln.stock_state == "none"
+                    and ln.reserved_qty <= 1e-9
+                )
             ):
                 part = line._sfb_part()
                 if not part:
@@ -897,7 +906,7 @@ class FixStorefrontOrderBooks(models.Model):
         threshold = self.env["fix.ar.receipt"]._nid_threshold()
         if (self.total_amount or 0.0) <= threshold:
             return ""
-        nid = (self.cod_customer_nid or "").strip() or self._sfb_customer_verified_nid()
+        nid = (self.sudo().cod_customer_nid or "").strip() or self._sfb_customer_verified_nid()
         if not nid:
             raise UserError(
                 "Cash on delivery of %s: %.2f is above the BDT %s high-value cash limit and no "

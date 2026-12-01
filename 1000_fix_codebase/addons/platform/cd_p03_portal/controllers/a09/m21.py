@@ -760,7 +760,10 @@ def _technicians(env, employees):
 def kpis(env):
     employees = _employees(env)
     today = _today(env)
-    positions = env["fix.org.position"].search([])
+    # ERP readiness ACL wave: positions are read by the HR roles; a caller
+    # without one gets the other KPIs (no positions), not an error
+    Position = env["fix.org.position"]
+    positions = Position.search([]) if Position.has_access("read") else Position
     contracts = env["fix.employment.contract"].search(
         [("contract_type", "=", "probation"), ("state", "=", "active")]
     )

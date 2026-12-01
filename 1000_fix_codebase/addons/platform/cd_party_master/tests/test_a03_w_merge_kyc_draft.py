@@ -31,6 +31,12 @@ STEWARD = "cd_party_master.group_party_data_steward"
 LM = "cd_party_master.group_party_registration_lm"
 ADMIN = "cd_party_master.group_party_registration_admin"
 CONTACTS = "base.group_partner_manager"
+PARTY_DESK = ("cd_rbac_ext.group_ws_party_master", "cd_rbac_ext.group_ws_front_desk")
+SITE_ROLES = (
+    "cd_rbac_ext.group_ws_service_orders",
+    "sales_team.group_sale_salesman",
+    "cd_loyalty.group_loyalty_officer",
+)
 # A04 audit (2026-11-04) M40: fix.partner is written by the channel roles only.
 CHANNEL_OFFICER = "cd_partner.group_fix_channel_officer"
 CHANNEL_MANAGER = "cd_partner.group_fix_channel_manager"
@@ -69,7 +75,9 @@ def make_user(env):
 @pytest.fixture
 def people(make_user):
     return {
-        "clerk": make_user(CONTACTS),
+        # decision 2 (ERP readiness ACL wave): party capture is a counter /
+        # party-master workspace role, no longer every employee's
+        "clerk": make_user(CONTACTS, *PARTY_DESK),
         "steward": make_user(CONTACTS, STEWARD),
     }
 
@@ -590,7 +598,7 @@ class TestKycIsRouted:
         assert not inbox_task(doc, people["steward"])
 
     def test_with_no_steward_the_submission_waits_and_says_why(self, env, make_user):
-        clerk = make_user(CONTACTS)
+        clerk = make_user(CONTACTS, *PARTY_DESK)
         others = env.ref(STEWARD).all_user_ids - clerk
         if others:
             pytest.skip("this database has data stewards: %s" % others.mapped("login"))
@@ -602,7 +610,9 @@ class TestKycIsRouted:
 
 class TestRegistrationChecksBindInsideTheInbox:
     def test_a_line_manager_who_loses_the_group_after_routing_is_refused(self, env, make_user):
-        clerk, lm = make_user(CONTACTS), make_user(LM)
+        # ERP readiness ACL wave: the line manager still works the party
+        # desk after losing the LM role, so the refusal is the line-manager one
+        clerk, lm = make_user(CONTACTS), make_user(LM, "cd_rbac_ext.group_ws_party_master")
         make_user(ADMIN)
         partner = (
             env["res.partner"]
@@ -637,7 +647,9 @@ def parties(env):
 def sites(env, make_user):
     """Each W5 call site, as a callable taking the party, run by a plain user
     (partner onboarding by a channel manager: the A04 M40 role, not the gate)."""
-    clerk = make_user(CONTACTS)
+    # decision 2 (ERP readiness ACL wave): each call site is run by the role
+    # that works it (counter, sales, loyalty); the draft-party gate is the test
+    clerk = make_user(CONTACTS, *PARTY_DESK, *SITE_ROLES)
     channel_manager = make_user(CONTACTS, CHANNEL_MANAGER)
     accountant = make_user(ACCOUNTANT)
     ou = _ou(env)
@@ -698,8 +710,14 @@ def sites(env, make_user):
         )
 
     def conversion(partner):
+        # the clerk's own opportunity (a salesman sees only their own leads)
         lead = env["crm.lead"].create(
-            {"name": "W5 deal", "partner_id": partner.id, "contract_ref": "PO-W5"}
+            {
+                "name": "W5 deal",
+                "partner_id": partner.id,
+                "contract_ref": "PO-W5",
+                "user_id": clerk.id,
+            }
         )
         lead._guarded().write({"contract_verified": True, "rate_card_approved": True})
         env.cr.execute("UPDATE crm_lead SET probability = 100 WHERE id = %s", (lead.id,))

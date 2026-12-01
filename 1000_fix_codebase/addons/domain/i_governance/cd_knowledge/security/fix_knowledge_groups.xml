@@ -17,10 +17,19 @@
             <field name="sequence">61</field>
         </record>
 
+        <!-- ERP readiness ACL wave (1 Dec 2026, owner decision 2): drafting
+             technical content is a role, no longer every employee's. -->
+        <record id="group_knowledge_author" model="res.groups">
+            <field name="name">Knowledge Author</field>
+            <field name="privilege_id" ref="privilege_knowledge"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+            <field name="comment">Drafts and revises articles, troubleshooting trees, media and links, and asks for their review. Publishing needs the Knowledge Publisher.</field>
+        </record>
+
         <record id="group_knowledge_publisher" model="res.groups">
             <field name="name">Knowledge Publisher</field>
             <field name="privilege_id" ref="privilege_knowledge"/>
-            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('group_knowledge_author'))]"/>
             <field name="user_ids" eval="[(4, ref('base.user_admin'))]"/>
             <field name="comment">Publishes articles, trees and bulletins. Safety-critical content additionally requires a reviewer from this group who is not the author (A10 K1).</field>
         </record>

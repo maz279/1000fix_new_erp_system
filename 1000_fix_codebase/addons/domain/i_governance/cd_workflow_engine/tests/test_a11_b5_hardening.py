@@ -72,7 +72,10 @@ def c(odoo_env):
         pytest.skip("cd_cx_feedback is not installed")
     x = types.SimpleNamespace(env=env)
     x.ou = env["operating.unit"].search([], limit=1)
-    x.clerk = _user(env, "b5_clerk")
+    # decision 2 (ERP readiness ACL wave): the raiser works complaints
+    x.clerk = _user(
+        env, "b5_clerk", ["cd_cx_feedback.group_cx_officer", "cd_rbac_ext.group_ws_front_desk"]
+    )
     x.p = _user(env, "b5_plain")  # the attacker: base.group_user + OU only
     x.t2 = _user(env, "b5_t2", [T2])
     x.t2b = _user(env, "b5_t2b", [T2])
@@ -198,7 +201,8 @@ class TestF10DecidePathRace:
         setup = registry.cursor()
         try:
             senv = api.Environment(setup, SUPERUSER_ID, CTX)
-            raiser = _user(senv, "b5_race_raiser@m63.test")
+            # ERP readiness ACL wave: complaints are the CX officer's
+            raiser = _user(senv, "b5_race_raiser@m63.test", ["cd_cx_feedback.group_cx_officer"])
             first = _user(senv, "b5_race_first@m63.test", [T2])
             second = _user(senv, "b5_race_second@m63.test", [T2])
             customer = senv["res.partner"].create({"name": "B5 Race Customer"})
@@ -527,7 +531,11 @@ class TestF08ExpiredConsumer:
         assert row.active, "an inactive subscription never fires"
 
     def test_the_last_warning_reaches_the_requester_once(self, c):
-        clerk = _user(c.env, "b5_notify_clerk")
+        clerk = _user(
+            c.env,
+            "b5_notify_clerk",
+            ["cd_cx_feedback.group_cx_officer", "cd_rbac_ext.group_ws_front_desk"],
+        )
         rec = complaint(c, user=clerk)
         rec.with_user(clerk).action_request_approval()
         req = rec.approval_request_id

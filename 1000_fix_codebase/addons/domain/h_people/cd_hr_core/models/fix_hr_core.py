@@ -116,9 +116,12 @@ class HrEmployeeCdCoreExt(models.Model):
     identification_mark = fields.Char(
         string="Physical Identification Mark",
         help="Distinct physical identification mark for Form 7 Service Book",
+        groups=HR_PRIVATE,
     )
     biometric_id = fields.Char(
-        string="Biometric Device ID", help="Punch device PIN for branch attendance machine"
+        string="Biometric Device ID",
+        help="Punch device PIN for branch attendance machine",
+        groups=HR_PRIVATE,
     )
     spouse_name = fields.Char(
         string="Spouse Legal Name", help="Spouse legal name if married", groups=HR_PRIVATE
@@ -305,12 +308,13 @@ class HrEmployeeCdCoreExt(models.Model):
             ("vocational_ntvq", "Vocational Trade (NTVQ)"),
         ],
         string="Highest Education Level",
+        groups=HR_PRIVATE,
     )
-    degree_title = fields.Char(string="Highest Degree Title")
-    major_group = fields.Char(string="Field of Study / Major")
-    board_university = fields.Char(string="Education Board / University")
-    institute_name = fields.Char(string="Academic Institution Name")
-    passing_year = fields.Integer(string="Passing Year")
+    degree_title = fields.Char(string="Highest Degree Title", groups=HR_PRIVATE)
+    major_group = fields.Char(string="Field of Study / Major", groups=HR_PRIVATE)
+    board_university = fields.Char(string="Education Board / University", groups=HR_PRIVATE)
+    institute_name = fields.Char(string="Academic Institution Name", groups=HR_PRIVATE)
+    passing_year = fields.Integer(string="Passing Year", groups=HR_PRIVATE)
     result_type = fields.Selection(
         [
             ("gpa_5", "GPA out of 5.0"),
@@ -320,10 +324,11 @@ class HrEmployeeCdCoreExt(models.Model):
             ("division", "Division"),
         ],
         string="Grading System",
+        groups=HR_PRIVATE,
     )
-    gpa_score = fields.Float(string="Secured GPA / Score")
-    roll_number = fields.Char(string="Academic Roll Number")
-    registration_no = fields.Char(string="Board Registration Number")
+    gpa_score = fields.Float(string="Secured GPA / Score", groups=HR_PRIVATE)
+    roll_number = fields.Char(string="Academic Roll Number", groups=HR_PRIVATE)
+    registration_no = fields.Char(string="Board Registration Number", groups=HR_PRIVATE)
     academic_verified = fields.Selection(
         [
             ("verified_online", "Verified Online"),
@@ -336,10 +341,11 @@ class HrEmployeeCdCoreExt(models.Model):
         # by a second person against its certificate (fix.hr.education).
         compute="_compute_academic_verified",
         store=True,
+        groups=HR_PRIVATE,
     )
 
     # Career Summary Fields (Prior Experience)
-    prev_company_name = fields.Char(string="Previous Employer Name")
+    prev_company_name = fields.Char(string="Previous Employer Name", groups=HR_PRIVATE)
     prev_industry_type = fields.Selection(
         [
             ("after_sales_service", "After-Sales Repair & Warranty"),
@@ -350,11 +356,12 @@ class HrEmployeeCdCoreExt(models.Model):
             ("corporate", "General Corporate"),
         ],
         string="Previous Industry Sector",
+        groups=HR_PRIVATE,
     )
-    prev_designation = fields.Char(string="Previous Designation Held")
-    prev_start_date = fields.Date(string="Previous Employment Start")
-    prev_end_date = fields.Date(string="Previous Employment End")
-    prev_experience_years = fields.Float(string="Total Prior Experience (Years)")
+    prev_designation = fields.Char(string="Previous Designation Held", groups=HR_PRIVATE)
+    prev_start_date = fields.Date(string="Previous Employment Start", groups=HR_PRIVATE)
+    prev_end_date = fields.Date(string="Previous Employment End", groups=HR_PRIVATE)
+    prev_experience_years = fields.Float(string="Total Prior Experience (Years)", groups=HR_PRIVATE)
     prev_last_salary = fields.Float(string="Last Drawn Gross Salary (BDT)", groups=HR_PRIVATE)
     prev_reason_leaving = fields.Selection(
         [
@@ -366,8 +373,9 @@ class HrEmployeeCdCoreExt(models.Model):
             ("mutual", "Mutual Separation"),
         ],
         string="Separation Reason",
+        groups=HR_PRIVATE,
     )
-    prev_supervisor_name = fields.Char(string="Previous Supervisor Name")
+    prev_supervisor_name = fields.Char(string="Previous Supervisor Name", groups=HR_PRIVATE)
     prev_supervisor_phone = fields.Char(string="Supervisor Contact Mobile", groups=HR_PRIVATE)
     prev_reference_status = fields.Selection(
         [
@@ -381,6 +389,7 @@ class HrEmployeeCdCoreExt(models.Model):
         # Summarised from the reference checks recorded on the experience lines.
         compute="_compute_prev_reference_status",
         store=True,
+        groups=HR_PRIVATE,
     )
 
     # Technical Competencies & After-Sales Repair Matrix
@@ -495,7 +504,9 @@ class HrEmployeeCdCoreExt(models.Model):
     )
 
     # Secondary Emergency Contact & Nominee Allocation
-    emergency_contact_sec = fields.Char(string="Secondary Emergency Contact Person")
+    emergency_contact_sec = fields.Char(
+        string="Secondary Emergency Contact Person", groups=HR_PRIVATE
+    )
     emergency_relation_sec = fields.Selection(
         [
             ("spouse", "Spouse"),
@@ -508,8 +519,9 @@ class HrEmployeeCdCoreExt(models.Model):
             ("other", "Other"),
         ],
         string="Secondary Contact Relationship",
+        groups=HR_PRIVATE,
     )
-    emergency_phone_sec = fields.Char(string="Secondary Emergency Phone")
+    emergency_phone_sec = fields.Char(string="Secondary Emergency Phone", groups=HR_PRIVATE)
     nominee_name = fields.Char(string="Primary Statutory Nominee Name", groups=HR_PRIVATE)
     nominee_relation = fields.Selection(
         [
@@ -560,12 +572,16 @@ class HrEmployeeCdCoreExt(models.Model):
         string="Form 7 Service Book Pages Scanned", compute="_compute_dossier_flags", store=True
     )
     doc_medical_fit_certified = fields.Boolean(
-        string="Medical Fitness Certificate Signed", compute="_compute_dossier_flags", store=True
+        string="Medical Fitness Certificate Signed",
+        compute="_compute_dossier_flags",
+        store=True,
+        groups=HR_PRIVATE,
     )
     doc_police_pcc_cleared = fields.Boolean(
         string="Police Clearance Certificate (PCC) Cleared",
         compute="_compute_dossier_flags",
         store=True,
+        groups=HR_PRIVATE,
     )
 
     # Physical Scanned Document File Attachments (BLA 2006, ISO 9001:2015 Audit Vault)
@@ -626,8 +642,11 @@ class HrEmployeeCdCoreExt(models.Model):
     father_name = fields.Char(
         string="Father's Name",
         help="Father's Name (Form 7 Service Book; Form 8 register of workers)",
+        groups=HR_PRIVATE,
     )
-    mother_name = fields.Char(string="Mother's Name", help="Mother's Name (Form 7 Service Book)")
+    mother_name = fields.Char(
+        string="Mother's Name", help="Mother's Name (Form 7 Service Book)", groups=HR_PRIVATE
+    )
     blood_group = fields.Selection(
         [
             ("a_pos", "A+ (Positive)"),
@@ -693,6 +712,7 @@ class HrEmployeeCdCoreExt(models.Model):
     service_book_number = fields.Char(
         string="Service Book Ref",
         help="Bangladesh Labour Rules 2015 Form 7 Service Book registered number (s. 11)",
+        groups=HR_PRIVATE,
     )
 
     # Address & Residence (Present vs Permanent)
@@ -734,12 +754,15 @@ class HrEmployeeCdCoreExt(models.Model):
         ],
         string="Emergency Contact Relation",
         help="Emergency Contact Relationship",
+        groups=HR_PRIVATE,
     )
     emergency_contact_address = fields.Text(
         string="Emergency Contact Address", help="Emergency Contact Address", groups=HR_PRIVATE
     )
     emergency_phone_alt = fields.Char(
-        string="Emergency Alternative Phone", help="Alternative Emergency Phone"
+        string="Emergency Alternative Phone",
+        help="Alternative Emergency Phone",
+        groups=HR_PRIVATE,
     )
 
     # Payroll, Banking & MFS (Bangladesh Electronic Fund Transfer Network & Mobile Wallets)

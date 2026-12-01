@@ -321,13 +321,17 @@ class FixKnowledgeBulletin(models.Model):
                             line.branch_id.name,
                         )
                     )
-                line._guarded().write(
+                # the acknowledging officer is checked above (_ack_allowed);
+                # the stamp and the chatter line are then written as a service
+                # (ERP readiness ACL wave, 1 Dec 2026: the bulletin register is
+                # the knowledge roles')
+                line.sudo()._guarded().write(
                     {
                         "acknowledged_on": fields.Date.context_today(line),
                         "acknowledged_by_id": user.id,
                     }
                 )
-                rec.message_post(
+                rec.sudo().message_post(
                     body="%s acknowledged %s for %s." % (user.name, rec.name, line.branch_id.name)
                 )
         return True
@@ -357,8 +361,9 @@ class FixKnowledgeBulletin(models.Model):
                     )
             else:
                 require_publisher(self.env)
-            rec._guarded().write({"state": "closed"})
-            rec.message_post(body="Closed by %s: %s" % (self.env.user.name, note.strip()))
+            # the closing role is checked above (Quality Manager / publisher)
+            rec.sudo()._guarded().write({"state": "closed"})
+            rec.sudo().message_post(body="Closed by %s: %s" % (self.env.user.name, note.strip()))
         return True
 
 

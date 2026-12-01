@@ -1,37 +1,193 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_rate_card,fix.rate.card,model_fix_rate_card,base.group_user,1,0,0,0
 access_fix_rate_card_officer,fix.rate.card officer,model_fix_rate_card,group_pricing_officer,1,1,1,0
-access_fix_price_book,fix.price.book,model_fix_price_book,base.group_user,1,0,0,0
 access_fix_price_book_officer,fix.price.book officer,model_fix_price_book,group_pricing_officer,1,1,1,0
-access_fix_price_version,fix.price.version,model_fix_price_version,base.group_user,1,0,0,0
 access_fix_price_version_officer,fix.price.version officer,model_fix_price_version,group_pricing_officer,1,1,1,0
-access_fix_price_floor,fix.price.floor,model_fix_price_floor,base.group_user,1,1,0,0
 access_fix_price_floor_officer,fix.price.floor officer,model_fix_price_floor,group_pricing_officer,1,1,1,0
-access_fix_promotion,fix.promotion,model_fix_promotion,base.group_user,1,0,0,0
 access_fix_promotion_officer,fix.promotion officer,model_fix_promotion,group_pricing_officer,1,1,1,0
-access_fix_price_simulation,fix.price.simulation,model_fix_price_simulation,base.group_user,1,1,1,0
-access_fix_discount_policy,fix.discount.policy,model_fix_discount_policy,base.group_user,1,0,0,0
 access_fix_discount_policy_officer,fix.discount.policy officer,model_fix_discount_policy,group_pricing_officer,1,1,1,0
-access_fix_price_change,fix.price.change,model_fix_price_change,base.group_user,1,0,0,0
 access_fix_price_change_officer,fix.price.change officer,model_fix_price_change,group_pricing_officer,1,1,1,0
-access_fix_brand_reimbursement_rate,fix.brand.reimbursement.rate,model_fix_brand_reimbursement_rate,base.group_user,1,0,0,0
 access_fix_brand_reimbursement_rate_officer,fix.brand.reimbursement.rate officer,model_fix_brand_reimbursement_rate,group_pricing_officer,1,1,1,0
-access_fix_parts_price_scheme,fix.parts.price.scheme,model_fix_parts_price_scheme,base.group_user,1,0,0,0
 access_fix_parts_price_scheme_officer,fix.parts.price.scheme officer,model_fix_parts_price_scheme,group_pricing_officer,1,1,1,0
-access_fix_parts_price_band,fix.parts.price.band,model_fix_parts_price_band,base.group_user,1,0,0,0
 access_fix_parts_price_band_officer,fix.parts.price.band officer,model_fix_parts_price_band,group_pricing_officer,1,1,1,1
-access_fix_price_adjustment,fix.price.adjustment,model_fix_price_adjustment,base.group_user,1,0,0,0
 access_fix_price_adjustment_officer,fix.price.adjustment officer,model_fix_price_adjustment,group_pricing_officer,1,1,1,0
-access_fix_price_mass_change,fix.price.mass.change,model_fix_price_mass_change,base.group_user,1,0,0,0
 access_fix_price_mass_change_officer,fix.price.mass.change officer,model_fix_price_mass_change,group_pricing_officer,1,1,1,0
-access_fix_price_mass_change_line,fix.price.mass.change.line,model_fix_price_mass_change_line,base.group_user,1,0,0,0
-access_fix_price_override,fix.price.override,model_fix_price_override,base.group_user,1,1,1,0
-access_fix_price_break,fix.price.break,model_fix_price_break,base.group_user,1,0,0,0
 access_fix_price_break_officer,fix.price.break officer,model_fix_price_break,group_pricing_officer,1,1,1,1
-access_fix_channel_differential,fix.channel.differential,model_fix_channel_differential,base.group_user,1,0,0,0
 access_fix_channel_differential_officer,fix.channel.differential officer,model_fix_channel_differential,group_pricing_officer,1,1,1,0
 access_fix_channel_differential_releaser,fix.channel.differential releaser,model_fix_channel_differential,group_price_releaser,1,1,0,0
-access_fix_price_override_log,fix.price.override.log,model_fix_price_override_log,base.group_user,1,0,0,0
-access_fix_price_review,fix.price.review,model_fix_price_review,base.group_user,1,0,0,0
 access_fix_price_review_officer,fix.price.review officer,model_fix_price_review,group_pricing_officer,1,1,0,0
 access_fix_price_review_releaser,fix.price.review releaser,model_fix_price_review,group_price_releaser,1,1,0,0
+access_fix_rate_card_price_releaser,fix.rate.card price releaser,model_fix_rate_card,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_rate_card_account_readonly,fix.rate.card account readonly,model_fix_rate_card,account.group_account_readonly,1,0,0,0
+access_fix_rate_card_account_user,fix.rate.card account user,model_fix_rate_card,account.group_account_user,1,0,0,0
+access_fix_rate_card_account_manager,fix.rate.card account manager,model_fix_rate_card,account.group_account_manager,1,0,0,0
+access_fix_price_book_price_releaser,fix.price.book price releaser,model_fix_price_book,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_book_account_readonly,fix.price.book account readonly,model_fix_price_book,account.group_account_readonly,1,0,0,0
+access_fix_price_book_account_user,fix.price.book account user,model_fix_price_book,account.group_account_user,1,0,0,0
+access_fix_price_book_account_manager,fix.price.book account manager,model_fix_price_book,account.group_account_manager,1,0,0,0
+access_fix_price_version_price_releaser,fix.price.version price releaser,model_fix_price_version,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_version_account_readonly,fix.price.version account readonly,model_fix_price_version,account.group_account_readonly,1,0,0,0
+access_fix_price_version_account_user,fix.price.version account user,model_fix_price_version,account.group_account_user,1,0,0,0
+access_fix_price_version_account_manager,fix.price.version account manager,model_fix_price_version,account.group_account_manager,1,0,0,0
+access_fix_price_floor_price_releaser,fix.price.floor price releaser,model_fix_price_floor,cd_rate_card.group_price_releaser,1,1,0,0
+access_fix_price_floor_account_readonly,fix.price.floor account readonly,model_fix_price_floor,account.group_account_readonly,1,0,0,0
+access_fix_price_floor_account_user,fix.price.floor account user,model_fix_price_floor,account.group_account_user,1,0,0,0
+access_fix_price_floor_account_manager,fix.price.floor account manager,model_fix_price_floor,account.group_account_manager,1,0,0,0
+access_fix_promotion_price_releaser,fix.promotion price releaser,model_fix_promotion,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_promotion_account_readonly,fix.promotion account readonly,model_fix_promotion,account.group_account_readonly,1,0,0,0
+access_fix_promotion_account_user,fix.promotion account user,model_fix_promotion,account.group_account_user,1,0,0,0
+access_fix_promotion_account_manager,fix.promotion account manager,model_fix_promotion,account.group_account_manager,1,0,0,0
+access_fix_price_simulation_pricing_officer,fix.price.simulation pricing officer,model_fix_price_simulation,cd_rate_card.group_pricing_officer,1,1,1,0
+access_fix_price_simulation_price_releaser,fix.price.simulation price releaser,model_fix_price_simulation,cd_rate_card.group_price_releaser,1,1,1,0
+access_fix_price_simulation_account_readonly,fix.price.simulation account readonly,model_fix_price_simulation,account.group_account_readonly,1,0,0,0
+access_fix_price_simulation_account_user,fix.price.simulation account user,model_fix_price_simulation,account.group_account_user,1,0,0,0
+access_fix_price_simulation_account_manager,fix.price.simulation account manager,model_fix_price_simulation,account.group_account_manager,1,0,0,0
+access_fix_discount_policy_price_releaser,fix.discount.policy price releaser,model_fix_discount_policy,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_discount_policy_account_readonly,fix.discount.policy account readonly,model_fix_discount_policy,account.group_account_readonly,1,0,0,0
+access_fix_discount_policy_account_user,fix.discount.policy account user,model_fix_discount_policy,account.group_account_user,1,0,0,0
+access_fix_discount_policy_account_manager,fix.discount.policy account manager,model_fix_discount_policy,account.group_account_manager,1,0,0,0
+access_fix_price_change_price_releaser,fix.price.change price releaser,model_fix_price_change,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_change_account_readonly,fix.price.change account readonly,model_fix_price_change,account.group_account_readonly,1,0,0,0
+access_fix_price_change_account_user,fix.price.change account user,model_fix_price_change,account.group_account_user,1,0,0,0
+access_fix_price_change_account_manager,fix.price.change account manager,model_fix_price_change,account.group_account_manager,1,0,0,0
+access_fix_brand_reimbursement_rate_price_releaser,fix.brand.reimbursement.rate price releaser,model_fix_brand_reimbursement_rate,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_brand_reimbursement_rate_account_readonly,fix.brand.reimbursement.rate account readonly,model_fix_brand_reimbursement_rate,account.group_account_readonly,1,0,0,0
+access_fix_brand_reimbursement_rate_account_user,fix.brand.reimbursement.rate account user,model_fix_brand_reimbursement_rate,account.group_account_user,1,0,0,0
+access_fix_brand_reimbursement_rate_account_manager,fix.brand.reimbursement.rate account manager,model_fix_brand_reimbursement_rate,account.group_account_manager,1,0,0,0
+access_fix_parts_price_scheme_price_releaser,fix.parts.price.scheme price releaser,model_fix_parts_price_scheme,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_parts_price_scheme_account_readonly,fix.parts.price.scheme account readonly,model_fix_parts_price_scheme,account.group_account_readonly,1,0,0,0
+access_fix_parts_price_scheme_account_user,fix.parts.price.scheme account user,model_fix_parts_price_scheme,account.group_account_user,1,0,0,0
+access_fix_parts_price_scheme_account_manager,fix.parts.price.scheme account manager,model_fix_parts_price_scheme,account.group_account_manager,1,0,0,0
+access_fix_parts_price_band_price_releaser,fix.parts.price.band price releaser,model_fix_parts_price_band,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_parts_price_band_account_readonly,fix.parts.price.band account readonly,model_fix_parts_price_band,account.group_account_readonly,1,0,0,0
+access_fix_parts_price_band_account_user,fix.parts.price.band account user,model_fix_parts_price_band,account.group_account_user,1,0,0,0
+access_fix_parts_price_band_account_manager,fix.parts.price.band account manager,model_fix_parts_price_band,account.group_account_manager,1,0,0,0
+access_fix_price_adjustment_price_releaser,fix.price.adjustment price releaser,model_fix_price_adjustment,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_adjustment_account_readonly,fix.price.adjustment account readonly,model_fix_price_adjustment,account.group_account_readonly,1,0,0,0
+access_fix_price_adjustment_account_user,fix.price.adjustment account user,model_fix_price_adjustment,account.group_account_user,1,0,0,0
+access_fix_price_adjustment_account_manager,fix.price.adjustment account manager,model_fix_price_adjustment,account.group_account_manager,1,0,0,0
+access_fix_price_mass_change_price_releaser,fix.price.mass.change price releaser,model_fix_price_mass_change,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_mass_change_account_readonly,fix.price.mass.change account readonly,model_fix_price_mass_change,account.group_account_readonly,1,0,0,0
+access_fix_price_mass_change_account_user,fix.price.mass.change account user,model_fix_price_mass_change,account.group_account_user,1,0,0,0
+access_fix_price_mass_change_account_manager,fix.price.mass.change account manager,model_fix_price_mass_change,account.group_account_manager,1,0,0,0
+access_fix_price_mass_change_line_pricing_officer,fix.price.mass.change.line pricing officer,model_fix_price_mass_change_line,cd_rate_card.group_pricing_officer,1,0,0,0
+access_fix_price_mass_change_line_price_releaser,fix.price.mass.change.line price releaser,model_fix_price_mass_change_line,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_mass_change_line_account_readonly,fix.price.mass.change.line account readonly,model_fix_price_mass_change_line,account.group_account_readonly,1,0,0,0
+access_fix_price_mass_change_line_account_user,fix.price.mass.change.line account user,model_fix_price_mass_change_line,account.group_account_user,1,0,0,0
+access_fix_price_mass_change_line_account_manager,fix.price.mass.change.line account manager,model_fix_price_mass_change_line,account.group_account_manager,1,0,0,0
+access_fix_price_override_pricing_officer,fix.price.override pricing officer,model_fix_price_override,cd_rate_card.group_pricing_officer,1,1,1,0
+access_fix_price_override_price_releaser,fix.price.override price releaser,model_fix_price_override,cd_rate_card.group_price_releaser,1,1,1,0
+access_fix_price_override_account_readonly,fix.price.override account readonly,model_fix_price_override,account.group_account_readonly,1,0,0,0
+access_fix_price_override_account_user,fix.price.override account user,model_fix_price_override,account.group_account_user,1,0,0,0
+access_fix_price_override_account_manager,fix.price.override account manager,model_fix_price_override,account.group_account_manager,1,0,0,0
+access_fix_price_break_price_releaser,fix.price.break price releaser,model_fix_price_break,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_break_account_readonly,fix.price.break account readonly,model_fix_price_break,account.group_account_readonly,1,0,0,0
+access_fix_price_break_account_user,fix.price.break account user,model_fix_price_break,account.group_account_user,1,0,0,0
+access_fix_price_break_account_manager,fix.price.break account manager,model_fix_price_break,account.group_account_manager,1,0,0,0
+access_fix_channel_differential_account_readonly,fix.channel.differential account readonly,model_fix_channel_differential,account.group_account_readonly,1,0,0,0
+access_fix_channel_differential_account_user,fix.channel.differential account user,model_fix_channel_differential,account.group_account_user,1,0,0,0
+access_fix_channel_differential_account_manager,fix.channel.differential account manager,model_fix_channel_differential,account.group_account_manager,1,0,0,0
+access_fix_price_override_log_pricing_officer,fix.price.override.log pricing officer,model_fix_price_override_log,cd_rate_card.group_pricing_officer,1,0,0,0
+access_fix_price_override_log_price_releaser,fix.price.override.log price releaser,model_fix_price_override_log,cd_rate_card.group_price_releaser,1,0,0,0
+access_fix_price_override_log_account_readonly,fix.price.override.log account readonly,model_fix_price_override_log,account.group_account_readonly,1,0,0,0
+access_fix_price_override_log_account_user,fix.price.override.log account user,model_fix_price_override_log,account.group_account_user,1,0,0,0
+access_fix_price_override_log_account_manager,fix.price.override.log account manager,model_fix_price_override_log,account.group_account_manager,1,0,0,0
+access_fix_price_review_account_readonly,fix.price.review account readonly,model_fix_price_review,account.group_account_readonly,1,0,0,0
+access_fix_price_review_account_user,fix.price.review account user,model_fix_price_review,account.group_account_user,1,0,0,0
+access_fix_price_review_account_manager,fix.price.review account manager,model_fix_price_review,account.group_account_manager,1,0,0,0
+access_fix_price_floor_dofa_tier_1,fix.price.floor dofa tier 1,model_fix_price_floor,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_price_floor_dofa_tier_2,fix.price.floor dofa tier 2,model_fix_price_floor,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_price_floor_dofa_tier_3,fix.price.floor dofa tier 3,model_fix_price_floor,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_price_floor_dofa_tier_4,fix.price.floor dofa tier 4,model_fix_price_floor,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_price_floor_dofa_tier_5,fix.price.floor dofa tier 5,model_fix_price_floor,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_price_override_dofa_tier_1,fix.price.override dofa tier 1,model_fix_price_override,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_price_override_dofa_tier_2,fix.price.override dofa tier 2,model_fix_price_override,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_price_override_dofa_tier_3,fix.price.override dofa tier 3,model_fix_price_override,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_price_override_dofa_tier_4,fix.price.override dofa tier 4,model_fix_price_override,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_price_override_dofa_tier_5,fix.price.override dofa tier 5,model_fix_price_override,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_price_override_ws_front_desk,fix.price.override ws front desk,model_fix_price_override,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_price_override_ws_service_orders,fix.price.override ws service orders,model_fix_price_override,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_brand_reimbursement_rate_dofa_tier_1,fix.brand.reimbursement.rate dofa tier 1,model_fix_brand_reimbursement_rate,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_brand_reimbursement_rate_dofa_tier_2,fix.brand.reimbursement.rate dofa tier 2,model_fix_brand_reimbursement_rate,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_brand_reimbursement_rate_dofa_tier_3,fix.brand.reimbursement.rate dofa tier 3,model_fix_brand_reimbursement_rate,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_brand_reimbursement_rate_dofa_tier_4,fix.brand.reimbursement.rate dofa tier 4,model_fix_brand_reimbursement_rate,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_brand_reimbursement_rate_dofa_tier_5,fix.brand.reimbursement.rate dofa tier 5,model_fix_brand_reimbursement_rate,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_discount_policy_dofa_tier_1,fix.discount.policy dofa tier 1,model_fix_discount_policy,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_discount_policy_dofa_tier_2,fix.discount.policy dofa tier 2,model_fix_discount_policy,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_discount_policy_dofa_tier_3,fix.discount.policy dofa tier 3,model_fix_discount_policy,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_discount_policy_dofa_tier_4,fix.discount.policy dofa tier 4,model_fix_discount_policy,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_discount_policy_dofa_tier_5,fix.discount.policy dofa tier 5,model_fix_discount_policy,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_parts_price_scheme_dofa_tier_1,fix.parts.price.scheme dofa tier 1,model_fix_parts_price_scheme,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_parts_price_scheme_dofa_tier_2,fix.parts.price.scheme dofa tier 2,model_fix_parts_price_scheme,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_parts_price_scheme_dofa_tier_3,fix.parts.price.scheme dofa tier 3,model_fix_parts_price_scheme,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_parts_price_scheme_dofa_tier_4,fix.parts.price.scheme dofa tier 4,model_fix_parts_price_scheme,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_parts_price_scheme_dofa_tier_5,fix.parts.price.scheme dofa tier 5,model_fix_parts_price_scheme,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_adjustment_dofa_tier_1,fix.price.adjustment dofa tier 1,model_fix_price_adjustment,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_adjustment_dofa_tier_2,fix.price.adjustment dofa tier 2,model_fix_price_adjustment,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_adjustment_dofa_tier_3,fix.price.adjustment dofa tier 3,model_fix_price_adjustment,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_adjustment_dofa_tier_4,fix.price.adjustment dofa tier 4,model_fix_price_adjustment,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_adjustment_dofa_tier_5,fix.price.adjustment dofa tier 5,model_fix_price_adjustment,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_change_dofa_tier_1,fix.price.change dofa tier 1,model_fix_price_change,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_change_dofa_tier_2,fix.price.change dofa tier 2,model_fix_price_change,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_change_dofa_tier_3,fix.price.change dofa tier 3,model_fix_price_change,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_change_dofa_tier_4,fix.price.change dofa tier 4,model_fix_price_change,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_change_dofa_tier_5,fix.price.change dofa tier 5,model_fix_price_change,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_mass_change_dofa_tier_1,fix.price.mass.change dofa tier 1,model_fix_price_mass_change,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_mass_change_dofa_tier_2,fix.price.mass.change dofa tier 2,model_fix_price_mass_change,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_mass_change_dofa_tier_3,fix.price.mass.change dofa tier 3,model_fix_price_mass_change,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_mass_change_dofa_tier_4,fix.price.mass.change dofa tier 4,model_fix_price_mass_change,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_mass_change_dofa_tier_5,fix.price.mass.change dofa tier 5,model_fix_price_mass_change,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_version_dofa_tier_1,fix.price.version dofa tier 1,model_fix_price_version,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_version_dofa_tier_2,fix.price.version dofa tier 2,model_fix_price_version,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_version_dofa_tier_3,fix.price.version dofa tier 3,model_fix_price_version,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_version_dofa_tier_4,fix.price.version dofa tier 4,model_fix_price_version,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_version_dofa_tier_5,fix.price.version dofa tier 5,model_fix_price_version,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_promotion_dofa_tier_1,fix.promotion dofa tier 1,model_fix_promotion,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_promotion_dofa_tier_2,fix.promotion dofa tier 2,model_fix_promotion,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_promotion_dofa_tier_3,fix.promotion dofa tier 3,model_fix_promotion,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_promotion_dofa_tier_4,fix.promotion dofa tier 4,model_fix_promotion,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_promotion_dofa_tier_5,fix.promotion dofa tier 5,model_fix_promotion,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_channel_differential_dofa_tier_1,fix.channel.differential dofa tier 1,model_fix_channel_differential,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_channel_differential_dofa_tier_2,fix.channel.differential dofa tier 2,model_fix_channel_differential,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_channel_differential_dofa_tier_3,fix.channel.differential dofa tier 3,model_fix_channel_differential,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_channel_differential_dofa_tier_4,fix.channel.differential dofa tier 4,model_fix_channel_differential,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_channel_differential_dofa_tier_5,fix.channel.differential dofa tier 5,model_fix_channel_differential,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_parts_price_band_dofa_tier_1,fix.parts.price.band dofa tier 1,model_fix_parts_price_band,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_parts_price_band_dofa_tier_2,fix.parts.price.band dofa tier 2,model_fix_parts_price_band,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_parts_price_band_dofa_tier_3,fix.parts.price.band dofa tier 3,model_fix_parts_price_band,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_parts_price_band_dofa_tier_4,fix.parts.price.band dofa tier 4,model_fix_parts_price_band,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_parts_price_band_dofa_tier_5,fix.parts.price.band dofa tier 5,model_fix_parts_price_band,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_book_dofa_tier_1,fix.price.book dofa tier 1,model_fix_price_book,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_book_dofa_tier_2,fix.price.book dofa tier 2,model_fix_price_book,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_book_dofa_tier_3,fix.price.book dofa tier 3,model_fix_price_book,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_book_dofa_tier_4,fix.price.book dofa tier 4,model_fix_price_book,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_book_dofa_tier_5,fix.price.book dofa tier 5,model_fix_price_book,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_break_dofa_tier_1,fix.price.break dofa tier 1,model_fix_price_break,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_break_dofa_tier_2,fix.price.break dofa tier 2,model_fix_price_break,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_break_dofa_tier_3,fix.price.break dofa tier 3,model_fix_price_break,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_break_dofa_tier_4,fix.price.break dofa tier 4,model_fix_price_break,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_break_dofa_tier_5,fix.price.break dofa tier 5,model_fix_price_break,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_mass_change_line_dofa_tier_1,fix.price.mass.change.line dofa tier 1,model_fix_price_mass_change_line,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_mass_change_line_dofa_tier_2,fix.price.mass.change.line dofa tier 2,model_fix_price_mass_change_line,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_mass_change_line_dofa_tier_3,fix.price.mass.change.line dofa tier 3,model_fix_price_mass_change_line,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_mass_change_line_dofa_tier_4,fix.price.mass.change.line dofa tier 4,model_fix_price_mass_change_line,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_mass_change_line_dofa_tier_5,fix.price.mass.change.line dofa tier 5,model_fix_price_mass_change_line,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_override_log_dofa_tier_1,fix.price.override.log dofa tier 1,model_fix_price_override_log,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_override_log_dofa_tier_2,fix.price.override.log dofa tier 2,model_fix_price_override_log,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_override_log_dofa_tier_3,fix.price.override.log dofa tier 3,model_fix_price_override_log,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_override_log_dofa_tier_4,fix.price.override.log dofa tier 4,model_fix_price_override_log,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_override_log_dofa_tier_5,fix.price.override.log dofa tier 5,model_fix_price_override_log,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_review_dofa_tier_1,fix.price.review dofa tier 1,model_fix_price_review,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_review_dofa_tier_2,fix.price.review dofa tier 2,model_fix_price_review,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_review_dofa_tier_3,fix.price.review dofa tier 3,model_fix_price_review,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_review_dofa_tier_4,fix.price.review dofa tier 4,model_fix_price_review,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_review_dofa_tier_5,fix.price.review dofa tier 5,model_fix_price_review,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_price_simulation_dofa_tier_1,fix.price.simulation dofa tier 1,model_fix_price_simulation,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_price_simulation_dofa_tier_2,fix.price.simulation dofa tier 2,model_fix_price_simulation,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_price_simulation_dofa_tier_3,fix.price.simulation dofa tier 3,model_fix_price_simulation,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_price_simulation_dofa_tier_4,fix.price.simulation dofa tier 4,model_fix_price_simulation,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_price_simulation_dofa_tier_5,fix.price.simulation dofa tier 5,model_fix_price_simulation,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_rate_card_dofa_tier_1,fix.rate.card dofa tier 1,model_fix_rate_card,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_rate_card_dofa_tier_2,fix.rate.card dofa tier 2,model_fix_rate_card,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_rate_card_dofa_tier_3,fix.rate.card dofa tier 3,model_fix_rate_card,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_rate_card_dofa_tier_4,fix.rate.card dofa tier 4,model_fix_rate_card,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_rate_card_dofa_tier_5,fix.rate.card dofa tier 5,model_fix_rate_card,cd_entity_config.group_dofa_tier_5,1,0,0,0

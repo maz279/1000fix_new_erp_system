@@ -16,9 +16,9 @@ access_fix_site_utility_bol,fix.site.utility branch operations lead,model_fix_si
 access_fix_site_condition,fix.site.condition,model_fix_site_condition,base.group_user,1,0,0,0
 access_fix_site_condition_fm,fix.site.condition facility manager,model_fix_site_condition,group_facility_manager,1,1,1,0
 access_fix_site_condition_bol,fix.site.condition branch operations lead,model_fix_site_condition,group_branch_operations_lead,1,1,1,1
-access_fix_site_pm,fix.site.pm,model_fix_site_pm,base.group_user,1,1,1,0
+access_fix_site_pm,fix.site.pm,model_fix_site_pm,base.group_user,1,0,0,0
 access_fix_site_pm_bol,fix.site.pm branch operations lead,model_fix_site_pm,group_branch_operations_lead,1,1,1,1
-access_fix_site_safety,fix.site.safety,model_fix_site_safety,base.group_user,1,1,1,0
+access_fix_site_safety,fix.site.safety,model_fix_site_safety,base.group_user,1,0,0,0
 access_fix_site_safety_bol,fix.site.safety branch operations lead,model_fix_site_safety,group_branch_operations_lead,1,1,1,1
 access_fix_site_incident,fix.site.incident,model_fix_site_incident,base.group_user,1,1,1,0
 access_fix_site_incident_bol,fix.site.incident branch operations lead,model_fix_site_incident,group_branch_operations_lead,1,1,1,1
@@ -44,3 +44,16 @@ access_fix_site_power_test,fix.site.power.test,model_fix_site_power_test,base.gr
 access_fix_site_charge_fm,fix.site.charge facility manager,model_fix_site_charge,group_facility_manager,1,1,0,0
 access_fix_site_project_cost_fm,fix.site.project.cost facility manager,model_fix_site_project_cost,group_facility_manager,1,1,1,0
 access_fix_site_outage_impact,fix.site.outage.impact,model_fix_site_outage_impact,base.group_user,1,0,0,0
+access_fix_facility_work_order_facility_manager,fix.facility.work.order facility manager,model_fix_facility_work_order,cd_facility.group_facility_manager,1,1,1,0
+access_fix_site_pm_facility_manager,fix.site.pm facility manager,model_fix_site_pm,cd_facility.group_facility_manager,1,1,1,0
+access_fix_site_safety_facility_manager,fix.site.safety facility manager,model_fix_site_safety,cd_facility.group_facility_manager,1,1,1,0
+access_fix_site_incident_facility_manager,fix.site.incident facility manager,model_fix_site_incident,cd_facility.group_facility_manager,1,1,1,0
+access_fix_site_outage_facility_manager,fix.site.outage facility manager,model_fix_site_outage,cd_facility.group_facility_manager,1,1,1,0
+access_fix_site_outage_branch_operations_lead,fix.site.outage branch operations lead,model_fix_site_outage,cd_facility.group_branch_operations_lead,1,1,1,0
+access_fix_site_power_test_facility_manager,fix.site.power.test facility manager,model_fix_site_power_test,cd_facility.group_facility_manager,1,1,1,0
+access_fix_site_power_test_branch_operations_lead,fix.site.power.test branch operations lead,model_fix_site_power_test,cd_facility.group_branch_operations_lead,1,1,1,0
+access_fix_facility_work_order_dofa_tier_1,fix.facility.work.order dofa tier 1,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_facility_work_order_dofa_tier_2,fix.facility.work.order dofa tier 2,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_facility_work_order_dofa_tier_3,fix.facility.work.order dofa tier 3,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_facility_work_order_dofa_tier_4,fix.facility.work.order dofa tier 4,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_facility_work_order_dofa_tier_5,fix.facility.work.order dofa tier 5,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_5,1,1,0,0

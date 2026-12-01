@@ -207,7 +207,11 @@ def test_plain_user_reads_but_cannot_create_a_contract(c):
     with pytest.raises(AccessError):
         _contract(c, user=c.clerk)
     k = _contract(c)
-    assert k.with_user(c.clerk).read(["name"])[0]["name"] == "A04B1 AMC"
+    # ERP readiness ACL wave (SCM probe): contract values are commercial
+    # data - read by the contract roles, no longer by every employee
+    with pytest.raises(AccessError):
+        k.with_user(c.clerk).read(["name"])
+    assert k.with_user(c.officer).read(["name"])[0]["name"] == "A04B1 AMC"
 
 
 def test_state_cannot_be_typed_by_orm_or_p03(c, p03):

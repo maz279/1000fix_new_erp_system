@@ -320,26 +320,32 @@ def test_no_incentive_to_the_company_itself_and_restricted_settlement_access(m):
         s.with_user(m.clerk).read(["amount"])
     assert refused(
         m.env,
-        lambda: m.env["fix.ewaste.settlement"]
-        .with_user(m.clerk)
-        .create({"kind": "incentive", "collection_id": own.id, "partner_id": 1, "amount": 1}),
+        lambda: (
+            m.env["fix.ewaste.settlement"]
+            .with_user(m.clerk)
+            .create({"kind": "incentive", "collection_id": own.id, "partner_id": 1, "amount": 1})
+        ),
     )
 
 
 def test_partner_downstream_and_hazmat_are_not_any_users(m):
     assert refused(
         m.env,
-        lambda: m.env["fix.ewaste.partner"]
-        .with_user(m.clerk)
-        .create({"name": "Clerk Recycler", "valid_to": m.today + timedelta(days=10)}),
+        lambda: (
+            m.env["fix.ewaste.partner"]
+            .with_user(m.clerk)
+            .create({"name": "Clerk Recycler", "valid_to": m.today + timedelta(days=10)})
+        ),
     )
     p = m.partner()
     down = p.downstream_ids
     assert refused(
         m.env,
-        lambda: m.env["fix.ewaste.partner.downstream"]
-        .with_user(m.clerk)
-        .create({"partner_id": p.id, "name": "X"}),
+        lambda: (
+            m.env["fix.ewaste.partner.downstream"]
+            .with_user(m.clerk)
+            .create({"partner_id": p.id, "name": "X"})
+        ),
     )
     assert refused(m.env, lambda: down.with_user(m.clerk).action_withdraw())
     assert refused(m.env, lambda: down.with_user(m.dispatcher).action_withdraw())
@@ -355,7 +361,8 @@ def test_partner_downstream_and_hazmat_are_not_any_users(m):
 def _point(m, classes=("li_sound",), ceiling=50.0):
     p = (
         m.env["fix.ewaste.collection.point"]
-        .with_user(m.clerk)
+        # decision 2 (ERP readiness ACL wave): an e-waste dispatcher registers it
+        .with_user(m.dispatcher)
         .create(
             {
                 "name": "S3 Point %d" % next(_N),

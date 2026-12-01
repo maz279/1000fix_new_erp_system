@@ -29,3 +29,24 @@ access_fix_vehicle_disposal_lm,fix.vehicle.disposal logistics manager,model_fix_
 access_fix_vehicle_disposal_cfo,fix.vehicle.disposal CFO approver,model_fix_vehicle_disposal,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_vehicle_class_profile,fix.vehicle.class.profile,model_fix_vehicle_class_profile,base.group_user,1,0,0,0
 access_fix_vehicle_class_profile_officer,fix.vehicle.class.profile fleet officer,model_fix_vehicle_class_profile,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_offroad_fleet_driver,fix.vehicle.offroad fleet driver,model_fix_vehicle_offroad,cd_vehicle_ext.group_fleet_driver,1,1,1,0
+access_fix_vehicle_offroad_logistics_manager,fix.vehicle.offroad logistics manager,model_fix_vehicle_offroad,cd_vehicle_ext.group_logistics_manager,1,1,1,0
+access_fix_vehicle_check_fleet_driver,fix.vehicle.check fleet driver,model_fix_vehicle_check,cd_vehicle_ext.group_fleet_driver,1,1,1,0
+access_fix_vehicle_check_logistics_manager,fix.vehicle.check logistics manager,model_fix_vehicle_check,cd_vehicle_ext.group_logistics_manager,1,1,1,0
+access_fix_vehicle_fuel_fleet_driver,fix.vehicle.fuel fleet driver,model_fix_vehicle_fuel,cd_vehicle_ext.group_fleet_driver,1,1,1,0
+access_fix_vehicle_fuel_logistics_manager,fix.vehicle.fuel logistics manager,model_fix_vehicle_fuel,cd_vehicle_ext.group_logistics_manager,1,1,1,0
+access_fix_vehicle_accident_fleet_driver,fix.vehicle.accident fleet driver,model_fix_vehicle_accident,cd_vehicle_ext.group_fleet_driver,1,1,1,0
+access_fix_vehicle_accident_logistics_manager,fix.vehicle.accident logistics manager,model_fix_vehicle_accident,cd_vehicle_ext.group_logistics_manager,1,1,1,0
+access_fix_vehicle_defect_fleet_driver,fix.vehicle.defect fleet driver,model_fix_vehicle_defect,cd_vehicle_ext.group_fleet_driver,1,1,1,0
+access_fix_vehicle_defect_logistics_manager,fix.vehicle.defect logistics manager,model_fix_vehicle_defect,cd_vehicle_ext.group_logistics_manager,1,1,1,0
+access_fix_vehicle_accident_fleet_user,fix.vehicle.accident fleet user,model_fix_vehicle_accident,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_check_fleet_user,fix.vehicle.check fleet user,model_fix_vehicle_check,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_defect_fleet_user,fix.vehicle.defect fleet user,model_fix_vehicle_defect,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_fuel_fleet_user,fix.vehicle.fuel fleet user,model_fix_vehicle_fuel,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_offroad_fleet_user,fix.vehicle.offroad fleet user,model_fix_vehicle_offroad,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_pm_fleet_user,fix.vehicle.pm fleet user,model_fix_vehicle_pm,fleet.fleet_group_user,1,1,1,0
+access_fix_vehicle_accident_dofa_tier_1,fix.vehicle.accident dofa tier 1,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_vehicle_accident_dofa_tier_2,fix.vehicle.accident dofa tier 2,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_vehicle_accident_dofa_tier_3,fix.vehicle.accident dofa tier 3,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_vehicle_accident_dofa_tier_4,fix.vehicle.accident dofa tier 4,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_vehicle_accident_dofa_tier_5,fix.vehicle.accident dofa tier 5,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_5,1,1,0,0

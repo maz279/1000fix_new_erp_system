@@ -17,6 +17,8 @@ from odoo.exceptions import UserError
 
 SEND_SECONDS = 3 * 24 * 3600
 
+SENDER = "cd_document_core.group_document_controller"
+
 
 @contextlib.contextmanager
 def _rejects(env, exc, match):
@@ -168,7 +170,11 @@ def test_signers_join_and_leave_only_in_draft(odoo_env):
             {
                 "name": "A10 D1 clerk",
                 "login": "a10d1.clerk@behaviour.test",
-                "group_ids": [(6, 0, [odoo_env.ref("base.group_user").id])],
+                # the sending role (ERP readiness ACL wave, decision 2: a
+                # basic employee no longer writes envelopes at all)
+                "group_ids": [
+                    (6, 0, [odoo_env.ref("base.group_user").id, odoo_env.ref(SENDER).id])
+                ],
             }
         )
     )
@@ -252,7 +258,8 @@ def _clerk(env):
         {
             "name": "M24 Clerk",
             "login": "m24_guard_clerk",
-            "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+            # the sending role (ERP readiness ACL wave, decision 2)
+            "group_ids": [(6, 0, [env.ref("base.group_user").id, env.ref(SENDER).id])],
         }
     )
 
@@ -274,7 +281,7 @@ def test_a_user_cannot_type_a_completed_envelope_or_a_signature(odoo_env):
                 "state": "completed",
             }
         )
-    as_clerk.action_send()  # the transition itself works for a plain user
+    as_clerk.action_send()  # the transition itself works for the sending role
     signer = envelope.signer_ids.with_user(clerk)
     with _rejects(odoo_env, UserError, match="cannot be set directly"):
         signer.write({"signed_at": fields.Datetime.now(), "signature_provider": "TYPED"})

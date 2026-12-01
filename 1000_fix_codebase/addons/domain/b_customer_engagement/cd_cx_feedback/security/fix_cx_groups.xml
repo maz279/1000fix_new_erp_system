@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M28 Customer Experience roles (ERP readiness ACL wave, 1 Dec 2026, owner
+  decision 2). base.group_user no longer reads complaints, survey answers,
+  ratings and reviews (customer personal data) or writes the feedback
+  configuration. Membership is a business appointment: no user is put in the
+  groups here.
+-->
+<odoo>
+    <record id="group_cx_officer" model="res.groups">
+        <field name="name">Customer Experience Officer</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Logs and works complaints, follow-ups, surveys, ratings and reviews.</field>
+    </record>
+
+    <record id="group_cx_manager" model="res.groups">
+        <field name="name">Customer Experience Manager</field>
+        <field name="implied_ids" eval="[(4, ref('group_cx_officer'))]"/>
+        <field name="comment">Owns the feedback configuration: complaint taxonomy and SLA rules, survey templates and questions, journeys and VoC themes.</field>
+    </record>
+</odoo>

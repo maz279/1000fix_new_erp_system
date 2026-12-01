@@ -57,8 +57,11 @@ def _user(env, tag, groups=()):
 def w(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "clerk")
-    x.clerk2 = _user(env, "clerk2")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the maker files and
+    # distributes as a Records Officer; base.group_user alone no longer writes
+    # the document registers. The controller / approver checks are unchanged.
+    x.clerk = _user(env, "clerk", [RECORDS])
+    x.clerk2 = _user(env, "clerk2", [RECORDS])
     x.records = _user(env, "records", [RECORDS])
     x.records2 = _user(env, "records2", [RECORDS, APPROVER])
     x.controller = _user(env, "controller", [CONTROLLER])
@@ -631,7 +634,8 @@ def test_external_release_is_approved_by_another_scoped_timeboxed_and_logged(w):
     )
     rel = w.env["fix.external.release"].browse(res["id"])
     assert act(w, w.clerk, "fix.external.release", rel.ids, "action_request").get("success")
-    with pytest.raises(AccessError):
+    # the maker (a Records Officer since the ACL wave) never grants their own
+    with pytest.raises(UserError, match="Segregation"):
         rel.with_user(w.clerk).action_grant()
     rel_by_records = (
         w.env["fix.external.release"]
@@ -652,10 +656,9 @@ def test_external_release_is_approved_by_another_scoped_timeboxed_and_logged(w):
     fake = types.SimpleNamespace(
         env=w.env(user=w.env.ref("base.public_user").id),
         httprequest=types.SimpleNamespace(remote_addr="203.0.113.7"),
-        make_response=lambda body, headers=None, status=200: responses.append(
-            (status, dict(headers or []), body)
-        )
-        or responses[-1],
+        make_response=lambda body, headers=None, status=200: (
+            responses.append((status, dict(headers or []), body)) or responses[-1]
+        ),
     )
     saved = fix_release.request
     fix_release.request = fake

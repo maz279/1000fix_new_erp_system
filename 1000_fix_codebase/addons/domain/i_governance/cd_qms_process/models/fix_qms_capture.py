@@ -962,7 +962,8 @@ class FixCapaCapture(models.Model):
                 )
         res = super().action_implement()
         for rec in self:
-            rec._guarded().write(
+            # the clock the implementation step starts (see action_implement)
+            rec.sudo()._guarded().write(
                 {
                     "verification_due_on": fields.Date.context_today(rec)
                     + timedelta(days=rec.observation_window_days or 0)

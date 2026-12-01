@@ -98,11 +98,11 @@ def w(odoo_env):
     x.model = env["fix.device.model"].create({"name": "A05 ERP M14 Phone", "brand_id": brand.id})
     grid = (
         env["fix.tradein.price.grid"]
-        .with_user(x.clerk)
+        .with_user(x.officer)  # ERP readiness ACL wave: pricing is a role
         .create({"device_model_id": x.model.id, "market_ref_price": 20000})
     )
     # owner decision 4 (30 Nov): the grid price is decided from the M63 inbox
-    approve_via_inbox(grid, x.valmgr, requester=x.clerk)
+    approve_via_inbox(grid, x.valmgr, requester=x.officer)
     _CR.append(env.cr)
     yield x
     _CR.pop()

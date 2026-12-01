@@ -91,11 +91,15 @@ def c(odoo_env):
     x.today = fields.Date.context_today(env[RES])
     x.branch = _branch(env)
     x.ou = x.branch.operating_unit_id
-    x.clerk = _user(env, "clerk")
-    x.clerk2 = _user(env, "clerk2")
-    x.inspector = _user(env, "inspector")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the rental desk works as
+    # Rental Desk Officers; base.group_user alone no longer writes the registers
+    desk = ["cd_rental_asset.group_rental_officer"]
+    x.clerk = _user(env, "clerk", desk)
+    x.clerk2 = _user(env, "clerk2", desk)
+    x.inspector = _user(env, "inspector", desk)
     x.t1 = _user(env, "t1", ["cd_entity_config.group_dofa_tier_1"])
-    x.t1b = _user(env, "t1b", ["cd_entity_config.group_dofa_tier_1"])
+    # the assessor inspects at the desk and holds tier 1
+    x.t1b = _user(env, "t1b", ["cd_entity_config.group_dofa_tier_1", *desk])
     x.t2 = _user(env, "t2", ["cd_entity_config.group_dofa_tier_2"])
     # A02 pass 2 review: the data lab records the wipe, a verifier verifies it
     x.wipe_tech = _user(env, "wipetech", ["cd_data_case.group_data_recovery_operator"])

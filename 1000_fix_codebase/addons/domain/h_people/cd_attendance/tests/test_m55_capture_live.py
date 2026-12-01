@@ -370,7 +370,8 @@ def test_deployment_acl_rules_sequences_and_surfaces(x):
     Access = env["ir.model.access"]
     for model, perms in (
         ("fix.oncall.callout", (True, True, True)),
-        ("fix.capacity.forecast", (True, False, False)),
+        # decision 2 (ERP readiness ACL wave): the forecast is the roles' register
+        ("fix.capacity.forecast", (False, False, False)),
         ("fix.timesheet.line", (True, True, True)),
     ):
         row = Access.search(

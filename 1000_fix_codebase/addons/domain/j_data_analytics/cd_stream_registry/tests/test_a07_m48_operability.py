@@ -120,7 +120,9 @@ def c(odoo_env):
         )
 
     x = types.SimpleNamespace(env=env, user=user, ou=ou)
-    x.clerk = user()
+    # ERP readiness ACL wave (decision 2): the non-officer who records a
+    # consent works the service floor (M29 service-order workspace role)
+    x.clerk = user("cd_rbac_ext.group_ws_service_orders")
     x.operator, x.operator2 = user(OPERATOR), user(OPERATOR)
     x.admin = user(ADMIN)
     x.cto = user(MANAGER)
@@ -367,7 +369,11 @@ def test_7_a_proposed_or_approved_action_is_cancelled(c, ui, js, kind):
         action.with_user(c.operator).action_request_approval(justification="failing")
     call = {"model": "fix.iot.action", "ids": [action.id], "method": "action_cancel"}
     res = ui.action(c.clerk, **call, kwargs={"reason": "x"})
-    assert not res["success"] and "IoT Operator" in res["error"]
+    # ERP readiness ACL wave: a plain clerk no longer even reaches the action
+    # by id (read scope); either way it is refused
+    assert not res["success"] and (
+        "IoT Operator" in res["error"] or "not available to you" in res["error"]
+    )
     res = ui.action(c.operator, **call, kwargs={"reason": ""})
     assert not res["success"]
     res = ui.action(c.operator, **call, kwargs={"reason": "asset replaced under warranty"})

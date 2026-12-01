@@ -9,9 +9,19 @@
   here.
 -->
 <odoo>
+    <!-- ERP readiness ACL wave (1 Dec 2026, owner decision 2): the agents who
+         work the contact centre registers. base.group_user no longer reads the
+         conversations, callbacks and deliveries or writes the centre's
+         configuration; this role does the agent work. -->
+    <record id="group_cc_agent" model="res.groups">
+        <field name="name">Contact Centre Agent</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Handles conversations, callbacks, voicemail and outbound lists; reads the customer's contact points and consent for the call.</field>
+    </record>
+
     <record id="group_cc_supervisor" model="res.groups">
         <field name="name">Contact Centre Supervisor</field>
-        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('group_cc_agent'))]"/>
         <field name="comment">Assigns work by hand, releases held capacity, calibrates and finalises QA scores, and publishes or retires QA rubrics.</field>
     </record>
 </odoo>

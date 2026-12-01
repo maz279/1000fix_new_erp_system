@@ -5,7 +5,7 @@
     "description": """
 CD-M47-01 (P10) — Facility & Branch Infrastructure.
 """,
-    "version": "19.0.0.2.3",
+    "version": "19.0.0.2.4",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Facility & Branch Infrastructure",
@@ -24,6 +24,7 @@ CD-M47-01 (P10) — Facility & Branch Infrastructure.
         "security/fix_isolation_rules.xml",
         "security/fix_facility_scope_rules.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/ir_config_parameter.xml",
         "data/ir_sequence.xml",
         "data/ir_cron.xml",

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness ACL wave (1 Dec 2026, owner decision 2): the self-service
+  rows a basic employee (base.group_user) keeps write on. Each rule limits
+  create / write / unlink to the employee's own rows; the roles that work the
+  register act on every row. Read is untouched (perm_read False).
+
+  GLOBAL on purpose: a rule on base.group_user would be OR-ed with the
+  generated operating-unit rule of the same group and narrow nothing.
+-->
+<odoo>
+    <record id="rule_fix_workflow_task_self_service" model="ir.rule">
+        <field name="name">fix.workflow.task: only its approver (or the requester) changes a task</field>
+        <field name="model_id" ref="model_fix_workflow_task"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_workflow_engine.group_doa_administrator') or user.has_group('base.group_system')) else ['|', '|', '|', ('assigned_user_id', '=', user.id), ('assigned_to_id.user_id', '=', user.id), ('on_behalf_of_id', '=', user.id), ('request_id.requested_by_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_approval_substitution_self_service" model="ir.rule">
+        <field name="name">fix.approval.substitution: an approver delegates only their own approvals</field>
+        <field name="model_id" ref="model_fix_approval_substitution"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_workflow_engine.group_doa_administrator') or user.has_group('base.group_system') or user.has_group('hr.group_hr_user')) else ['|', '|', ('absent_approver_id.user_id', '=', user.id), ('absent_approver_id.parent_id.user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
+    </record>
+</odoo>

@@ -156,7 +156,9 @@ def jan(day, year=2027):
 # ======================================================================= routing (M55-1, B3, B4)
 def test_requester_cannot_approve_own_leave_any_way(x, p03):
     lv = submitted(x, "casual", jan(4), jan(6))
-    with pytest.raises(UserError, match="changes only through its workflow"):
+    with pytest.raises(
+        UserError, match="changes only through its workflow|edited only while it is a draft"
+    ):
         rpc(x, x.emp_u, LEAVE, "write", [lv.id], {"state": "approved"})
     with (
         pytest.raises(UserError, match="approved from the approver's inbox"),
@@ -258,7 +260,9 @@ def test_approved_and_submitted_terms_are_frozen(x):
     with pytest.raises(UserError, match="awaiting approval"):
         rpc(x, x.emp_u, LEAVE, "write", [sub.id], {"date_to": jan(28)})
     for field, value in (("approved_days", 40), ("decided_by_id", x.emp_u.id)):
-        with pytest.raises(UserError, match="changes only through its workflow"):
+        with pytest.raises(
+            UserError, match="changes only through its workflow|edited only while it is a draft"
+        ):
             rpc(x, x.emp_u, LEAVE, "write", [lv.id], {field: value})
 
 

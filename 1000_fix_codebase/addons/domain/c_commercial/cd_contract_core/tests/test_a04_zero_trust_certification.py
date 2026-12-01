@@ -1460,6 +1460,8 @@ class TestM40ChannelConflict:
 
     def test_the_raiser_cannot_arbitrate_their_own_conflict(self, env, conflict):
         director = _approver(env, 3, "a04.conflict.self@example.com")
+        # the director raises it as a channel manager (ERP readiness ACL wave)
+        director.write({"group_ids": [(4, env.ref("cd_partner.group_fix_channel_manager").id)]})
         c = conflict(as_user=director)
         with pytest.raises(UserError, match="Segregation of duties"):
             c.with_user(director).action_mediate("partner_a", notes="Mine to call.")

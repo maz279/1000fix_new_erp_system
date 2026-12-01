@@ -58,7 +58,9 @@ def make_user(env):
 
 @pytest.fixture
 def marketer(make_user):
-    return make_user()
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): campaign work is the
+    # Marketing Officer role's, no longer every employee's
+    return make_user("cd_campaign.group_marketing_officer")
 
 
 def _notice(env):
@@ -509,7 +511,9 @@ class TestCreativeApproval:
             creative.with_user(marketer).action_request_approval()
 
     def test_a_tier2_maker_cannot_approve_own_creative(self, env, make_user):
-        maker, other = make_user(T2), make_user(T2)
+        # ERP readiness ACL wave: the makers are Marketing Officers holding tier 2
+        maker = make_user(T2, "cd_campaign.group_marketing_officer")
+        other = make_user(T2, "cd_campaign.group_marketing_officer")
         campaign = _campaign(env, maker, "CRF", channel="social")
         creative = self._creative(env, maker, campaign)
         creative.with_user(maker).action_request_approval()
@@ -718,7 +722,7 @@ class TestCloseAndReconcile:
             env["fix.campaign.journey"].cron_advance_journeys()
         rows = campaign.journey_ids.member_ids.delivery_ids
         assert len(rows) == 2
-        rows._guarded().write({"state": "sent", "sent_at": "2026-11-03 04:00:00"})
+        rows.sudo()._guarded().write({"state": "sent", "sent_at": "2026-11-03 04:00:00"})
         Touch = type(env["fix.campaign.touch"])
         real = Touch.record
         calls = []

@@ -302,7 +302,9 @@ def test_w1_p03_write_and_action(w):
     out = p03(
         w, _MA, user=w.clerk, model="fix.grc.whistle", ids=rec.ids, method="action_investigate"
     )
-    assert out.get("success") is False and "assigned" in out.get("error", "")
+    # refused: by the read scope (decision 2, the ACL wave) or the assignment
+    assert out.get("success") is False
+    assert "assigned" in out.get("error", "") or "not available" in out.get("error", "")
 
 
 # --------------------------------------------------------------------------- W2

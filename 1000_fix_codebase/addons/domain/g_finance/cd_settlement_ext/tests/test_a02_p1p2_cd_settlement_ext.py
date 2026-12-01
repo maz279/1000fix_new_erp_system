@@ -488,7 +488,9 @@ def dc(odoo_env):
     x = types.SimpleNamespace(env=env)
     x.branch = _branch(env)
     x.ou = x.branch.operating_unit_id
-    x.clerk = _user(env, "dcclerk")
+    # ERP readiness ACL wave (decision 2): the claim is raised at the service
+    # desk (M29 service-order workspace role)
+    x.clerk = _user(env, "dcclerk", "cd_rbac_ext.group_ws_service_orders")
     x.manager = _user(env, "dcmgr", "cd_consignment.group_fix_logistics_manager")
     x.approver = _user(
         env,

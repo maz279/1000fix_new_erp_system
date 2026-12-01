@@ -87,7 +87,9 @@ def api():
 def w(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "m35_clerk")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): campaign work is the
+    # Marketing Officer role's, no longer every employee's
+    x.clerk = _user(env, "m35_clerk", "cd_campaign.group_marketing_officer")
     x.manager = _user(env, "m35_manager", MANAGER)
     x.clerk_env = env(user=x.clerk.id)
     Partner = env["res.partner"]
@@ -326,7 +328,10 @@ def test_a_completed_campaign_keeps_the_model_then_in_force(w, api):
     assert w.campaign.attribution_model_id == v1  # not restated
     # owner decision 2 (30 Nov 2026): the M35 packs are for the roles that
     # work M35; the plain clerk is refused and the marketing manager reads it
-    res = api(w.clerk_env, "model_report", module="M35", report="attribution_roi", params={})
+    plain = _user(w.env, "m35_plain")  # the clerk is a Marketing Officer now
+    res = api(
+        w.env(user=plain.id), "model_report", module="M35", report="attribution_roi", params={}
+    )
     assert "roles that work M35" in res.get("error", ""), res
     res = api(
         w.env(user=w.manager.id), "model_report", module="M35", report="attribution_roi", params={}
@@ -435,8 +440,9 @@ def test_a_channel_officer_names_the_co_marketing_partners(w, api):
     assert _ok(res), res
     # owner decision 2 (30 Nov 2026): a plain clerk is refused the M35 pack;
     # the marketing manager (the role that works M35) reads it
+    plain = _user(w.env, "m35_plain2")  # the clerk is a Marketing Officer now
     report = api(
-        w.clerk_env, "model_report", module="M35", report="co_marketing_partner", params={}
+        w.env(user=plain.id), "model_report", module="M35", report="co_marketing_partner", params={}
     )
     assert "roles that work M35" in report.get("error", ""), report
     report = api(

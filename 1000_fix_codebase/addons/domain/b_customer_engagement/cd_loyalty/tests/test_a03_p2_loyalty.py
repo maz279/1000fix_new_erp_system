@@ -29,6 +29,7 @@ from libs.py.fix_events import publish
 
 T2 = "cd_entity_config.group_dofa_tier_2"
 T3 = "cd_entity_config.group_dofa_tier_3"
+MANAGER = "cd_loyalty.group_loyalty_manager"
 
 
 @pytest.fixture
@@ -42,6 +43,10 @@ def make_user(env):
 
     def _make(*xmlids):
         counter["n"] += 1
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): the staff of this
+        # suite work members' accounts and ledgers as Loyalty Officers;
+        # base.group_user alone no longer reads or writes them.
+        xmlids = ("cd_loyalty.group_loyalty_officer", *xmlids)
         groups = [env.ref("base.group_user").id] + [env.ref(x).id for x in xmlids]
         return (
             env["res.users"]
@@ -216,7 +221,7 @@ class TestEarnOnClosedOrders:
                 "points_per_bdt": 0.02,
             }
         )
-        scheme.with_user(make_user()).action_activate()
+        scheme.with_user(make_user(MANAGER)).action_activate()
         order = make_order(account.partner_id, 10000.0)
         _close(env, order)
         _relay(env)
@@ -342,9 +347,11 @@ class TestReferralAward:
 
     def test_the_award_amount_is_a_director_setting(self, env, make_user, program):
         with pytest.raises(UserError, match="Tier 3"):
-            program.with_user(make_user()).write({"referral_referrer_points": 100000})
-        program.with_user(make_user()).write({"referral_referrer_points": 0, "name": "Renamed"})
-        program.with_user(make_user(T3)).write({"referral_referrer_points": 200})
+            program.with_user(make_user(MANAGER)).write({"referral_referrer_points": 100000})
+        program.with_user(make_user(MANAGER)).write(
+            {"referral_referrer_points": 0, "name": "Renamed"}
+        )
+        program.with_user(make_user(T3, MANAGER)).write({"referral_referrer_points": 200})
         assert program.referral_referrer_points == 200
 
 
@@ -549,9 +556,10 @@ class TestBreakage:
 
     def test_a_breakage_rate_nets_the_liability(self, env, make_user, account):
         _post(env, make_user(), account, 400)
+        # ERP readiness ACL wave: programme settings are the Loyalty Manager's
         with pytest.raises(UserError, match="Tier 3"):
-            account.program_id.with_user(make_user()).write({"expected_breakage_pct": 20.0})
-        account.program_id.with_user(make_user(T3)).write({"expected_breakage_pct": 20.0})
+            account.program_id.with_user(make_user(MANAGER)).write({"expected_breakage_pct": 20.0})
+        account.program_id.with_user(make_user(T3, MANAGER)).write({"expected_breakage_pct": 20.0})
         row = self._row(env, account.program_id)
         assert (row["gross_liability"], row["liability"]) == (200.0, 160.0)
         with pytest.raises(ValidationError):

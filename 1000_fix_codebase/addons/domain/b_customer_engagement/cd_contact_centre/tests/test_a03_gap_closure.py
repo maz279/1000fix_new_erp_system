@@ -116,6 +116,11 @@ def agent(env):
             "name": "Gap Agent",
             "login": "gap.agent.%d" % env["res.users"].search_count([]),
             "cc_skills": "laptop,bengali",
+            # ERP readiness ACL wave (decision 2): an agent holds the role
+            "group_ids": [
+                (4, env.ref("base.group_user").id),
+                (4, env.ref("cd_contact_centre.group_cc_agent").id),
+            ],
         }
     )
 

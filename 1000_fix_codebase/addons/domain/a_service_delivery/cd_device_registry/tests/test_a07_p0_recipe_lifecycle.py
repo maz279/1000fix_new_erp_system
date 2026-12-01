@@ -64,8 +64,9 @@ def c(odoo_env):
     x = types.SimpleNamespace(env=env, seq=iter(range(1, 999)))
     x.model = env["fix.device.model"].create({"name": f"{TAG} Phone", "brand_id": brand.id})
     x.model2 = env["fix.device.model"].create({"name": f"{TAG} Tablet", "brand_id": brand.id})
-    x.clerk = _user(env, f"{TAG.lower()}_clerk")
-    x.clerk2 = _user(env, f"{TAG.lower()}_clerk2")
+    # ERP readiness ACL wave (decision 2): the desk works as the M29 device role
+    x.clerk = _user(env, f"{TAG.lower()}_clerk", ["cd_rbac_ext.group_ws_devices"])
+    x.clerk2 = _user(env, f"{TAG.lower()}_clerk2", ["cd_rbac_ext.group_ws_devices"])
     x.manager = _user(env, f"{TAG.lower()}_mgr", [TIER_2])
     x.manager2 = _user(env, f"{TAG.lower()}_mgr2", [TIER_2])
     x.bm = _user(env, f"{TAG.lower()}_bm", [BRANCH_MGR])

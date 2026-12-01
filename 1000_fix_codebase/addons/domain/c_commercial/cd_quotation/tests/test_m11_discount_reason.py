@@ -22,7 +22,8 @@ def officer(odoo_env):
 def _request(c, pct, **vals):  # noqa: F811
     return (
         c.env["fix.discount.approval"]
-        .with_user(c.clerk)
+        # decision 2 (ERP readiness ACL wave): the seller raises the request
+        .with_user(c.author)
         .create(
             dict(
                 {
@@ -57,14 +58,14 @@ def test_a_request_above_the_threshold_needs_a_reason_once_the_list_exists(c, of
     pending = _request(c, 15.0)
     assert pending.state == "pending"
     # an empty list cannot hold a request hostage
-    pending.with_user(c.clerk).action_request_approval()
-    pending.with_user(c.clerk).action_recall_approval()
+    pending.with_user(c.author).action_request_approval()
+    pending.with_user(c.author).action_recall_approval()
 
     reason = _reason(c.env, officer)
     with pytest.raises(UserError, match="needs a reason code"), c.env.cr.savepoint():
-        pending.with_user(c.clerk).action_request_approval()
-    pending.with_user(c.clerk).write({"reason_code_id": reason.id})
-    pending.with_user(c.clerk).action_request_approval()
+        pending.with_user(c.author).action_request_approval()
+    pending.with_user(c.author).write({"reason_code_id": reason.id})
+    pending.with_user(c.author).action_request_approval()
     assert pending.approval_state == "pending"
 
 
@@ -72,10 +73,10 @@ def test_the_threshold_is_configurable(c, officer):  # noqa: F811
     _reason(c.env, officer)
     c.env["ir.config_parameter"].sudo().set_param(THRESHOLD_PARAM, "20")
     below = _request(c, 15.0)
-    below.with_user(c.clerk).action_request_approval()  # 15% <= 20%: no code needed
+    below.with_user(c.author).action_request_approval()  # 15% <= 20%: no code needed
     above = _request(c, 25.0)
     with pytest.raises(UserError, match="needs a reason code"), c.env.cr.savepoint():
-        above.with_user(c.clerk).action_request_approval()
+        above.with_user(c.author).action_request_approval()
 
 
 def test_a_used_code_is_archived_never_renamed_or_deleted(c, officer):  # noqa: F811

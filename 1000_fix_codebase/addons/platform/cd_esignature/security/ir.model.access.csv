@@ -1,4 +1,10 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_esignature_envelope,fix.esignature.envelope,model_fix_esignature_envelope,base.group_user,1,1,1,0
-access_fix_esignature_signer,fix.esignature.signer,model_fix_esignature_signer,base.group_user,1,1,1,1
-access_fix_esignature_wet_signature,fix.esignature.wet.signature,model_fix_esignature_wet_signature,base.group_user,1,1,1,0
+access_fix_esignature_envelope,fix.esignature.envelope,model_fix_esignature_envelope,base.group_user,1,0,0,0
+access_fix_esignature_signer,fix.esignature.signer,model_fix_esignature_signer,base.group_user,1,0,0,0
+access_fix_esignature_wet_signature,fix.esignature.wet.signature,model_fix_esignature_wet_signature,base.group_user,1,0,0,0
+access_fix_esignature_envelope_document_controller,fix.esignature.envelope document controller,model_fix_esignature_envelope,cd_document_core.group_document_controller,1,1,1,0
+access_fix_esignature_signer_document_controller,fix.esignature.signer document controller,model_fix_esignature_signer,cd_document_core.group_document_controller,1,1,1,1
+access_fix_esignature_wet_signature_document_controller,fix.esignature.wet.signature document controller,model_fix_esignature_wet_signature,cd_document_core.group_document_controller,1,1,1,0
+access_fix_esignature_envelope_document_records,fix.esignature.envelope document records,model_fix_esignature_envelope,cd_document_core.group_document_records,1,1,1,0
+access_fix_esignature_signer_document_records,fix.esignature.signer document records,model_fix_esignature_signer,cd_document_core.group_document_records,1,1,1,0
+access_fix_esignature_wet_signature_document_records,fix.esignature.wet.signature document records,model_fix_esignature_wet_signature,cd_document_core.group_document_records,1,1,1,0

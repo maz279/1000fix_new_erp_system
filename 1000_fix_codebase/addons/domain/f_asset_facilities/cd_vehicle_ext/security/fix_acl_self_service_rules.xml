@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness ACL wave (1 Dec 2026, owner decision 2): the self-service
+  rows a basic employee (base.group_user) keeps write on. Each rule limits
+  create / write / unlink to the employee's own rows; the roles that work the
+  register act on every row. Read is untouched (perm_read False).
+
+  GLOBAL on purpose: a rule on base.group_user would be OR-ed with the
+  generated operating-unit rule of the same group and narrow nothing.
+-->
+<odoo>
+    <record id="rule_fix_vehicle_check_self_service" model="ir.rule">
+        <field name="name">fix.vehicle.check: a driver records and corrects only their own pre-use checks</field>
+        <field name="model_id" ref="model_fix_vehicle_check"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('fleet.fleet_group_user') or user.has_group('cd_vehicle_ext.group_logistics_manager') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('create_uid', '=', user.id), ('driver_id.employee_id.user_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_vehicle_defect_self_service" model="ir.rule">
+        <field name="name">fix.vehicle.defect: an employee reports a vehicle defect and edits only their own report</field>
+        <field name="model_id" ref="model_fix_vehicle_defect"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('fleet.fleet_group_user') or user.has_group('cd_vehicle_ext.group_logistics_manager') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('create_uid', '=', user.id), ('raised_by_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_vehicle_accident_self_service" model="ir.rule">
+        <field name="name">fix.vehicle.accident: the reporter or the driver works their own accident report</field>
+        <field name="model_id" ref="model_fix_vehicle_accident"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('fleet.fleet_group_user') or user.has_group('cd_vehicle_ext.group_logistics_manager') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('create_uid', '=', user.id), ('driver_id.employee_id.user_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_vehicle_fuel_self_service" model="ir.rule">
+        <field name="name">fix.vehicle.fuel: a driver logs and corrects only their own fills</field>
+        <field name="model_id" ref="model_fix_vehicle_fuel"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('fleet.fleet_group_user') or user.has_group('cd_vehicle_ext.group_logistics_manager') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('create_uid', '=', user.id), ('driver_id.employee_id.user_id', '=', user.id)]</field>
+    </record>
+
+    <record id="rule_fix_vehicle_offroad_self_service" model="ir.rule">
+        <field name="name">fix.vehicle.offroad: the reporter of a vehicle off the road edits only their own report</field>
+        <field name="model_id" ref="model_fix_vehicle_offroad"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('fleet.fleet_group_user') or user.has_group('cd_vehicle_ext.group_logistics_manager') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else ['|', ('create_uid', '=', user.id), ('raised_by_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_vehicle_pm_self_service" model="ir.rule">
+        <field name="name">fix.vehicle.pm: a driver logs a service due and edits only their own entry</field>
+        <field name="model_id" ref="model_fix_vehicle_pm"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('fleet.fleet_group_user') or user.has_group('cd_vehicle_ext.group_logistics_manager') or user.has_group('base.group_system') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5')) else [('create_uid', '=', user.id)]</field>
+    </record>
+</odoo>

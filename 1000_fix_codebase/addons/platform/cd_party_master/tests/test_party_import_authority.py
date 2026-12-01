@@ -157,8 +157,10 @@ def test_a_clerk_cannot_run_the_loader_steps(env, clerk, state, method):
 def test_a_clerk_reads_batches_but_cannot_create_or_change_them(env, clerk):
     batch = _batch_at(env, "staged")
     Batch = env[BATCH].with_user(clerk)
-    assert Batch.search([("id", "=", batch.id)]) == batch  # the list still opens
-    assert Batch.browse(batch.id).line_ids  # and its lines
+    # ERP readiness ACL wave (decision 2): an import batch holds real customers'
+    # personal data, so a plain contacts clerk no longer even lists it
+    with pytest.raises(AccessError), env.cr.savepoint():
+        Batch.search([("id", "=", batch.id)])
     with pytest.raises(AccessError), env.cr.savepoint():
         Batch.create(_vals())
     with pytest.raises(AccessError), env.cr.savepoint():

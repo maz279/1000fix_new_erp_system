@@ -11,7 +11,7 @@ CD-M11-02: price books and rate cards.
 - Discount governance lives in cd_quotation (the quotation lifecycle's control)
 - Dynamic pricing (CD-M11-05/06) is explicitly W7 (roadmap P06-M06-T08)
 """,
-    "version": "19.0.1.2.3",
+    "version": "19.0.1.2.4",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Sales/Pricing",

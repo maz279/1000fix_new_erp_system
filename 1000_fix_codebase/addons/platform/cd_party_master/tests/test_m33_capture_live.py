@@ -11,7 +11,15 @@ DPO = "cd_party_master.group_party_dpo"
 @pytest.fixture
 def make_user(odoo_env):
     def _make(login, *groups):
-        xmlids = ("base.group_user", "base.group_partner_manager", *groups)
+        # decision 2 (ERP readiness ACL wave): party capture is the counter /
+        # party-master workspace role's, no longer every employee's
+        xmlids = (
+            "base.group_user",
+            "base.group_partner_manager",
+            "cd_rbac_ext.group_ws_party_master",
+            "cd_rbac_ext.group_ws_front_desk",
+            *groups,
+        )
         return (
             odoo_env["res.users"]
             .with_context(no_reset_password=True)
@@ -226,7 +234,8 @@ def test_processing_on_consent_must_name_the_consent(odoo_env, make_user):
 
 
 def test_a_notice_with_consents_keeps_its_wording(odoo_env, make_user):
-    clerk = make_user("clerk12")
+    # ERP readiness ACL wave: notice wording is the DPO's
+    clerk = make_user("clerk12", "cd_party_master.group_party_dpo")
     used = _notice(odoo_env, "m33cap-3")
     _consent(odoo_env, _partner(odoo_env, "M33 Notice Party"), used)
     with pytest.raises(UserError, match="new version"):

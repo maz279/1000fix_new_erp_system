@@ -174,7 +174,9 @@ def test_r1_risk_acceptance_through_the_portal(r):
         ids=rec.ids,
         method="action_accept_residual",
     )
-    assert out.get("success") is False and "Risk Owner" in out.get("error", "")
+    # refused: by the read scope (decision 2, the ACL wave) or the role gate
+    assert out.get("success") is False
+    assert "Risk Owner" in out.get("error", "") or "not available" in out.get("error", "")
     out = p03(
         r,
         _MA,
@@ -287,7 +289,8 @@ def test_r1_licence_suspension_records_its_reason(r):
 
 def test_r1_policy_approval_is_separated_and_never_typed(r):
     Policy = r.env["fix.grc.policy"]
-    policy_owner = _user(r.env, "powner")
+    # decision 2 (ACL wave 1 Dec): a policy owner holds a GRC role
+    policy_owner = _user(r.env, "powner", [RISK_OWNER])
     owner_emp = r.env["hr.employee"].create(
         {"name": "A10 R1 Policy Owner", "user_id": policy_owner.id}
     )
@@ -304,7 +307,8 @@ def test_r1_policy_approval_is_separated_and_never_typed(r):
         policy.with_user(policy_owner).action_approve()
     with pytest.raises(UserError, match=GUARD):
         policy.with_user(policy_owner).write({"state": "approved", "approved_on": "2026-01-01"})
-    policy.with_user(r.clerk).action_approve()
+    # ERP readiness ACL wave: approving a policy is a GRC role, not any employee
+    policy.with_user(r.officer).action_approve()
     assert (policy.state, policy.approved_on) == ("approved", fields.Date.context_today(policy))
     with pytest.raises(UserError, match="not a draft"):
         policy.with_user(r.clerk).action_approve()

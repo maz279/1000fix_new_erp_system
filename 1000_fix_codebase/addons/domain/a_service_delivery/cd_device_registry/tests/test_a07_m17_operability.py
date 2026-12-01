@@ -454,7 +454,9 @@ def test_5_the_migration_records_what_the_device_row_says_once(c, ui):  # noqa: 
         "rows"
     ]
     assert imei.id in {r["id"] for r in listed}
-    plain = ui.records(c.clerk2, model="fix.device.identifier", cols=["value"], search=IMEI_A)
+    # (the clerks hold the device workspace role since the ACL wave)
+    nobody = _user(c.env, "a7m17_plain_id", c.ou)
+    plain = ui.records(nobody, model="fix.device.identifier", cols=["value"], search=IMEI_A)
     assert imei.id not in {r["id"] for r in plain.get("rows", [])}
 
 

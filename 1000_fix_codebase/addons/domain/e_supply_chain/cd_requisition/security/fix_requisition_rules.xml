@@ -28,4 +28,21 @@
         <field name="model_id" ref="model_fix_purchase_price_amendment"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
+
+    <!-- ERP readiness ACL wave (1 Dec 2026, owner decision 2). Any employee
+         may raise a purchase requisition (self-service), but changes only
+         their own and only while it is a draft: a plain user rewrote another
+         requester's approved requisition through /p03/model/write. The
+         procurement and approving (DOFA) roles act on every requisition.
+         GLOBAL on purpose: a base.group_user rule would be OR-ed with the
+         generated operating-unit rule of the same group and narrow nothing. -->
+    <record id="rule_fix_requisition_own_draft" model="ir.rule">
+        <field name="name">fix.requisition: a requester changes own drafts only (roles: all)</field>
+        <!-- 'submitted' and 'rejected' too: the submit step itself, a change
+             that voids a pending approval (pinned fields) and a resubmission
+             are the requester's; approved / converted / cancelled are not -->
+        <field name="model_id" ref="model_fix_requisition"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_requisition.group_fix_procurement_buyer') or user.has_group('cd_requisition.group_fix_procurement_approver') or user.has_group('cd_requisition.group_fix_procurement_manager') or user.has_group('cd_requisition.group_fix_procurement_receiver') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('cd_entity_config.group_dofa_tier_2') or user.has_group('cd_entity_config.group_dofa_tier_3') or user.has_group('cd_entity_config.group_dofa_tier_4') or user.has_group('cd_entity_config.group_dofa_tier_5') or user.has_group('base.group_system')) else ['&amp;', ('state', 'in', ('draft', 'submitted', 'rejected')), '|', ('create_uid', '=', user.id), ('requested_by.user_id', '=', user.id)]</field>
+    </record>
 </odoo>

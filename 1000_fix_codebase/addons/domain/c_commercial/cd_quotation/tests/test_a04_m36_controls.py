@@ -191,10 +191,13 @@ def _events(env, event_type, model, res_id):
 
 
 # =========================================================================== roles
-def test_a_plain_user_reads_but_cannot_write_m36_records(c):
-    """§7.1: plain users keep read; the work goes to the role."""
+def test_a_plain_user_neither_reads_nor_writes_m36_records(c):
+    """§7.1: the work goes to the role. ERP readiness ACL wave (1 Dec 2026,
+    owner decision 2): quotations are commercial data - a plain user no
+    longer reads them either."""
     q = _quote(c)
-    assert c.env["fix.quotation"].with_user(c.clerk).search([("id", "=", q.id)])
+    with pytest.raises(AccessError), c.env.cr.savepoint():
+        c.env["fix.quotation"].with_user(c.clerk).search([("id", "=", q.id)])
     for model, vals in (
         ("fix.quotation", {"customer_id": c.customer.id}),
         ("fix.tender", {"name": "x", "client_name": "y", "due_date": c.today}),
@@ -526,7 +529,8 @@ def test_discount_approval_is_pinned_to_its_percent_and_estimate(c):
     est = _estimate(c)
 
     def req(pct, e=est):
-        return Approval.with_user(c.clerk).create(
+        # decision 2 (ERP readiness ACL wave): the seller raises the request
+        return Approval.with_user(c.author).create(
             {
                 "quotation_id": e.id,
                 "operating_unit_id": c.ou.id,
@@ -538,13 +542,13 @@ def test_discount_approval_is_pinned_to_its_percent_and_estimate(c):
     small = req(3.0)
     assert (small.state, small.approved_pct) == ("approved", 3.0)
     with pytest.raises(UserError, match="decided"), c.env.cr.savepoint():
-        small.with_user(c.clerk).write({"discount_pct": 45.0})
+        small.with_user(c.author).write({"discount_pct": 45.0})
     mid = req(15.0)
-    mid.with_user(c.clerk).action_request_approval(justification="match")
+    mid.with_user(c.author).action_request_approval(justification="match")
     inbox_task(mid, c.t2).with_user(c.t2).action_approve(comment="ok")
     assert (mid.state, mid.approved_pct) == ("approved", 15.0)
     with pytest.raises(UserError, match="decided"), c.env.cr.savepoint():
-        mid.with_user(c.clerk).write({"discount_pct": 40.0})
+        mid.with_user(c.author).write({"discount_pct": 40.0})
     deep = _estimate(c, 10000.0, discount=4000.0)
     typed_low = req(2.0, deep)
     assert typed_low.discount_pct == pytest.approx(deep.discount_pct, abs=0.01)
@@ -556,7 +560,8 @@ def test_an_approved_discount_must_cover_the_discount_quoted(c):
     est = _estimate(c, 3000.0)
     a = (
         c.env["fix.discount.approval"]
-        .with_user(c.clerk)
+        # decision 2 (ERP readiness ACL wave): the seller raises the request
+        .with_user(c.author)
         .create(
             {
                 "quotation_id": est.id,
@@ -861,7 +866,8 @@ def test_discount_band_comes_from_the_single_m11_ladder(c, pct, state, tier):
     est = _estimate(c)
     a = (
         c.env["fix.discount.approval"]
-        .with_user(c.clerk)
+        # decision 2 (ERP readiness ACL wave): the seller raises the request
+        .with_user(c.author)
         .create(
             {
                 "quotation_id": est.id,
@@ -875,7 +881,7 @@ def test_discount_band_comes_from_the_single_m11_ladder(c, pct, state, tier):
     if "fix.discount.policy" in c.env:
         assert a._discount_tier() == c.env["fix.discount.policy"].tier_for_discount(pct)
     if tier:
-        a.with_user(c.clerk).action_request_approval(justification="x")
+        a.with_user(c.author).action_request_approval(justification="x")
         routed = assigned(a)
         assert (c.t3 in routed) == (tier == "tier_3") and (c.t2 in routed) == (tier == "tier_2")
 
@@ -1440,9 +1446,11 @@ def test_submit_needs_the_approved_quotation_and_freezes_the_bid(c):
     # the lodged bid is frozen: BOQ, file, terms, and its quotation
     for attempt in (
         lambda: item.with_user(c.coord).write({"quantity": 5}),
-        lambda: c.env["fix.tender.line"]
-        .with_user(c.coord)
-        .create({"tender_id": t.id, "item_no": "4", "description": "late add"}),
+        lambda: (
+            c.env["fix.tender.line"]
+            .with_user(c.coord)
+            .create({"tender_id": t.id, "item_no": "4", "description": "late add"})
+        ),
         lambda: t.boq_line_ids.with_user(c.coord).unlink(),
         lambda: t.with_user(c.coord).action_import_boq(),
         lambda: t.with_user(c.coord).action_price_as_quotation(),

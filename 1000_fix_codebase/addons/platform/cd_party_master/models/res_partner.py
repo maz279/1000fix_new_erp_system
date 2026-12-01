@@ -504,8 +504,13 @@ class ResPartner(models.Model):
         """Score these parties now (FR-CPM-032).
 
         The quality register held a row only for parties the batch scorer had
-        reached; a steward could not score the party in front of them."""
-        Quality = self.env["fix.party.quality"]
+        reached; a steward could not score the party in front of them.
+
+        The score is derived data written as a service: since the ERP
+        readiness ACL wave (1 Dec 2026) the quality register is the party
+        roles' (base.group_user no longer writes it), while whoever works the
+        party may ask for its score."""
+        Quality = self.env["fix.party.quality"].sudo()
         for partner in self:
             values = Quality._score_partner(partner)
             existing = Quality.search([("partner_id", "=", partner.id)], limit=1)

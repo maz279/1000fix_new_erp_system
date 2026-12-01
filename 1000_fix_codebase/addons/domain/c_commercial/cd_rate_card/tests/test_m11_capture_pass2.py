@@ -470,7 +470,8 @@ def test_the_simulation_takes_fields_and_names_the_premiums(odoo_env, ppl):
     _release(_premium(odoo_env, ppl.officer, adjustment_type="weekend", value=10.0), ppl)
     sim = (
         odoo_env["fix.price.simulation"]
-        .with_user(ppl.clerk)
+        # decision 2 (ERP readiness ACL wave): simulations are the pricing role's
+        .with_user(ppl.officer)
         .create(
             {
                 "name": "%s sim" % TAG,
@@ -480,7 +481,7 @@ def test_the_simulation_takes_fields_and_names_the_premiums(odoo_env, ppl):
             }
         )
     )
-    sim.with_user(ppl.clerk).action_compute()
+    sim.with_user(ppl.officer).action_compute()
     out = json.loads(sim.result_json)
     assert out["quantity"] == 3.0
     assert [p["amount"] for p in out["premiums"]] == [100.0]

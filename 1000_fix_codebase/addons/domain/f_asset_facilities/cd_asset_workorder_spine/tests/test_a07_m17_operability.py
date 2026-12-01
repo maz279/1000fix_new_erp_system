@@ -32,6 +32,14 @@ MODULE = "cd_asset_workorder_spine"
 SRC = Path(portal.__file__).parent / "static" / "src" / "a07"
 
 
+@pytest.fixture(autouse=True)
+def _counter_role(w):  # noqa: F811
+    """The counter clerk works the device registry through the M29 front-desk
+    workspace role: since the ERP readiness ACL wave (1 Dec 2026, decision 2)
+    base.group_user alone no longer writes devices."""
+    w.clerk.sudo().write({"group_ids": [(4, w.env.ref("cd_rbac_ext.group_ws_front_desk").id)]})
+
+
 @pytest.fixture
 def ui(w):  # noqa: F811
     cls = api.P03GenericApiController

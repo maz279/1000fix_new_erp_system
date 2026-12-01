@@ -24,6 +24,8 @@ from odoo.addons.cd_loyalty.models.fix_loyalty_capture import _local_today
 from odoo.addons.cd_loyalty.models.fix_loyalty_gl import account_param, readiness_warnings
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+OFFICER = "cd_loyalty.group_loyalty_officer"
+
 REFUSED = (UserError, ValidationError, AccessError)
 
 
@@ -216,7 +218,28 @@ def test_d4_redemption_refusals_deduct_nothing(loy):
 
 def test_d4_no_off_bill_deduction_without_approval(loy):
     c = loy
-    Ledger = as_(c, c.plain)["fix.loyalty.ledger"]
+    # ERP readiness ACL wave (decision 2): ledger entries are a Loyalty
+    # Officer's; a plain employee no longer keys them at all
+    officer = (
+        c.env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "d4 loyalty officer %s" % c.tag,
+                "login": "d4-loy-officer-%s@b4m20.test" % c.tag,
+                "company_id": c.company.id,
+                "company_ids": [(6, 0, c.company.ids)],
+                "assigned_operating_unit_ids": [(6, 0, c.ou.ids)],
+                "default_operating_unit_id": c.ou.id,
+                "group_ids": [(6, 0, [c.env.ref("base.group_user").id, c.env.ref(OFFICER).id])],
+            }
+        )
+    )
+    with pytest.raises(AccessError), c.env.cr.savepoint():
+        as_(c, c.plain)["fix.loyalty.ledger"].create(
+            {"account_id": c.account.id, "transaction_type": "adjustment", "points": -1}
+        )
+    Ledger = as_(c, officer)["fix.loyalty.ledger"]
     # a keyed 'redemption' with no bill is refused outright
     with (
         pytest.raises(UserError, match="redeemed against the customer's bill"),

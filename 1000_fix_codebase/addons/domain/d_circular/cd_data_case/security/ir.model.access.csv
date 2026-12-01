@@ -17,7 +17,7 @@ access_fix_data_backup_test_operator,fix.data.backup.test operator,model_fix_dat
 access_fix_data_confidentiality_undertaking,fix.data.confidentiality.undertaking,model_fix_data_confidentiality_undertaking,group_data_recovery_operator,1,1,1,0
 access_fix_data_retention_hold,fix.data.retention.hold,model_fix_data_retention_hold,group_data_recovery_operator,1,1,1,0
 access_fix_data_recovered_inventory,fix.data.recovered.inventory,model_fix_data_recovered_inventory,group_data_recovery_operator,1,1,1,1
-access_fix_data_wipe_request,fix.data.wipe.request,model_fix_data_wipe_request,base.group_user,1,1,1,0
+access_fix_data_wipe_request,fix.data.wipe.request,model_fix_data_wipe_request,base.group_user,1,0,0,0
 access_fix_data_backup_run,fix.data.backup.run,model_fix_data_backup_run,base.group_user,1,0,0,0
 access_fix_data_backup_run_operator,fix.data.backup.run operator,model_fix_data_backup_run,group_data_recovery_operator,1,0,1,0
 access_fix_data_case_read_log_mgr,fix.data.case.read.log.mgr,model_fix_data_case_read_log,group_data_lab_manager,1,0,0,0
@@ -26,3 +26,6 @@ access_fix_data_sanitisation_rule_qm,fix.data.sanitisation.rule.qm,model_fix_dat
 access_fix_data_fee_reduction_operator,fix.data.fee.reduction operator,model_fix_data_fee_reduction,group_data_recovery_operator,1,1,1,0
 access_fix_data_case_tool_use_operator,fix.data.case.tool.use operator,model_fix_data_case_tool_use,group_data_recovery_operator,1,1,1,0
 access_fix_data_case_cost_line_operator,fix.data.case.cost.line operator,model_fix_data_case_cost_line,group_data_recovery_operator,1,1,1,0
+access_fix_data_wipe_request_data_recovery_operator,fix.data.wipe.request data recovery operator,model_fix_data_wipe_request,cd_data_case.group_data_recovery_operator,1,1,1,0
+access_fix_data_wipe_request_wipe_verifier,fix.data.wipe.request wipe verifier,model_fix_data_wipe_request,cd_data_case.group_wipe_verifier,1,1,1,0
+access_fix_data_wipe_request_data_lab_manager,fix.data.wipe.request data lab manager,model_fix_data_wipe_request,cd_data_case.group_data_lab_manager,1,1,1,0

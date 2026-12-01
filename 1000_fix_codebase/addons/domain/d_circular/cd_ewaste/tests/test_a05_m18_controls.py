@@ -62,9 +62,11 @@ def test_wipe_gate_runs_on_every_path(m):
     # (M06-12), but secure destruction opens the pending one for the lab
     assert refused(
         m.env,
-        lambda: m.env["fix.data.wipe.certificate"]
-        .with_user(m.clerk)
-        .create({"method": "physical_destruction", "serial_number": dev.serial_number}),
+        lambda: (
+            m.env["fix.data.wipe.certificate"]
+            .with_user(m.clerk)
+            .create({"method": "physical_destruction", "serial_number": dev.serial_number})
+        ),
     )
     # A05 ERP M18-28: destruction is the dispatcher's
     col.with_user(m.dispatcher).action_secure_destruction()
@@ -587,7 +589,8 @@ def _hazmat_point(m, classes=("li_sound", "li_damaged"), ceiling=50.0):
     its class, activated by an HSE officer who did not register it."""
     p = (
         m.env["fix.ewaste.collection.point"]
-        .with_user(m.clerk)
+        # decision 2 (ERP readiness ACL wave): an e-waste dispatcher registers it
+        .with_user(m.dispatcher)
         .create(
             {
                 "name": "Hazmat Store %s" % m.today,
@@ -902,4 +905,6 @@ def test_battery_and_return_buttons_are_whitelisted(m):
     res = m.p03_action(m.compliance, "fix.ewaste.return", [ret.id], "action_calculate_mass_balance")
     assert res.get("success"), res
     res = m.p03_action(m.clerk, "fix.ewaste.return", [ret.id], "action_submit_return")
-    assert not res.get("success") and "Compliance Officer" in res.get("error", "")
+    # refused: by the read scope (decision 2, the ERP readiness ACL wave) or the role gate
+    assert not res.get("success")
+    assert "Compliance Officer" in res.get("error", "") or "not available" in res.get("error", "")

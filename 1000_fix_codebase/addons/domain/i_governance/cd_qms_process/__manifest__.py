@@ -22,7 +22,7 @@ management-system patterns:
 - fix.complaint EXTENSION — the M34 -> M23 stubs close: ncr_stub_ref /
   capa_stub_ref become real relations; action_raise_ncr creates the NCR
 """,
-    "version": "19.0.0.3.2",
+    "version": "19.0.0.3.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Quality/Management System",
@@ -42,6 +42,7 @@ management-system patterns:
         "security/fix_isolation_rules.xml",
         "security/fix_qms_groups.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/qms_ops_sequences.xml",
         # A10 S6 (M23-12): the M42 supplier-CAR hand-off — supplier.car.raised
         # arrives through the relay and raises the QMS NCR for majors.

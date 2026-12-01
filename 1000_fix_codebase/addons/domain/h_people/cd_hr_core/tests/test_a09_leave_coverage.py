@@ -105,7 +105,9 @@ def test_coverage_flag_mode_records_the_shortfall_and_lets_the_approver_decide(t
     assert second.state == "approved" and second.coverage_flag
     # the flag is the workflow's, never typed
     env = t.env(user=t.users[1].id, context={"tracking_disable": True})
-    with pytest.raises(UserError, match="changes only through its workflow"):
+    with pytest.raises(
+        UserError, match="changes only through its workflow|edited only while it is a draft"
+    ):
         call_kw(env[LEAVE], "write", [[second.id], {"coverage_flag": False}], {})
 
 

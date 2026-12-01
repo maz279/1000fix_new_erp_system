@@ -70,8 +70,14 @@ class M45:
     def __init__(self, env):
         self.env = env
         self.today = fields.Date.today()
-        self.clerk, self.clerk_emp = _user(env, "clerk")
-        self.clerk2, self.clerk2_emp = _user(env, "clerk2")
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): technicians record
+        # calibrations as calibration technicians (service workspace role)
+        tech = (
+            "cd_rbac_ext.group_ws_service_orders",
+            "cd_equipment_register.group_calibration_technician",
+        )
+        self.clerk, self.clerk_emp = _user(env, "clerk", groups=tech)
+        self.clerk2, self.clerk2_emp = _user(env, "clerk2", groups=tech)
         # A07 P1: returning an instrument to service is the Quality Manager's
         self.qm, self.qm_emp = _user(
             env, "qm", groups=("cd_equipment_register.group_quality_manager",)

@@ -1,7 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_automation,fix.automation,model_fix_automation,base.group_user,1,0,0,0
 access_fix_automation_doa_admin,fix.automation doa admin,model_fix_automation,group_doa_administrator,1,1,1,0
-access_fix_approval_matrix,fix.approval.matrix,model_fix_approval_matrix,base.group_user,1,0,0,0
 access_fix_approval_matrix_doa_admin,fix.approval.matrix doa admin,model_fix_approval_matrix,group_doa_administrator,1,1,1,0
 access_fix_workflow_instance,fix.workflow.instance,model_fix_workflow_instance,base.group_user,1,0,0,0
 access_fix_workflow_instance_doa_admin,fix.workflow.instance doa admin,model_fix_workflow_instance,group_doa_administrator,1,1,1,0
@@ -18,3 +17,4 @@ access_fix_automation_register_doa_admin,fix.automation.register doa admin,model
 access_fix_workflow_intervention,fix.workflow.intervention,model_fix_workflow_intervention,base.group_user,1,0,0,0
 access_fix_workflow_intervention_doa_admin,fix.workflow.intervention doa admin,model_fix_workflow_intervention,group_doa_administrator,1,0,1,0
 access_fix_workflow_intervention_platform_admin,fix.workflow.intervention platform admin,model_fix_workflow_intervention,cd_entity_config.group_platform_admin,1,0,1,0
+access_fix_approval_matrix_system,fix.approval.matrix system,model_fix_approval_matrix,base.group_system,1,0,0,0

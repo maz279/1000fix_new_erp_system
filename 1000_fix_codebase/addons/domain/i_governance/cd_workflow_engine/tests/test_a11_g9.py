@@ -53,7 +53,10 @@ def c(odoo_env):
     x = types.SimpleNamespace(env=env)
     x.ou = env["operating.unit"].search([], limit=1)
     x.today = fields.Date.context_today(env["fix.approval.matrix"])
-    x.clerk = _user(env, "a11g9_clerk")
+    # decision 2 (ERP readiness ACL wave): the raiser works complaints
+    x.clerk = _user(
+        env, "a11g9_clerk", ["cd_cx_feedback.group_cx_officer", "cd_rbac_ext.group_ws_front_desk"]
+    )
     x.t1 = _user(env, "a11g9_t1", [T1])
     x.doa = _user(env, "a11g9_doa", [DOA])
     x.customer = env["res.partner"].create({"name": "A11G9 Customer"})

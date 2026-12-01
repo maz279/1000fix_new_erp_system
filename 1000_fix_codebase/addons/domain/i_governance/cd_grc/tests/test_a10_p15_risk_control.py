@@ -54,7 +54,10 @@ def m(odoo_env):
     env = odoo_env
     x = lambda: None  # noqa: E731  (tiny namespace)
     x.env = env
-    x.clerk = _user(env, "clerk")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the people named as
+    # owners and testers on GRC records hold a GRC role; base.group_user alone
+    # no longer writes the registers. Not a Compliance Officer.
+    x.clerk = _user(env, "clerk", ["cd_grc.group_grc_control_tester"])
     x.clerk_emp = _emp(env, x.clerk, "Clerk")
     x.officer = _user(env, "officer", [OFFICER])
     x.owner = _user(env, "owner", [RISK_OWNER])

@@ -136,6 +136,10 @@ SURFACES = {
         "order": "transaction_date desc, id desc",
         "limit": 300,
         "actions": {"action_generate_mirror", "action_match", "action_mark_settled"},
+        # action_match decides itself who accepts (the counterparty entity's
+        # accountant, never the poster), across the company rule: exempt from
+        # the P03 read-scope gate of /p03/model/action (ERP readiness ACL wave)
+        "actions_beyond_scope": {"action_match"},
         # The counterparty accountant accepts the charge (M19-13), but its
         # company is the originating one: the list also serves its target side.
         "company_paths": ("company_id", "target_entity_id.company_id"),

@@ -58,7 +58,8 @@ def m(odoo_env):
     x = types.SimpleNamespace(env=env, n=0)
     x.registrar = _user(env, "registrar", [OFFICER])
     x.officer = _user(env, "officer", [OFFICER])
-    x.clerk = _user(env, "clerk")
+    # ERP readiness ACL wave (decision 2): the desk works as the M29 device role
+    x.clerk = _user(env, "clerk", ["cd_rbac_ext.group_ws_devices"])
 
     def proof():
         # one receipt per warranty: A07 M17-13 files a proof against the

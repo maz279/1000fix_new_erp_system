@@ -229,9 +229,13 @@ NEW = (
 
 
 @pytest.mark.parametrize("model", NEW)
-def test_a_plain_employee_reads_but_never_captures(c, p03, model):
+def test_a_plain_employee_neither_reads_nor_captures(c, p03, model):
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the M65 registers are
+    # finance / platform data, read by their roles only - no longer by every
+    # employee (the read half of this test predates the decision)
     got = p03.records(c.plain, model=model, cols=["id"])
-    assert not got.get("error"), (model, got)
+    assert got.get("error") and not got.get("rows"), (model, got)
+    assert not c.env[model].with_user(c.plain).has_access("read")
     assert not c.env[model].with_user(c.plain).has_access("create")
 
 

@@ -100,7 +100,15 @@ def c(odoo_env):
             )
         )
 
-    x.clerk = user("a07spine_clerk")
+    # the field engineer: since the ERP readiness ACL wave (1 Dec 2026, decision
+    # 2) a basic employee no longer writes the device registry or the demand
+    # spine, so the engineer holds the registry agent and custodian roles. Not
+    # a Facility Manager: the FM-only refusals below still apply.
+    x.clerk = user(
+        "a07spine_clerk",
+        "cd_device_registry.group_device_registry_user",
+        "cd_equipment_register.group_equipment_custodian",
+    )
     x.fm, x.fm2 = user("a07spine_fm", FM), user("a07spine_fm2", FM)
     x.officer = user("a07spine_officer", OFFICER)
     x.tech = env["hr.employee"].create({"name": "A07 Spine Engineer", "user_id": x.clerk.id})

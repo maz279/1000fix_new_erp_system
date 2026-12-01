@@ -69,7 +69,8 @@ def x(c):
     c.finance = _user(c.env, "m36p2_finance", [FINANCE])
     c.finance2 = _user(c.env, "m36p2_finance2", [FINANCE])
     c.agent = _user(c.env, "m36p2_agent", ["cd_quotation.group_quotation_user"])
-    c.tech = _user(c.env, "m36p2_tech")
+    # ERP readiness ACL wave: the named reviewer is a service-order technician
+    c.tech = _user(c.env, "m36p2_tech", ["cd_rbac_ext.group_ws_service_orders"])
     return c
 
 
@@ -699,7 +700,10 @@ def test_new_records_are_read_by_staff_and_written_only_by_their_roles(x):
         "fix.tender.document",
         "fix.tender.outcome",
     ):
-        c.env[model].with_user(c.clerk).check_access("read")
+        # ERP readiness ACL wave (1 Dec 2026, decision 2): commercial data -
+        # a plain user no longer reads it; the quotation roles do
+        with pytest.raises(AccessError):
+            c.env[model].with_user(c.clerk).check_access("read")
     for model in (
         "fix.quotation.standard.term",
         "fix.quotation.term",

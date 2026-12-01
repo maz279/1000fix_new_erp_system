@@ -37,7 +37,7 @@ CD-M46-01 (P08-M08):
   register (FR-FLT-035), traffic fines with a recover-or-absorb decision
   (FR-FLT-043, BRU-FLT-16) and the vehicle's ownership basis (FR-FLT-003)
 """,
-    "version": "19.0.0.4.3",
+    "version": "19.0.0.4.4",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Fleet",
@@ -57,6 +57,7 @@ CD-M46-01 (P08-M08):
         "security/fix_isolation_rules.xml",
         "security/fix_vehicle_ops_rules.xml",
         "security/ir.model.access.csv",
+        "security/fix_acl_self_service_rules.xml",
         "data/ir_sequence.xml",
         "data/ir_config_parameter.xml",
         "data/ir_cron.xml",

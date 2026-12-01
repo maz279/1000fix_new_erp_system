@@ -45,6 +45,9 @@ SURFACES = {
         "order": "envelope_id, sequence",
         "limit": 500,
         "actions": {"action_sign", "action_decline"},
+        # ERP readiness ACL wave: a signer's own rows are the ones naming
+        # them (the sender created the row), so they sign from the workspace
+        "self_domain": lambda env: [("partner_id", "=", env.user.partner_id.id)],
     },
     # ---- capture pass 2 (2026-11-19): the spec records that had no model ----
     "fix.document.class": {

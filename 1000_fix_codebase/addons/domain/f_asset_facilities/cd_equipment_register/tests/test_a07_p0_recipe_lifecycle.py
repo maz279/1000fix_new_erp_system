@@ -90,8 +90,25 @@ def c(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env, n=0)
     x.today = fields.Date.context_today(env["fix.equipment"])
-    x.clerk, x.clerk_emp = _user(env, "clerk")
-    x.clerk2, x.clerk2_emp = _user(env, "clerk2")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the technicians who hold
+    # and use the instruments work through the M29 service workspace role; they record
+    # calibrations as calibration technicians
+    x.clerk, x.clerk_emp = _user(
+        env,
+        "clerk",
+        [
+            "cd_rbac_ext.group_ws_service_orders",
+            "cd_equipment_register.group_calibration_technician",
+        ],
+    )
+    x.clerk2, x.clerk2_emp = _user(
+        env,
+        "clerk2",
+        [
+            "cd_rbac_ext.group_ws_service_orders",
+            "cd_equipment_register.group_calibration_technician",
+        ],
+    )
     x.qm, x.qm_emp = _user(env, "qm", [TIER_2, ROLE_QM])
     x.keeper, x.keeper_emp = _user(env, "keeper", [ROLE_KEEPER])
     x.keeper2, x.keeper2_emp = _user(env, "keeper2", [ROLE_KEEPER])

@@ -41,7 +41,8 @@ def ctx(odoo_env):
             "fault_description": "Cracked display",
         }
     )
-    clerk = _user(env, "m36qt_clerk")
+    # decision 2 (ERP readiness ACL wave): the seller raises the request
+    clerk = _user(env, "m36qt_clerk", ["cd_quotation.group_quotation_user"])
     t2 = _user(env, "m36qt_t2", ["cd_entity_config.group_dofa_tier_2"])
     t3 = _user(env, "m36qt_t3", ["cd_entity_config.group_dofa_tier_3"])
 

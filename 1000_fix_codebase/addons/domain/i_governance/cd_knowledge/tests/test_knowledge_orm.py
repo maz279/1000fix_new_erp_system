@@ -62,7 +62,17 @@ def test_offline_manual_filters_and_fallbacks(odoo_env):
             {
                 "name": "K1 Sync Author",
                 "login": "k1.sync.author@a10.test",
-                "group_ids": [(6, 0, [odoo_env.ref("base.group_user").id])],
+                # decision 2 (ERP readiness ACL wave): drafting is the author role's
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            odoo_env.ref("base.group_user").id,
+                            odoo_env.ref("cd_knowledge.group_knowledge_author").id,
+                        ],
+                    )
+                ],
             }
         )
     )

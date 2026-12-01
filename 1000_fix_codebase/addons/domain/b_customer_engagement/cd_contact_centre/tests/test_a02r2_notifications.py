@@ -25,6 +25,8 @@ EVENTS = {
 
 def _user(env, login, *groups):
     ids = [env.ref("base.group_user").id] + [env.ref(g).id for g in groups]
+    # ERP readiness ACL wave (decision 2): the suite's staff are contact-centre agents
+    ids.append(env.ref("cd_contact_centre.group_cc_agent").id)
     return (
         env["res.users"]
         .with_context(no_reset_password=True)

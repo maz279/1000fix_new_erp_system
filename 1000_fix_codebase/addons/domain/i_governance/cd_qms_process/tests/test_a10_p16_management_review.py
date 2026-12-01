@@ -86,7 +86,9 @@ def m(odoo_env):
     env = odoo_env
     x = lambda: None  # noqa: E731  (tiny namespace)
     x.env = env
-    x.clerk = _user(env, "clerk")
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the maker of QMS records
+    # holds the QMS Auditor role (not the Quality Manager)
+    x.clerk = _user(env, "clerk", ["cd_qms_process.group_qms_auditor"])
     x.owner = _user(env, "owner")
     x.owner_emp = _emp(env, x.owner, "Action Owner")
     x.qm = _user(env, "qm", [QM_GROUP])

@@ -1,12 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_loyalty_program,fix.loyalty.program,model_fix_loyalty_program,base.group_user,1,1,1,0
-access_fix_loyalty_tier,fix.loyalty.tier,model_fix_loyalty_tier,base.group_user,1,1,1,0
-access_fix_loyalty_account,fix.loyalty.account,model_fix_loyalty_account,base.group_user,1,1,1,0
-access_fix_loyalty_ledger,fix.loyalty.ledger,model_fix_loyalty_ledger,base.group_user,1,1,1,0
-access_fix_loyalty_voucher,fix.loyalty.voucher,model_fix_loyalty_voucher,base.group_user,1,1,1,0
-access_fix_loyalty_campaign_hook,fix.loyalty.campaign.hook,model_fix_loyalty_campaign_hook,base.group_user,1,1,1,0
-access_fix_loyalty_redemption_stub,fix.loyalty.redemption.stub,model_fix_loyalty_redemption_stub,base.group_user,1,1,1,0
-access_fix_loyalty_referral,fix.loyalty.referral.code,model_fix_loyalty_referral_code,base.group_user,1,1,1,0
+access_fix_loyalty_program,fix.loyalty.program,model_fix_loyalty_program,base.group_user,1,0,0,0
+access_fix_loyalty_tier,fix.loyalty.tier,model_fix_loyalty_tier,base.group_user,1,0,0,0
+access_fix_loyalty_campaign_hook,fix.loyalty.campaign.hook,model_fix_loyalty_campaign_hook,base.group_user,1,0,0,0
 access_fix_loyalty_program_admin,fix.loyalty.program.admin,model_fix_loyalty_program,base.group_system,1,1,1,1
 access_fix_loyalty_tier_admin,fix.loyalty.tier.admin,model_fix_loyalty_tier,base.group_system,1,1,1,1
 access_fix_loyalty_account_admin,fix.loyalty.account.admin,model_fix_loyalty_account,base.group_system,1,1,1,1
@@ -14,33 +9,118 @@ access_fix_loyalty_ledger_admin,fix.loyalty.ledger.admin,model_fix_loyalty_ledge
 access_fix_loyalty_voucher_admin,fix.loyalty.voucher.admin,model_fix_loyalty_voucher,base.group_system,1,1,1,1
 access_fix_loyalty_campaign_hook_admin,fix.loyalty.campaign.hook.admin,model_fix_loyalty_campaign_hook,base.group_system,1,1,1,1
 access_fix_loyalty_redemption_stub_admin,fix.loyalty.redemption.stub.admin,model_fix_loyalty_redemption_stub,base.group_system,1,1,1,1
-access_fix_loyalty_point_type,fix.loyalty.point.type,model_fix_loyalty_point_type,base.group_user,1,1,1,1
-access_fix_loyalty_affiliation,fix.loyalty.affiliation,model_fix_loyalty_affiliation,base.group_user,1,1,1,1
-access_fix_loyalty_affiliation_member,fix.loyalty.affiliation.member,model_fix_loyalty_affiliation_member,base.group_user,1,1,1,1
-access_fix_loyalty_scheme,fix.loyalty.scheme,model_fix_loyalty_scheme,base.group_user,1,1,1,0
+access_fix_loyalty_point_type,fix.loyalty.point.type,model_fix_loyalty_point_type,base.group_user,1,0,0,0
+access_fix_loyalty_affiliation,fix.loyalty.affiliation,model_fix_loyalty_affiliation,base.group_user,1,0,0,0
+access_fix_loyalty_scheme,fix.loyalty.scheme,model_fix_loyalty_scheme,base.group_user,1,0,0,0
 access_fix_loyalty_scheme_mgr,fix.loyalty.scheme manager,model_fix_loyalty_scheme,cd_entity_config.group_dofa_tier_3,1,1,1,1
-access_fix_loyalty_earn_rule,fix.loyalty.earn.rule,model_fix_loyalty_earn_rule,base.group_user,1,1,1,1
-access_fix_loyalty_burn_rule,fix.loyalty.burn.rule,model_fix_loyalty_burn_rule,base.group_user,1,1,1,1
-access_fix_loyalty_card,fix.loyalty.card,model_fix_loyalty_card,base.group_user,1,1,1,0
+access_fix_loyalty_earn_rule,fix.loyalty.earn.rule,model_fix_loyalty_earn_rule,base.group_user,1,0,0,0
+access_fix_loyalty_burn_rule,fix.loyalty.burn.rule,model_fix_loyalty_burn_rule,base.group_user,1,0,0,0
 access_fix_loyalty_card_mgr,fix.loyalty.card manager,model_fix_loyalty_card,cd_entity_config.group_dofa_tier_2,1,1,1,1
-access_fix_loyalty_event_receipt,fix.loyalty.event.receipt,model_fix_loyalty_event_receipt,base.group_user,1,0,0,0
 access_fix_loyalty_event_receipt_admin,fix.loyalty.event.receipt.admin,model_fix_loyalty_event_receipt,base.group_system,1,1,1,1
-access_fix_loyalty_membership,fix.loyalty.membership,model_fix_loyalty_membership,base.group_user,1,1,1,0
 access_fix_loyalty_membership_admin,fix.loyalty.membership.admin,model_fix_loyalty_membership,base.group_system,1,1,1,1
-access_fix_loyalty_benefit,fix.loyalty.benefit,model_fix_loyalty_benefit,base.group_user,1,1,1,1
+access_fix_loyalty_benefit,fix.loyalty.benefit,model_fix_loyalty_benefit,base.group_user,1,0,0,0
 access_fix_loyalty_benefit_admin,fix.loyalty.benefit.admin,model_fix_loyalty_benefit,base.group_system,1,1,1,1
-access_fix_loyalty_wallet,fix.loyalty.wallet,model_fix_loyalty_wallet,base.group_user,1,1,1,0
 access_fix_loyalty_wallet_admin,fix.loyalty.wallet.admin,model_fix_loyalty_wallet,base.group_system,1,1,1,1
-access_fix_loyalty_wallet_txn,fix.loyalty.wallet.txn,model_fix_loyalty_wallet_txn,base.group_user,1,1,1,0
 access_fix_loyalty_wallet_txn_admin,fix.loyalty.wallet.txn.admin,model_fix_loyalty_wallet_txn,base.group_system,1,1,1,1
-access_fix_loyalty_voucher_batch,fix.loyalty.voucher.batch,model_fix_loyalty_voucher_batch,base.group_user,1,1,1,0
 access_fix_loyalty_voucher_batch_admin,fix.loyalty.voucher.batch.admin,model_fix_loyalty_voucher_batch,base.group_system,1,1,1,1
-access_fix_loyalty_stacking_rule,fix.loyalty.stacking.rule,model_fix_loyalty_stacking_rule,base.group_user,1,1,1,1
+access_fix_loyalty_stacking_rule,fix.loyalty.stacking.rule,model_fix_loyalty_stacking_rule,base.group_user,1,0,0,0
 access_fix_loyalty_stacking_rule_admin,fix.loyalty.stacking.rule.admin,model_fix_loyalty_stacking_rule,base.group_system,1,1,1,1
-access_fix_loyalty_referral_event,fix.loyalty.referral.event,model_fix_loyalty_referral_event,base.group_user,1,1,1,0
 access_fix_loyalty_referral_event_admin,fix.loyalty.referral.event.admin,model_fix_loyalty_referral_event,base.group_system,1,1,1,1
-access_fix_loyalty_liability_run,fix.loyalty.liability.run,model_fix_loyalty_liability_run,base.group_user,1,1,1,0
 access_fix_loyalty_liability_run_admin,fix.loyalty.liability.run.admin,model_fix_loyalty_liability_run,base.group_system,1,1,1,1
 access_fix_loyalty_bill_redemption_billing,fix.loyalty.bill.redemption billing,model_fix_loyalty_bill_redemption,account.group_account_invoice,1,0,0,0
 access_fix_loyalty_bill_redemption_sup,fix.loyalty.bill.redemption supervisor,model_fix_loyalty_bill_redemption,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_loyalty_bill_redemption_admin,fix.loyalty.bill.redemption admin,model_fix_loyalty_bill_redemption,base.group_system,1,0,0,0
+access_fix_loyalty_program_loyalty_manager,fix.loyalty.program loyalty manager,model_fix_loyalty_program,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_tier_loyalty_manager,fix.loyalty.tier loyalty manager,model_fix_loyalty_tier,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_account_loyalty_officer,fix.loyalty.account loyalty officer,model_fix_loyalty_account,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_account_loyalty_manager,fix.loyalty.account loyalty manager,model_fix_loyalty_account,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_account_cc_agent,fix.loyalty.account cc agent,model_fix_loyalty_account,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_account_account_user,fix.loyalty.account account user,model_fix_loyalty_account,account.group_account_user,1,0,0,0
+access_fix_loyalty_ledger_loyalty_officer,fix.loyalty.ledger loyalty officer,model_fix_loyalty_ledger,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_ledger_loyalty_manager,fix.loyalty.ledger loyalty manager,model_fix_loyalty_ledger,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_ledger_cc_agent,fix.loyalty.ledger cc agent,model_fix_loyalty_ledger,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_ledger_account_user,fix.loyalty.ledger account user,model_fix_loyalty_ledger,account.group_account_user,1,0,0,0
+access_fix_loyalty_voucher_loyalty_officer,fix.loyalty.voucher loyalty officer,model_fix_loyalty_voucher,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_voucher_loyalty_manager,fix.loyalty.voucher loyalty manager,model_fix_loyalty_voucher,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_voucher_cc_agent,fix.loyalty.voucher cc agent,model_fix_loyalty_voucher,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_voucher_account_user,fix.loyalty.voucher account user,model_fix_loyalty_voucher,account.group_account_user,1,0,0,0
+access_fix_loyalty_campaign_hook_loyalty_manager,fix.loyalty.campaign.hook loyalty manager,model_fix_loyalty_campaign_hook,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_redemption_stub_loyalty_officer,fix.loyalty.redemption.stub loyalty officer,model_fix_loyalty_redemption_stub,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_redemption_stub_loyalty_manager,fix.loyalty.redemption.stub loyalty manager,model_fix_loyalty_redemption_stub,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_redemption_stub_cc_agent,fix.loyalty.redemption.stub cc agent,model_fix_loyalty_redemption_stub,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_redemption_stub_account_user,fix.loyalty.redemption.stub account user,model_fix_loyalty_redemption_stub,account.group_account_user,1,0,0,0
+access_fix_loyalty_referral_code_loyalty_officer,fix.loyalty.referral.code loyalty officer,model_fix_loyalty_referral_code,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_referral_code_loyalty_manager,fix.loyalty.referral.code loyalty manager,model_fix_loyalty_referral_code,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_referral_code_cc_agent,fix.loyalty.referral.code cc agent,model_fix_loyalty_referral_code,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_referral_code_account_user,fix.loyalty.referral.code account user,model_fix_loyalty_referral_code,account.group_account_user,1,0,0,0
+access_fix_loyalty_point_type_loyalty_manager,fix.loyalty.point.type loyalty manager,model_fix_loyalty_point_type,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_affiliation_loyalty_manager,fix.loyalty.affiliation loyalty manager,model_fix_loyalty_affiliation,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_affiliation_member_loyalty_officer,fix.loyalty.affiliation.member loyalty officer,model_fix_loyalty_affiliation_member,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_affiliation_member_loyalty_manager,fix.loyalty.affiliation.member loyalty manager,model_fix_loyalty_affiliation_member,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_affiliation_member_cc_agent,fix.loyalty.affiliation.member cc agent,model_fix_loyalty_affiliation_member,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_affiliation_member_account_user,fix.loyalty.affiliation.member account user,model_fix_loyalty_affiliation_member,account.group_account_user,1,0,0,0
+access_fix_loyalty_scheme_loyalty_manager,fix.loyalty.scheme loyalty manager,model_fix_loyalty_scheme,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_earn_rule_loyalty_manager,fix.loyalty.earn.rule loyalty manager,model_fix_loyalty_earn_rule,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_burn_rule_loyalty_manager,fix.loyalty.burn.rule loyalty manager,model_fix_loyalty_burn_rule,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_card_loyalty_officer,fix.loyalty.card loyalty officer,model_fix_loyalty_card,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_card_loyalty_manager,fix.loyalty.card loyalty manager,model_fix_loyalty_card,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_card_cc_agent,fix.loyalty.card cc agent,model_fix_loyalty_card,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_card_account_user,fix.loyalty.card account user,model_fix_loyalty_card,account.group_account_user,1,0,0,0
+access_fix_loyalty_event_receipt_loyalty_officer,fix.loyalty.event.receipt loyalty officer,model_fix_loyalty_event_receipt,cd_loyalty.group_loyalty_officer,1,0,0,0
+access_fix_loyalty_event_receipt_cc_agent,fix.loyalty.event.receipt cc agent,model_fix_loyalty_event_receipt,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_event_receipt_account_user,fix.loyalty.event.receipt account user,model_fix_loyalty_event_receipt,account.group_account_user,1,0,0,0
+access_fix_loyalty_event_receipt_loyalty_manager,fix.loyalty.event.receipt loyalty manager,model_fix_loyalty_event_receipt,cd_loyalty.group_loyalty_manager,1,0,0,0
+access_fix_loyalty_membership_loyalty_officer,fix.loyalty.membership loyalty officer,model_fix_loyalty_membership,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_membership_loyalty_manager,fix.loyalty.membership loyalty manager,model_fix_loyalty_membership,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_membership_cc_agent,fix.loyalty.membership cc agent,model_fix_loyalty_membership,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_membership_account_user,fix.loyalty.membership account user,model_fix_loyalty_membership,account.group_account_user,1,0,0,0
+access_fix_loyalty_benefit_loyalty_manager,fix.loyalty.benefit loyalty manager,model_fix_loyalty_benefit,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_wallet_loyalty_officer,fix.loyalty.wallet loyalty officer,model_fix_loyalty_wallet,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_wallet_loyalty_manager,fix.loyalty.wallet loyalty manager,model_fix_loyalty_wallet,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_wallet_cc_agent,fix.loyalty.wallet cc agent,model_fix_loyalty_wallet,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_wallet_account_user,fix.loyalty.wallet account user,model_fix_loyalty_wallet,account.group_account_user,1,0,0,0
+access_fix_loyalty_wallet_txn_loyalty_officer,fix.loyalty.wallet.txn loyalty officer,model_fix_loyalty_wallet_txn,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_wallet_txn_loyalty_manager,fix.loyalty.wallet.txn loyalty manager,model_fix_loyalty_wallet_txn,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_wallet_txn_cc_agent,fix.loyalty.wallet.txn cc agent,model_fix_loyalty_wallet_txn,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_wallet_txn_account_user,fix.loyalty.wallet.txn account user,model_fix_loyalty_wallet_txn,account.group_account_user,1,0,0,0
+access_fix_loyalty_voucher_batch_loyalty_officer,fix.loyalty.voucher.batch loyalty officer,model_fix_loyalty_voucher_batch,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_voucher_batch_loyalty_manager,fix.loyalty.voucher.batch loyalty manager,model_fix_loyalty_voucher_batch,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_voucher_batch_cc_agent,fix.loyalty.voucher.batch cc agent,model_fix_loyalty_voucher_batch,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_voucher_batch_account_user,fix.loyalty.voucher.batch account user,model_fix_loyalty_voucher_batch,account.group_account_user,1,0,0,0
+access_fix_loyalty_stacking_rule_loyalty_manager,fix.loyalty.stacking.rule loyalty manager,model_fix_loyalty_stacking_rule,cd_loyalty.group_loyalty_manager,1,1,1,1
+access_fix_loyalty_referral_event_loyalty_officer,fix.loyalty.referral.event loyalty officer,model_fix_loyalty_referral_event,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_referral_event_loyalty_manager,fix.loyalty.referral.event loyalty manager,model_fix_loyalty_referral_event,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_referral_event_cc_agent,fix.loyalty.referral.event cc agent,model_fix_loyalty_referral_event,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_loyalty_referral_event_account_user,fix.loyalty.referral.event account user,model_fix_loyalty_referral_event,account.group_account_user,1,0,0,0
+access_fix_loyalty_liability_run_account_user,fix.loyalty.liability.run account user,model_fix_loyalty_liability_run,account.group_account_user,1,1,1,0
+access_fix_loyalty_liability_run_loyalty_manager,fix.loyalty.liability.run loyalty manager,model_fix_loyalty_liability_run,cd_loyalty.group_loyalty_manager,1,1,1,0
+access_fix_loyalty_liability_run_account_manager,fix.loyalty.liability.run account manager,model_fix_loyalty_liability_run,account.group_account_manager,1,1,1,0
+access_fix_contact_point_loyalty_officer,fix.contact.point loyalty officer,cd_party_master.model_fix_contact_point,cd_loyalty.group_loyalty_officer,1,0,0,0
+access_fix_party_role_loyalty_officer,fix.party.role loyalty officer,cd_party_master.model_fix_party_role,cd_loyalty.group_loyalty_officer,1,0,0,0
+access_fix_consent_loyalty_officer,fix.consent loyalty officer,cd_party_master.model_fix_consent,cd_loyalty.group_loyalty_officer,1,0,0,0
+access_fix_party_contact_role_loyalty_officer,fix.party.contact.role loyalty officer,cd_party_master.model_fix_party_contact_role,cd_loyalty.group_loyalty_officer,1,0,0,0
+access_fix_party_relationship_loyalty_officer,fix.party.relationship loyalty officer,cd_party_master.model_fix_party_relationship,cd_loyalty.group_loyalty_officer,1,0,0,0
+access_fix_loyalty_account_ws_front_desk,fix.loyalty.account ws front desk,model_fix_loyalty_account,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_loyalty_membership_ws_front_desk,fix.loyalty.membership ws front desk,model_fix_loyalty_membership,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_loyalty_wallet_ws_front_desk,fix.loyalty.wallet ws front desk,model_fix_loyalty_wallet,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_loyalty_account_dofa_tier_1,fix.loyalty.account dofa tier 1,model_fix_loyalty_account,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_loyalty_account_dofa_tier_2,fix.loyalty.account dofa tier 2,model_fix_loyalty_account,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_loyalty_account_dofa_tier_3,fix.loyalty.account dofa tier 3,model_fix_loyalty_account,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_loyalty_account_dofa_tier_4,fix.loyalty.account dofa tier 4,model_fix_loyalty_account,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_loyalty_account_dofa_tier_5,fix.loyalty.account dofa tier 5,model_fix_loyalty_account,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_loyalty_ledger_dofa_tier_1,fix.loyalty.ledger dofa tier 1,model_fix_loyalty_ledger,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_loyalty_ledger_dofa_tier_2,fix.loyalty.ledger dofa tier 2,model_fix_loyalty_ledger,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_loyalty_ledger_dofa_tier_3,fix.loyalty.ledger dofa tier 3,model_fix_loyalty_ledger,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_loyalty_ledger_dofa_tier_4,fix.loyalty.ledger dofa tier 4,model_fix_loyalty_ledger,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_loyalty_ledger_dofa_tier_5,fix.loyalty.ledger dofa tier 5,model_fix_loyalty_ledger,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_loyalty_scheme_dofa_tier_1,fix.loyalty.scheme dofa tier 1,model_fix_loyalty_scheme,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_loyalty_scheme_dofa_tier_2,fix.loyalty.scheme dofa tier 2,model_fix_loyalty_scheme,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_loyalty_scheme_dofa_tier_4,fix.loyalty.scheme dofa tier 4,model_fix_loyalty_scheme,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_loyalty_scheme_dofa_tier_5,fix.loyalty.scheme dofa tier 5,model_fix_loyalty_scheme,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_loyalty_wallet_txn_dofa_tier_1,fix.loyalty.wallet.txn dofa tier 1,model_fix_loyalty_wallet_txn,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_loyalty_wallet_txn_dofa_tier_2,fix.loyalty.wallet.txn dofa tier 2,model_fix_loyalty_wallet_txn,cd_entity_config.group_dofa_tier_2,1,1,0,0
+access_fix_loyalty_wallet_txn_dofa_tier_3,fix.loyalty.wallet.txn dofa tier 3,model_fix_loyalty_wallet_txn,cd_entity_config.group_dofa_tier_3,1,1,0,0
+access_fix_loyalty_wallet_txn_dofa_tier_4,fix.loyalty.wallet.txn dofa tier 4,model_fix_loyalty_wallet_txn,cd_entity_config.group_dofa_tier_4,1,1,0,0
+access_fix_loyalty_wallet_txn_dofa_tier_5,fix.loyalty.wallet.txn dofa tier 5,model_fix_loyalty_wallet_txn,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_loyalty_campaign_hook_marketing_officer,fix.loyalty.campaign.hook marketing officer,model_fix_loyalty_campaign_hook,cd_campaign.group_marketing_officer,1,1,1,0
+access_fix_loyalty_campaign_hook_loyalty_officer,fix.loyalty.campaign.hook loyalty officer,model_fix_loyalty_campaign_hook,cd_loyalty.group_loyalty_officer,1,1,1,0

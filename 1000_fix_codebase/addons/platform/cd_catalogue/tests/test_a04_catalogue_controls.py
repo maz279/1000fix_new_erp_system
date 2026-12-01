@@ -436,32 +436,36 @@ def test_rental_sku_refuses_negative_terms(odoo_env, ppl, vals):
 
 
 def test_brand_authorisation_cannot_be_ticked(odoo_env, ppl):
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): brands are kept by the
+    # catalogue officer, no longer by every employee
     brand = (
         odoo_env["fix.brand"]
-        .with_user(ppl.clerk)
+        .with_user(ppl.officer)
         .create({"name": "%s brand tick" % TAG, "code": "A4BT"})
     )
     with pytest.raises(UserError, match="cannot be set directly"), odoo_env.cr.savepoint():
-        brand.with_user(ppl.clerk).write({"authorised": True, "authorisation_expiry": "2020-01-01"})
+        brand.with_user(ppl.officer).write(
+            {"authorised": True, "authorisation_expiry": "2020-01-01"}
+        )
 
 
 def test_brand_authorisation_is_requested_and_decided_by_another_publisher(odoo_env, ppl):
     brand = (
         odoo_env["fix.brand"]
-        .with_user(ppl.clerk)
+        .with_user(ppl.officer)
         .create({"name": "%s brand ok" % TAG, "code": "A4BO"})
     )
-    brand.with_user(ppl.clerk).write(
+    brand.with_user(ppl.officer).write(
         {
             "proposed_authorisation_reference": "SAMS/AUTH/2026/17",
             "proposed_authorisation_expiry": "2027-12-31",
         }
     )
-    brand.with_user(ppl.clerk).action_request_authorisation()
-    assert brand.approval_state == "pending" and brand.authorisation_requested_by == ppl.clerk
+    brand.with_user(ppl.officer).action_request_authorisation()
+    assert brand.approval_state == "pending" and brand.authorisation_requested_by == ppl.officer
     with pytest.raises(UserError, match="cannot be set directly"), odoo_env.cr.savepoint():
-        brand.with_user(ppl.clerk).write({"proposed_authorisation_expiry": "2030-01-01"})
-    approve_via_inbox(brand, ppl.publisher, requester=ppl.clerk)
+        brand.with_user(ppl.officer).write({"proposed_authorisation_expiry": "2030-01-01"})
+    approve_via_inbox(brand, ppl.publisher, requester=ppl.officer)
     assert brand.authorised and str(brand.authorisation_expiry) == "2027-12-31"
     assert brand.authorised_by == ppl.publisher
     assert brand.authorisation_reference == "SAMS/AUTH/2026/17"
