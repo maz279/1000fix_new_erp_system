@@ -535,7 +535,7 @@ class FixHrAdditionalAssignment(models.Model):
         for rec in self:
             if rec.state != "draft":
                 raise UserError("Only a draft assignment is approved.")
-            if not self.env.su and self.env.user in (
+            if not self._people_unchecked() and self.env.user in (
                 rec.sudo().create_uid | rec.employee_id.sudo().user_id
             ):
                 raise UserError(

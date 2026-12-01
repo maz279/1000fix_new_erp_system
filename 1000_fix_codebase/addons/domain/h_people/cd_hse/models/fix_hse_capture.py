@@ -515,7 +515,7 @@ class FixHsePermit(models.Model):
         for rec in self:
             if rec.state != "requested":
                 raise UserError("Authorise a requested permit.")
-            if not self.env.su and self._fix_is_party(rec):
+            if not self._people_unchecked() and self._fix_is_party(rec):
                 raise UserError(
                     "You requested %s or do the work; another HSE Officer authorises it." % rec.name
                 )
@@ -1178,7 +1178,7 @@ class FixHseEmergencyPlan(models.Model):
         for rec in self:
             if rec.state != "draft":
                 raise UserError("Put a draft plan in force.")
-            if not self.env.su and self.env.user == rec.prepared_by_id:
+            if not self._people_unchecked() and self.env.user == rec.prepared_by_id:
                 raise UserError("You prepared %s; another HSE Officer puts it in force." % rec.name)
             missing = [
                 label

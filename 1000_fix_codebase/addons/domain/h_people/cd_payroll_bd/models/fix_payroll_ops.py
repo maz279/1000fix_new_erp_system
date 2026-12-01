@@ -76,7 +76,10 @@ def routed_payroll_decision(records, what, makers):
     Manager who made none of it."""
     records._approval_assert_routed()
     records._people_assert_not_conflicted()
-    if records.env.su:
+    # the system itself (no deciding task) is not a decider; a routed tier
+    # holder's decision runs under the engine's authority (sudo) WITH its
+    # task, so the authority and maker checks below still judge them (N1)
+    if records._people_unchecked():
         return
     decider = records._people_decider()
     # owner decision 4: an amount a ruled DOFA ladder tiers above the role is
