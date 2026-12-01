@@ -69,6 +69,36 @@ DASHBOARDS = [
 ]
 
 
+# ERP readiness round 2 (1 Dec 2026), N6: "staff" was any internal login, so a
+# plain employee read the executive KPIs, the KPI register and the governance
+# catalogue. The analytics estate is for the roles that read company-wide
+# figures: the BI readers and authors, data governance, and management (DOFA
+# tier 2 and up: branch / operations managers, directors, CxO, MD). Soft xmlid
+# lookups: a role whose addon is not installed has no holders.
+ANALYTICS_ROLES = (
+    "base.group_system",
+    "cd_bi_reporting.group_bi_company_wide",
+    "cd_bi_reporting.group_bi_finance",
+    "cd_bi_reporting.group_bi_author",
+    "cd_bi_reporting.group_bi_certifier",
+    "cd_bi_reporting.group_bi_operator",
+    "cd_metric_registry.group_data_governance_officer",
+    "cd_entity_config.group_dofa_tier_2",
+    "cd_entity_config.group_dofa_tier_3",
+    "cd_entity_config.group_dofa_tier_4",
+    "cd_entity_config.group_dofa_tier_5",
+)
+
+
+def _holds_any(env, xmlids):
+    held = env.user.sudo().all_group_ids
+    for xmlid in xmlids:
+        group = env.ref(xmlid, raise_if_not_found=False)
+        if group and group._name == "res.groups" and group in held:
+            return True
+    return False
+
+
 class AnalyticsApiController(http.Controller):
     """The P06 analytics portal API (W4 contract)."""
 
@@ -86,7 +116,15 @@ class AnalyticsApiController(http.Controller):
         except (RuntimeError, AttributeError):
             return None
         if user and user._is_internal():
-            return None
+            if request.env.user._is_superuser() or _holds_any(request.env, ANALYTICS_ROLES):
+                return None
+            return {
+                "error": {
+                    "code": "not_permitted",
+                    "message": "The analytics portal is for the roles that read "
+                    "company-wide figures (BI, data governance, management).",
+                }
+            }
         return {
             "error": {
                 "code": "staff_only",
