@@ -144,6 +144,11 @@ def test_dashboard_for_internal_user_by_seller_id(odoo_env, api):
             "name": "Dash Seller",
             "kyc_status": "in_review",
             "kyc_ref": seller.kyc_doc_z4_ref,
+            # the seller portal's onboarding panel (ea79460d)
+            "tier": seller.tier,
+            "seller_type": seller.seller_type,
+            "kyc_submitted": str(seller.kyc_submission_date or ""),
+            "kyc_verified": str(seller.kyc_verified_date or ""),
             "rating": 4.6,
             "total_jobs": 12,
         }
@@ -425,6 +430,7 @@ def test_disputes_lists_own_disputes_with_sla(odoo_env, api):
                 "disputed_amount_bdt": "1,234.50",
                 "state": "raised",
                 "sla_breached": False,
+                "sla_deadline": str(dispute.sla_deadline or ""),
                 "description": "Late delivery",
             }
         ],

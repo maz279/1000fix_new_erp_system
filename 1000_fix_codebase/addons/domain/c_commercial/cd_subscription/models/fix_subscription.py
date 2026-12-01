@@ -561,6 +561,8 @@ class FixSubscription(models.Model):
                 raise UserError("Subscription %s has no recurring amount to charge" % sub.name)
             period_start = sub.next_invoice_date
             period_end, amount = sub._fix_cycle_window(period_start)
+            if period_end:
+                amount = round(amount * sub._fix_price_factor(period_start, period_end), 2)
             if not period_end:
                 sub.message_post(
                     body="Not billed: the contract ended on %s; the cycle from %s is outside the "
@@ -626,6 +628,59 @@ class FixSubscription(models.Model):
         if days < full:  # a partial cycle (contract end, or resumed mid-cycle)
             amount = round(self.recurring_amount * days / full, 2)
         return end, amount
+
+    def _fix_cycle_around(self, day):
+        """(start, end) of the billing cycle that holds `day`, walked from the
+        start date (or the next billing date) as the billing run would cut it;
+        (False, False) outside the term or with no schedule to walk."""
+        self.ensure_one()
+        if not day or not self.billing_cycle:
+            return False, False
+        base = self.start_date if self.start_date and self.start_date <= day else False
+        base = base or self.next_invoice_date
+        if not base or base > day:
+            return False, False
+        start = base
+        for _step in range(1200):
+            end, _amount = self._fix_cycle_window(start)
+            if not end or end < start:
+                return False, False
+            if day <= end:
+                return start, end
+            start = end + timedelta(days=1)
+        return False, False
+
+    def _fix_price_factor(self, period_start, period_end):
+        """A02 M05-N10: a cycle is billed at the price in force on its first
+        day. When a price change dated inside the cycle was applied before the
+        cycle was billed, the charge is priced at the earlier price (the
+        factor old / current) and the change's proration bills the difference
+        from its date, so no day is billed at both prices."""
+        self.ensure_one()
+        current = self.recurring_amount or 0.0
+        if current <= 0:
+            return 1.0
+        changed = (
+            self.env["fix.subscription.proration"]
+            .sudo()
+            .search(
+                [
+                    ("subscription_id", "=", self.id),
+                    ("state", "=", "approved"),
+                    ("applied_to_subscription", "=", True),
+                    ("billed_charge_id", "=", False),
+                    ("charge_id", "=", False),
+                    ("change_type", "in", ("upgrade", "downgrade")),
+                    ("effective_date", ">=", period_start),
+                    ("effective_date", "<=", period_end),
+                ],
+                order="effective_date, id",
+                limit=1,
+            )
+        )
+        if not changed or not changed.cycle_days:
+            return 1.0
+        return (changed.old_amount or 0.0) / current
 
     def _cycle_months(self) -> int:
         return {"monthly": 1, "quarterly": 3, "annual": 12}[self.billing_cycle]

@@ -81,6 +81,15 @@ def _sub(c, **kw):
     return c.env["fix.subscription"].create(vals)  # A08's model: set up as the system
 
 
+def _expected_credit(charge, effective, old=30000.0, new=15000.0):
+    """The rule under test: (new - old) x unused days / days in the billed
+    cycle. The cycle is a calendar period, so its length is read from the
+    charge (30 or 31 days), never assumed."""
+    cycle = (charge.period_end - charge.period_start).days + 1
+    left = (charge.period_end - effective).days + 1
+    return round((new - old) * left / cycle, 2), left
+
+
 def _bill(c, sub):
     # A04 ERP M39-F9: a cycle is billed with a reviewed run's authority (the
     # guard token the run's commit carries), never from the plain button
@@ -191,7 +200,7 @@ def test_overdue_unpaid_charges_are_the_dunning_basis(c):
 # =========================================================================== proration
 def test_proration_is_computed_not_typed(c, p03):
     sub = _sub(c)
-    _bill(c, sub)  # the cycle today .. today+29 is billed at 30,000
+    charge = _bill(c, sub)  # the cycle from today is billed at 30,000
     with pytest.raises(UserError):
         c.env["fix.subscription.proration"].with_user(c.officer).create(
             {
@@ -229,8 +238,10 @@ def test_proration_is_computed_not_typed(c, p03):
             }
         )
     )
-    # (15,000 - 30,000) x 15 unused days / 30-day cycle = -7,500
-    assert p.amount == -7500.0 and p.old_amount == 30000.0 and p.days_remaining == 15
+    # (15,000 - 30,000) x unused days / days in the cycle: -7,500 in a
+    # 30-day month, -7,741.94 in a 31-day one
+    credit, left = _expected_credit(charge, c.today + timedelta(days=15))
+    assert p.amount == credit and p.old_amount == 30000.0 and p.days_remaining == left
     with pytest.raises(UserError, match="backdated"):
         c.env["fix.subscription.proration"].with_user(c.officer).create(
             {
@@ -244,7 +255,8 @@ def test_proration_is_computed_not_typed(c, p03):
 
 def test_proration_credit_is_approved_under_dofa_and_applied(c):
     sub = _sub(c)
-    _bill(c, sub)
+    charge = _bill(c, sub)
+    credit, _left = _expected_credit(charge, c.today + timedelta(days=15))
     P = c.env["fix.subscription.proration"].with_user(c.officer)
     p = P.create_for_plan_change(
         sub, 15000.0, to_plan="basic", effective_date=c.today + timedelta(days=15)
@@ -260,7 +272,7 @@ def test_proration_credit_is_approved_under_dofa_and_applied(c):
     # A04 ERP M39-F7: dated 15 days ahead, it applies on its date, not at approval
     assert p.state == "approved" and not p.applied_to_subscription
     assert sub.recurring_amount == 30000.0
-    assert _events(c.env, "subscription.proration_approved", p.id)[0]["amount"] == -7500.0
+    assert _events(c.env, "subscription.proration_approved", p.id)[0]["amount"] == credit
     p.sudo()._guarded().write({"effective_date": c.today})  # the date comes
     assert c.env["fix.subscription.proration"].cron_apply_due_prorations() >= 1
     p.invalidate_recordset()

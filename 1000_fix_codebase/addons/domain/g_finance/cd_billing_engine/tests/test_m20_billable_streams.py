@@ -20,7 +20,7 @@ This suite proves the fix:
 """
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -273,6 +273,21 @@ def test_the_daily_reconciliation_raises_and_clears_a_period_exception(world):
     Ubx._cron_reconcile()
     exc.invalidate_recordset()
     assert exc.state == "resolved" and exc.resolution == "invoiced" and exc.invoice_id
+
+
+def test_the_reconciliation_runs_in_the_early_dhaka_hours(world, monkeypatch):
+    """At 01:00 in Dhaka the UTC date is still yesterday. A cycle that starts
+    on the Dhaka day is delivered, so the reconciliation raises its exception
+    instead of refusing it as future work (which aborted the whole run)."""
+    sub = _sub(world)
+    utc_now = datetime.combine(world.today, time(1, 0)) - timedelta(hours=6)
+    assert utc_now.date() < world.today
+    monkeypatch.setattr(fields.Datetime, "now", staticmethod(lambda *a, **k: utc_now))
+    Ubx = world.env["fix.ar.unbilled.exception"].sudo()
+    Ubx._cron_reconcile()
+    exc = Ubx.search([("source_model", "=", "fix.subscription"), ("source_id", "=", sub.id)])
+    assert len(exc) == 1 and exc.delivered_at == world.today
+    assert exc.age_days == 0
 
 
 # ------------------------------------------------------------------ (d)

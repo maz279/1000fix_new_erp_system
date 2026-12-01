@@ -58,6 +58,10 @@ METHOD_FOR_MANDATE = {
 AUTO_BILLING_PARAM = "cd_subscription.auto_billing"
 
 
+# the changes priced on the recurring amount (a quantity change prices a line)
+PRICE_CHANGE_TYPES = ("upgrade", "downgrade", "cancel")
+
+
 class FixApprovalMatrixSubscription(models.Model):
     """M39 decision domain on the DoA register (A04 build, 2026-11-04)."""
 
@@ -475,9 +479,20 @@ class FixSubscriptionProration(models.Model):
             "days_remaining": 0,
             "amount": 0.0,
         }
-        if charge:
-            cycle = (charge.period_end - charge.period_start).days + 1
-            left = (charge.period_end - self.effective_date).days + 1
+        start, end = (charge.period_start, charge.period_end) if charge else (False, False)
+        if not charge and self.change_type in PRICE_CHANGE_TYPES:
+            # A02 M05-N10: with no charge record on the date (a cycle billed
+            # before the system, or one the billing run has not reached) the
+            # change is prorated on the cycle the subscription's schedule puts
+            # around the date, never on nothing. A cycle billed after the change
+            # applies starts at the price in force on its first day
+            # (fix.subscription._fix_price_factor), so the proration is the
+            # whole difference for the days from the date and no day is billed
+            # at both prices.
+            start, end = sub._fix_cycle_around(self.effective_date)
+        if start and end:
+            cycle = (end - start).days + 1
+            left = (end - self.effective_date).days + 1
             new = 0.0 if self.change_type == "cancel" else (self.new_amount or 0.0)
             vals.update(
                 {

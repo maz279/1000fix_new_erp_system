@@ -41,7 +41,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 # The models extended below (fix.dunning, fix.ar.receipt, fix.ar.allocation)
 # must be defined first, whatever order the package __init__ is sorted in.
 from . import fix_billing_engine  # noqa: F401 - load order
-from .fix_ar_engine import _ar_account, compute_customer_statement, compute_leakage
+from .fix_ar_engine import _ar_account, _dhaka_today, compute_customer_statement, compute_leakage
 from .fix_finance_approval import (
     GROUP_ACCOUNTANT,
     GROUP_ADMINISTRATOR,
@@ -562,7 +562,7 @@ class FixArCollectionCase(models.Model):
 
     def _fix_overdue_invoices(self):
         self.ensure_one()
-        today = fields.Date.today()
+        today = _dhaka_today()
         invoices = (
             self.env["fix.ar.invoice"]
             .sudo()
@@ -580,7 +580,7 @@ class FixArCollectionCase(models.Model):
         )
 
     def _fix_refresh(self):
-        today = fields.Date.today()
+        today = _dhaka_today()
         for case in self:
             overdue = case._fix_overdue_invoices()
             total = sum(overdue.mapped("amount_residual"))
@@ -784,7 +784,7 @@ class FixArPromise(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         require_role(self.env, GROUP_ACCOUNTANT, "Recording a promise to pay")
-        today = fields.Date.today()
+        today = _dhaka_today()
         max_days = int(float_param(self.env, PARAM_PROMISE_MAX_DAYS, 30))
         for vals in vals_list:
             invoice = self.env["fix.ar.invoice"].browse(vals.get("invoice_id"))
@@ -852,7 +852,7 @@ class FixArPromise(models.Model):
     def _cron_check_promises(self, as_of=None):
         """AUT-ARB-12: kept when the promised money arrived; broken once the
         date passes without it — dunning resumes and the case escalates."""
-        today = as_of or fields.Date.today()
+        today = as_of or _dhaka_today()
         kept = broken = 0
         for promise in self.sudo().search([("state", "=", "open")]):
             if promise._fix_is_kept():
@@ -987,7 +987,7 @@ class FixArPaymentPlan(models.Model):
         """Agreed by an Accountant other than the one who proposed it; the
         instalments add up to what is open on the plan's invoices."""
         require_role(self.env, GROUP_ACCOUNTANT, "Agreeing a payment plan")
-        today = fields.Date.today()
+        today = _dhaka_today()
         for plan in self:
             if plan.state != "draft":
                 raise UserError("Only a draft plan is agreed.")
@@ -1080,7 +1080,7 @@ class FixArPaymentPlan(models.Model):
         """FR-ARB-037: a completed plan closes; a missed instalment (beyond
         the tolerated count, default none) defaults it, resumes dunning and
         escalates the customer's collection case."""
-        today = as_of or fields.Date.today()
+        today = as_of or _dhaka_today()
         tolerated = int(float_param(self.env, PARAM_PLAN_MAX_MISSED, 0))
         done = defaulted = 0
         for plan in self.sudo().search([("state", "=", "active")]):
@@ -1984,7 +1984,7 @@ class FixArUnbilledException(models.Model):
     def create(self, vals_list):
         if not self.env.su:
             _require_billing(self.env, "Reporting unbilled work")
-        today = fields.Date.today()
+        today = _dhaka_today()
         for vals in vals_list:
             when = fields.Date.to_date(vals.get("delivered_at"))
             if when and when > today:
@@ -2022,7 +2022,7 @@ class FixArUnbilledException(models.Model):
     def _fix_age(self):
         """BRU-ARB-24 / AUT-ARB-18: escalation by age, unconditionally —
         branch manager, then Finance Manager, then CFO."""
-        today = fields.Date.today()
+        today = _dhaka_today()
         bm, fm, cfo = self._fix_thresholds()
         for rec in self.filtered(lambda r: r.state != "resolved"):
             age = (today - rec.delivered_at).days if rec.delivered_at else 0
@@ -2129,7 +2129,7 @@ class FixArUnbilledException(models.Model):
                     "source_ref": "%s (%s to %s)"
                     % (row["reference"], row["period_start"], row["period_end"]),
                     "customer_id": row["customer_id"] or False,
-                    "delivered_at": fields.Date.to_date(row["period_start"]) or fields.Date.today(),
+                    "delivered_at": fields.Date.to_date(row["period_start"]) or _dhaka_today(),
                     "estimated_value": row["amount"],
                     "detected_by": "reconciliation",
                 }
@@ -2156,7 +2156,7 @@ class FixArUnbilledException(models.Model):
                     "source_id": row["claim_id"],
                     "source_ref": row["claim"],
                     "customer_id": row["customer_id"],
-                    "delivered_at": fields.Date.to_date(row["decided_on"]) or fields.Date.today(),
+                    "delivered_at": fields.Date.to_date(row["decided_on"]) or _dhaka_today(),
                     "estimated_value": row["amount"],
                     "detected_by": "reconciliation",
                 }
@@ -2195,7 +2195,7 @@ class FixArUnbilledException(models.Model):
                     "source_id": order.id,
                     "source_ref": order.name,
                     "customer_id": order.customer_id.id,
-                    "delivered_at": delivered or fields.Date.today(),
+                    "delivered_at": delivered or _dhaka_today(),
                     "detected_by": "reconciliation",
                 }
             )

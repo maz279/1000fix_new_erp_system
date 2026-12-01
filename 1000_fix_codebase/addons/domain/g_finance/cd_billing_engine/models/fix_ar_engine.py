@@ -511,7 +511,7 @@ class FixArReceipt(models.Model):
         index=True,
         help="bKash/Nagad TrxID, cheque number, bank reference — the match key",
     )
-    receipt_date = fields.Date(default=fields.Date.today, required=True)
+    receipt_date = fields.Date(default=lambda self: _dhaka_today(), required=True)
     nid_captured = fields.Char(
         string="Customer NID (cash > BDT 50,000)",
         help="FR-ARB-026: high-value cash, at the counter or collected on delivery (G9), must "
@@ -646,7 +646,7 @@ class FixArReceipt(models.Model):
             if vals.get("name", "New") == "New":
                 vals["name"] = (
                     self.env["ir.sequence"].sudo().next_by_code("fix.ar.receipt")
-                    or "RCP/%s/New" % fields.Date.today().year
+                    or "RCP/%s/New" % _dhaka_today().year
                 )
         return super().create(vals_list)
 
@@ -1035,7 +1035,7 @@ class FixArAllocation(models.Model):
         for invoice in self.invoice_id:
             if invoice.state == "issued" and invoice.amount_residual <= 0.005:
                 receipt_refs = ", ".join(invoice.allocation_ids.mapped("receipt_id.name"))
-                invoice._guarded().write({"state": "paid", "paid_date": fields.Date.today()})
+                invoice._guarded().write({"state": "paid", "paid_date": _dhaka_today()})
                 publish(
                     invoice.env,
                     "invoice.paid",
@@ -1443,7 +1443,7 @@ class FixArAgingSnapshot(models.Model):
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
     )
-    as_of_date = fields.Date(required=True, default=fields.Date.today)
+    as_of_date = fields.Date(required=True, default=lambda self: _dhaka_today())
     state = fields.Selection(
         [("draft", "Draft"), ("captured", "Captured")], default="draft", required=True
     )
@@ -1508,7 +1508,7 @@ class FixArAgingSnapshot(models.Model):
         for rec in self:
             if rec.state == "captured":
                 raise UserError("Snapshot already captured — take a new one instead")
-            on = fields.Date.to_date(as_of or rec.as_of_date or fields.Date.today())
+            on = fields.Date.to_date(as_of or rec.as_of_date or _dhaka_today())
             rec.write({"as_of_date": on})
             per_customer = {}
             invoices = (
@@ -1860,7 +1860,7 @@ def compute_leakage(env, company_id=None) -> dict:
         Invoice.sudo().search([("source_model", "=", "fix.service.order")]).mapped("source_id")
     )
     unbilled = []
-    today = fields.Date.today()
+    today = _dhaka_today()
     for order in closed_orders:
         if order.id in invoiced_sources:
             continue

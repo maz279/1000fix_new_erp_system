@@ -49,7 +49,7 @@ The three P0s:
 | Fixed | 53 | The code fix is in. Some need owner data before they take effect (marked in the table). |
 | Partly | 10 | Part of the defect is fixed. The rest waits for owner data, is behind a switch that is off, or was not built. |
 | OWNER | 12 | Only owner data or an owner decision can close it. No code was needed or built. |
-| Open | 1 | M05-N10. S4 built a fix and then backed it out. |
+| Open | 0 | M05-N10 was built in the lead round (1 Dec). |
 | Unclear | 2 | M02-N5 and X-N3. See the table. |
 
 **Not proven yet.** Several lead items in section 4 are marked "not yet tested" in the S reports. The combined regression is in section 7.
@@ -157,7 +157,7 @@ How to read the proof column:
 | M05-N5 | P2 | Three M05 reports ignore the period; the period helper uses the user's timezone. | Fixed by S5. The lead added period filters to the screens. | S5: 213/213 new tests |
 | M05-N6 | P2 | The client gets 2 emails for one service report. | Fixed by S4 | — |
 | M05-N8 | P2 | The overage invoice is dated the 1st of the service month. | Fixed by S4 | — |
-| M05-N10 | P2 | An uplift prorates to 0; `auto_billing` is unset. | **Open.** S4 backed out its fix because it broke the A04 f16 tests and the M53 price-change test. OWNER decides `auto_billing` first, then A04 decides the routing. | — |
+| M05-N10 | P2 | An uplift prorates to 0; `auto_billing` is unset. | **Fixed (lead, 1 Dec).** With no charge record on the date, the change is prorated on the cycle the schedule puts around it (`_fix_cycle_around`). A cycle billed after the change applied starts at the price in force on its first day (`_fix_price_factor`), so no day is billed at both prices. A credit routes under the DOFA credit thresholds like any other. cd_subscription 19.0.1.4.5. `auto_billing` stays OWNER. | `test_a02_m05_n10_unbilled_cycle.py` (2, red on the old code: amount 0.0) |
 | M05-N7 | P3 | The SLA credit approver can also apply it. | Fixed by S4 | — |
 | M05-N11 | P3 | M22 engineer certification gate missing; `msp.usage_reported` is never published. | Fixed by S4. Competency codes are OWNER. | One S4 test is skipped until an M22 row exists |
 
@@ -203,7 +203,7 @@ How to read the proof column:
 | M51 Mushak sequence contention | M04-N15 | S1: retry with wait. |
 | M51 VAT in the M06 quote SMS | M06-N7 | S4: fee, donor fee, VAT and total. |
 | M39 billing of MSP contracts | M05-N1, N2, N3 | S4: subscription engine only, one live subscription, MSP `monthly_value`, service gate. |
-| M39 proration | M05-N10 | Not fixed. S4 backed it out. |
+| M39 proration | M05-N10 | Fixed by the lead (1 Dec). |
 | M27 duplicate client e-mail | M05-N6 | S4: one e-mail; the M27 consumer stands down. |
 | M29 gate returns None for M05/M06 | M05-N4 | S4 ACL and S5 pack role gate (`pack_refusal`). |
 | M22 certification | M05-N11, M31-N2 | S4: gate on starting a remote session. S3: L1 gated where a competency covers the device. Certifications are OWNER. |
@@ -272,15 +272,15 @@ S4 also changed `cd_msp_contract`, `cd_billing_engine`, `cd_inventory` and `cd_d
 - **M01-N10:** workshop labour cost does not reach M53 or the GL. The cost and margin fields and reports exist (S3, S5).
 - **M03-N4:** netted courier charges still post to 500033 with no VAT, no AIT and no AP. Only the non-COD freight bill was built.
 - **Logistics charges are never billed.** `logistics.charge_calculated` has no consumer (M03-N6, S2).
-- **M05-N10 is still open.** S4 backed the proration fix out. OWNER decides `cd_subscription.auto_billing`, then A04 decides the routing.
+- **M05-N10:** fixed in the lead round (1 Dec). OWNER still decides `cd_subscription.auto_billing`.
 - **N9 (M04):** the movements list still shows individual amounts, and the raw `expected_closing` field can still be read through the API.
 - **M03-N6:** rider damage recovery is deferred with a to-do until the `damage_claim_recovery` account is set.
 - **M01-N5:** OU scoping is off by default. 0 of the 126 QC inspectors hold the Shewrapara OU, so switching it on would wedge Ready.
 - **M01-N1 / M31-N1:** with the live 0-item templates, Ready is refused. An item-less published template blocks (S3 decision).
-- **M01-N6:** the SLA calendar fallback to the branch calendar is not built.
+- **M01-N6:** fixed in the lead round (1 Dec): item, policy, then branch calendar. The Dhaka calendar and holidays are OWNER.
 - **M01-N8:** no 400110 claim income is booked. Warranty COGS has no account until the owner sets `warranty_cogs`. X5-13 is still owner-pending.
 - **M01-N12:** the D26 thresholds still come from config, not M63.
-- **M02-N5:** fixed in the lead round (1 Dec). Tests: `test_m02_n5_suggest_scope.py` (5, red on the old code) and `test_m01_n6_sla_branch_calendar.py` (3).
+- **M02-N5:** fixed in the lead round (1 Dec). Tests: `test_m02_n5_suggest_scope.py` (5, red on the old code).
 - **M06-N4:** D17 auto-purge never runs; no stream reports on it.
 - **M06-N5:** wipe requests stay open to other desks by design.
 - **M06-N7:** FR-DTS-026 (M45 tool link) and FR-DTS-030 (case costing) are not built.
@@ -394,3 +394,12 @@ Every item that any file marks as OWNER or as needing a business decision.
   - The declined-fee test asserts the M04-N11 refund request for a duplicate cancel.
   - The F20 first-pass-yield test stamps `completed_at` (M31-N5 30-day window).
 - **New tests:** credit-note VAT split (5, red on the old code); M02-N5 suggestion scope (5, red on the old code); M01-N6 SLA branch calendar (3).
+
+## 8. Lead round 2 (1 Dec 2026)
+
+The combined A02 + A04 run left five failures that also failed on the base. All five are now fixed:
+- **December proration (2):** the code was right; the test assumed a 30-day month. The expected credit is now worked out from the billed period.
+- **Marketplace seller API (2):** the API had gained the onboarding fields and the SLA deadline (ea79460d); the tests now expect them.
+- **M20 billable streams (1): a real defect.** Between 00:00 and 06:00 Dhaka the unbilled-work guard used the UTC date (still yesterday), so the daily reconciliation refused a subscription cycle starting that Dhaka day and the run aborted. Every `fields.Date.today()` in `fix_ar_capture.py` and `fix_ar_engine.py` (collection cases, promises, payment plans, unbilled ageing, the receipt date default and the paid date) now uses the Dhaka business day (X5-10). cd_billing_engine 19.0.2.11.2. New test pins the clock to 01:00 Dhaka.
+- **Also found:** the storefront credit-note helper recursed forever on a tier-0 ladder; the M57 "Above-Band Exception" chip had no form; the M05 monthly-report test failed on the 1st of every month (its alert was still inside its 24 h target). All fixed.
+- **M05-N10** built (above).
