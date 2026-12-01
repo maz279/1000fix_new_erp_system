@@ -318,3 +318,15 @@ R03 rerun on a fix_real copy with admin removed (as on live): passes; M16 contro
   the real month, 16/31), M49 lease months (1), M05 MSP month deferral (1).
 Owner decision 1 Dec: handed to a separate session (the A02 audit session has 145 uncommitted
 files in these modules).
+
+Follow-up 1 Dec (owner: fix the 12 here). A02 was audited separately
+(`A02_INDEPENDENT_AUDIT_REPORT_2026-12-01.md`: 78 findings, 53 fixed). Rerun of the 12 on a clean DB
+at shared f39e5a2d: proration x2 and MSP f8 now pass. `test_a07_p1_handoffs` fixed here (c2b07add4:
+the bridge clerk holds the Warranty Claims Clerk role the submit now checks; file 19/19). The other 8
+are owned elsewhere, to avoid merge conflicts:
+- **Release wave `fix/erprdy-int3`, not pushed yet:** M17 trade-in x2 and M49 lease months.
+- **A02/A04 lead on `fix/a02-preexisting`:** workshop extra-part inbox approval x2 (to be fixed under
+  owner decision 4: every approval goes through the inbox), L2 certification x2, service-order
+  dispatcher M22.
+The next live deploy merges the wave, fix/a06-erp-audit and the A02 lead branches together
+(release lead); this session does not deploy.
