@@ -21,6 +21,11 @@ _evidence, _to_repair, _approved_estimate = a02._evidence, a02._to_repair, a02._
 _set_order_state, _line = a02._set_order_state, a02._line
 
 
+def _supervisor_role(m):
+    """The workshop supervisor role: it reads part lines (ir.model.access)."""
+    return m.env.ref("cd_workshop.group_fix_workshop_manager")
+
+
 def _tier2(m, tag="t2", extra=()):
     env = m.env
     return _user(env, tag, [env.ref("cd_entity_config.group_dofa_tier_2"), *extra])[0]
@@ -151,7 +156,10 @@ def test_an_extra_part_is_fitted_after_a_routed_approval(m31):
     extra = _line(m31, job, cost=6000.0)
     with refused(env, UserError, "Request Approval"):
         extra.action_consume_part()
-    approver = _tier2(m31, "xp")  # a DOFA Tier 2 holder with NO workshop role
+    # A DOFA Tier 2 holder who is also a workshop supervisor: part lines are
+    # read by role (a plain internal user is refused), and the inbox apply
+    # runs under the approver's own ACLs. He is not the repairing technician.
+    approver = _tier2(m31, "xp", extra=[_supervisor_role(m31)])
     # nobody approves by pressing the button, not even the tier holder
     with refused(env, UserError, "approver's inbox"):
         extra.with_user(approver).action_dofa_approve()
@@ -174,7 +182,9 @@ def test_an_extra_part_approval_does_not_cover_a_raised_quantity(m31):
     _approved_estimate(m31, so, 1000.0)
     job = _to_repair(m31, m31.job(so=so))
     extra = _line(m31, job, cost=3000.0)
-    approve_via_inbox(extra, _tier2(m31, "xq"), justification="needed")
+    approve_via_inbox(
+        extra, _tier2(m31, "xq", extra=[_supervisor_role(m31)]), justification="needed"
+    )
     extra.write({"quantity": 3.0})  # BDT 9,000 now
     extra.invalidate_recordset()
     assert not extra.dofa_approved
