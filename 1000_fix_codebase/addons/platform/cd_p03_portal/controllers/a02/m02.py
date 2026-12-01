@@ -50,6 +50,11 @@ SURFACES = {
             "action_set_geofence",
             "action_cancel",
         },
+        # int5 (decision 2): the branch cashier who accepts the declared field
+        # cash holds no field-order row (the order is field service's
+        # register); the method checks who (cashier / branch manager of the
+        # order's branch, never the collector) and reads as the service
+        "actions_beyond_scope": {"action_accept_field_cash"},
     },
     # A02 audit M02-P2: parts fitted on site. Lines are written by the
     # technician app (consume_part) and frozen once fitted, so the workspace
