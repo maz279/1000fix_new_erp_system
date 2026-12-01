@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A02 lead gaps (1 Dec 2026) M06-N7: the equipment used on a case and its
+     direct costs follow their case, as the attempts do (operators see their
+     cases' rows; lab managers and the administrator see all). -->
+<odoo>
+    <!-- fix.data.case.tool.use -->
+    <record id="rule_fix_data_case_tool_use_company" model="ir.rule">
+        <field name="name">fix.data.case.tool.use: multi-company</field>
+        <field name="model_id" ref="model_fix_data_case_tool_use"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_fix_data_case_tool_use_operator_scope" model="ir.rule">
+        <field name="name">fix.data.case.tool.use: operators see the equipment uses of their cases</field>
+        <field name="model_id" ref="model_fix_data_case_tool_use"/>
+        <field name="groups" eval="[(6, 0, [])]"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_data_case.group_data_lab_manager') or user.has_group('base.group_system')) else ['|', '|', '|', '|', ('case_id.assigned_technician_id', '=', user.id), ('case_id.z4_custodian_id', '=', user.id), ('case_id.custody_request_to_id', '=', user.id), ('case_id.current_custodian_id', '=', user.id), '&amp;', ('case_id.assigned_technician_id', '=', False), ('case_id.z4_custodian_id', '=', False)]</field>
+    </record>
+    <!-- fix.data.case.cost.line -->
+    <record id="rule_fix_data_case_cost_line_company" model="ir.rule">
+        <field name="name">fix.data.case.cost.line: multi-company</field>
+        <field name="model_id" ref="model_fix_data_case_cost_line"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_fix_data_case_cost_line_operator_scope" model="ir.rule">
+        <field name="name">fix.data.case.cost.line: operators see the costs of their cases</field>
+        <field name="model_id" ref="model_fix_data_case_cost_line"/>
+        <field name="groups" eval="[(6, 0, [])]"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_data_case.group_data_lab_manager') or user.has_group('base.group_system')) else ['|', '|', '|', '|', ('case_id.assigned_technician_id', '=', user.id), ('case_id.z4_custodian_id', '=', user.id), ('case_id.custody_request_to_id', '=', user.id), ('case_id.current_custodian_id', '=', user.id), '&amp;', ('case_id.assigned_technician_id', '=', False), ('case_id.z4_custodian_id', '=', False)]</field>
+    </record>
+</odoo>
