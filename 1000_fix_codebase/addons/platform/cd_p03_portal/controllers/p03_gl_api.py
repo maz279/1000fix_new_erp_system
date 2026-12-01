@@ -27,6 +27,7 @@ from odoo.addons.cd_gl_ext.models.fix_gl_ext import has_role as gl_has_role
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
+from .p03_ar_api import _rid
 from .p03_generic_api import _datetime_to_local
 from .p03_service_order_api import _require_internal, _user_error
 
@@ -145,7 +146,7 @@ def close_data(env, close_id=None):
     finance = env.su or any(env.user.has_group(g) for g in FINANCE_READ_GROUPS)
     domain = [("company_id", "in", env.companies.ids)]
     if close_id:
-        domain.append(("id", "=", int(close_id)))
+        domain.append(("id", "=", _rid(close_id)))
     closes = env["fix.period.close"].sudo().search(domain, order="period_end desc")
     my_groups = env.user.sudo().all_group_ids
     if not finance:
@@ -461,7 +462,7 @@ class P03GlApiController(http.Controller):
     def gl_je(self, move_id=None, **kw):
         _require_finance(request.env)
         env = request.env
-        move = env["account.move"].sudo().browse(int(move_id)).exists()
+        move = env["account.move"].sudo().browse(_rid(move_id)).exists()
         if not move or move.company_id not in env.companies:
             return {"success": False, "error": "Journal entry not found"}
         dims = (
@@ -644,33 +645,33 @@ class P03GlApiController(http.Controller):
                     "close_id": close.id,
                 }
             if action == "set_cutover":
-                env["fix.period.close"].browse(int(close_id)).action_set_cutover_entry(entry)
+                env["fix.period.close"].browse(_rid(close_id)).action_set_cutover_entry(entry)
                 return {"success": True, "message": "Cutover entry set: %s" % entry}
             if action == "generate_steps":
-                close = env["fix.period.close"].browse(int(close_id))
+                close = env["fix.period.close"].browse(_rid(close_id))
                 close.action_generate_standard_steps()
                 return {"success": True, "message": "10 SOP SP-020 close steps generated"}
             if action == "mark_done":
-                step = env["fix.period.close.line"].browse(int(step_id))
+                step = env["fix.period.close.line"].browse(_rid(step_id))
                 step.action_mark_done(evidence or "")
                 return {
                     "success": True,
                     "message": "Step marked done on evidence: %s" % (evidence or ""),
                 }
             if action == "set_state":
-                step = env["fix.period.close.line"].browse(int(step_id))
+                step = env["fix.period.close.line"].browse(_rid(step_id))
                 step.action_set_state(state)
                 return {"success": True, "message": "Step state set to %s" % state}
             if action == "ready":
-                env["fix.period.close"].browse(int(close_id)).action_ready()
+                env["fix.period.close"].browse(_rid(close_id)).action_ready()
                 return {"success": True, "message": "Close is ready"}
             if action == "close":
-                env["fix.period.close"].browse(int(close_id)).action_close()
+                env["fix.period.close"].browse(_rid(close_id)).action_close()
                 return {"success": True, "message": "Period closed"}
             if action == "reconcile_suspense":
                 result = (
                     env["fix.period.close"]
-                    .browse(int(close_id))
+                    .browse(_rid(close_id))
                     .action_reconcile_inventory_suspense()
                 )
                 return {
@@ -733,7 +734,7 @@ class P03GlApiController(http.Controller):
             with env.cr.savepoint():
                 if not env.su and not env.user.has_group("account.group_account_manager"):
                     raise UserError("Locking the ledger needs the Accounting Administrator role.")
-                close = env["fix.period.close"].browse(int(close_id)).exists()
+                close = env["fix.period.close"].browse(_rid(close_id)).exists()
                 if not close:
                     raise UserError("Period close not found")
                 bridge = env["fix.fiscal.period.bridge"].search(
@@ -1116,7 +1117,7 @@ class P03GlApiController(http.Controller):
     @http.route("/p03/gl/templates/generate", type="jsonrpc", auth="user", readonly=False)
     def gl_templates_generate(self, template_id=None, **kw):
         _require_internal(request.env)
-        template = request.env["fix.journal.template"].browse(int(template_id))
+        template = request.env["fix.journal.template"].browse(_rid(template_id))
         try:
             with request.env.cr.savepoint():
                 template.action_generate_entry()
@@ -1236,7 +1237,7 @@ class P03GlApiController(http.Controller):
     @http.route("/p03/gl/allocations/run", type="jsonrpc", auth="user", readonly=False)
     def gl_allocations_run(self, rule_id=None, date_from=None, date_to=None, **kw):
         _require_internal(request.env)
-        rule = request.env["fix.allocation.rule"].browse(int(rule_id))
+        rule = request.env["fix.allocation.rule"].browse(_rid(rule_id))
         try:
             with request.env.cr.savepoint():
                 rule.action_run(_parse_date(date_from, None), _parse_date(date_to, None))
@@ -1260,7 +1261,7 @@ class P03GlApiController(http.Controller):
             if len(lines) < 2:
                 return {"success": False, "error": "A journal entry needs at least two lines"}
             journal = (
-                env["account.journal"].browse(int(journal_id))
+                env["account.journal"].browse(_rid(journal_id))
                 if journal_id
                 else env["account.journal"]
                 .sudo()
@@ -1288,7 +1289,7 @@ class P03GlApiController(http.Controller):
                 if account.account_type in ("asset_receivable", "liability_payable"):
                     partner_id = line.get("partner_id")
                     partner = (
-                        env["res.partner"].sudo().browse(int(partner_id)).exists()
+                        env["res.partner"].sudo().browse(_rid(partner_id)).exists()
                         if partner_id
                         else env["res.partner"]
                     )
@@ -1362,7 +1363,7 @@ class P03GlApiController(http.Controller):
         _require_internal(request.env)
         env = request.env
         try:
-            move = env["account.move"].browse(int(move_id)).exists()
+            move = env["account.move"].browse(_rid(move_id)).exists()
             if not move:
                 return {"success": False, "error": "Journal entry not found"}
             with env.cr.savepoint():
@@ -1380,7 +1381,7 @@ class P03GlApiController(http.Controller):
         _require_internal(request.env)
         env = request.env
         try:
-            move = env["account.move"].browse(int(move_id)).exists()
+            move = env["account.move"].browse(_rid(move_id)).exists()
             if not move:
                 return {"success": False, "error": "Journal entry not found"}
             with env.cr.savepoint():
@@ -1400,7 +1401,7 @@ class P03GlApiController(http.Controller):
         _require_internal(request.env)
         env = request.env
         try:
-            move = env["account.move"].browse(int(move_id)).exists()
+            move = env["account.move"].browse(_rid(move_id)).exists()
             if not move:
                 return {"success": False, "error": "Journal entry not found"}
             with env.cr.savepoint():

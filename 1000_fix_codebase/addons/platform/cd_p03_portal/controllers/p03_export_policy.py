@@ -115,6 +115,9 @@ def is_personal_model(env, model):
 def export_refusal(env, model, conf):
     """None when the caller may export this register, else why not."""
     conf = conf or {}
+    if not model or not isinstance(model, str) or model not in env:
+        # ERP readiness N7 (1 Dec 2026): no model was a KeyError (a 500)
+        return "Name the register to export."
     if env.su:
         return None
     if not read_scope.works_model(env, model):

@@ -8,6 +8,7 @@
 from odoo import fields, http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _company_domain, _require_internal
 from ._scope import scoped, scoped_count
 
@@ -922,4 +923,4 @@ class P03MarketplaceApi(http.Controller):
     @http.route("/p03/marketplace/kpis", type="jsonrpc", auth="user", readonly=True)
     def marketplace_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return {"M12": kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M12", kpis)

@@ -12,6 +12,7 @@ import pytz
 from odoo import fields, http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from ._scope import dhaka_today, period_bounds, period_note, scope_domain, scoped, scoped_count
 
@@ -1323,7 +1324,8 @@ class P03M02Controller(http.Controller):
             # the viewer's employee: the dispatch board offers a job's next
             # step (accept, travel, arrive, work, complete) only to the
             # technician it is dispatched to - the server refuses anyone else
-            return {"M02": kpis(request.env), "me_employee_id": request.env.user.employee_id.id}
+            shown = read_scope.module_kpis(request.env, "M02", kpis)
+            return {**shown, "me_employee_id": request.env.user.employee_id.id} if shown else {}
         except Exception:
             _logger.exception("p03 field_kpis failed")
             return {"error": "KPI computation failed"}

@@ -783,6 +783,12 @@ class P03ServiceOrderApiController(http.Controller):
         never invented (null when absent)."""
         env = request.env
         _require_internal(env)
+        # ERP readiness N5 (1 Dec 2026): technicians' phones and live positions
+        # are for the roles that work service operations (decision 2), not any
+        # internal login
+        from . import p03_read_scope
+
+        p03_read_scope.assert_works_model(env, "fix.service.order", "The dispatch map")
         known_coords = {
             "khulna": (22.8456, 89.5403),
             "chittagong": (22.3569, 91.7832),

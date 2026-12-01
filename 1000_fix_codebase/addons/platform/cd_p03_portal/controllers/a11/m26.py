@@ -11,6 +11,7 @@ import re
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 
 _logger = logging.getLogger(__name__)
@@ -989,4 +990,4 @@ class P03MlApi(http.Controller):
     @http.route("/p03/ml/kpis", type="jsonrpc", auth="user", readonly=True)
     def ml_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return {"M26": _ml_kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M26", _ml_kpis)

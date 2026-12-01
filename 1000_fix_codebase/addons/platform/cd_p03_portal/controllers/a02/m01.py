@@ -16,6 +16,7 @@ from odoo import fields, http
 from odoo.exceptions import AccessError
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal, _user_error
 from ._scope import (
     DHAKA,
@@ -1203,7 +1204,7 @@ class P03M01Controller(http.Controller):
         try:
             # keyed by module — the same shape /p03/finance/kpis returns, so
             # the workspace's kpi loader reads res[mid] identically
-            return {"M01": kpis(request.env)}
+            return read_scope.module_kpis(request.env, "M01", kpis)
         except Exception:
             _logger.exception("p03 service_kpis failed")
             return {"error": _user_error("KPI computation failed")}

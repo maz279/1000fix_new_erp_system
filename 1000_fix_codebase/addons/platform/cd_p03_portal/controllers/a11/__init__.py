@@ -5,6 +5,7 @@
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 from . import m25, m26, m62, m63
 
@@ -36,10 +37,10 @@ class P03WorkflowApi(http.Controller):
     @http.route("/p03/workflow/kpis", type="jsonrpc", auth="user", readonly=True)
     def workflow_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return kpis(request.env, module)
+        return read_scope.area_kpis(request.env, module, KPIS, lambda: kpis(request.env, module))
 
     @http.route("/p03/dataops/kpis", type="jsonrpc", auth="user", readonly=True)
     def dataops_kpis(self, **kw):
         # The workspace reads res[<module code>]; keep the payload keyed by it.
         _require_internal(request.env)
-        return {"M62": m62.kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M62", m62.kpis)

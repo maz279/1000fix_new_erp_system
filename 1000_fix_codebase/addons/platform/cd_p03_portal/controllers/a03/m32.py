@@ -7,6 +7,7 @@ import re
 from odoo import http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _require_internal
 
 SURFACES = {
@@ -698,7 +699,7 @@ class P03AssistantApi(http.Controller):
     @http.route("/p03/assistant/kpis", type="jsonrpc", auth="user", readonly=True)
     def assistant_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return {"M32": kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M32", kpis)
 
     @http.route("/p03/assistant/classify", type="jsonrpc", auth="user", readonly=True)
     def assistant_classify(self, text=None, **kw):

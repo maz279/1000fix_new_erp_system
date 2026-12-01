@@ -9,6 +9,7 @@ import logging
 from odoo import fields, http
 from odoo.http import request
 
+from .. import p03_read_scope as read_scope
 from ..p03_service_order_api import _company_domain, _require_internal
 from ._scope import scoped
 
@@ -933,4 +934,4 @@ class P03PricingApi(http.Controller):
     @http.route("/p03/pricing/kpis", type="jsonrpc", auth="user", readonly=True)
     def pricing_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return {"M11": kpis(request.env)}
+        return read_scope.module_kpis(request.env, "M11", kpis)
