@@ -411,6 +411,8 @@ def ageing_by_segment(env, date_from=None, date_to=None, **params):
     """Open AR bucketed by the customer's CURRENT segment membership. The
     bucket boundary is the invoice date plus the customer's own credit terms
     (fix.credit.profile), exactly the rule the ageing jobs use."""
+    # the report is the receivables roles': the caller's own AR read decides
+    env["fix.ar.invoice"].check_access("read")
     today = _as_date(date_to, datetime.date.today())
     invoices = _open_invoices(env)
     takeon = _takeon_open(env, as_of=today)
@@ -420,8 +422,13 @@ def ageing_by_segment(env, date_from=None, date_to=None, **params):
     )
     segment_of = {}
     if partner_ids:
-        for mem in env["fix.segment.membership"].search(
-            [("partner_id", "in", partner_ids), ("exited_at", "=", False)]
+        # ERP readiness int5 (decision 2): segment membership is party-master
+        # governance data; finance does not read the register, only the label
+        # of each customer it already reads, after the AR check above
+        for mem in (
+            env["fix.segment.membership"]
+            .sudo()
+            .search([("partner_id", "in", partner_ids), ("exited_at", "=", False)])
         ):
             segment_of.setdefault(mem.partner_id.id, mem.segment_id.name or "Unsegmented")
     by_seg = {}

@@ -86,14 +86,15 @@ def test_d8_stock_goods_keep_their_product_account(c):
 def test_d9_basic_employee_reads_only_their_own_ap_records(c):
     b = bill(c, 1000.0)
     Bills = c.env["fix.vendor.invoice"].with_user(c.plain)
-    assert not Bills.search([("id", "=", b.id)])
+    # owner decision 2: a basic employee holds no AP row - refused outright
+    with pytest.raises(AccessError):
+        Bills.search([("id", "=", b.id)])
     with pytest.raises(AccessError):
         Bills.browse(b.id).read(["invoice_ref"])
     assert c.env["fix.vendor.invoice"].with_user(c.acc2).search([("id", "=", b.id)])
     # payment instructions (payee bank / routing) are treasury's
-    pex = c.env["fix.payment.execution"].sudo().search([], limit=1)
-    if pex and pex.create_uid != c.plain:
-        assert not c.env["fix.payment.execution"].with_user(c.plain).search([("id", "=", pex.id)])
+    with pytest.raises(AccessError):
+        c.env["fix.payment.execution"].with_user(c.plain).search([], limit=1)
     # self-service: the employee's own claim, not a colleague's
     own = (
         c.env["fix.expense.claim"]

@@ -215,11 +215,13 @@ def test_credit_profiles_stay_company_isolated(odoo_env, make_user):
     assert here in visible and away not in visible
 
 
-def test_a_non_finance_requester_can_still_raise_the_ladder(odoo_env, make_user):
+def test_a_billing_clerk_raises_the_ladder_a_manager_decides(odoo_env, make_user):
     """M20-F7 must not break the ladder itself: the limit snapshot the change
-    row audits is taken by the trusted service, so a non-finance internal
-    user can raise the change a Finance Manager then decides."""
-    plain = make_user("p9")
+    row audits is taken by the trusted service, so a billing clerk (Accounting
+    / Billing - no read on the limit snapshot of their own) raises the change a
+    Finance Manager then decides. Owner decision 2 (int5, decided): the raiser
+    is a finance / credit role holder; a plain employee holds no credit row."""
+    plain = make_user("p9", "account.group_account_invoice")
     mgr = make_user("m9", MANAGER)
     customer = odoo_env["res.partner"].create({"name": "Plain requester's customer"})
     profile = odoo_env["fix.credit.profile"].sudo().create({"customer_id": customer.id})
@@ -231,6 +233,12 @@ def test_a_non_finance_requester_can_still_raise_the_ladder(odoo_env, make_user)
     assert req.current_limit == 0 and req.requested_by == plain
     approve_routed(req, mgr, requester=plain, justification="Within policy")
     assert profile.sudo().credit_limit == 5000
+    # a plain employee (base.group_user only) raises no credit change at all
+    nobody = make_user("p9x")
+    with pytest.raises(AccessError):
+        odoo_env["fix.credit.limit.change"].with_user(nobody).create(
+            {"profile_id": profile.id, "proposed_limit": 9000, "reason": "Not my area"}
+        )
 
 
 # --------------------------------------------------- SOD-08: creator vs decider

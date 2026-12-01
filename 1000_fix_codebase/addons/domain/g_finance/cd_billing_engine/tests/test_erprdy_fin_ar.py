@@ -204,8 +204,12 @@ def test_d9_basic_employee_reads_only_their_own_ar_records(c):
     r = rcpt(c, c.acct, 500.0)
     Inv = as_(c, c.plain)["fix.ar.invoice"]
     Rcp = as_(c, c.plain)["fix.ar.receipt"]
-    assert not Inv.search([("id", "=", i.id)])
-    assert not Rcp.search([("id", "=", r.id)])
+    # owner decision 2: a basic employee holds no AR row at all - the register
+    # is refused outright, not merely filtered to nothing
+    with pytest.raises(AccessError):
+        Inv.search([("id", "=", i.id)])
+    with pytest.raises(AccessError):
+        Rcp.search([("id", "=", r.id)])
     with pytest.raises(AccessError):
         Rcp.browse(r.id).read(["amount"])
     # the roles that work them still see them
