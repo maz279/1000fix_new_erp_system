@@ -68,7 +68,7 @@ def wty(odoo_env):
             "status": "active",
         }
     )
-    clerk = _user(env, "clerk")
+    clerk = _user(env, "clerk", ["cd_rbac_ext.group_ws_front_desk"])  # N1: the front desk
 
     def order():
         so = (

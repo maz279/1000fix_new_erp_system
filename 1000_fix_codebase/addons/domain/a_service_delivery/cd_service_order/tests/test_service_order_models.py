@@ -589,6 +589,8 @@ def test_approval_above_25000_needs_customer_then_manager(base):
                     [
                         base.env.ref("base.group_user").id,
                         base.env.ref("cd_entity_config.group_dofa_tier_2").id,
+                        # N1 (owner decision 2): the branch manager role (R-06)
+                        base.env.ref("cd_front_desk.group_fd_branch_manager").id,
                     ],
                 )
             ],

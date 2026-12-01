@@ -472,7 +472,12 @@ def test_plain_user_cannot_open_or_edit_a_shift(m04):
     s = m.shift()
     with _refused(m.env, AccessError):
         m.as_(m.plain, s).write({"denom_1000_count": 1})
-    assert m.as_(m.plain, s).read(["state"])  # reading stays open
+    # ERP readiness round 2 (N1, owner decision 2 of 30 Nov 2026): reading
+    # stayed open before read scope became role-based; a plain user now
+    # reads no drawer, the cashier who works it does
+    with _refused(m.env, AccessError):
+        m.as_(m.plain, s).read(["state"])
+    assert m.as_(m.cashier, s).read(["state"])
 
 
 def test_field_cash_posts_through_the_shift_method(m04):

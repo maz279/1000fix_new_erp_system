@@ -11,7 +11,6 @@ access_fix_workshop_evidence_user,fix.workshop.evidence.user,model_fix_workshop_
 access_fix_workshop_evidence_mgr,fix.workshop.evidence.mgr,model_fix_workshop_evidence,cd_workshop.group_fix_workshop_manager,1,1,1,1
 access_fix_workshop_internal_base,fix.workshop.internal.base,model_fix_workshop,base.group_user,1,0,0,0
 access_fix_workshop_bench_internal_base,fix.workshop.bench.internal.base,model_fix_workshop_bench,base.group_user,1,0,0,0
-access_fix_workshop_job_internal_base,fix.workshop.job.internal.base,model_fix_workshop_job,base.group_user,1,0,0,0
 access_fix_workshop_waiver_request_user,fix.workshop.waiver.request.user,model_fix_workshop_waiver_request,cd_workshop.group_fix_workshop_user,1,1,1,0
 access_fix_workshop_waiver_request_mgr,fix.workshop.waiver.request.mgr,model_fix_workshop_waiver_request,cd_workshop.group_fix_workshop_manager,1,1,1,0
 access_fix_workshop_test_protocol_internal,fix.workshop.test.protocol.internal,model_fix_workshop_test_protocol,base.group_user,1,0,0,0
@@ -41,3 +40,23 @@ access_fix_workshop_rework_user,fix.workshop.rework.user,model_fix_workshop_rewo
 access_fix_workshop_transfer_user,fix.workshop.transfer.user,model_fix_workshop_transfer,cd_workshop.group_fix_workshop_user,1,1,1,0
 access_fix_workshop_time_log_user,fix.workshop.time.log.user,model_fix_workshop_time_log,cd_workshop.group_fix_workshop_user,1,1,1,0
 access_fix_workshop_cost_line_user,fix.workshop.cost.line.user,model_fix_workshop_cost_line,cd_workshop.group_fix_workshop_user,1,0,0,0
+access_fix_workshop_job_ws_front_desk,fix.workshop.job ws_front_desk,model_fix_workshop_job,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_workshop_job_ws_service_orders,fix.workshop.job ws_service_orders,model_fix_workshop_job,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_workshop_job_so_cashier,fix.workshop.job so_cashier,model_fix_workshop_job,cd_service_order.group_so_cashier,1,0,0,0
+access_fix_workshop_job_so_qc,fix.workshop.job so_qc,model_fix_workshop_job,cd_service_order.group_so_qc_inspector,1,0,0,0
+access_fix_workshop_job_so_supervisor,fix.workshop.job so_supervisor,model_fix_workshop_job,cd_service_order.group_so_supervisor,1,0,0,0
+access_fix_workshop_job_so_commercial,fix.workshop.job so_commercial,model_fix_workshop_job,cd_service_order.group_so_commercial_approver,1,0,0,0
+access_fix_workshop_job_finance,fix.workshop.job finance,model_fix_workshop_job,account.group_account_invoice,1,0,0,0
+access_fix_service_order_workshop,fix.service.order workshop,cd_service_order.model_fix_service_order,group_fix_workshop_user,1,1,1,0
+access_fix_work_order_workshop,fix.work.order workshop,cd_service_order.model_fix_work_order,group_fix_workshop_user,1,1,1,0
+access_fix_work_order_part_workshop,fix.work.order.part workshop,cd_service_order.model_fix_work_order_part,group_fix_workshop_user,1,1,1,1
+access_fix_estimate_workshop,fix.estimate workshop,cd_service_order.model_fix_estimate,group_fix_workshop_user,1,1,1,0
+access_fix_estimate_line_workshop,fix.estimate.line workshop,cd_service_order.model_fix_estimate_line,group_fix_workshop_user,1,1,1,1
+access_fix_qc_checklist_workshop,fix.qc.checklist workshop,cd_service_order.model_fix_qc_checklist,group_fix_workshop_user,1,1,1,0
+access_fix_qc_item_workshop,fix.qc.item workshop,cd_service_order.model_fix_qc_item,group_fix_workshop_user,1,1,1,1
+access_fix_service_order_fault_workshop,fix.service.order.fault workshop,cd_service_order.model_fix_service_order_fault,group_fix_workshop_user,1,1,1,1
+access_fix_sla_kpi_instance_workshop,fix.sla.kpi.instance workshop,cd_service_order.model_fix_sla_kpi_instance,group_fix_workshop_user,1,1,1,0
+access_fix_so_approval_workshop,fix.so.approval workshop,cd_service_order.model_fix_so_approval,group_fix_workshop_user,1,1,1,0
+access_fix_so_part_exemption_workshop,fix.so.part.exemption workshop,cd_service_order.model_fix_so_part_exemption,group_fix_workshop_user,1,1,1,0
+access_fix_escalation_event_workshop,fix.escalation.event workshop,cd_service_order.model_fix_escalation_event,group_fix_workshop_user,1,1,0,0
+access_fix_workshop_job_dofa_approver,fix.workshop.job dofa approver,model_fix_workshop_job,cd_entity_config.group_dofa_tier_1,1,0,0,0

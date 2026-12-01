@@ -158,12 +158,38 @@ def _is_company_wide(env):
     return _has_bi_group(env, "cd_bi_reporting.group_bi_company_wide")
 
 
+# ERP readiness round 2 (N1, owner decision 2): the service registers are
+# read by the service roles only. Their tiles are withheld for anyone else
+# (counted as nothing here, shown as None by _metrics), never an AccessError
+# that takes the whole dashboard down.
+_SERVICE_SOURCES = ("fix.service.order", "fix.estimate")
+
+
+class _Withheld:
+    """A service source the caller may not read: counts and finds nothing."""
+
+    def search_count(self, domain):
+        return 0
+
+    def search(self, domain, **kw):
+        return self
+
+    def mapped(self, name):
+        return []
+
+
+def _service_readable(env, model):
+    return _is_company_wide(env) or env[model].has_access("read")
+
+
 def _read(env, model):
     """E6: the handle every M25 read goes through. Company-wide readers get
     sudo + an explicit company filter (their charter); everyone else gets
     the caller's env, so the OU/company record rules apply (BRU-BID-02)."""
     if _is_company_wide(env):
         return env[model].sudo()
+    if model in _SERVICE_SOURCES and not env[model].has_access("read"):
+        return _Withheld()
     return env[model]
 
 
@@ -1014,6 +1040,11 @@ def _metrics(env, as_of=None):
     except Exception as exc:
         _logger.warning("M25 metric dunning_active unavailable: %s", exc)
         m["dunning_active"] = None
+    if not _service_readable(env, "fix.service.order"):
+        for key in ("open_orders", "in_repair", "delivered_mtd", "sla_overdue", "qc_failed"):
+            m[key] = None
+    if not _service_readable(env, "fix.estimate"):
+        m["revenue_mtd"] = m["estimates_awaiting"] = None
     return {k: (round(v, 2) if isinstance(v, float) else v) for k, v in m.items()}
 
 

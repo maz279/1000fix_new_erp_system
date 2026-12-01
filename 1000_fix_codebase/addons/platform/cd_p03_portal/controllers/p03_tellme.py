@@ -106,7 +106,10 @@ class TellMeSearchController(http.Controller):
         # Live Database Records Search — ≤4 clicks to any record (AS-09 live data)
         try:
             env = request.env
-            # 1. Search fix.service.order by reference, customer name or phone
+            # 1. Search fix.service.order by reference, customer name or phone.
+            # ERP readiness round 2 (N1, owner decision 2): read as superuser,
+            # so only for a caller whose role reads service orders; anyone
+            # else finding an order's customer by name or phone was a leak.
             orders = (
                 env["fix.service.order"]
                 .sudo()
@@ -122,6 +125,8 @@ class TellMeSearchController(http.Controller):
                     ["name", "customer_id", "state", "branch_id", "service_type"],
                     limit=6,
                 )
+                if env["fix.service.order"].has_access("read")
+                else []
             )
             for o in orders:
                 cust = o["customer_id"][1] if o.get("customer_id") else "Customer"

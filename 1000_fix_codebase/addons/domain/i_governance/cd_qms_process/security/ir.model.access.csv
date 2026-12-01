@@ -5,7 +5,7 @@ access_fix_internal_audit,fix.internal.audit,model_fix_internal_audit,base.group
 access_fix_qms_policy,fix.qms.policy,model_fix_qms_policy,base.group_user,1,0,0,0
 access_fix_qms_process,fix.qms.process,model_fix_qms_process,base.group_user,1,0,0,0
 access_fix_qms_checklist,fix.qms.checklist,model_fix_qms_checklist,base.group_user,1,1,1,0
-access_fix_qms_gate,fix.qms.gate,model_fix_qms_gate,base.group_user,1,1,1,0
+access_fix_qms_gate,fix.qms.gate,model_fix_qms_gate,base.group_user,1,0,0,0
 access_fix_qms_certification_user,fix.qms.certification,model_fix_qms_certification,base.group_user,1,0,0,0
 access_fix_qms_certification_qm,fix.qms.certification,model_fix_qms_certification,group_qms_quality_manager,1,1,1,0
 access_fix_qms_review,fix.qms.review,model_fix_qms_review,base.group_user,1,0,0,0
@@ -73,3 +73,4 @@ access_fix_qms_review_dofa_tier_2,fix.qms.review dofa tier 2,model_fix_qms_revie
 access_fix_qms_review_dofa_tier_3,fix.qms.review dofa tier 3,model_fix_qms_review,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_qms_review_dofa_tier_4,fix.qms.review dofa tier 4,model_fix_qms_review,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_qms_review_dofa_tier_5,fix.qms.review dofa tier 5,model_fix_qms_review,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_qms_gate_qm,fix.qms.gate quality manager,model_fix_qms_gate,group_qms_quality_manager,1,1,1,0

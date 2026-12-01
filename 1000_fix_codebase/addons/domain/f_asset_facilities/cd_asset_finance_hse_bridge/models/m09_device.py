@@ -27,6 +27,18 @@ _RECHECK_FIELDS = {
 }
 
 
+def _event_time(event):
+    """When the M17 change happened: the outbox stamps metadata.emitted_at
+    (cd_event_outbox emit). None when the event carries no readable time."""
+    raw = ((event or {}).get("metadata") or {}).get("emitted_at")
+    if not raw:
+        return None
+    try:
+        return fields.Datetime.to_datetime(str(raw).replace("T", " ")[:19])
+    except (TypeError, ValueError):
+        return None
+
+
 def _warranty_label(device):
     latest = device.warranty_id.sorted("id")[-1:]
     if not latest:
@@ -98,9 +110,17 @@ class FixWarrantyClaimBridge(models.Model):
         device = event_source(self.env, event, "fix.device")
         if not device:
             return self.browse()
-        claims = self.sudo().search(
-            [("device_id", "=", device.id), ("state", "in", OPEN_CLAIM_STATES)]
-        )
+        domain = [("device_id", "=", device.id), ("state", "in", OPEN_CLAIM_STATES)]
+        # ERP readiness round 2 (N4, 1 Dec 2026): a claim assembled AFTER the
+        # change already reads the device as it now is. A warranty registered
+        # at intake whose event was relayed once the claim existed put every
+        # new claim on a spurious re-check. Only a change made after the
+        # claim was created flags it; an event with no time flags (the safe
+        # side).
+        emitted_at = _event_time(event)
+        if emitted_at:
+            domain.append(("create_date", "<=", emitted_at))
+        claims = self.sudo().search(domain)
         tag = "[%s]" % (event.get("event_id") or "")
         for claim in claims:
             if tag != "[]" and tag in (claim.device_recheck_reason or ""):

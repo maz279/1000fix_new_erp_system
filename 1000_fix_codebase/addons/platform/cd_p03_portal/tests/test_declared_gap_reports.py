@@ -237,8 +237,10 @@ def test_brand_reimbursement_applies_the_company_fence(ledger):
 
 
 def test_brand_reimbursement_runs_for_a_plain_internal_reader(ledger):
-    """A pricing reader with no finance role: the claims are theirs to read
-    (operating unit), the invoices are summed for them without an AccessError."""
+    """A reader with no finance role: the claims are theirs to read (operating
+    unit), the invoices are summed for them without an AccessError. Under owner
+    decision 2 (30 Nov 2026) the reader holds the warranty role that reads
+    claims (R-28), not base.group_user alone."""
     env, brand_a, _b, b_paid = ledger
     ou = b_paid.operating_unit_id
     reader = (
@@ -248,7 +250,14 @@ def test_brand_reimbursement_runs_for_a_plain_internal_reader(ledger):
             {
                 "name": "Gap reader %s" % TAG,
                 "login": "gap_reader_%s@example.test" % TAG,
-                "group_ids": [Command.set([env.ref("base.group_user").id])],
+                "group_ids": [
+                    Command.set(
+                        [
+                            env.ref("base.group_user").id,
+                            env.ref("cd_device_registry.group_warranty_officer").id,
+                        ]
+                    )
+                ],
                 "operating_unit_ids": [Command.set(ou.ids)],
                 "default_operating_unit_id": ou.id,
                 "tz": "Asia/Dhaka",

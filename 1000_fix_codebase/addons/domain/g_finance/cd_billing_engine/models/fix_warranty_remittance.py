@@ -12,9 +12,63 @@
 # that arrives BEFORE finance has issued that invoice waits on the claim and
 # is booked the moment the invoice is issued (the claim already cannot close
 # without the invoice, E3-07).
-from odoo import fields, models
+#
+# ERP readiness round 2 (N2, 1 Dec 2026): a remittance is a bank transfer, and
+# a bank transfer posts to the ONE bank account it landed in (D5). The claim
+# asked only for the amount and the reference, so on a company with several
+# bank journals every booking was refused (fix_ar_engine
+# _fix_receiving_bank_journal) and the brand's money never reached AR. The
+# officer now names the receiving bank journal (required when the company
+# keeps more than one); it is kept on the claim, so a remittance recorded
+# before the OEM invoice is issued is booked into that bank when it is.
+from odoo import api, fields, models
+from odoo.addons.cd_warranty_claims.models.fix_warranty_claims import OFFICER_GROUP, _assert_role
+from odoo.exceptions import UserError, ValidationError
 
 from .fix_billing_engine import dhaka_date
+
+# a remittance matched from a brand-remittance batch names its bank there
+_CTX_BANK = "fix_remittance_bank_journal_id"
+
+
+def _company_banks(env, company):
+    return (
+        env["account.journal"]
+        .sudo()
+        .search([("company_id", "=", company.id), ("type", "=", "bank")], order="name, id")
+        .filtered("default_account_id")
+    )
+
+
+def _bank_choices(banks):
+    return ", ".join("%s = %s" % (bank.id, bank.name) for bank in banks)
+
+
+def _resolve_bank_journal(env, company, bank_journal_id, what):
+    """The bank journal the brand's transfer landed in: the one named, or the
+    company's only bank journal. Refused when the company keeps several and
+    none is named, or when the one named is not a bank account of the
+    company. Empty when the company keeps no bank journal (the AR 'bank'
+    role then stands, as on any receipt)."""
+    try:
+        journal_id = int(bank_journal_id or 0)
+    except (TypeError, ValueError) as exc:
+        raise UserError("%s: the bank account is a bank journal id." % what) from exc
+    banks = _company_banks(env, company)
+    if journal_id:
+        journal = env["account.journal"].sudo().browse(journal_id).exists()
+        if not journal or journal not in banks:
+            raise UserError(
+                "%s: journal %s is not a bank account of %s. Name one of: %s."
+                % (what, journal_id, company.name, _bank_choices(banks) or "none")
+            )
+        return journal
+    if len(banks) > 1:
+        raise UserError(
+            "%s is a bank transfer: name the bank account it landed in (bank journal id): %s."
+            % (what, _bank_choices(banks))
+        )
+    return banks
 
 
 class FixWarrantyClaimRemittanceReceipt(models.Model):
@@ -29,15 +83,60 @@ class FixWarrantyClaimRemittanceReceipt(models.Model):
         readonly=True,
         copy=False,
     )
+    remittance_bank_journal_id = fields.Many2one(
+        "account.journal",
+        string="Remittance Received Into (Bank)",
+        readonly=True,
+        copy=False,
+        help="The company bank account the brand's transfer was credited to; the remittance "
+        "receipt debits that bank's own account.",
+    )
 
     def _fix_guarded_fields(self) -> set:
-        return super()._fix_guarded_fields() | {"remittance_receipt_ids"}
+        return super()._fix_guarded_fields() | {
+            "remittance_receipt_ids",
+            "remittance_bank_journal_id",
+        }
 
-    def action_record_remittance(self, amount: float, bank_ref: str):
+    def action_record_remittance(self, amount: float, bank_ref: str, bank_journal_id=None):
+        """Record the brand's money (cd_warranty_claims) and book it on AR, into
+        the bank account it landed in (N2)."""
+        _assert_role(self.env, OFFICER_GROUP, "Recording an OEM remittance")
+        bank_journal_id = bank_journal_id or self.env.context.get(_CTX_BANK)
+        journals = {
+            claim.id: _resolve_bank_journal(
+                self.env,
+                claim.company_id,
+                bank_journal_id,
+                "Claim %s's remittance" % claim.claim_no,
+            )
+            for claim in self
+        }
         result = super().action_record_remittance(amount, bank_ref)
         for claim in self:
+            if journals[claim.id]:
+                claim._guarded().write({"remittance_bank_journal_id": journals[claim.id].id})
             claim._fix_book_pending_remittance()
         return result
+
+    def action_book_remittance(self, bank_journal_id=None):
+        """A recorded remittance not on AR yet (recorded before the receiving
+        bank was asked for, on a company with several bank journals): the
+        Claim Decision Officer names the bank, and it is booked now, or when
+        finance issues the OEM invoice."""
+        _assert_role(self.env, OFFICER_GROUP, "Booking an OEM remittance")
+        for claim in self:
+            if claim._fix_remittance_unbooked() <= 0.005:
+                raise UserError("Claim %s has no remittance waiting to be booked." % claim.claim_no)
+            journal = _resolve_bank_journal(
+                self.env,
+                claim.company_id,
+                bank_journal_id,
+                "Claim %s's remittance" % claim.claim_no,
+            )
+            claim._guarded().write({"remittance_bank_journal_id": journal.id or False})
+            claim._fix_book_pending_remittance()
+        return True
 
     def _fix_remittance_unbooked(self) -> float:
         self.ensure_one()
@@ -135,6 +234,7 @@ class FixWarrantyClaimRemittanceReceipt(models.Model):
                 "customer_id": invoice.customer_id.id,
                 "amount": amount,
                 "method": "bank_transfer",
+                "bank_journal_id": self.remittance_bank_journal_id.id or False,
                 "reference": (bank_ref or "").strip() or self.claim_no,
                 "receipt_date": dhaka_date(fields.Datetime.now()),
             }
@@ -164,6 +264,65 @@ class FixArInvoiceBooksClaimRemittance(models.Model):
             lambda i: i.source_model == "fix.warranty.claim" and i.state in ("issued", "paid")
         ):
             claim = Claim.browse(invoice.source_id).exists()
-            if claim:
-                claim._fix_book_pending_remittance()
+            if not claim:
+                continue
+            # N2: the invoice is issued whatever the claim's booking says. A
+            # remittance recorded before the bank was asked for, on a company
+            # with several bank journals, waits on the claim, which says so
+            # (Book Remittance names the bank).
+            try:
+                with self.env.cr.savepoint():
+                    claim._fix_book_pending_remittance()
+            except UserError as exc:
+                claim.message_post(
+                    body="OEM invoice %s is issued, but the remittance of BDT %.2f is not on AR "
+                    "yet: %s Use Book Remittance to name the bank account it landed in."
+                    % (
+                        invoice.name,
+                        claim._fix_remittance_unbooked(),
+                        exc.args[0] if exc.args else exc,
+                    )
+                )
         return result
+
+
+class FixBrandRemittanceBank(models.Model):
+    """A brand payment split across claims landed in ONE bank account: the
+    batch names it, and each claim's remittance is booked into it (N2)."""
+
+    _inherit = "fix.brand.remittance"
+
+    bank_journal_id = fields.Many2one(
+        "account.journal",
+        string="Received Into (Bank)",
+        domain="[('type', '=', 'bank'), ('company_id', '=', company_id)]",
+        help="The company bank account the brand's payment was credited to. Required when the "
+        "company keeps more than one bank account.",
+    )
+
+    def _fix_form_locked_fields(self) -> set:
+        locked = super()._fix_form_locked_fields()
+        if len(self) == 1 and self.id and self.state != "draft":
+            locked |= {"bank_journal_id"}
+        return locked
+
+    @api.constrains("bank_journal_id", "company_id")
+    def _check_bank_journal(self):
+        for rec in self.filtered("bank_journal_id"):
+            journal = rec.bank_journal_id.sudo()
+            if journal.type != "bank" or journal.company_id != rec.company_id:
+                raise ValidationError(
+                    "Received Into must be a bank account of %s." % rec.company_id.name
+                )
+
+    def write(self, vals):
+        if "bank_journal_id" in vals and any(rec.state != "draft" for rec in self):
+            raise UserError("A matched remittance is a record of what the bank received.")
+        return super().write(vals)
+
+    def action_match(self):
+        for rec in self:
+            super(
+                FixBrandRemittanceBank, rec.with_context(**{_CTX_BANK: rec.bank_journal_id.id})
+            ).action_match()
+        return True

@@ -61,7 +61,19 @@ def clerk_env(odoo_env):
             {
                 "name": "M34 Capture Clerk %d" % n,
                 "login": "m34.capture.%d@a03.test" % n,
-                "group_ids": [(6, 0, [odoo_env.ref("base.group_user").id])],
+                # the counter clerk is the front desk: under owner decision 2
+                # (N1) it is the role that reads the service order a survey
+                # response at the counter belongs to
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            odoo_env.ref("base.group_user").id,
+                            odoo_env.ref("cd_rbac_ext.group_ws_front_desk").id,
+                        ],
+                    )
+                ],
             }
         )
     )

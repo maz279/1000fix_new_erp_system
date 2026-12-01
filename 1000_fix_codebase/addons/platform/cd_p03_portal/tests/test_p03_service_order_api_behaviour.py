@@ -633,7 +633,18 @@ def test_sudo_reads_are_fenced_to_the_users_companies(world):
         {
             "name": "P03 Staff Probe",
             "login": "p03.staff.probe@example.test",
-            "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+            # N1 (owner decision 2): the consoles and the map are a service
+            # role's; the probe works service orders, in its own company only
+            "group_ids": [
+                (
+                    6,
+                    0,
+                    [
+                        env.ref("base.group_user").id,
+                        env.ref("cd_rbac_ext.group_ws_service_orders").id,
+                    ],
+                )
+            ],
             "company_id": env.company.id,
             "company_ids": [(6, 0, [env.company.id])],
         }

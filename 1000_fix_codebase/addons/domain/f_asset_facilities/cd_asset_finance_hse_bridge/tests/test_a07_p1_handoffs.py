@@ -949,7 +949,11 @@ def test_device_owner_or_warranty_change_puts_open_claims_on_recheck(c, claim):
     wclerk = _user(
         c.env, "a07p1_brg_wclerk", c.co, c.ou, "cd_warranty_claims.group_warranty_claims_clerk"
     )
-    _refused(cl.with_user(c.clerk).action_submit, match="Warranty Claims Clerk")
+    # c.clerk holds the clerk role since c2b07add4, so the role refusal is a
+    # role-less user's (which, under owner decision 2, does not even read it)
+    norole = _user(c.env, "a07p1_brg_norole", c.co, c.ou)
+    _refused(cl.with_user(norole).action_submit)
+    _refused(cl.with_user(c.clerk).action_submit, match="missing evidence")
     _refused(cl.with_user(wclerk).action_submit, match="missing evidence")
     # a warranty change flags it again
     claim.device.write(

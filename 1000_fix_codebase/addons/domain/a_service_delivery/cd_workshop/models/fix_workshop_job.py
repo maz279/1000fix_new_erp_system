@@ -491,8 +491,9 @@ class FixWorkshopJob(models.Model):
         "res.currency",
         string="Currency",
         required=True,
-        default=lambda self: self.env.ref("base.BDT", raise_if_not_found=False)
-        or self.env.company.currency_id,
+        default=lambda self: (
+            self.env.ref("base.BDT", raise_if_not_found=False) or self.env.company.currency_id
+        ),
     )
     parts_total = fields.Monetary(
         string="Parts Total",
@@ -1169,13 +1170,15 @@ class FixWorkshopJob(models.Model):
                     ("repair_level", ">=", job.repair_level),
                 ]
             ).filtered(
-                lambda b, job=job: b.current_job_count < b.max_concurrent_jobs
-                and (
-                    not b.calibration_expiry_date
-                    or b.calibration_expiry_date >= fields.Date.today()
+                lambda b, job=job: (
+                    b.current_job_count < b.max_concurrent_jobs
+                    and (
+                        not b.calibration_expiry_date
+                        or b.calibration_expiry_date >= fields.Date.today()
+                    )
+                    # A02 pass 2 M31-05: the same ESD rules as a manual allocation
+                    and not job._m31_bench_fit_error(b, job.workshop_id, job.repair_level)
                 )
-                # A02 pass 2 M31-05: the same ESD rules as a manual allocation
-                and not job._m31_bench_fit_error(b, job.workshop_id, job.repair_level)
             )
             if not candidates:
                 raise UserError(
@@ -1415,6 +1418,24 @@ class FixWorkshopJob(models.Model):
         checklist = order.qc_checklist_ids.filtered(
             lambda c: c.state in ("pending", "in_progress")
         ).sorted("id")[-1:]
+        # ERP readiness round 2 (N3, 1 Dec 2026): the inspector may have
+        # COMPLETED the order's inspection of this round (action_complete:
+        # template items ticked, independence checked) before passing the
+        # job. That passed inspection is the round's record: a fresh,
+        # unticked copy of the template was opened instead and the pass was
+        # refused. A failed bench pass still records its own failed
+        # inspection below (the newest of the round), so the order cannot
+        # go Ready on the earlier pass.
+        if passed and not checklist:
+            done = order.qc_checklist_ids.filtered(
+                lambda c: c.state in ("passed", "failed") and c.qc_round == order.qc_round
+            ).sorted("id")[-1:]
+            if done.state == "passed":
+                done.message_post(
+                    body="Workshop job %s passed QC on this inspection (round %s)%s."
+                    % (self.name, order.qc_round, (": %s" % notes) if notes else "")
+                )
+                return
         if checklist:
             if notes:
                 checklist.write({"notes": "\n".join(n for n in (checklist.notes, notes) if n)})

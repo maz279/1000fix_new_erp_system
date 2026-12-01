@@ -22,6 +22,7 @@ REFUSED = (UserError, ValidationError, AccessError)
 _PNG_B64 = b"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
 GUARD = "changes only through its workflow"
 _SEQ = itertools.count(1)
+FRONT_DESK = "cd_rbac_ext.group_ws_front_desk"
 
 
 # --------------------------------------------------------------------------- fixtures
@@ -45,14 +46,19 @@ def _user(env, login, groups=()):
 def w(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env, n=0, codes=[])
-    x.clerk = _user(env, "clerk")
-    x.clerk2 = _user(env, "clerk2")
+    # ERP readiness round 2 (N1, owner decision 2): the clerks are the front
+    # desk (the M01 registers are no longer granted to base.group_user), and
+    # the branch manager is the M04 branch manager (R-06) holding DOFA tier 2
+    x.clerk = _user(env, "clerk", [FRONT_DESK])
+    x.clerk2 = _user(env, "clerk2", [FRONT_DESK])
     x.cashier = _user(env, "cashier", ["cd_service_order.group_so_cashier"])
     x.cashier2 = _user(env, "cashier2", ["cd_service_order.group_so_cashier"])
     x.inspector = _user(env, "inspector", ["cd_service_order.group_so_qc_inspector"])
     x.approver = _user(env, "approver", ["cd_service_order.group_so_commercial_approver"])
     x.officer = _user(env, "officer", ["cd_device_registry.group_warranty_officer"])
-    x.bm = _user(env, "bm", ["cd_entity_config.group_dofa_tier_2"])
+    x.bm = _user(
+        env, "bm", ["cd_entity_config.group_dofa_tier_2", "cd_front_desk.group_fd_branch_manager"]
+    )
     branch = env["fix.branch"].search([("operating_unit_id", "!=", False)], limit=1)
     if not branch:
         ou = env["operating.unit"].search([], limit=1) or env["operating.unit"].create(
@@ -583,7 +589,9 @@ def test_counter_settlement_opens_the_delivery_gate(w):
 
 def test_field_collection_holds_the_device_until_verified(w):
     """A typed bKash TrxID is a claim: it settles, but releases nothing."""
-    tech_user = _user(w.env, "fieldtech")
+    tech_user = _user(
+        w.env, "fieldtech", ["cd_field_service.group_fix_field_service_user"]
+    )  # N1: field staff collect it
     o = to_ready(w, order(w), 10000)
     handover_evidence(w, o)
     o.with_user(tech_user)._fix_record_settlement(11500, "BKASH-TRX-1", "field_collection")
