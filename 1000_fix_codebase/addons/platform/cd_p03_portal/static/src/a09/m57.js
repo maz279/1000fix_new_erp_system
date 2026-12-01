@@ -1150,6 +1150,7 @@ export const FORM_CHIPS = {
     'M57-disputes': 'M57-form-dispute',
     'M57-clawbacks': 'M57-form-clawback',
     'M57-proposals': 'M57-form-proposal',
+    'M57-band-exceptions': 'M57-form-band-exception',
     'M57-kpi-defs': 'M57-form-kpi',
     'M57-review-cycles': 'M57-form-review-cycle',
     'M57-feedback': 'M57-form-feedback',

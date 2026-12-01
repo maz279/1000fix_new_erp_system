@@ -448,17 +448,17 @@ def test_work_order_technician_is_a_dispatchers(w):
     assert GUARD in attempt(w, lambda: wo.with_user(w.clerk).write({"state": "assigned"}))
     assert "dispatcher" in attempt(w, lambda: wo.with_user(w.clerk).action_assign(tech.id))
     dispatcher = _user(w.env, "dispatcher", [DISPATCHER])
-    # the M55 roster and M22 certification gates are not the control under test.
-    # M22-F12 (CD-M22-01) moved the certification gate into fix.work.order.write
-    # (fail-closed for a device type with no gating competency), so the
-    # technician is certified the way every dispatch fixture does it.
-    from odoo.addons.cd_competency.tests.certify import certify_for_dispatch
-
-    certify_for_dispatch(w.env, tech, o.device_id.device_type or "smartphone")
+    # the M55 roster and M22 certification gates are not the control under test
+    # (M22 gates the technician write itself, fail-closed, through
+    # _fix_certification_problem: action_check_certification alone no longer
+    # covers it)
     cls = type(WO)
     with (
         mock.patch.object(cls, "action_check_technician_availability", lambda s: True, create=True),
         mock.patch.object(cls, "action_check_certification", lambda s: True, create=True),
+        mock.patch.object(
+            cls, "_fix_certification_problem", lambda s, technician=None: None, create=True
+        ),
     ):
         wo.with_user(dispatcher).action_assign(tech.id)
     assert (wo.technician_id, wo.state) == (tech, "assigned")
