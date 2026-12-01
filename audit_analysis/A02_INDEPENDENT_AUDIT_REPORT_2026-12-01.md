@@ -46,8 +46,8 @@ The three P0s:
 
 | Status | Count | Meaning |
 |---|---|---|
-| Fixed | 53 | The code fix is in. Some need owner data before they take effect (marked in the table). |
-| Partly | 10 | Part of the defect is fixed. The rest waits for owner data, is behind a switch that is off, or was not built. |
+| Fixed | 57 | The code fix is in. Some need owner data before they take effect (marked in the table). |
+| Partly | 6 | Part of the defect is fixed. The rest waits for owner data, is behind a switch that is off, or was not built. |
 | OWNER | 12 | Only owner data or an owner decision can close it. No code was needed or built. |
 | Open | 0 | M05-N10 was built in the lead round (1 Dec). |
 | Unclear | 2 | M02-N5 and X-N3. See the table. |
@@ -76,9 +76,9 @@ How to read the proof column:
 | M01-N7 | P2 | Estimate lines with no product skip the price floor. | Fixed by S3 | `cd_service_order/tests/test_a02aud1_m01.py` |
 | M01-N8 | P2 | Repair-invoice parts go to 400100, not 400102. Warranty parts post to the wrong COGS, and no 400110 claim income is booked. | Partly. S4 fixed parts revenue. The `warranty_cogs` account is OWNER. The 400110 claim income is not reported. | S4 mutation M01-N8 killed. `cd_billing_engine/tests/test_a02_independent_s4_ar.py`, `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
 | M01-N9 | P2 | Consumption COGS carries the stock location's OU, not the order branch's. | Fixed by S4 | `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
-| M01-N10 | P2 | No order cost or margin roll-up; two reports missing; workshop labour never reaches M53/GL. | Partly. S3 added cost and margin fields. S5 added the `cost_margin` and `fault_pattern` packs. Labour to GL is **not built**. | S5: 213/213 new tests |
+| M01-N10 | P2 | No order cost or margin roll-up; two reports missing; workshop labour never reaches M53/GL. | Fixed. S3 added cost and margin fields; S5 the `cost_margin` and `fault_pattern` packs. Lead round 3 (1 Dec): labour is absorbed into the GL once per job at Ready/Unrepairable and fed to M53; fail-closed on the two OWNER accounts. | S5: 213/213 new tests |
 | M01-N11 | P3 | Reports capped at 1,000/300 rows; funnel ignores the period; rework has no period. | Fixed by S5 | S5: 213/213 new tests; 18 mutations caught |
-| M01-N12 | P3 | SO numbering has no mask; D26 thresholds come from config, not M63. | Partly. S3 made the sequence `no_gap` (migration 19.0.2.4.2). The mask is OWNER. The M63 thresholds are not reported. | — |
+| M01-N12 | P3 | SO numbering has no mask; D26 thresholds come from config, not M63. | Fixed. S3 made the sequence `no_gap` (migration 19.0.2.4.2); the mask is OWNER. Lead round 3: both D26 thresholds read the M63 rule book first, then the parameter, then the default; the report shows the source. | — |
 
 ### M31 Workshop
 
@@ -135,7 +135,7 @@ How to read the proof column:
 | M04-N6 | P1 | 57/58 OUs have no cashier; Supervisor is admin only; Refund Approver has 0 holders. | OWNER (go-live blocker) | — |
 | M04-N7 | P2 | Account 100112 "Cash in Safe" does not exist, so every safe drop is refused. | OWNER (Finance creates 100112) | — |
 | M04-N8 | P2 | The high-value cash NID check runs per payment, not per order. | Fixed by S1 | — |
-| M04-N9 | P2 | The blind count is not blind. | Partly. Fixed by S1, and the lead hid the report figures. The movements list and raw `expected_closing` are still readable. | — |
+| M04-N9 | P2 | The blind count is not blind. | Fixed. S1 and the lead hid the screens and report. Lead round 3 closed the API: reads, grouping, filtering, export and chatter no longer reveal the figures to a blind counter; movement amounts are masked too. | — |
 | M04-N10 | P2 | No A02 screen prints the repair invoice or money receipt. | Fixed by S1. The lead added the print route. Not yet tested. | — |
 | M04-N11 | P2 | A diagnostic-fee advance is stranded on most cancels. | Fixed by S4. The `cancel_advance_policy` defaults are OWNER. | S4 mutation M04-N11 killed |
 | M04-N12 | P2 | Repair-invoice parts go to 400100; the counter uses 400102. | Fixed by S4 (with M01-N8) | S4 mutation M01-N8 killed |
@@ -171,7 +171,7 @@ How to read the proof column:
 | M06-N3 | P2 | Wipe-log bytes can be rewritten after the certificate is verified. | Fixed by S4 | `cd_data_case/tests/test_a02_independent_s4_m06.py` |
 | M06-N5 | P2 | Any internal user can create wipe requests and backup records. | Partly. Backup plan, run and test are read-only for base users. Wipe requests stay open to other desks by design. | — |
 | M06-N6 | P2 | Three M06 reports ignore the period. | Fixed by S5. The lead added period filters to the screens. | S5: 213/213 new tests |
-| M06-N7 | P3 | No M45 tool link or case costing; the quote SMS omits VAT and the donor fee. | Partly. S4 fixed the SMS. FR-DTS-026 and FR-DTS-030 are not built. | — |
+| M06-N7 | P3 | No M45 tool link or case costing; the quote SMS omits VAT and the donor fee. | Fixed. S4 fixed the SMS. Lead round 3 built FR-DTS-026 (M45 equipment use through its fitness gate) and FR-DTS-030 (case costing and margin, Lab Manager only). Rates are OWNER. | — |
 
 ### A02-wide
 
@@ -269,23 +269,23 @@ S4 also changed `cd_msp_contract`, `cd_billing_engine`, `cd_inventory` and `cd_d
 
 ### Open gaps
 - **M36 and M01 do not consume or release promotions.** (Lead integration list.)
-- **M01-N10:** workshop labour cost does not reach M53 or the GL. The cost and margin fields and reports exist (S3, S5).
+- **M01-N10:** fixed in lead round 3 (1 Dec). Postings wait (deferred, with a Finance to-do) until the two labour accounts are named.
 - **M03-N4:** netted courier charges still post to 500033 with no VAT, no AIT and no AP. Only the non-COD freight bill was built.
 - **Logistics charges are never billed.** `logistics.charge_calculated` has no consumer (M03-N6, S2).
 - **M05-N10:** fixed in the lead round (1 Dec). OWNER still decides `cd_subscription.auto_billing`.
-- **N9 (M04):** the movements list still shows individual amounts, and the raw `expected_closing` field can still be read through the API.
+- **N9 (M04):** fixed in lead round 3 (1 Dec): masked at the API and on the movements list.
 - **M03-N6:** rider damage recovery is deferred with a to-do until the `damage_claim_recovery` account is set.
 - **M01-N5:** OU scoping is off by default. 0 of the 126 QC inspectors hold the Shewrapara OU, so switching it on would wedge Ready.
 - **M01-N1 / M31-N1:** with the live 0-item templates, Ready is refused. An item-less published template blocks (S3 decision).
 - **M01-N6:** fixed in the lead round (1 Dec): item, policy, then branch calendar. The Dhaka calendar and holidays are OWNER.
 - **M01-N8:** no 400110 claim income is booked. Warranty COGS has no account until the owner sets `warranty_cogs`. X5-13 is still owner-pending.
-- **M01-N12:** the D26 thresholds still come from config, not M63.
+- **M01-N12:** fixed in lead round 3 (1 Dec). DoA Administrators still have to enter the two rule-book rows; until then the parameters apply.
 - **M02-N5:** fixed in the lead round (1 Dec). Tests: `test_m02_n5_suggest_scope.py` (5, red on the old code).
 - **M06-N4:** D17 auto-purge never runs; no stream reports on it.
 - **M06-N5:** wipe requests stay open to other desks by design.
-- **M06-N7:** FR-DTS-026 (M45 tool link) and FR-DTS-030 (case costing) are not built.
+- **M06-N7:** fixed in lead round 3 (1 Dec). Costing stays incomplete until the labour and equipment rates are set.
 - **M02-N12, M03-N7:** the missing states, entities, stock moves and courier feeds are OWNER scope and not built.
-- **M31:** parts go to 110999 suspense (known X5-13); labour cost posts no GL (AUD3).
+- **M31:** parts go to 110999 suspense (known X5-13). Labour now posts (M01-N10), once its accounts are named.
 - **M03 damage claim** expense is 500033 Courier Expense (owner item X-11).
 - **M11:** the `check_sale_price` cleared token is keyed by (product, channel, price), not by line (AUD1, static).
 - **X-N3:** whether the noupdate consumers 287/288 were deactivated is not confirmed.
@@ -313,6 +313,7 @@ S4 also changed `cd_msp_contract`, `cd_billing_engine`, `cd_inventory` and `cd_d
 Every item that any file marks as OWNER or as needing a business decision.
 
 ### Accounts
+- **`cd_workshop.account_code.labour_cost`** (Dr, labour cost of service) and **`cd_workshop.account_code.labour_absorbed`** (Cr, payroll absorbed); optional `cd_workshop.labour_posting.journal_code` (M01-N10).
 - **100112 "Cash in Safe"**: Finance must create it. Until then every safe drop is refused (M04-N7).
 - **Staff receivable**: 100203 or 100049 (S2).
 - **`damage_claim_recovery`** account (S2, M03-N6).
@@ -330,6 +331,8 @@ Every item that any file marks as OWNER or as needing a business decision.
 - `cd_competency.workshop_gate_fail_closed` (S3, M31-N2).
 - The burn-in and staging thresholds (S3).
 - The SO number mask (S3, M01-N12).
+- `cd_data_case.labour_rate_per_hour` and `cd_data_case.equipment_rate_per_hour` (M06-N7).
+- The two D26 rule-book rows ("Estimate - Customer / Branch-Manager Approval Threshold"), and whether to re-point the dormant generic `estimate` row on fix_real (A11 D8) (M01-N12).
 - `cd_billing_engine.cancel_advance_policy` defaults (S4, M04-N11).
 - `cd_msp_contract.subscription_required`, default 1 (S4).
 - The competency codes for M05 remote sessions (S4, M05-N11).
@@ -403,3 +406,26 @@ The combined A02 + A04 run left five failures that also failed on the base. All 
 - **M20 billable streams (1): a real defect.** Between 00:00 and 06:00 Dhaka the unbilled-work guard used the UTC date (still yesterday), so the daily reconciliation refused a subscription cycle starting that Dhaka day and the run aborted. Every `fields.Date.today()` in `fix_ar_capture.py` and `fix_ar_engine.py` (collection cases, promises, payment plans, unbilled ageing, the receipt date default and the paid date) now uses the Dhaka business day (X5-10). cd_billing_engine 19.0.2.11.2. New test pins the clock to 01:00 Dhaka.
 - **Also found:** the storefront credit-note helper recursed forever on a tier-0 ladder; the M57 "Above-Band Exception" chip had no form; the M05 monthly-report test failed on the 1st of every month (its alert was still inside its 24 h target). All fixed.
 - **M05-N10** built (above).
+
+## 9. Lead round 3 (1 Dec 2026): the last four code gaps
+
+A builder agent built them on `fix/a02-lead-gaps` (worktree `a02g-wt`, DB `fix_test_a02g`). They were reviewed, rebased onto the A06 commits, and landed fast-forward at **6f37358f9** on the shared branch and `fix/a04-erp-audit` (pushed). They are **not deployed**.
+
+| Item | Commit | What it does | Tests (red on 01b67417d, green now) |
+|---|---|---|---|
+| M01-N10 | 31e38e649 | `cd_workshop/models/fix_workshop_labour_gl.py`. At Ready or Unrepairable the job's labour posts once: Dr labour cost on the order branch's OU, Cr labour absorbed on the workshop's OU, Dhaka date, ref `LAB/<job>`, source `workshop_labour`, event `workshop.job.labour_absorbed` for M53. Fail-closed: no accounts, no posting; the job is marked deferred, Finance gets one to-do, and an hourly cron retries. | `test_a02g_labour_gl.py` (4) |
+| M01-N12 | d954aeb6f | `cd_service_order/models/fix_so_d26.py`. Two new M63 decision domains (BRU-SRM-07, BRU-SRM-08). The rule in force wins over the parameter, which wins over the coded default. The Approval Thresholds report names the source. | `test_a02g_d26_thresholds.py` (6) |
+| M06-N7 | f8438aa41 | `cd_data_case/models/fix_data_case_costing.py`. Equipment use goes through M45's fitness gate and writes M45's usage row. Direct cost lines. Case roll-up: labour, equipment, donor media, consumables, partner, billed fee before VAT, margin. Tab 7 and two new pages. | `test_a02g_m06_costing.py` (3) |
+| M04-N9 | 6f37358f9 | `cd_front_desk/models/fix_m04_blind.py`. A blind counter's reads return no figures; grouping, filtering and export by them are refused unless Branch Manager or Finance; the running totals are untracked; movement amounts are masked. It also fixed S1's `*_shown` fields, which a sudo list read showed unmasked (5,900.00). | `test_a02g_m04_blind.py` (4), plus `test_a02g_m04_n10_print.py` (1, coverage for S1's controller) |
+
+**Verification (lead, on fix_test_a02g):**
+- The 18 new tests pass.
+- The suites of cd_workshop, cd_service_order, cd_front_desk, cd_front_desk_finance, cd_data_case and cd_workflow_engine, all of `cd_p03_portal/tests` and the repo `tests/`: about 8,267 passed, 30 failed and 383 skipped.
+- None of the 30 failures involves a file the builder changed. 25 fail identically on 01b67417d. The other 5 are repo `tests/` the builder did not run (`test_bengali_payslip_rendering` ×4, `test_tooling_verify_pdm_closed_loop`), which check files untouched since the base.
+
+**Modules to upgrade:** cd_workshop 19.0.2.2.5, cd_service_order 19.0.2.4.4, cd_front_desk 19.0.2.1.3, cd_data_case 19.0.2.1.4 (now depends on cd_equipment_register, installed), cd_p03_portal 19.0.1.5.7.
+
+**Pre-existing failures still open.** A02 owns seven: two workshop extra-part ACL tests, two L2 certification tests and the dispatcher test (fixtures that predate the fail-closed M22 gate and its tier rule), and two M20 screens on no page. The M57 Above-Band Exception screen is also on no page. A builder is fixing these on `fix/a02-preexisting`. The rest belong to other areas: M49 and M52 screens, M24/M63 badges, M23/M63 KPI arithmetic, the M22 export, M25 notes, M56 payslip, i18n and PDM tooling.
+
+**Live check:** fix_real has 4 dispatch-gating competencies and 0 work orders, so the fail-closed M22 gate blocks no live work today. Any device type without a gating competency will refuse assignment once work orders start (owner data).
+
