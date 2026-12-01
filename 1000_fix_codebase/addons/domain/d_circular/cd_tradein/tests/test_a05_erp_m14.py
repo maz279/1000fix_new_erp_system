@@ -67,7 +67,9 @@ def w(odoo_env):
     ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
     x = types.SimpleNamespace(env=env, ou=ou)
     x.clerk = _user(env, "clerk", ["cd_workshop.group_fix_workshop_user"], ou)
-    x.clerk2 = _user(env, "clerk2", [], ou)
+    # ERP readiness ACL wave (decision 2): the second desk hand who verifies
+    # the intake works the same counter role
+    x.clerk2 = _user(env, "clerk2", ["cd_workshop.group_fix_workshop_user"], ou)
     x.approver = _user(
         env,
         "approver",
@@ -82,7 +84,7 @@ def w(odoo_env):
         ["cd_tradein.group_tradein_valuation_manager", "cd_entity_config.group_dofa_tier_1"],
         ou,
     )
-    x.tech = _user(env, "tech", [], ou)
+    x.tech = _user(env, "tech", ["cd_workshop.group_fix_workshop_user"], ou)  # bench technician
     env["hr.employee"].create({"name": "A05 ERP M14 Technician", "user_id": x.tech.id})
     x.supervisor = _user(env, "supervisor", ["cd_tradein.group_refurb_supervisor"], ou)
     x.woapprover = _user(

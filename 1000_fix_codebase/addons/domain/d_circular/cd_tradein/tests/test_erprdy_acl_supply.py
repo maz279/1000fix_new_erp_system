@@ -19,11 +19,12 @@ from odoo.exceptions import AccessError
 
 CASES = [
     # (model, plain employee keeps read, the rights base.group_user had (rwcu), a role group that works it)
-    ("fix.purchase.order", False, "1000", "cd_requisition.group_fix_procurement_buyer"),
-    ("fix.purchase.order.line", False, "1000", "cd_requisition.group_fix_procurement_buyer"),
+    # int5 (owner decision, decided): a requester reads the orders of their OWN
+    # requisitions - a read row limited by a global rule, never the register
+    ("fix.purchase.order", True, "1000", "cd_requisition.group_fix_procurement_buyer"),
+    ("fix.purchase.order.line", True, "1000", "cd_requisition.group_fix_procurement_buyer"),
     ("fix.purchase.receipt", False, "1000", "cd_requisition.group_fix_procurement_buyer"),
     ("fix.purchase.receipt.line", False, "1000", "cd_requisition.group_fix_procurement_buyer"),
-    ("fix.purchase.service.entry", True, "1110", "cd_requisition.group_fix_procurement_buyer"),
     ("fix.discount.approval", False, "1110", "cd_quotation.group_quotation_user"),
     ("fix.quotation", False, "1000", "cd_quotation.group_quotation_user"),
     ("fix.quote.review", False, "1000", "cd_quotation.group_quotation_user"),
@@ -135,6 +136,9 @@ KEPT = [
         "fix.requisition",
         ("read", "write", "create"),
     ),  # self-service purchase requisition: any employee raises one;
+    # int5: the requester confirms the service received on their own
+    # requisition's order (BRU-PRO-19), row-limited by a global rule
+    ("fix.purchase.service.entry", ("read", "write", "create")),
 ]
 
 _SEQ = itertools.count(1)

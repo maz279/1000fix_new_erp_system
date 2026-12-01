@@ -135,3 +135,4 @@ access_fix_refurb_writeoff_workshop_user,fix.refurb.writeoff workshop user,model
 access_fix_refurb_markdown_workshop_user,fix.refurb.markdown workshop user,model_fix_refurb_markdown,cd_workshop.group_fix_workshop_user,1,1,1,0
 access_fix_tradein_request_ws_front_desk,fix.tradein.request ws front desk,model_fix_tradein_request,cd_rbac_ext.group_ws_front_desk,1,1,1,0
 access_fix_tradein_intake_check_ws_front_desk,fix.tradein.intake.check ws front desk,model_fix_tradein_intake_check,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_tradein_warranty_warranty_officer,fix.tradein.warranty warranty officer (voids with a reason),model_fix_tradein_warranty,cd_device_registry.group_warranty_officer,1,1,0,0
