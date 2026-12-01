@@ -12,6 +12,7 @@ import datetime
 import types
 
 import pytest
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 REFUSED = (UserError, ValidationError, AccessError)
@@ -325,8 +326,11 @@ def test_an_approved_change_requests_the_budget_and_moves_the_end(w):
     assert not Api(w.env, w.pm2).action("fix.project.change", change, "action_approve")["success"]
     assert change.state == "submitted"
     budget = project.budget
-    result = w.sponsor_api.action("fix.project.change", change, "action_approve")
-    assert result["success"], result
+    # owner decision 4: submitting routed it to a sponsor's M63 inbox, never to
+    # the project's managers; a sponsor's press on the screen is refused too
+    assert w.sponsor in assigned(change) and w.pm not in assigned(change)
+    assert not w.sponsor_api.action("fix.project.change", change, "action_approve")["success"]
+    approve_via_inbox(change, w.sponsor)
     assert change.state == "approved" and change.decided_by_id == w.sponsor
     assert project.budget == budget, "the change never edits the baselined budget"
     assert project.budget_requested == budget + 40000.0

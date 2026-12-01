@@ -154,6 +154,8 @@ ROUTED_ELSEWHERE = {"fix.rental.asset": "fix.rental.retirement"}
 ROUTED_REQUEST = {
     "fix.rental.loss": "action_request_writeoff",
     "fix.tradein.valuation": "action_request_override_approval",
+    # owner decision 4 (ERP readiness round 2): Request Approval on a markdown
+    "fix.refurb.markdown": "action_request",
 }
 
 

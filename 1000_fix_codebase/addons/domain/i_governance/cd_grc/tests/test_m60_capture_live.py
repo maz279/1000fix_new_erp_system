@@ -9,6 +9,7 @@ import types
 import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as g
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
@@ -290,7 +291,8 @@ def test_an_employee_acknowledges_the_current_version_of_an_approved_policy(m, p
     Ack = m.env["fix.grc.policy.attestation"]
     with pytest.raises(UserError, match="approved"):
         Ack.with_user(m.clerk).create({"policy_id": policy.id})
-    policy.with_user(m.officer).action_approve()
+    # owner decision 4: a Compliance Officer approves it from the M63 inbox
+    approve_via_inbox(policy, m.officer, requester=m.officer2)
     ack = Ack.with_user(m.clerk).create({"policy_id": policy.id})
     assert ack.employee_id == m.clerk.employee_id and ack.version == "2.0"
     assert policy.attested_count == 1
@@ -333,11 +335,14 @@ def test_a_policy_exception_is_time_boxed_and_decided_by_someone_else(m, policy)
         dict(vals, valid_to=m.today + datetime.timedelta(days=60))
     )
     assert exc.requested_by_id == m.officer
-    with pytest.raises(UserError, match="requester"):
-        exc.with_user(m.officer).action_approve()
-    with pytest.raises(UserError, match="Compliance Officer"):
-        exc.with_user(m.clerk).action_approve()
-    exc.with_user(m.officer2).action_approve()
+    # owner decision 4: nobody presses Approve; the requester's request is
+    # routed to another Compliance Officer, never to him nor to a clerk
+    with pytest.raises(UserError, match="approver's inbox"), m.env.cr.savepoint():
+        exc.with_user(m.officer2).action_approve()
+    exc.with_user(m.officer).action_request_approval()
+    routed = assigned(exc)
+    assert m.officer2 in routed and m.officer not in routed and m.clerk not in routed
+    approve_via_inbox(exc, m.officer2)
     assert exc.state == "approved" and exc.decided_by_id == m.officer2
     exc.sudo()._guarded().write(
         {
@@ -391,9 +396,13 @@ def test_a_processing_record_is_in_force_only_with_retention_safeguards_and_pia(
             }
         )
     )
-    with pytest.raises(UserError, match="author"):
-        pia.with_user(m.officer).action_approve()
-    pia.with_user(m.officer2).action_approve()
+    # owner decision 4: routed to a Compliance Officer who did not author it
+    with pytest.raises(UserError, match="approver's inbox"), m.env.cr.savepoint():
+        pia.with_user(m.officer2).action_approve()
+    pia.with_user(m.officer).action_request_approval()
+    assert m.officer not in assigned(pia)
+    approve_via_inbox(pia, m.officer2)
+    assert pia.state == "approved" and pia.approved_by_id == m.officer2
     activity.with_user(m.officer).action_activate()
     assert activity.state == "active" and activity.activated_by_id == m.officer
     with pytest.raises(UserError, match="five years"):
@@ -424,13 +433,16 @@ def test_a_transfer_needs_an_activity_in_force_and_a_second_officer(m, activity)
             }
         )
     )
-    with pytest.raises(UserError, match="not in force"):
+    # owner decision 4: decided from the inbox of an officer who did not request it
+    with pytest.raises(UserError, match="approver's inbox"), m.env.cr.savepoint():
         transfer.with_user(m.officer2).action_approve()
+    transfer.with_user(m.officer).action_request_approval()
+    assert m.officer not in assigned(transfer)
+    with pytest.raises(UserError, match="not in force"), m.env.cr.savepoint():
+        approve_via_inbox(transfer, m.officer2)
     activity.sudo()._guarded().write({"state": "active"})
-    with pytest.raises(UserError, match="requester"):
-        transfer.with_user(m.officer).action_approve()
-    transfer.with_user(m.officer2).action_approve()
-    assert transfer.state == "approved"
+    approve_via_inbox(transfer, m.officer2)
+    assert transfer.state == "approved" and transfer.approved_by_id == m.officer2
 
 
 def test_the_breach_register_is_restricted_and_closes_only_with_its_decision(m):

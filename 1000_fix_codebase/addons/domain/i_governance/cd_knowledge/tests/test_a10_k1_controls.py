@@ -28,6 +28,7 @@ import types
 import pytest
 from odoo import fields
 from odoo.addons.cd_p03_portal.controllers import p03_generic_api as g
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import inbox_task
 from odoo.exceptions import UserError
 
 GUARD = "changes only through its workflow"
@@ -103,11 +104,20 @@ def _reviewed(x, content, reviewer=None, qm=None):
     vals = {"reviewer_id": (reviewer or x.publisher).id}
     vals["article_id" if content._name == "fix.knowledge.article" else "tree_id"] = content.id
     review = x.env["fix.knowledge.review"].with_user(x.author).create(vals)
-    review.with_user(reviewer or x.publisher).action_approve()
+    _decide(review, reviewer or x.publisher)
     if review.state == "reviewed":
-        review.with_user(qm or x.qm).action_safety_approve()
+        _decide(review, qm or x.qm)
     assert review.state == "approved"
     return review
+
+
+def _decide(rev, user, note=""):
+    """Owner decision 4: the reviewer (and, for safety content, the Quality
+    Manager) decides from the M63 inbox; the inbox comment is the note."""
+    task = inbox_task(rev, user)
+    assert task, "%s holds no inbox task for %s" % (user.name, rev.name)
+    task.with_user(user).action_approve(comment=note or None)
+    rev.invalidate_recordset()
 
 
 def p03(x, endpoint, user=None, **kw):
@@ -147,12 +157,12 @@ def test_k1_safety_content_needs_a_second_publisher(k):
     with pytest.raises(UserError, match="cannot be its author"):
         Review.create({"article_id": art.id, "reviewer_id": k.author.id})
     review = Review.create({"article_id": art.id, "reviewer_id": k.publisher.id})
-    review.with_user(k.publisher).action_approve()
+    _decide(review, k.publisher)
     # the technical review alone does not release safety content (BRU-KMS-03)
     assert review.state == "reviewed"
     with pytest.raises(UserError, match="only through an approved review"):
         art.with_user(k.publisher).action_publish()
-    review.with_user(k.qm).action_safety_approve()
+    _decide(review, k.qm)
     art.with_user(k.publisher).action_publish()
     assert art.state == "published"
     assert (art.reviewed_by_id, art.reviewed_on) == (

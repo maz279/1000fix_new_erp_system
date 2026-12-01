@@ -9,7 +9,7 @@ Built on the existing estate (the layered model: compose, never
 duplicate). AS-02 chatter + AS-03 company/OU on every transactional
 model; AS-10 Monetary on every money field; events registered (AS-08).
 """,
-    "version": "19.0.0.4.2",
+    "version": "19.0.0.4.3",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Knowledge Management & Technical Library",
@@ -26,6 +26,10 @@ model; AS-10 Monetary on every money field; events registered (AS-08).
         # came from (FR-KMS-006/023/030). cd_service_order brings cd_catalogue
         # and does not depend on this module (no cycle).
         "cd_service_order",
+        # owner decision 4 (ERP readiness round 2): the review and the safety
+        # sign-off are routed M63 approvals (fix.approvable.mixin). Acyclic:
+        # cd_workflow_engine depends only on platform modules.
+        "cd_workflow_engine",
         # NOTE: cd_qms_process is deliberately NOT a dependency. The recall
         # closure gate resolves the Quality Manager group through
         # ir.model.data (raise_if_not_found=False), so no install-order

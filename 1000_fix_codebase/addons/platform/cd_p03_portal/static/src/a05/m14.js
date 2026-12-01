@@ -189,14 +189,16 @@ export const SCREENS = {
       { m: 'action_pay', l: 'Pay via Treasury' }
     ] },
   'M14-orders': { kind: 'model_list', model: 'fix.refurbishment', stateField: 'state',
-    cols: ['name', 'tradein_id', 'step', 'technician_id', 'parts_cost', 'labor_cost', 'total_cost', 'cost_approved_by_id', 'state'],
+    cols: ['name', 'tradein_id', 'step', 'technician_id', 'parts_cost', 'labor_cost', 'total_cost', 'cost_approved_by_id', 'approval_state', 'state'],
     actions: [
       { m: 'action_start', l: 'Start Step' },
       { m: 'action_request_parts', l: 'Request Parts' },
       { m: 'action_complete_repair', l: 'Complete Step' },
       /* A05 ERP M14-12: parts come from M15 and labour from the M31 clock; a
        * typed step cost counts only once a supervisor approves it. */
-      { m: 'action_approve_cost', l: 'Approve Typed Cost (Supervisor)', states: ['done'] },
+      /* owner decision 4: a supervisor approves it from the M63 inbox */
+      { m: 'action_request_approval', l: 'Request Cost Approval (Supervisor inbox)', states: ['done'], ask: 'Note for the supervisor (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Cost Approval Request', states: ['done'] },
       { m: 'p03_print_document', print: 'a4', l: 'Print Job Card' }
     ] },
   'M14-qa': { kind: 'model_list', model: 'fix.refurb.qa', stateField: 'qa_state',
@@ -263,10 +265,11 @@ export const SCREENS = {
    * markdown a different pricing manager approves; it writes the stock down
    * to its net realisable value. */
   'M14-markdown': { kind: 'model_list', model: 'fix.refurb.markdown', stateField: 'state',
-    cols: ['name', 'tradein_id', 'current_price', 'new_price', 'requested_by_id', 'approved_by_id', 'state'],
+    cols: ['name', 'tradein_id', 'current_price', 'new_price', 'requested_by_id', 'approved_by_id', 'approval_state', 'state'],
+    /* owner decision 4: Request Approval routes it to another pricing manager's M63 inbox */
     actions: [
-      { m: 'action_request', l: 'Request Approval', states: ['draft', 'rejected'] },
-      { m: 'action_approve', l: 'Approve (Pricing Manager)', states: ['pending'] },
+      { m: 'action_request', l: 'Request Approval (Pricing Manager inbox)', states: ['draft', 'rejected'] },
+      { m: 'action_recall_approval', l: 'Recall Approval Request', states: ['pending'] },
       { m: 'action_reject', l: 'Reject', states: ['pending'] }
     ],
     empty: 'No markdown. Raise one with + Markdown when a listed unit must sell for less.' },

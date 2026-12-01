@@ -6,12 +6,22 @@ import contextlib
 import itertools
 
 import pytest
+from odoo.addons.cd_workflow_engine.tests.approval_helpers import assigned, inbox_task
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 PUBLISHER = "cd_knowledge.group_knowledge_publisher"
 QM = "cd_qms_process.group_qms_quality_manager"
 GUARD = "changes only through its workflow"
 _SEQ = itertools.count(1)
+
+
+def _decide(rev, user, note=""):
+    """Owner decision 4: the reviewer (and, for safety content, the Quality
+    Manager) decides from the M63 inbox; the inbox comment is the note."""
+    task = inbox_task(rev, user)
+    assert task, "%s holds no inbox task for %s" % (user.name, rev.name)
+    task.with_user(user).action_approve(comment=note or None)
+    rev.invalidate_recordset()
 
 
 def _user(env, login, groups=()):
@@ -247,7 +257,10 @@ def test_only_the_reviewer_decides_and_a_return_says_why(w):
         .with_user(w.author)
         .create({"article_id": art.id, "reviewer_id": w.publisher.id})
     )
-    with pytest.raises(UserError, match="Only .* reviews"):
+    # owner decision 4: only the named reviewer holds the inbox task; a press
+    # by anyone (another publisher included) is refused
+    assert assigned(rev) == w.publisher
+    with pytest.raises(UserError, match="approver's inbox"), w.env.cr.savepoint():
         rev.with_user(w.publisher2).action_approve()
     with pytest.raises(UserError, match="Say what the author should change"):
         rev.with_user(w.publisher).action_return("  ")
@@ -262,7 +275,7 @@ def test_only_the_reviewer_decides_and_a_return_says_why(w):
         .with_user(w.author)
         .create({"article_id": art.id, "reviewer_id": w.publisher.id})
     )
-    rev2.with_user(w.publisher).action_approve("Good")
+    _decide(rev2, w.publisher, "Good")
     assert rev2.state == "approved"
     # the approved review names the reviewer — even when the AUTHOR publishes
     art.with_user(w.author).action_publish()
@@ -280,7 +293,7 @@ def test_an_edit_after_the_request_needs_a_new_review(w):
     art.with_user(w.author).write({"content": "<p>changed after the request</p>"})
     assert rev.content_changed
     with pytest.raises(UserError, match="has changed since"):
-        rev.with_user(w.publisher).action_approve()
+        _decide(rev, w.publisher)
 
 
 def test_safety_content_needs_the_quality_managers_sign_off(w):
@@ -290,17 +303,25 @@ def test_safety_content_needs_the_quality_managers_sign_off(w):
         .with_user(w.author)
         .create({"article_id": art.id, "reviewer_id": w.publisher.id})
     )
-    rev.with_user(w.publisher).action_approve()
+    _decide(rev, w.publisher)
     assert rev.state == "reviewed"
     with pytest.raises(UserError, match="only through an approved review"):
         art.with_user(w.publisher2).action_publish()
-    with pytest.raises(UserError, match="Only the Quality Manager"):
-        rev.with_user(w.publisher2).action_safety_approve()
-    # a QM who reviewed it does not also sign it off
+    # owner decision 4: the sign-off is routed to the Quality Manager, never
+    # to another publisher, nor back to the reviewer
+    assert w.qm in assigned(rev) and w.publisher2 not in assigned(rev)
+    assert w.publisher not in assigned(rev) and w.author not in assigned(rev)
+    with pytest.raises(UserError, match="approver's inbox"), w.env.cr.savepoint():
+        rev.with_user(w.qm).action_safety_approve()
+    # a QM who reviewed it does not also sign it off, even if a task reached him
     w.publisher.write({"group_ids": [(4, w.env.ref(QM).id)]})
-    with pytest.raises(UserError, match="neither wrote nor reviewed"):
-        rev.with_user(w.publisher).action_safety_approve()
-    rev.with_user(w.qm).action_safety_approve()
+    rev.approval_request_id.sudo()._open_tasks([(w.publisher, None)])
+    with (
+        pytest.raises(UserError, match="neither wrote nor reviewed|Segregation of duties"),
+        w.env.cr.savepoint(),
+    ):
+        _decide(rev, w.publisher)
+    _decide(rev, w.qm)
     assert (rev.state, rev.safety_approved_by_id) == ("approved", w.qm)
     art.with_user(w.publisher2).action_publish()
     assert art.reviewed_by_id == w.publisher
@@ -311,7 +332,7 @@ def test_safety_content_needs_the_quality_managers_sign_off(w):
         .with_user(w.author)
         .create({"article_id": art2.id, "reviewer_id": w.publisher.id})
     )
-    rev2.with_user(w.publisher).action_approve()
+    _decide(rev2, w.publisher)
     with pytest.raises(UserError, match="publishing names that review"):
         art2.with_user(w.publisher2).action_publish(reviewer_id=w.publisher2.id)
 
@@ -397,7 +418,7 @@ def test_tree_steps_change_only_while_draft_and_are_reviewed(w):
         .with_user(w.author)
         .create({"tree_id": tree.id, "reviewer_id": w.publisher.id})
     )
-    rev.with_user(w.publisher).action_approve()
+    _decide(rev, w.publisher)
     tree.with_user(w.publisher2).action_publish()
     assert (tree.state, tree.reviewed_by_id) == ("published", w.publisher)
     with pytest.raises(UserError, match="only while the tree is a draft"):

@@ -134,8 +134,29 @@ class FixItsmChangeTemplate(models.Model):
 
     _name = "fix.itsm.change.template"
     _description = "Pre-Authorised Standard Change"
-    _inherit = ["mail.thread", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): a draft template is authorised
+    # from a Change Manager's M63 inbox, never by pressing Authorise, and never
+    # by the person who wrote it; the mixin brings the guard.
+    _inherit = ["mail.thread", "fix.approvable.mixin"]
     _order = "code"
+
+    _approval_domain = "other"
+    _approval_apply_method = "action_authorise"
+    _approval_group = CHANGE_MANAGER_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.state == "draft" for rec in self)
+
+    def _approval_pinned_fields(self) -> set:
+        # what is authorised is the text and the risk it was authorised for
+        return super()._approval_pinned_fields() | _TEMPLATE_PINNED
+
+    def _approval_holders(self, group):
+        """A Change Manager or a CAB member decides (_has_itsm_authority): both are asked."""
+        users = super()._approval_holders(group)
+        cab = self.env.ref(CAB_GROUP, raise_if_not_found=False)
+        return (users | super()._approval_holders(cab)) if cab else users
 
     code = fields.Char(required=True, index=True, tracking=True)
     name = fields.Char(required=True, tracking=True)
@@ -189,13 +210,16 @@ class FixItsmChangeTemplate(models.Model):
         return result
 
     def action_authorise(self):
-        if not self.env.su and not _has_itsm_authority(self.env.user):
+        """Owner decision 4: decided from the Change Manager's M63 inbox (the
+        absent manager's authority when a delegate decides)."""
+        self._approval_assert_routed()
+        if not self.env.su and not _has_itsm_authority(self._approval_authority_user()):
             raise UserError("A standard change is authorised by a Change Manager or CAB member.")
         threshold = _cab_threshold(self.env)
         for rec in self:
             if rec.state != "draft":
                 raise UserError("Authorise a draft template.")
-            if not self.env.su and rec.create_uid == self.env.user:
+            if not self.env.su and rec.sudo().create_uid in rec._approval_acting_users():
                 raise UserError("You wrote this template: another person authorises it.")
             if rec.risk_score >= threshold:
                 raise UserError(
@@ -205,7 +229,7 @@ class FixItsmChangeTemplate(models.Model):
             rec._guarded().write(
                 {
                     "state": "authorised",
-                    "authorised_by_id": self.env.uid,
+                    "authorised_by_id": rec._approval_authority_user().id,
                     "authorised_on": fields.Datetime.now(),
                 }
             )
@@ -1011,8 +1035,43 @@ class FixItsmChange(models.Model):
 class FixItsmAsset(models.Model):
     _name = "fix.itsm.asset"
     _description = "Internal IT Asset"
-    _inherit = ["mail.thread", "mail.activity.mixin", "fix.guarded.mixin"]
+    # owner decision 4 (ERP readiness round 2): the write-off's second person
+    # decides from a Change Manager's M63 inbox; recording the write-off
+    # (action_retire) raises the request.
+    _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
     _order = "name"
+
+    _approval_domain = "other"
+    _approval_apply_method = "action_approve_writeoff"
+    _approval_group = CHANGE_MANAGER_GROUP
+    _approval_routed = True
+
+    def _approval_needed(self) -> bool:
+        return all(rec.writeoff_state == "requested" for rec in self)
+
+    def _approval_excluded(self):
+        recorders = self.sudo().mapped("writeoff_requested_by_id")
+        return (super()._approval_excluded() | recorders).sudo()
+
+    def _approval_holders(self, group):
+        """A Change Manager or a CAB member decides (_has_itsm_authority): both are asked."""
+        users = super()._approval_holders(group)
+        cab = self.env.ref(CAB_GROUP, raise_if_not_found=False)
+        return (users | super()._approval_holders(cab)) if cab else users
+
+    def _approval_on_rejected(self, comment):
+        """An inbox refusal refuses the write-off; the asset stays in service."""
+        for rec in self.sudo().filtered(lambda r: r.writeoff_state == "requested"):
+            rec._guarded().write({"writeoff_state": "rejected", "writeoff_note": comment})
+            rec.message_post(body="Write-off refused: %s" % (comment or ""))
+
+    def action_recall_approval(self):
+        """The recorder withdraws the write-off: nothing awaits a second person."""
+        result = super().action_recall_approval()
+        for rec in self.sudo().filtered(lambda r: r.writeoff_state == "requested"):
+            rec._guarded().write({"writeoff_state": "none"})
+            rec.message_post(body="Write-off recalled by %s." % self.env.user.name)
+        return result
 
     name = fields.Char(required=True)
     company_id = fields.Many2one(
@@ -1379,27 +1438,29 @@ class FixItsmAsset(models.Model):
                     " (M06 document %s)" % document.name if document else " (reference only)",
                 )
             )
-            group = self.env.ref(CHANGE_MANAGER_GROUP, raise_if_not_found=False)
-            approvers = group.sudo().all_user_ids.filtered("active") if group else group
-            for user in (approvers or self.env["res.users"]) - self.env.user:
-                itsm_activity(
-                    rec,
-                    user,
-                    "Approve write-off: %s" % rec.asset_tag,
-                    "Certificate %s was recorded by %s." % (certificate, self.env.user.name),
+            # owner decision 4: the second person is the engine's - a Change
+            # Manager who did not record it, decided from the M63 inbox (the
+            # engine schedules their to-do)
+            # (the system itself - a superuser call - is trusted to decide it)
+            if not self.env.su:
+                rec.action_request_approval(
+                    justification="Write-off of %s with data-wipe certificate %s."
+                    % (rec.asset_tag, certificate)
                 )
 
     def _assert_second_person(self):
         self.ensure_one()
         if self.env.su:
             return
-        if not _has_itsm_authority(self.env.user):
+        if not _has_itsm_authority(self._approval_authority_user()):
             raise UserError("A write-off is decided by a Change Manager or CAB member.")
-        if self.writeoff_requested_by_id == self.env.user:
+        if self.sudo().writeoff_requested_by_id in self._approval_acting_users():
             raise UserError("You recorded this write-off: a second person decides it (spec s13).")
 
     def action_approve_writeoff(self):
-        """Step two: the second person retires the asset and M06 is told."""
+        """Step two: the second person retires the asset and M06 is told.
+        Owner decision 4: decided from the Change Manager's M63 inbox."""
+        self._approval_assert_routed()
         for rec in self:
             if rec.writeoff_state != "requested":
                 raise UserError("%s has no write-off awaiting a decision." % rec.asset_tag)
@@ -1411,7 +1472,7 @@ class FixItsmAsset(models.Model):
                     "assigned_to_id": False,
                     "recovery_from_id": False,
                     "writeoff_state": "approved",
-                    "writeoff_approved_by_id": self.env.uid,
+                    "writeoff_approved_by_id": rec._approval_authority_user().id,
                 }
             )
             publish(
@@ -1435,6 +1496,8 @@ class FixItsmAsset(models.Model):
             rec._assert_second_person()
             rec._guarded().write({"writeoff_state": "rejected", "writeoff_note": reason})
             rec.message_post(body="Write-off refused: %s" % reason)
+        # a refusal pressed on the record closes the request still pending
+        self._approval_void("write-off refused by %s: %s" % (self.env.user.name, reason))
 
     # ---- event consumer (FF-48; data record ships in cd_itsm/data) -----------
     @api.model

@@ -84,14 +84,14 @@ export const SCREENS = {
         asks: [{ label: 'Reference code (or number) of the article that already covers it', kwarg: 'article_ref' }] }
     ] },
   'M61-review': { kind: 'model_list', model: 'fix.knowledge.review', stateField: 'state',
-    cols: ['name', 'article_id', 'tree_id', 'reviewer_id', 'requested_by_id', 'safety_required', 'content_changed', 'state'],
+    cols: ['name', 'article_id', 'tree_id', 'reviewer_id', 'requested_by_id', 'safety_required', 'content_changed', 'approval_state', 'state'],
+    /* owner decision 4: the reviewer (then, for safety content, the Quality Manager)
+       decides from the M63 inbox; the request routes it, the comment is the note */
     actions: [
-      { m: 'action_approve', l: 'Approve (Technical Review)',
-        asks: [{ label: 'Comments for the author (optional)', kwarg: 'note' }] },
+      { m: 'action_request_approval', l: 'Request Approval Again', ask: 'Note for the reviewer (optional)', kwarg: 'justification' },
+      { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_return', l: 'Return to Author',
         asks: [{ label: 'What should the author change?', kwarg: 'note' }] },
-      { m: 'action_safety_approve', l: 'Safety Sign-off (Quality Manager)',
-        asks: [{ label: 'Sign-off note (optional)', kwarg: 'note' }] },
       { m: 'action_cancel', l: 'Cancel Request' }
     ] },
   'M61-versions': { kind: 'model_list', model: 'fix.knowledge.article.version', create: false,

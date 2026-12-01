@@ -132,6 +132,56 @@ class FixPeopleApprovalMixin(models.AbstractModel):
         xmlid = TIER_GROUP.get(tier)
         return bool(xmlid and user.has_group(xmlid))
 
+    # ---- the routed tier holder decides under the engine's authority --------
+    def _people_engine_applies(self):
+        """True when the inbox decision in progress is the routed DOFA tier
+        holder's: the deciding task is pending, assigned to this user and
+        bound to this record's pending request, and the request carries a
+        tier whose authority group the deciding user (or the absent approver
+        a delegate acts for) holds.
+
+        ERP readiness round 2, N1: the engine routes an amount above the role
+        approver's limit to the tier holder (a director, the CFO), who holds
+        no payroll or HR group and so cannot even read the record. The
+        decision then applies under the engine's authority, never under a
+        group the holder lacks."""
+        self.ensure_one()
+        if self.env.su:
+            return False
+        task = self._approval_task().sudo()
+        if not task or task.state != "pending":
+            return False
+        req = self.sudo().approval_request_id
+        if (
+            not req
+            or req.state != "pending"
+            or task.request_id != req
+            or task.res_model != self._name
+            or task.res_id != self.id
+            or (task.assigned_user_id or task.assigned_to_id.user_id) != self.env.user
+        ):
+            return False
+        return self._people_tier_authorises(self._people_decider())
+
+    def _approval_apply(self):
+        """The record's approve method. For the routed tier holder it runs as
+        the engine (sudo, the real user kept as env.user and the deciding
+        task in context), after the self-approval and conflict checks: the
+        approve method's own decision-time checks still apply because a
+        deciding task is present (`_people_unchecked`)."""
+        if len(self) == 1 and self._people_engine_applies():
+            engine = self.sudo()
+            engine._people_assert_not_conflicted()
+            return super(FixPeopleApprovalMixin, engine)._approval_apply()
+        return super()._approval_apply()
+
+    def _people_unchecked(self):
+        """True only for the system itself: a superuser call with no deciding
+        inbox task. A routed decision applied under the engine's authority is
+        sudo but carries its task, so a segregation-of-duties check written
+        `if not self._people_unchecked()` still applies to the decider."""
+        return self.env.su and not self._approval_task()
+
     # ---- helpers for the record's own approve method --------------------------
     def _people_decider(self):
         """The user whose authority decides (the absent approver for a delegate)."""
@@ -142,13 +192,13 @@ class FixPeopleApprovalMixin(models.AbstractModel):
 
         `_approval_excluded()` includes env.user because it runs when the
         request is raised; inside the approve method env.user is the approver,
-        so the requester is taken from the request instead."""
+        so the requester is taken from the request instead. Read as sudo: the
+        routed tier holder may hold no group that reads the record (N1)."""
         self.ensure_one()
-        req = self.approval_request_id.sudo()
+        rec = self.sudo()
+        req = rec.approval_request_id
         subjects = self._approval_subject_employees().sudo().mapped("user_id")
-        return (
-            self.create_uid | req.requested_by_id | subjects | self._approval_preparers()
-        ).sudo()
+        return (rec.create_uid | req.requested_by_id | subjects | self._approval_preparers()).sudo()
 
     def _people_assert_not_conflicted(self):
         """Belt and braces inside the approve method: the requester, creator,

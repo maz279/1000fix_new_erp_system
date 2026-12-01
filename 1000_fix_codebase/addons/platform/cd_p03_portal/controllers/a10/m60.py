@@ -45,7 +45,7 @@ SURFACES = {
     "fix.grc.policy": {
         "order": "code",
         "limit": 300,
-        "actions": {"action_approve", "action_retire"},
+        "actions": {"action_request_approval", "action_recall_approval", "action_retire"},
     },
     "fix.grc.legal": {
         "order": "opened_on desc, id desc",
@@ -109,7 +109,7 @@ SURFACES = {
     "fix.grc.policy.exception": {
         "order": "valid_to desc, id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_recall_approval", "action_reject"},
     },
     "fix.grc.ip.asset": {"order": "renews_on, name", "limit": 300, "actions": set()},
     "fix.grc.processing.activity": {
@@ -120,7 +120,7 @@ SURFACES = {
     "fix.grc.data.transfer": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_suspend"},
+        "actions": {"action_request_approval", "action_recall_approval", "action_suspend"},
     },
     # BRU-GRC-20: a restricted register — the ACL admits the Compliance
     # Officer and Legal Counsel only, and the list applies the record rules.
@@ -133,7 +133,7 @@ SURFACES = {
     "fix.grc.privacy.impact": {
         "order": "id desc",
         "limit": 300,
-        "actions": {"action_approve", "action_reject"},
+        "actions": {"action_request_approval", "action_recall_approval", "action_reject"},
     },
 }
 

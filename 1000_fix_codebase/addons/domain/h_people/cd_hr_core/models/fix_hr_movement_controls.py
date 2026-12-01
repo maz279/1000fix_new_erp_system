@@ -564,7 +564,7 @@ class FixHrTransferControls(models.Model):
             if rec.approved_digest != rec._fix_proposal_digest():
                 raise UserError("%s changed after it was routed; route it again." % rec.name)
             decider = rec._people_decider()
-            if not self.env.su and decider in rec._fix_signers():
+            if not self._people_unchecked() and decider in rec._fix_signers():
                 raise UserError("You already signed another step of %s." % rec.name)
             rec._guarded().write(
                 {

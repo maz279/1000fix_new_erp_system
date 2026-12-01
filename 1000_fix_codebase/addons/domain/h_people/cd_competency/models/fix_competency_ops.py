@@ -288,7 +288,7 @@ class FixOjtRecord(models.Model):
                 raise UserError("Name the mentor before signing off.")
             mentor_user = rec.mentor_id.sudo().user_id
             trainee_user = rec.employee_id.sudo().user_id
-            if not self.env.su:
+            if not self._people_unchecked():
                 if trainee_user == user:
                     raise UserError("A trainee does not sign off their own OJT.")
                 if mentor_user and mentor_user != user:

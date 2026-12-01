@@ -140,7 +140,8 @@ def _authorised_template(env, change_mgr, agent, code="A12-STD-1"):
             }
         )
     )
-    template.with_user(change_mgr).action_authorise()
+    # owner decision 4: authorised from the Change Manager's M63 inbox
+    approve_via_inbox(template, change_mgr, requester=agent)
     return template
 
 
