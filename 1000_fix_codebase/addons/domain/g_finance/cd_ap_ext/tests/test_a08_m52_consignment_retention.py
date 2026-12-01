@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import base64
 import itertools
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 from odoo import fields
@@ -33,7 +33,9 @@ D = date(2026, 10, 1)
 PERIOD_START = date(2026, 11, 1)
 PERIOD_END = date(2026, 11, 30)
 SETTLED_ON = date(2026, 11, 20)
-FUTURE_RELEASE = date(2026, 11, 30)
+# a release date still ahead whenever the suite runs (a fixed 2026-11-30 expired
+# on that day and turned the early-release refusal into a pass-through)
+FUTURE_RELEASE = date.today() + timedelta(days=60)
 
 
 class Ctx:
