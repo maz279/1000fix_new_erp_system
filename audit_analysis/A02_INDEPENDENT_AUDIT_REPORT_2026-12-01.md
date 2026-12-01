@@ -74,7 +74,7 @@ How to read the proof column:
 | M01-N5 | P2 | Order OU is never set, so the OU rule passes everything. | Partly. S3 built it behind `cd_service_order.order_ou_scoping`, default **off** (OWNER). | — |
 | M01-N6 | P2 | SLA runs 24/7: no calendar, SLA items or escalation rules. | Code fixed in the lead round (1 Dec): the SLA calendar is the item calendar, then the policy calendar, then the order branch's calendar, then 24/7. A branch calendar with no working hours is skipped. cd_service_order 19.0.2.4.3. The Dhaka calendar, holidays and escalation matrix are OWNER. | — |
 | M01-N7 | P2 | Estimate lines with no product skip the price floor. | Fixed by S3 | `cd_service_order/tests/test_a02aud1_m01.py` |
-| M01-N8 | P2 | Repair-invoice parts go to 400100, not 400102. Warranty parts post to the wrong COGS, and no 400110 claim income is booked. | Partly. S4 fixed parts revenue. The `warranty_cogs` account is OWNER. The 400110 claim income is not reported. | S4 mutation M01-N8 killed. `cd_billing_engine/tests/test_a02_independent_s4_ar.py`, `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
+| M01-N8 | P2 | Repair-invoice parts go to 400100, not 400102. Warranty parts post to the wrong COGS, and no 400110 claim income is booked. | Partly. S4 fixed parts revenue. The 400110 claim income is booked by the A04 claim consumer when the brand approves (M09-F9, `test_f9_the_reimbursement_credits_warranty_claim_income`, re-run 1 Dec: 21/21). Only the `warranty_cogs` account is left (OWNER). | S4 mutation M01-N8 killed. `cd_billing_engine/tests/test_a02_independent_s4_ar.py`, `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
 | M01-N9 | P2 | Consumption COGS carries the stock location's OU, not the order branch's. | Fixed by S4 | `cd_inventory/tests/test_a02_independent_s4_cogs.py` |
 | M01-N10 | P2 | No order cost or margin roll-up; two reports missing; workshop labour never reaches M53/GL. | Fixed. S3 added cost and margin fields; S5 the `cost_margin` and `fault_pattern` packs. Lead round 3 (1 Dec): labour is absorbed into the GL once per job at Ready/Unrepairable and fed to M53; fail-closed on the two OWNER accounts. | S5: 213/213 new tests |
 | M01-N11 | P3 | Reports capped at 1,000/300 rows; funnel ignores the period; rework has no period. | Fixed by S5 | S5: 213/213 new tests; 18 mutations caught |
@@ -278,7 +278,7 @@ S4 also changed `cd_msp_contract`, `cd_billing_engine`, `cd_inventory` and `cd_d
 - **M01-N5:** OU scoping is off by default. 0 of the 126 QC inspectors hold the Shewrapara OU, so switching it on would wedge Ready.
 - **M01-N1 / M31-N1:** with the live 0-item templates, Ready is refused. An item-less published template blocks (S3 decision).
 - **M01-N6:** fixed in the lead round (1 Dec): item, policy, then branch calendar. The Dhaka calendar and holidays are OWNER.
-- **M01-N8:** no 400110 claim income is booked. Warranty COGS has no account until the owner sets `warranty_cogs`. X5-13 is still owner-pending.
+- **M01-N8:** 400110 claim income IS booked (A04 claim consumer, M09-F9). Warranty COGS has no account until the owner sets `warranty_cogs`. X5-13 is still owner-pending.
 - **M01-N12:** fixed in lead round 3 (1 Dec). DoA Administrators still have to enter the two rule-book rows; until then the parameters apply.
 - **M02-N5:** fixed in the lead round (1 Dec). Tests: `test_m02_n5_suggest_scope.py` (5, red on the old code).
 - **M06-N4:** D17 auto-purge never runs; no stream reports on it.
