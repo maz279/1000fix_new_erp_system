@@ -444,3 +444,24 @@ The user approved the deploy ("Yes, deploy both").
 
 **After the deploy, by design:** labour postings are deferred until Finance sets the two labour accounts. Case costing stays incomplete until the rates are set. The D26 thresholds use the old parameters until the rule-book rows exist.
 
+## 11. Older A02 test failures fixed (1 Dec 2026)
+
+Branch `fix/a02-preexisting`, 5 commits, landed fast-forward on shared at 95c199aa7 and pushed. fix/a04-erp-audit and fix/a02-preexisting are at the same commit.
+
+| Failure | Cause | Fix |
+|---|---|---|
+| Workshop extra-part ×2 (AccessError on `fix.workshop.part.line`) | The fixture approver was a DOFA Tier 2 holder with no workshop role. Under read-by-role he cannot read the part line the M63 inbox asks him to approve. | Test only: the approver also holds `cd_workshop.group_fix_workshop_manager`, and still approves through the inbox. |
+| L2 certification gate ×2 | Fixtures granted certificates with no `repair_tier`; the M22-F3 tier rule refuses them. | Test only: an un-tiered certificate is now shown being refused; tiered certificates release the job. The wrong-brand test asserts the brand message. |
+| Dispatcher assigns technician | The test stubbed `action_check_certification`, but the fail-closed gate now runs in `write` via `_fix_certification_problem`. | Test only: stub that too. |
+| M20 screens on no page | `M20-dunning-evidence` and `M20-handoffs` were in the navigation but on no page. | Added to page 8, Dunning & Collections (`a08/m20.js`). |
+| M57 Above-Band Exception on no page | The screen and form had no page or chip. | Page 7, Compensation Review, lists the screen and the form chip (`a09/m57.js`). |
+
+No model, ACL or gate code changed. Read-by-role (decision 2), inbox-only approval (decision 4) and the fail-closed M22 gate stand.
+
+**Verified on fix_test_a02g:** the 9 targets, the whole M20 and M57 capture suites and estate [M57]/[M20] pass; I re-ran them. The full cd_workshop, cd_service_order and cd_p03_portal suites have 7,221 passed and 15 failed, all on the pre-existing list for other areas.
+
+**Deploy:** only `cd_p03_portal` (19.0.1.5.8, JS assets). It goes out with the release session's next combined deploy; it is not live yet.
+
+**OWNER:**
+- A Tier 2 holder with no workshop role can be routed an extra-part approval that he cannot open. Either route `workshop_extra_parts` only to Tier 2 holders who hold a workshop role, or give part-line read to a dedicated approver role.
+- The comment in `fix_workshop_part_line_p1p2.py` `action_dofa_approve` ("usually ... no workshop role") is out of date. It will be fixed with that decision.
