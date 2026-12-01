@@ -253,10 +253,12 @@ def test_a12f_n_m28_2_conflict_is_not_typed_on_the_screen(c, p03):
     assert "error" in out, out
     assert attempt(
         c.env,
-        lambda: c.env["fix.sync.conflict"]
-        .with_user(c.admin1)
-        .create(
-            {"device_ref": "X", "res_model": "res.partner", "res_id": 1, "field_name": "phone"}
+        lambda: (
+            c.env["fix.sync.conflict"]
+            .with_user(c.admin1)
+            .create(
+                {"device_ref": "X", "res_model": "res.partner", "res_id": 1, "field_name": "phone"}
+            )
         ),
     )
 
@@ -1046,7 +1048,9 @@ def test_a12f_m28_13_plain_user_gets_no_report(c, p03, report):
 def test_a12f_m28_13_plain_user_gets_no_kpis_and_other_modules_still_load(c, p03):
     c.env["fix.connector"].sudo().create({"name": "K"})
     p03.as_user(c.plain)
-    assert p03.kpis(module="M28")["M28"] == {}
+    # round-2 N5 (portal): a caller who may not see a module's tiles gets no
+    # key for it at all - nothing is computed for them
+    assert not p03.kpis(module="M28").get("M28")
 
 
 def test_a12f_m28_13_integration_admin_gets_kpis(c, p03):

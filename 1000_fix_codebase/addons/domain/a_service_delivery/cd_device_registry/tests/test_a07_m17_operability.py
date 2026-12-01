@@ -614,10 +614,12 @@ def test_8_a_record_of_another_unit_does_not_open_by_id(c, ui, scope):  # noqa: 
 def test_8_reports_and_kpis_follow_the_same_scope(c, ui, scope):  # noqa: F811
     d = scope.device
     # owner decision 2: the M17 reports are for the roles that work M17
-    for user in (scope.outsider, c.clerk_b, scope.plain):
+    for user in (scope.outsider, scope.plain):
         out = ui.report(user, module="M17", report="identifiers", params={})
         assert "roles that work M17" in out.get("error", ""), out
-    for user, seen in ((scope.agent_b, False), (c.agent, True)):
+    # the other unit's device-desk clerk works M17 (the device workspace role,
+    # ACL wave) and runs the pack - scoped to their own unit, so without it
+    for user, seen in ((c.clerk_b, False), (scope.agent_b, False), (c.agent, True)):
         out = ui.report(user, module="M17", report="identifiers", params={})
         assert (IMEI_A in {r["imei_1"] for r in out["rows"]}) is seen
     assert a07.kpis(c.env(user=c.agent.id), "M17")["M17"]["devices_active"] >= 1

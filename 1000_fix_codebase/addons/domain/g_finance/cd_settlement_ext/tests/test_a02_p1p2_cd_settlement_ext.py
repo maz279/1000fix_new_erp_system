@@ -164,8 +164,12 @@ def _credit_notes(env, record):
 def so(odoo_env):
     env = odoo_env
     x = types.SimpleNamespace(env=env)
-    x.clerk = _user(env, "clerk")
-    x.clerk2 = _user(env, "clerk2")  # approves what the clerk prepared
+    # ERP readiness round 2 (decision 2): the counter clerks hold the service
+    # role that books orders and estimates (svc2 took them off base.group_user)
+    x.clerk = _user(env, "clerk", "cd_rbac_ext.group_ws_front_desk")
+    x.clerk2 = _user(
+        env, "clerk2", "cd_rbac_ext.group_ws_front_desk"
+    )  # approves what the clerk prepared
     x.cashier = _user(env, "cashier", "cd_service_order.group_so_cashier")
     # M04, when installed (this module does not depend on it): the Front Desk
     # Cashier who opens the branch's cash drawer
