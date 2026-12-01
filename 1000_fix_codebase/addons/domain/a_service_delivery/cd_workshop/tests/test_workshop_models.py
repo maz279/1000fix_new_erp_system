@@ -240,7 +240,14 @@ def test_l2_repair_requires_m22_certification_unless_waived(ws):
         env, UserError, "M22 Certification Gate .* holds no (dispatch-gating|ACTIVE) certification"
     ):
         job.action_start_repair()
+    # M22-F3: an L2 job needs a certification held at tier L2 or above; an
+    # un-tiered one never passes a tiered requirement
     env["fix.certification"].create({"employee_id": ws.job_tech.id, "competency_id": competency.id})
+    with _refused(env, UserError, "M22 Certification Gate"):
+        job.action_start_repair()
+    env["fix.certification"].create(
+        {"employee_id": ws.job_tech.id, "competency_id": competency.id, "repair_tier": "l2"}
+    )
     job.action_start_repair()
     assert job.state == "in_repair"
     waived = _job(ws, repair_level="l3", technician_id=ws.inspector.id, certification_waiver=True)
@@ -688,14 +695,21 @@ def test_l2_gate_refuses_a_technician_certified_for_another_brand(ws):
             "brand_id": other.id,
         }
     )
-    # the technician holds the WRONG brand's certification
-    env["fix.certification"].create({"employee_id": ws.job_tech.id, "competency_id": other_comp.id})
+    # the technician holds the WRONG brand's certification, at a tier that
+    # would cover the job (M22-F3), so only the brand can refuse him
+    env["fix.certification"].create(
+        {"employee_id": ws.job_tech.id, "competency_id": other_comp.id, "repair_tier": "l3"}
+    )
     job = _job(ws, repair_level="l2", technician_id=ws.job_tech.id, device_id=device.id)
     job.action_intake()
     ws.l3.action_assign_job(job)
-    with _refused(env, UserError, "M22 Certification Gate"):
+    with _refused(
+        env, UserError, "M22 Certification Gate .* holds no ACTIVE brand certification for ZtApple"
+    ):
         job.action_start_repair()
-    # granting the order's brand certification releases the job
-    env["fix.certification"].create({"employee_id": ws.job_tech.id, "competency_id": apple_comp.id})
+    # granting the order's brand certification at the job's tier releases it
+    env["fix.certification"].create(
+        {"employee_id": ws.job_tech.id, "competency_id": apple_comp.id, "repair_tier": "l2"}
+    )
     job.action_start_repair()
     assert job.state == "in_repair"
