@@ -411,7 +411,12 @@ class TestDunning:
         ],
     )
     def test_net30_ageing_buckets(self, shop, age_days, overdue, bucket):
-        invoice = _invoice(shop, date.today() - timedelta(days=age_days))
+        # the ageing is counted on the Dhaka business day (int5), not the
+        # process's UTC date: the two differ before 06:00 Dhaka
+        from odoo.addons.cd_billing_engine.models.fix_billing_engine import dhaka_date
+
+        today = dhaka_date(shop.env.cr.now())
+        invoice = _invoice(shop, today - timedelta(days=age_days))
         run = shop.env["fix.dunning"].create({"invoice_id": invoice.id, "overdue_amount": 1150.0})
         assert (run.days_overdue, run.bucket) == (overdue, bucket)
 

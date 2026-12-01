@@ -13,6 +13,15 @@ import datetime
 from odoo.exceptions import AccessError
 
 
+def dhaka_today():
+    """Today's business day in Bangladesh, never the server's (int5: the ageing
+    as of the UTC date dropped the receipts dated today before 06:00 Dhaka)."""
+    from odoo.addons.cd_billing_engine.models.fix_billing_engine import dhaka_date
+    from odoo.fields import Datetime
+
+    return dhaka_date(Datetime.now())
+
+
 def _pack(title, cols, labels, rows, notes, totals=None, empty=None):
     """Table-report payload shared by the M19/M20 packs."""
     return {
@@ -413,7 +422,7 @@ def ageing_by_segment(env, date_from=None, date_to=None, **params):
     (fix.credit.profile), exactly the rule the ageing jobs use."""
     # the report is the receivables roles': the caller's own AR read decides
     env["fix.ar.invoice"].check_access("read")
-    today = _as_date(date_to, datetime.date.today())
+    today = _as_date(date_to, dhaka_today())
     invoices = _open_invoices(env)
     takeon = _takeon_open(env, as_of=today)
     partner_ids = sorted(
@@ -706,7 +715,7 @@ def brand_receivable_ageing(env, date_from=None, date_to=None, **params):
     """Brand/warranty-claim receivables only (source_model names a claim
     source). Until M08/M12 claim events feed the ledger the table is honestly
     empty — it never re-labels ordinary customer invoices as brand claims."""
-    today = _as_date(date_to, datetime.date.today())
+    today = _as_date(date_to, dhaka_today())
     invoices = _open_invoices(env).filtered(
         lambda i: (
             "brand" in (i.source_model or "").lower() or "claim" in (i.source_model or "").lower()
@@ -1058,7 +1067,7 @@ def ar_aging(env, **_params):
     receipts, take-on) are shown to the finance roles that read GL lines."""
     from ..p03_ar_api import aging_live_rows
 
-    today = datetime.date.today()
+    today = dhaka_today()
     if not env["fix.ar.invoice"].has_access("read"):
         raise AccessError("The AR ageing is for the receivables roles.")
     # the live Aging grid's own rows: one computation for the screen and its pack

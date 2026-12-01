@@ -44,6 +44,7 @@ from odoo.exceptions import UserError
 # which itself imports fix_billing_engine (where fix.dunning is defined).
 from . import fix_ar_capture  # noqa: F401 - load order
 from .fix_ar_capture import LADDER_CHANNELS, TONES
+from .fix_billing_engine import dhaka_date  # the Dhaka business day, not UTC
 from .fix_finance_approval import GROUP_ACCOUNTANT, require_role
 
 _logger = logging.getLogger(__name__)
@@ -318,7 +319,7 @@ class FixArDunningAction(models.Model):
         """The values of the reminder for the run's CURRENT step."""
         invoice = run.invoice_id
         partner = invoice.customer_id
-        today = fields.Date.to_date(as_of or fields.Date.today())
+        today = fields.Date.to_date(as_of or dhaka_date(fields.Datetime.now()))
         terms = invoice._payment_terms_days()
         days = max((today - invoice.invoice_date).days - terms, 0)
         tone = run.tone or "friendly"
@@ -375,7 +376,7 @@ class FixArDunningAction(models.Model):
         BRU-ARB-15/16 binds the SEND, not only the advance.
         """
         self.ensure_one()
-        today = fields.Date.to_date(as_of or fields.Date.today())
+        today = fields.Date.to_date(as_of or dhaka_date(fields.Datetime.now()))
         run = self.dunning_id
         invoice = self.invoice_id
         if invoice.state != "issued":

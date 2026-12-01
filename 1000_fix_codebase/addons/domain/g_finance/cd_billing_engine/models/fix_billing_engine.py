@@ -2435,7 +2435,8 @@ class FixDunning(models.Model):
 
     @api.depends("invoice_id.invoice_date")
     def _compute_ageing(self):
-        today = fields.Date.today()
+        # the Dhaka business day (int5: UTC read a day short before 06:00)
+        today = dhaka_date(fields.Datetime.now())
         for run in self:
             if run.invoice_id.invoice_date:
                 terms = run.invoice_id._payment_terms_days()
@@ -2490,7 +2491,7 @@ class FixDunning(models.Model):
         ids of the runs whose step changed (`transitioned_ids`) so the
         dispatch extension can send exactly one reminder per step
         (A08 M20-F5, FR-ARB-032 / AUT-ARB-10)."""
-        today = as_of or fields.Date.today()
+        today = as_of or dhaka_date(fields.Datetime.now())
         Dispute = self.env["fix.ar.dispute"]
         Invoice = self.env["fix.ar.invoice"]
         created = advanced = suppressed = skipped = kept = 0

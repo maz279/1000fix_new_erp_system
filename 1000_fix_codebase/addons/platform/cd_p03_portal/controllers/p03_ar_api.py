@@ -28,6 +28,15 @@ from . import p03_read_scope as read_scope
 from .p03_service_order_api import _require_internal, _user_error
 
 
+def dhaka_today():
+    """Today's business day in Bangladesh, never the server's (int5: the ageing
+    as of the UTC date dropped the receipts dated today before 06:00 Dhaka)."""
+    from odoo.addons.cd_billing_engine.models.fix_billing_engine import dhaka_date
+    from odoo.fields import Datetime
+
+    return dhaka_date(Datetime.now())
+
+
 def _rid(value):
     """A record id sent by the workspace. ERP readiness N7 (1 Dec 2026): a
     missing or malformed id was ``int(None)`` - an unhandled 500 with a
@@ -68,7 +77,7 @@ def aging_live_rows(env):
 
     if not env["fix.ar.invoice"].has_access("read"):
         return []
-    today = datetime.date.today()
+    today = dhaka_today()
     finance = env["account.move.line"].has_access("read")
     Partner = env["res.partner"].sudo()
     buckets = {}
@@ -131,9 +140,7 @@ def _invoice_row(inv):
         "category_label": inv._fix_category_label() if hasattr(inv, "_fix_category_label") else "",
         "due_date": str(_due(inv)) if inv.invoice_date else "",
         "terms_days": (_due(inv) - inv.invoice_date).days if inv.invoice_date else 0,
-        "days_past_due": max((datetime.date.today() - _due(inv)).days, 0)
-        if inv.invoice_date
-        else 0,
+        "days_past_due": max((dhaka_today() - _due(inv)).days, 0) if inv.invoice_date else 0,
     }
 
 
