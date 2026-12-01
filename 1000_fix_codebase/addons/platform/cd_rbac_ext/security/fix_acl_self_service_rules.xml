@@ -15,4 +15,16 @@
         <field name="perm_read" eval="False"/>
         <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rbac_ext.group_access_approver') or user.has_group('cd_rbac_ext.group_security_officer') or user.has_group('base.group_system') or user.has_group('hr.group_hr_user')) else ['|', ('user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
     </record>
+    <record id="rule_fix_sod_mitigation_self_service" model="ir.rule">
+        <field name="name">fix.sod.mitigation: an employee asks for an SoD exception and edits only their own request</field>
+        <field name="model_id" ref="model_fix_sod_mitigation"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rbac_ext.group_access_approver') or user.has_group('cd_rbac_ext.group_security_officer') or user.has_group('cd_rbac_ext.group_security_auditor') or user.has_group('base.group_system') or user.has_group('cd_rbac_ext.group_fix_sod_exception_approver')) else ['|', ('requested_by_id', '=', user.id), ('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_privileged_session_self_service" model="ir.rule">
+        <field name="name">fix.privileged.session: an administrator requests their own privileged session</field>
+        <field name="model_id" ref="model_fix_privileged_session"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rbac_ext.group_access_approver') or user.has_group('cd_rbac_ext.group_security_officer') or user.has_group('cd_rbac_ext.group_security_auditor') or user.has_group('base.group_system')) else ['|', ('user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
+    </record>
 </odoo>

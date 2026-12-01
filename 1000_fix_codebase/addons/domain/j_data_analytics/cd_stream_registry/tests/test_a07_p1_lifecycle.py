@@ -81,7 +81,9 @@ def c(odoo_env):
         return env["res.users"].with_context(no_reset_password=True).create(vals)
 
     x = types.SimpleNamespace(env=env, user=user)
-    x.clerk = user()
+    # ERP readiness ACL wave (decision 2): the non-officer who records a
+    # consent works the service floor (M29 service-order workspace role)
+    x.clerk = user("cd_rbac_ext.group_ws_service_orders")
     x.operator = user(OPERATOR)
     x.admin = user(ADMIN)
     x.cto = user(MANAGER)
@@ -270,18 +272,18 @@ def test_a_rejected_retention_change_changes_nothing(c):
 def test_policy_activation_is_requested_and_an_active_policy_is_frozen(c):
     ds = (
         c.env["fix.iot.downsample"]
-        .with_user(c.clerk)
+        .with_user(c.operator)
         .create({"stream_id": c.stream.id, "raw_interval_sec": 60, "target_interval_sec": 300})
     )
     assert ds.compression_pct == 80.0  # the design figure, computed
-    assert refused(c.env, lambda: ds.with_user(c.clerk).write({"state": "active"}))
-    ds.with_user(c.clerk).action_activate()
+    assert refused(c.env, lambda: ds.with_user(c.operator).write({"state": "active"}))
+    ds.with_user(c.operator).action_activate()
     assert ds.state == "draft"
     change = c.env["fix.iot.retention.change"].search([("downsample_id", "=", ds.id)])
     assert (change.change_type, change.state) == ("activate", "requested")
     approve_via_inbox(change, c.cto)
     assert ds.state == "active" and ds.activated_on
-    assert refused(c.env, lambda: ds.with_user(c.clerk).write({"retention_days": 1}))
+    assert refused(c.env, lambda: ds.with_user(c.operator).write({"retention_days": 1}))
     assert refused(c.env, lambda: ds.with_user(c.admin).write({"target_interval_sec": 3600}))
 
 
@@ -330,7 +332,7 @@ def test_typed_compression_no_longer_moves_the_kpi(c):
     before = m48.kpis(c.env)["retention_compression"]
     ds = (
         c.env["fix.iot.downsample"]
-        .with_user(c.clerk)
+        .with_user(c.operator)
         .create(
             {
                 "stream_id": c.stream.id,
@@ -521,7 +523,7 @@ def p03(c):
 
 
 def test_p03_downsample_and_retention_surfaces(c, p03):
-    p03.as_user(c.clerk)
+    p03.as_user(c.operator)  # drafting a policy is the IoT operator's
     r = p03.write(
         model="fix.iot.downsample",
         values={"stream_id": c.stream.id, "raw_interval_sec": 60, "target_interval_sec": 600},

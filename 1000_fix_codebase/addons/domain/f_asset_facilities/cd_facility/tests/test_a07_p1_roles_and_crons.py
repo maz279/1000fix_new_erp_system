@@ -187,6 +187,11 @@ def test_satellite_records_follow_their_sites_operating_unit(c):
         "fix.site.risk.exception",
     ):
         rules = c.env["ir.rule"].search([("model_id.model", "=", model)])
+        # the ERP readiness self-service rule (own report) narrows writes on
+        # top of the site scope; it is not a scope rule
+        rules = rules.filtered(
+            lambda r: not r.get_external_id().get(r.id, "").endswith("_self_service")
+        )
         assert len(rules) >= 2 and all("site_id" in r.domain_force for r in rules), model
     assert (
         c.env["fix.site.lease.schedule"].with_user(c.fm).search_count([("lease_id", "=", other.id)])

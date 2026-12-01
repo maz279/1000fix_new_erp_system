@@ -1099,6 +1099,12 @@ ROLE_READ_ONLY = {
     "fix.stock.onhand",
     "fix.inventory.valuation.suspense",
     "fix.stock.move.log",
+    # ERP readiness ACL wave (SCM probe): counts, transfer lines and
+    # quarantine are read by the stock roles too
+    "fix.stock.transfer.line",
+    "fix.stock.count",
+    "fix.stock.count.line",
+    "fix.stock.quarantine",
 }
 M15_MODELS = [
     "fix.spare.part",

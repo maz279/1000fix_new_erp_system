@@ -33,7 +33,11 @@ def agent(env):
             {
                 "name": "Agent CC",
                 "login": "agent@cc.test",
-                "group_ids": [(4, env.ref("base.group_user").id)],
+                # ERP readiness ACL wave (decision 2): a console agent holds the role
+                "group_ids": [
+                    (4, env.ref("base.group_user").id),
+                    (4, env.ref("cd_contact_centre.group_cc_agent").id),
+                ],
             }
         )
     )

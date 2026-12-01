@@ -20,9 +20,7 @@ from odoo.exceptions import AccessError
 CASES = [
     # (model, plain employee keeps read, the rights base.group_user had (rwcu), a role group that works it)
     ("fix.sod.test", True, "1110", "cd_rbac_ext.group_security_officer"),
-    ("fix.privileged.session", True, "1110", "cd_rbac_ext.group_security_officer"),
     ("fix.jml.event", True, "1110", "hr.group_hr_user"),
-    ("fix.sod.mitigation", True, "1110", "cd_rbac_ext.group_security_officer"),
     ("fix.jml.permission.line", True, "1100", "cd_rbac_ext.group_access_approver"),
     ("fix.risk.register", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.control", True, "1110", "cd_grc.group_grc_officer"),
@@ -120,6 +118,10 @@ KEPT = [
     ("fix.site.power.test", ("read", "write", "create")),
     # a driver logs a service falling due on their vehicle (own-record rule)
     ("fix.vehicle.pm", ("read", "write", "create")),
+    # an employee asks for an SoD exception / an administrator for their own
+    # privileged session (own-record rules; the approval stays a role's)
+    ("fix.sod.mitigation", ("read", "write", "create")),
+    ("fix.privileged.session", ("read", "write", "create")),
     (
         "fix.workflow.task",
         ("read", "write"),

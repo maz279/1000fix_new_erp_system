@@ -273,7 +273,8 @@ def test_m45_02_cost_is_finance_once_recorded_and_d10_writeoff_basis_is_nbv(c, m
     e.with_user(c.finance).write({"acquisition_cost": 82000.0})
     assert e.acquisition_cost == 82000.0
     # an unchanged echo (a P03 form posts every field) is not a change
-    e.with_user(c.clerk).write({"acquisition_cost": 82000.0, "home_location": "Shelf 2"})
+    # (the store keeper keeps the register since the ERP readiness ACL wave)
+    e.with_user(c.keeper).write({"acquisition_cost": 82000.0, "home_location": "Shelf 2"})
     # D10: capitalised -> the M49 net book value decides the tier
     fake = types.SimpleNamespace(book_nbv=18000.0, display_name="FA/0001", _fields={"book_nbv": 1})
     fake.sudo = lambda: fake

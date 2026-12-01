@@ -25,6 +25,8 @@ def _user(env, login, groups=()):
     if existing:
         return existing
     gids = [env.ref("base.group_user").id] + [env.ref(x).id for x in groups]
+    # ERP readiness ACL wave (decision 2): the suite's staff are contact-centre agents
+    gids.append(env.ref("cd_contact_centre.group_cc_agent").id)
     ou = env["operating.unit"].search([], limit=1)
     user = (
         env["res.users"]

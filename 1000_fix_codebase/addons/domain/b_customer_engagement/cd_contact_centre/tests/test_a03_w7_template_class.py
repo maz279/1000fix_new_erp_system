@@ -24,6 +24,8 @@ def make_user(env):
     def _make(*xmlids):
         n = next(seq)
         groups = [env.ref("base.group_user").id] + [env.ref(x).id for x in xmlids]
+        # ERP readiness ACL wave (decision 2): the suite's staff are contact-centre agents
+        groups.append(env.ref("cd_contact_centre.group_cc_agent").id)
         return (
             env["res.users"]
             .with_context(no_reset_password=True)

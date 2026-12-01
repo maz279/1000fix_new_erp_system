@@ -630,7 +630,8 @@ def test_08_compliance_report_survives_a_rejected_row_and_reads_pending_true(c, 
     c.env.invalidate_all()
     # owner decision 2 (30 Nov 2026): the M45 reports are for the roles that
     # work M45 (here the quality manager); a plain employee is refused
-    refused_out = ui.report(c.clerk, module="M45", report="calibration_compliance")
+    plain = _user(c.env, "m45plain")  # the clerk holds the service workspace role
+    refused_out = ui.report(plain, module="M45", report="calibration_compliance")
     assert "roles that work M45" in refused_out.get("error", ""), refused_out
     out = ui.report(c.qm, module="M45", report="calibration_compliance")
     assert "error" not in out, out
@@ -864,8 +865,13 @@ def test_16_kit_status_chip_filters(c, ui, js):
     assert out_kit.id in {r["id"] for r in available["rows"]}
     # owner decision 2 (30 Nov 2026): the kit register is read by the role that
     # works it; a plain employee lists none of the store's kits
+    plain_user = _user(c.env, "m45kitplain")  # the clerk holds the service role
     plain = ui.records(
-        c.clerk, model="fix.equipment.kit", cols=cols, state_filter="available", state_field="state"
+        plain_user,
+        model="fix.equipment.kit",
+        cols=cols,
+        state_filter="available",
+        state_field="state",
     )
     assert not {out_kit.id, home_kit.id} & {r["id"] for r in plain.get("rows", [])}
 

@@ -120,7 +120,9 @@ def c(odoo_env):
         )
 
     x = types.SimpleNamespace(env=env, user=user, ou=ou)
-    x.clerk = user()
+    # ERP readiness ACL wave (decision 2): the non-officer who records a
+    # consent works the service floor (M29 service-order workspace role)
+    x.clerk = user("cd_rbac_ext.group_ws_service_orders")
     x.operator, x.operator2 = user(OPERATOR), user(OPERATOR)
     x.admin = user(ADMIN)
     x.cto = user(MANAGER)
@@ -452,7 +454,7 @@ def test_8_anonymisation_really_anonymises_and_counts(c, ui, js):
     gps.action_activate()
     located = _readings(c, gps, 2)
     consent = _consent(c, "anonymise", signal_groups_permitted=False)
-    consent.with_user(c.officer2).action_revoke(evidence_ref="letter")
+    consent.with_user(c.clerk).action_revoke(evidence_ref="letter")
     assert consent.treatment_state == "manual" and consent.readings_treated == 0
     call = {"model": "fix.iot.consent", "ids": [consent.id], "method": "action_record_treatment"}
     res = ui.action(c.clerk, **call, kwargs={"note": "as agreed"})
@@ -482,7 +484,7 @@ def test_8_revoking_after_suspension_still_treats_the_readings(c):
     rows = _readings(c, c.stream, 4)
     consent = _consent(c, "delete")
     c.stream.action_suspend()
-    consent.with_user(c.officer2).action_revoke(evidence_ref="letter")
+    consent.with_user(c.clerk).action_revoke(evidence_ref="letter")
     assert not rows.exists(), "the agreed treatment applied to the held readings"
     assert (consent.treatment_state, consent.readings_treated) == ("applied", 4)
 
@@ -494,7 +496,7 @@ def test_8_deleting_also_removes_the_aggregates_of_those_readings(c):
     c.env["fix.iot.downsample"].cron_retention()
     assert policy.rollup_ids
     consent = _consent(c, "delete")
-    consent.with_user(c.officer2).action_revoke(evidence_ref="letter")
+    consent.with_user(c.clerk).action_revoke(evidence_ref="letter")
     assert not rows.exists()
     c.env.invalidate_all()
     assert not policy.rollup_ids
@@ -504,7 +506,7 @@ def test_8_another_valid_consent_keeps_the_readings(c):
     rows = _readings(c, c.stream, 2)
     _consent(c, "retain")
     consent = _consent(c, "delete")
-    consent.with_user(c.officer2).action_revoke(evidence_ref="letter")
+    consent.with_user(c.clerk).action_revoke(evidence_ref="letter")
     assert rows.exists() and consent.readings_treated == 0
     assert c.stream.state == "active"
 
@@ -606,7 +608,7 @@ def test_14_the_disclosure_is_uploaded_not_picked_from_other_files(c, ui, js):
     assert fields_["disclosure_file"]["type"] == "file"
     assert "disclosure_filename" in fields_
     res = ui.write(
-        c.officer2,  # ERP readiness ACL wave: consent is the officer role
+        c.clerk,
         model="fix.iot.consent",
         values={
             "subject_type": "device",
@@ -628,7 +630,7 @@ def test_14_the_disclosure_is_uploaded_not_picked_from_other_files(c, ui, js):
     assert consent.verification == "verified"
     # a new upload is a change of the grant: it goes back for verification
     res = ui.write(
-        c.officer2,
+        c.clerk,
         model="fix.iot.consent",
         record_id=consent.id,
         values={"disclosure_file": PDF, "disclosure_filename": "second.pdf"},

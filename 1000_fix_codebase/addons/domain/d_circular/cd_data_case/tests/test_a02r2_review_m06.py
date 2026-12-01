@@ -581,9 +581,11 @@ def test_owner_a_steward_verified_representative_can_be_chosen(m6):
         {"name": "Hired courier", "parent_id": m6.customer.id, "phone": "01888000222"}
     )
     _verified_mobile(m6, courier, "01888000222")
+    # setup: the party desk records the relationship (a party-master role
+    # since the ERP readiness ACL wave, not the lab technician's)
     rel = (
         m6.env["fix.party.relationship"]
-        .with_user(m6.tech)
+        .sudo()
         .create(
             {
                 "party_a_id": courier.id,

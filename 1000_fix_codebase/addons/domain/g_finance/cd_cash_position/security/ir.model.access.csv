@@ -107,3 +107,4 @@ access_fix_payment_execution_dofa_tier_2,fix.payment.execution dofa tier 2,model
 access_fix_payment_execution_dofa_tier_3,fix.payment.execution dofa tier 3,model_fix_payment_execution,cd_entity_config.group_dofa_tier_3,1,0,0,0
 access_fix_payment_execution_dofa_tier_4,fix.payment.execution dofa tier 4,model_fix_payment_execution,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_payment_execution_dofa_tier_5,fix.payment.execution dofa tier 5,model_fix_payment_execution,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_payment_execution_fd_cashier,fix.payment.execution fd cashier,model_fix_payment_execution,cd_front_desk.group_fd_cashier,1,0,0,0

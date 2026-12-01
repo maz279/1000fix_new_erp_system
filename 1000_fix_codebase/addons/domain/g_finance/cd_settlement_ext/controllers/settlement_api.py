@@ -58,6 +58,11 @@ class SettlementApiController(http.Controller):
                 return {
                     "error": {"code": "access_denied", "message": "Cross-tenant access forbidden"}
                 }
+        # ERP readiness ACL wave (owner decision 2): an employee without a
+        # finance role reads no seller's ledger - an empty statement, not an
+        # error page
+        if not request.env["fix.commission.ledger"].has_access("read"):
+            return {"settlements": {"lines": [], "net_total_bdt": "0.00"}}
         rows = request.env["fix.commission.ledger"].search(
             [("seller_partner_id", "=", partner_id)], limit=100, order="id desc"
         )

@@ -81,5 +81,10 @@ def test_a_plain_employee_reads_no_procurement_office_record(c, model):
     with pytest.raises(AccessError):
         c.env[model].with_user(c.clerk).check_access("read")
     c.env[model].with_user(c.buyer).check_access("read")
-    for model_kept in ("fix.requisition", "fix.purchase.order", "fix.purchase.service.entry"):
+    for model_kept in ("fix.requisition", "fix.purchase.service.entry"):
         c.env[model_kept].with_user(c.clerk).check_access("read")
+    # ERP readiness ACL wave (SCM probe): purchase orders, their lines and
+    # receipts carry vendor prices - read by the procurement and approving
+    # roles, no longer by every employee
+    with pytest.raises(AccessError):
+        c.env["fix.purchase.order"].with_user(c.clerk).check_access("read")

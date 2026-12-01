@@ -110,7 +110,8 @@ def c(odoo_env):
     x.qm2 = _user(env, "qm2", [ROLE_QM])
     x.keeper = _user(env, "keeper", [ROLE_KEEPER])
     x.keeper2 = _user(env, "keeper2", [ROLE_KEEPER])
-    x.manager = _user(env, "manager", [TIER_2])
+    # the branch manager also works the service floor (reports a loss there)
+    x.manager = _user(env, "manager", [TIER_2, "cd_rbac_ext.group_ws_service_orders"])
     x.manager2 = _user(env, "manager2", [TIER_2])
     entity = env["fix.entity"].create(
         {"code": TAG, "legal_name": "%s entity" % TAG, "company_id": env.company.id}
