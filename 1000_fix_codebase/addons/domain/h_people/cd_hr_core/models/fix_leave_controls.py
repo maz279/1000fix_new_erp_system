@@ -407,6 +407,17 @@ class FixLeaveRequestRouted(models.Model):
                         "%s is %s: its dates and type are what was decided and cannot change. "
                         "Cancel it and apply again." % (rec.display_name, rec.state)
                     )
+            # ERP readiness ACL wave (1 Dec 2026): the employee keeps write on
+            # their own leave for self-service, but only while it is a draft.
+            # A submitted or decided request changes through its workflow
+            # actions (guarded) or by HR, never by a direct edit of its text.
+            if vals and not self.env.user.fix_reads_all_people():
+                sent = self.filtered(lambda r: r.state != "draft")
+                if sent:
+                    raise UserError(
+                        "%s is %s: a request is edited only while it is a draft. Cancel it "
+                        "and apply again." % (sent[0].display_name, sent[0].state)
+                    )
         return super().write(vals)
 
     # ---- the rules -----------------------------------------------------------

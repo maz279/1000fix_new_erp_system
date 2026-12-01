@@ -2,7 +2,6 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_employment_contract,fix.employment.contract,model_fix_employment_contract,base.group_user,1,0,0,0
 access_fix_leave_type,fix.leave.type,model_fix_leave_type,base.group_user,1,0,0,0
 access_fix_leave_request,fix.leave.request,model_fix_leave_request,base.group_user,1,1,1,0
-access_fix_org_position,fix.org.position,model_fix_org_position,base.group_user,1,0,0,0
 access_fix_hr_transfer,fix.hr.transfer,model_fix_hr_transfer,base.group_user,1,0,0,0
 access_fix_hr_exit,fix.hr.exit,model_fix_hr_exit,base.group_user,1,0,0,0
 access_fix_hr_document,fix.hr.document,model_fix_hr_document,base.group_user,1,0,0,0
@@ -48,3 +47,5 @@ access_fix_hr_additional_assignment_mgr,fix.hr.additional.assignment.manager,mod
 access_fix_hr_exit_handover_user,fix.hr.exit.handover.user,model_fix_hr_exit_handover,base.group_user,1,1,1,0
 access_fix_hr_exit_handover_officer,fix.hr.exit.handover.officer,model_fix_hr_exit_handover,cd_hr_core.group_hr_officer,1,1,1,0
 access_fix_hr_exit_handover_mgr,fix.hr.exit.handover.manager,model_fix_hr_exit_handover,hr.group_hr_manager,1,1,1,1
+access_fix_org_position_hr_user,fix.org.position hr user,model_fix_org_position,hr.group_hr_user,1,0,0,0
+access_fix_org_position_hr_manager,fix.org.position hr manager,model_fix_org_position,hr.group_hr_manager,1,0,0,0

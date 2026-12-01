@@ -42,3 +42,5 @@ access_fix_mfs_return_line_release,fix.mfs.return.line.release,model_fix_mfs_ret
 access_fix_investment_declaration_officer,fix.investment.declaration.officer,model_fix_investment_declaration,group_payroll_officer,1,1,1,0
 access_fix_pf_member_officer,fix.pf.member.officer,model_fix_pf_member,group_payroll_officer,1,1,1,0
 access_fix_payroll_gratuity_opening_officer,fix.payroll.gratuity.opening.officer,model_fix_payroll_gratuity_opening,group_payroll_officer,1,1,1,0
+access_fix_attendance_lock_payroll_officer,fix.attendance.lock payroll officer,cd_attendance.model_fix_attendance_lock,cd_payroll_bd.group_payroll_officer,1,0,0,0
+access_fix_attendance_lock_payroll_manager,fix.attendance.lock payroll manager,cd_attendance.model_fix_attendance_lock,cd_payroll_bd.group_payroll_manager,1,0,0,0

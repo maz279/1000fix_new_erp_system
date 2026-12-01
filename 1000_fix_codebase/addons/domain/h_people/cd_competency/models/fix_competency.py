@@ -791,7 +791,7 @@ class FixCertification(models.Model):
         gating competency with fewer than two valid holders stops the line
         the day its one holder is out. Idempotent: one open to-do per
         competency and user (open_activity_once)."""
-        coverage, gating = self._fix_competency_coverage()
+        coverage, _gating = self._fix_competency_coverage()
         todo = self.env["fix.competency"].browse()
         for comp, count in coverage.items():
             if count >= 2:
@@ -873,7 +873,12 @@ class FixCertification(models.Model):
             problem = self._fix_driving_licence_problem(employee, today)
             if problem:
                 return False, problem
-        certs = self.search(
+        # A system check answered for the dispatcher / workshop supervisor who
+        # assigns the job: the certification register itself is read by the
+        # training and HR roles only (ERP readiness ACL wave, 1 Dec 2026), so
+        # the eligibility question reads it as a service and returns only the
+        # verdict and its reason.
+        certs = self.sudo().search(
             [
                 ("employee_id", "=", employee.id),
                 ("state", "=", "valid"),

@@ -399,6 +399,17 @@ class FixOvertimeRequest(models.Model):
                 raise UserError(
                     "An overtime request is changed only in draft: cancel it and request again."
                 )
+            # ERP readiness ACL wave (1 Dec 2026): self-service write is for a
+            # draft only; a submitted or decided request (its reason included)
+            # changes through its workflow actions or by an attendance role.
+            if (
+                vals
+                and not self.env.user.fix_reads_all_attendance()
+                and self.filtered(lambda r: r.state != "draft")
+            ):
+                raise UserError(
+                    "An overtime request is changed only in draft: cancel it and request again."
+                )
         return super().write(vals)
 
     def _fix_revalue(self):
