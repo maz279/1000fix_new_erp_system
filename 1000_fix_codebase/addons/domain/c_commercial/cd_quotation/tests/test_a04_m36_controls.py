@@ -54,6 +54,10 @@ def c(odoo_env):
     x.env = env
     x.today = fields.Date.context_today(env.user)
     x.clerk = _user(env, "m36t_clerk")
+    # round 2 (decision 2): the counter that quotes a repair estimate to the
+    # customer holds the service intake role (svc2 took fix.estimate off
+    # base.group_user)
+    x.counter = _user(env, "m36t_counter", ["cd_rbac_ext.group_ws_front_desk"])
     x.author = _user(env, "m36t_author", ["cd_quotation.group_quotation_user"])
     x.author2 = _user(env, "m36t_author2", ["cd_quotation.group_quotation_user"])
     x.t1 = _user(env, "m36t_t1", ["cd_entity_config.group_dofa_tier_1"])
@@ -502,23 +506,23 @@ def test_estimate_quote_accept_decline_rules(c):
         "actions"
     ]
     est = _approved_estimate(c)
-    est.with_user(c.clerk).action_quote()
+    est.with_user(c.counter).action_quote()
     c.env.flush_all()  # the quote's own sent_at would overwrite the UPDATE
     c.env.cr.execute(
         "UPDATE fix_estimate SET sent_at = now() - interval '30 days' WHERE id = %s", (est.id,)
     )
     est.invalidate_recordset()
     with pytest.raises(UserError, match="BRU-QTE-03"), c.env.cr.savepoint():
-        est.with_user(c.clerk).action_accept(evidence="slip")
+        est.with_user(c.counter).action_accept(evidence="slip")
     est2 = _approved_estimate(c)
-    est2.with_user(c.clerk).action_quote()
+    est2.with_user(c.counter).action_quote()
     with pytest.raises(UserError, match="why"), c.env.cr.savepoint():
-        est2.with_user(c.clerk).action_decline()
+        est2.with_user(c.counter).action_decline()
     with pytest.raises(UserError, match="acceptance rests on"), c.env.cr.savepoint():
-        est2.with_user(c.clerk).action_accept()  # A04 ERP audit M36-F12: no evidence
-    est2.with_user(c.clerk).action_accept(evidence="signed slip 7")
+        est2.with_user(c.counter).action_accept()  # A04 ERP audit M36-F12: no evidence
+    est2.with_user(c.counter).action_accept(evidence="signed slip 7")
     with pytest.raises(UserError), c.env.cr.savepoint():
-        est2.with_user(c.clerk).action_decline(reason="changed mind")
+        est2.with_user(c.counter).action_decline(reason="changed mind")
     assert est2.quotation_state == "accepted"
 
 
@@ -576,7 +580,7 @@ def test_an_approved_discount_must_cover_the_discount_quoted(c):
     est.action_send()
     est.action_approve()
     with pytest.raises(UserError, match="does not cover"), c.env.cr.savepoint():
-        est.with_user(c.clerk).action_quote()
+        est.with_user(c.counter).action_quote()
 
 
 # =========================================================================== tender

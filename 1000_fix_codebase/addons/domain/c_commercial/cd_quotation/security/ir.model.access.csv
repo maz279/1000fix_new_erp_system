@@ -356,3 +356,9 @@ access_fix_tender_requirement_dofa_tier_4,fix.tender.requirement dofa tier 4,mod
 access_fix_tender_requirement_dofa_tier_5,fix.tender.requirement dofa tier 5,model_fix_tender_requirement,cd_entity_config.group_dofa_tier_5,1,0,0,0
 access_fix_discount_reason_user,fix.discount.reason user,model_fix_discount_reason,base.group_user,1,0,0,0
 access_fix_estimate_review_ws_service_orders,fix.estimate.review ws service orders,model_fix_estimate_review,cd_rbac_ext.group_ws_service_orders,1,1,0,0
+access_fix_estimate_quotation_user,fix.estimate quotation author (estimate-based quotes and reviews),cd_service_order.model_fix_estimate,cd_quotation.group_quotation_user,1,0,0,0
+access_fix_estimate_line_quotation_user,fix.estimate.line quotation author (estimate-based quotes),cd_service_order.model_fix_estimate_line,cd_quotation.group_quotation_user,1,0,0,0
+access_fix_estimate_quotation_manager,fix.estimate quotation manager,cd_service_order.model_fix_estimate,cd_quotation.group_quotation_manager,1,0,0,0
+access_fix_estimate_line_quotation_manager,fix.estimate.line quotation manager,cd_service_order.model_fix_estimate_line,cd_quotation.group_quotation_manager,1,0,0,0
+access_fix_service_order_quotation_user,fix.service.order quotation author (the estimate's order),cd_service_order.model_fix_service_order,cd_quotation.group_quotation_user,1,0,0,0
+access_fix_service_order_quotation_manager,fix.service.order quotation manager,cd_service_order.model_fix_service_order,cd_quotation.group_quotation_manager,1,0,0,0
