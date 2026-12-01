@@ -138,7 +138,9 @@ def nid_placeholder(nid: str) -> bool:
 TRADEIN_NID_READERS = (
     # ERP readiness ACL wave (1 Dec 2026): customer NID data is read only by
     # the trade-in roles that verify and pay the seller, not by every
-    # employee who reads the request.
+    # employee who reads the request. The intake desk (workshop counter /
+    # front desk) captures it from the seller's card at intake.
+    "cd_workshop.group_fix_workshop_user,cd_rbac_ext.group_ws_front_desk,"
     "cd_tradein.group_tradein_valuation_manager,cd_tradein.group_tradein_provenance_officer,"
     "cd_tradein.group_tradein_qa_inspector,cd_tradein.group_refurb_supervisor,"
     "cd_tradein.group_refurb_pricing_manager,cd_tradein.group_tradein_payout_approver,"
