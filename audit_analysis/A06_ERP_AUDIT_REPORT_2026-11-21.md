@@ -330,3 +330,26 @@ are owned elsewhere, to avoid merge conflicts:
   dispatcher M22.
 The next live deploy merges the wave, fix/a06-erp-audit and the A02 lead branches together
 (release lead); this session does not deploy.
+
+Re-verified 1 Dec, evening, at shared 45f705faa (the A02 lead's `fix/a02-preexisting` landed). Clean DB
+`fix_test_a06v3` from `fix_test_erprdy_intfix`, `-u all` rc 0 with 0 errors:
+
+| Chunk | Tests | Failed |
+|---|---|---|
+| A06 inv / imp / dp / req | 594 / 242 / 151 / 409 | 0 |
+| A06 ap / gl / p03 | 257 / 354 / 916 | 0 |
+| A02 (service order, workshop, field service) | 815 | 1 |
+| A02b (front desk, MSP, warranty, device registry, consignment, data case, subscription) | 1,332 | 2 |
+| A07 (asset bridge, fixed asset) | 212 | 1 |
+
+- 9 of the 12 cross-area tests now pass: the 5 the A02 lead fixed, plus proration x2, MSP f8 and the
+  A07 hand-off.
+- Still failing, owned by the release wave `fix/erprdy-int3` (not pushed): M17 trade-in x2 ("a
+  trade-in is taken in at an operating unit") and M49 m49_61.
+- `test_a02aud1_m01::test_n12` fails because of the test template, not the code. The template already
+  records cd_service_order at 19.0.2.4.2 with a `standard` SO sequence, so the gap-free migration for
+  19.0.2.4.2 never runs on its clones. fix_real (no_gap, next 941) and fix_dev (no_gap, next 1026) are
+  correct. Reported to the release lead.
+- Operations: at about 22:36 local the Docker VM restarted again. compose-postgres-1 restarted by itself
+  (`unless-stopped`), but its data-directory fsync over all the test databases took about 9 min. Back
+  at 22:46; the supervisors and 8069/8090 were unaffected (200). The import chunk was rerun after that.
