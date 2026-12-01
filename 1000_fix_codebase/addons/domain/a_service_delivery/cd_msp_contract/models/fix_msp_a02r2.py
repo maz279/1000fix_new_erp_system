@@ -1207,11 +1207,27 @@ class FixMspServiceReportA02r2(models.Model):
         if not report:
             return {"queued": 0, "reason": "report not found"}
         msp = report.msp_contract_id
+        # A02 independent audit M05-N6: this is the ONE client e-mail of the
+        # report (the M27 consumer of the same event no longer sends its own),
+        # and it carries the month's figures instead of "ask for the PDF".
+        figures = (
+            "SLA attainment: %s (target %.1f %%). Alerts: %d raised, %d breached. "
+            "Patch compliance: %.1f %%. SLA credit: BDT %.2f."
+            % (
+                "not binding yet"
+                if report.sla_not_binding
+                else "%.1f %%" % (100.0 * (report.sla_attainment or 0.0)),
+                msp.sla_target_pct or 0.0,
+                report.alert_count or 0,
+                report.breached_count or 0,
+                report.patch_compliance_pct or 0.0,
+                report.credit_amount or 0.0,
+            )
+        )
         body = "%s\n\n%s\n\n%s" % (
             report.summary_en or "",
             report.summary_bn or "",
-            "The full report (breaches, patch compliance, estate health, SLA credit) is "
-            "attached to your monthly service review; ask your account manager for the PDF.",
+            figures,
         )
         queued = msp._msp_notify_contacts(
             "msp-report:%s" % report.id,

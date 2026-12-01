@@ -5,11 +5,20 @@
 import datetime
 import logging
 
-import pytz
-from odoo import fields, http
+from odoo import http
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
+from ._scope import (
+    DHAKA,
+    day_window_utc,
+    dhaka_day,
+    dhaka_day_start_utc,
+    dhaka_today,
+    period_note,
+    scope_domain,
+    scoped,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -124,69 +133,50 @@ _COUNTED = [("blind_count_submitted", "=", True)]
 
 
 def _tz(env):
-    return pytz.timezone(env.context.get("tz") or env.user.tz or LOCAL_TZ)
+    """A02 independent audit X-N2: the business day is Bangladesh's, whatever
+    the reader's own time zone (it followed the reader's zone)."""
+    return DHAKA
 
 
 def _today(env):
-    """The reader's business day (Asia/Dhaka when no zone is set)."""
-    return datetime.datetime.now(pytz.utc).astimezone(_tz(env)).date()
+    """The business day (Asia/Dhaka)."""
+    return dhaka_today()
 
 
 def _utc_start(env, day):
-    """Naive-UTC instant of local midnight starting ``day``."""
-    local = _tz(env).localize(datetime.datetime.combine(day, datetime.time.min))
-    return local.astimezone(pytz.utc).replace(tzinfo=None)
+    """Naive-UTC instant of Dhaka midnight starting ``day``."""
+    return dhaka_day_start_utc(day)
 
 
 def _local_day(env, stamp):
-    if not stamp:
-        return None
-    return pytz.utc.localize(stamp).astimezone(_tz(env)).date()
+    return dhaka_day(stamp)
 
 
-def _as_date(value):
-    if not value:
-        return None
-    try:
-        return fields.Date.to_date(str(value)[:10])
-    except (TypeError, ValueError):
-        return None
+def _period(params):
+    """(date_from, date_to) the screen asked for."""
+    return params.get("date_from"), params.get("date_to")
 
 
-def _company(env, model=None):
-    """The company fence of a sudo read (the reader's allowed companies)."""
-    if model is not None and "company_id" not in model._fields:
-        return []
-    return [("company_id", "in", env.companies.ids)]
+def _period_note(params, basis=None):
+    return period_note(params.get("date_from"), params.get("date_to"), basis)
 
 
-def _period_datetime(env, field, params):
-    """The screen's date_from / date_to (reader's calendar days) on a
-    datetime field, as UTC bounds."""
-    start, end = _as_date(params.get("date_from")), _as_date(params.get("date_to"))
-    domain = []
-    if start:
-        domain.append((field, ">=", _utc_start(env, start)))
-    if end:
-        domain.append((field, "<", _utc_start(env, end + datetime.timedelta(days=1))))
-    return domain
-
-
-def _period_date(field, params):
-    start, end = _as_date(params.get("date_from")), _as_date(params.get("date_to"))
-    domain = []
-    if start:
-        domain.append((field, ">=", start))
-    if end:
-        domain.append((field, "<=", end))
-    return domain
-
-
-def _period_note(params):
-    start, end = params.get("date_from"), params.get("date_to")
-    if start or end:
-        return "Period: %s to %s." % (start or "start", end or "today")
-    return "All periods."
+# A02 independent audit X-N2: every pack is a HISTORY pack (it honours
+# date_from / date_to on the business date named here) unless listed in
+# SNAPSHOT_REPORTS. tests/test_a02_report_scope.py enforces both tables.
+HISTORY_REPORTS = {
+    "daily_cash": ("fix.cash.shift", "shift_date"),
+    "wait_distribution": ("fix.token.queue", "issued_at"),
+    "uncollected_ageing": ("fix.service.order", "ready_at"),
+    "sales_category": ("fix.counter.sale", "confirmed_at"),
+    "variance_register": ("fix.cash.shift", "shift_date"),
+    "branch_league": ("fix.service.order", "create_date"),
+    "shift_checklists": ("fix.cash.shift", "shift_date"),
+}
+SNAPSHOT_REPORTS = {
+    "books_pending": "front-desk money the books still owe now",
+}
+NO_RECORD_REPORTS = set()
 
 
 def _wait_minutes(token):
@@ -238,14 +228,12 @@ def kpis(env):
     Sale = env["fix.counter.sale"].sudo()
     Order = env["fix.service.order"].sudo()
     Intake = env["fix.walkin.intake"].sudo()
-    base = [("company_id", "in", env.companies.ids)]
     today = _today(env)
-    day_start = _utc_start(env, today)
-    day_end = _utc_start(env, today + datetime.timedelta(days=1))
+    day_start, day_end = day_window_utc(today)
     today_dt = [(">=", day_start), ("<", day_end)]
 
     def fenced(model):
-        return [*base, *_branch_fence(env, model)]
+        return [*scope_domain(env, model._name), *_branch_fence(env, model)]
 
     domain = fenced(Token)
     tokens_today = Token.search_count(
@@ -278,8 +266,17 @@ def kpis(env):
     wip = Order.search_count([*order_domain, ("state", "not in", _WIP_EXCLUDED)])
     ready = Order.search_count([*order_domain, ("state", "=", "ready")])
     sale_domain = fenced(Sale)
+    # A02 independent audit M04-N16: today's takings are the counter sales
+    # CONFIRMED today (a sale drafted yesterday and confirmed today is today's
+    # money; it was dated by its draft) and the branch's own order receipts -
+    # never the cash on delivery a rider or courier collects, which reaches
+    # the branch only when it is settled (M50).
     sales_today = Sale.search(
-        [*sale_domain, ("state", "=", "confirmed"), *[("sale_date", op, v) for op, v in today_dt]]
+        [
+            *sale_domain,
+            ("state", "=", "confirmed"),
+            *[("confirmed_at", op, v) for op, v in today_dt],
+        ]
     )
     revenue_today = sum(sales_today.mapped("total"))
     if "fix.ar.receipt" in env and "source_order_id" in env["fix.ar.receipt"]._fields:
@@ -289,6 +286,7 @@ def kpis(env):
                 *fenced(Receipt),
                 ("state", "=", "confirmed"),
                 ("source_order_id", "!=", False),
+                ("method", "!=", "cod"),
                 ("receipt_date", "=", today),
             ]
         )
@@ -310,7 +308,11 @@ def kpis(env):
     shifts_open = Shift.search_count([*shift_domain, ("state", "in", ("open", "counting"))])
 
     month_start = _utc_start(env, today.replace(day=1))
-    sales_domain = [*sale_domain, ("state", "=", "confirmed"), ("sale_date", ">=", month_start)]
+    sales_domain = [
+        *sale_domain,
+        ("state", "=", "confirmed"),
+        ("confirmed_at", ">=", month_start),
+    ]
     sales_mtd = Sale.search_count(sales_domain)
     sales_mtd_bdt = round(sum(Sale.search(sales_domain).mapped("total")), 2)
 
@@ -372,8 +374,9 @@ def _non_cash_takings(env, branch, day):
                 ("branch_id", "=", branch.id),
                 ("state", "in", ("confirmed", "refunded")),
                 ("payment_method", "!=", "cash"),
-                ("sale_date", ">=", _utc_start(env, day)),
-                ("sale_date", "<", _utc_start(env, day + datetime.timedelta(days=1))),
+                # dated by confirmation, as the takings are (M04-N16)
+                ("confirmed_at", ">=", _utc_start(env, day)),
+                ("confirmed_at", "<", _utc_start(env, day + datetime.timedelta(days=1))),
             ]
         ).mapped("total")
     )
@@ -403,8 +406,12 @@ def _daily_cash_report(env, **params):
     Shift = env["fix.cash.shift"].sudo()
     Movement = env["fix.cash.movement"].sudo()
     rows = []
-    shifts = Shift.search(
-        [*_company(env), *_period_date("shift_date", params)],
+    shifts = scoped(
+        env,
+        "fix.cash.shift",
+        [],
+        "shift_date",
+        *_period(params),
         order="shift_date desc, branch_id, id desc",
     )
     states = dict(Shift._fields["state"].selection)
@@ -416,20 +423,28 @@ def _daily_cash_report(env, **params):
     for s in shifts:
         parts = _drawer_breakdown(by_shift.get(s.id, []))
         counted = s.blind_count_submitted or s.state in ("closed", "reconciled", "discrepancy")
+        # A02 independent M04-N9: the drawer's own cashiers see no figures
+        # until the count is confirmed (blind count).
+        live = s.with_env(env)
+        blind = bool(getattr(live, "_fd_count_is_blind", lambda: False)())
+
+        def _shown(value, blind=blind):
+            return None if blind else value
+
         rows.append(
             {
                 "date": str(s.shift_date),
                 "branch": s.branch_id.name or "—",
                 "operator": s.operator_id.name or "—",
                 "opening": s.opening_float,
-                "sales": parts["sales"],
-                "settlements": parts["settlements"],
-                "field": parts["field"],
-                "refunds": parts["refunds"],
-                "cash_outs": parts["cash_outs"],
-                "expected": s.expected_closing,
+                "sales": _shown(parts["sales"]),
+                "settlements": _shown(parts["settlements"]),
+                "field": _shown(parts["field"]),
+                "refunds": _shown(parts["refunds"]),
+                "cash_outs": _shown(parts["cash_outs"]),
+                "expected": _shown(s.expected_closing),
                 "counted": s.closing_counted if counted else None,
-                "variance": s.variance if counted else None,
+                "variance": _shown(s.variance) if counted else None,
                 "non_cash": None,
                 "state": states.get(s.state, s.state),
             }
@@ -499,7 +514,7 @@ def _daily_cash_report(env, **params):
             "One line per branch day adds what was taken without touching a drawer: counter "
             "sales by wallet or card, service-order payments and fees by wallet, card or cash "
             "on delivery (their M20 receipts).",
-            _period_note(params),
+            _period_note(params, "shift date"),
         ],
     }
 
@@ -513,7 +528,10 @@ def _books_pending_rows(env):
     Sale = env["fix.counter.sale"].sudo()
     if "posting_state" in Sale._fields:
         for sale in Sale.search(
-            [*_company(env), ("posting_state", "in", ("pending", "reversal_pending"))],
+            [
+                *scope_domain(env, "fix.counter.sale"),
+                ("posting_state", "in", ("pending", "reversal_pending")),
+            ],
             order="id",
         ):
             rows.append(
@@ -535,7 +553,7 @@ def _books_pending_rows(env):
     if "variance_posting_state" in Shift._fields:
         for shift in Shift.search(
             [
-                *_company(env),
+                *scope_domain(env, "fix.cash.shift"),
                 "|",
                 ("variance_posting_state", "=", "pending"),
                 ("float_posting_state", "=", "pending"),
@@ -572,7 +590,9 @@ def _books_pending_rows(env):
                 )
     Movement = env["fix.cash.movement"].sudo()
     if "posting_state" in Movement._fields:
-        for mv in Movement.search([*_company(env), ("posting_state", "=", "pending")], order="id"):
+        for mv in Movement.search(
+            [*scope_domain(env, "fix.cash.movement"), ("posting_state", "=", "pending")], order="id"
+        ):
             rows.append(
                 {
                     "kind": "Drawer cash-out",
@@ -617,13 +637,12 @@ def _books_pending_report(env, **params):
 
 
 def _wait_distribution_report(env, **params):
-    Token = env["fix.token.queue"].sudo()
-    called = Token.search(
-        [
-            *_company(env),
-            ("called_at", "!=", False),
-            *_period_datetime(env, "issued_at", params),
-        ],
+    called = scoped(
+        env,
+        "fix.token.queue",
+        [("called_at", "!=", False)],
+        "issued_at",
+        *_period(params),
         order="issued_at desc",
     )
     buckets = {"< 5 min": 0, "5–15 min": 0, "15–30 min": 0, "> 30 min": 0}
@@ -646,17 +665,20 @@ def _wait_distribution_report(env, **params):
         "rows": [{"bucket": k, "tokens": v} for k, v in buckets.items()],
         "notes": [
             "The customer's wait: token issued -> token called, on every called token.",
-            _period_note(params),
+            _period_note(params, "time issued"),
         ],
     }
 
 
 def _uncollected_ageing_report(env, **params):
-    Order = env["fix.service.order"].sudo()
     today = _today(env)
     rows = []
-    for o in Order.search(
-        [*_company(env), ("state", "=", "ready"), *_period_datetime(env, "ready_at", params)],
+    for o in scoped(
+        env,
+        "fix.service.order",
+        [("state", "=", "ready")],
+        "ready_at",
+        *_period(params),
         order="ready_at asc, id asc",
     ):
         since = _local_day(env, o.ready_at)
@@ -684,19 +706,15 @@ def _uncollected_ageing_report(env, **params):
         "notes": [
             "Repaired devices ready at the branch and not yet collected, aged from the day "
             "they became ready; oldest first.",
-            _period_note(params),
+            _period_note(params, "date ready"),
         ],
     }
 
 
 def _sales_category_report(env, **params):
-    Sale = env["fix.counter.sale"].sudo()
-    sales = Sale.search(
-        [
-            *_company(env),
-            ("state", "=", "confirmed"),
-            *_period_datetime(env, "sale_date", params),
-        ]
+    # A02 independent audit M04-N16: dated by confirmation, as the takings are
+    sales = scoped(
+        env, "fix.counter.sale", [("state", "=", "confirmed")], "confirmed_at", *_period(params)
     )
     by_category = {}
     for s in sales:
@@ -726,13 +744,12 @@ def _sales_category_report(env, **params):
         "rows": rows,
         "notes": [
             "Confirmed counter sales (drafts and refunded sales excluded), by product category.",
-            _period_note(params),
+            _period_note(params, "date confirmed"),
         ],
     }
 
 
 def _variance_register_report(env, **params):
-    Shift = env["fix.cash.shift"].sudo()
     rows = [
         {
             "date": str(s.shift_date),
@@ -743,13 +760,12 @@ def _variance_register_report(env, **params):
             "state": s.state,
             "notes": (s.reconciliation_notes or "")[:60],
         }
-        for s in Shift.search(
-            [
-                *_company(env),
-                *_COUNTED,
-                ("variance", "!=", 0.0),
-                *_period_date("shift_date", params),
-            ],
+        for s in scoped(
+            env,
+            "fix.cash.shift",
+            [*_COUNTED, ("variance", "!=", 0.0)],
+            "shift_date",
+            *_period(params),
             order="shift_date desc, id desc",
         )
     ]
@@ -768,14 +784,14 @@ def _variance_register_report(env, **params):
         "rows": rows,
         "notes": [
             "Every counted drawer that did not balance, shortages and overages apart.",
-            _period_note(params),
+            _period_note(params, "shift date"),
         ],
     }
 
 
 def _branch_league_report(env, **params):
     Order = env["fix.service.order"].sudo()
-    base = [*_company(env), *_period_datetime(env, "create_date", params)]
+    base = scope_domain(env, "fix.service.order", [], "create_date", *_period(params))
 
     def counts(extra):
         return {
@@ -806,8 +822,12 @@ def _branch_league_report(env, **params):
             "open_orders": "Open Orders",
             "ready": "Ready for Collection",
         },
-        "rows": rows[:30],
-        "notes": ["Branch workload comparison from the live order book.", _period_note(params)],
+        "rows": rows,
+        "notes": [
+            "Branch workload comparison: the orders taken in during the period, by branch, "
+            "every branch (it showed the first 30).",
+            _period_note(params, "intake date"),
+        ],
     }
 
 
@@ -820,9 +840,8 @@ def _shift_checklists_report(env, **params):
     type_labels = dict(Shift._fields["shift_type"].selection)
     state_labels = dict(Shift._fields["state"].selection)
     rows = []
-    for s in Shift.search(
-        [*_company(env), *_period_date("shift_date", params)],
-        order="shift_date desc, id desc",
+    for s in scoped(
+        env, "fix.cash.shift", [], "shift_date", *_period(params), order="shift_date desc, id desc"
     ):
         needs = s.blind_count_submitted and abs(s.variance) > s._fd_tolerance()
         rows.append(
@@ -873,7 +892,7 @@ def _shift_checklists_report(env, **params):
             "The open procedure is the staged float; the close procedure is the "
             "blind count, the counted till and the variance sign-off. A variance "
             "beyond tolerance without an approver is a pending checklist item.",
-            _period_note(params),
+            _period_note(params, "shift date"),
         ],
     }
 

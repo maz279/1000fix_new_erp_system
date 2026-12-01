@@ -15,3 +15,7 @@ from . import fix_marketplace_capture
 # isort: split
 # A04 ERP round 2 (21 Nov 2026): job masking, award acceptance, probation
 from . import fix_marketplace_award
+
+# isort: split
+# A04 ERP round 3 (30 Nov 2026, R3-1): M12 consumes the M11 / M37 price events
+from . import fix_marketplace_price_events

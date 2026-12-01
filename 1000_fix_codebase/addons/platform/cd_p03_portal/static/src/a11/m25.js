@@ -124,6 +124,7 @@ export const MODULE = {
       { id: 'M25-embedded', en: 'Embedded Surfaces', bn: 'এমবেডেড সারফেস', t: 'g' },
       { id: 'M25-sync', en: 'Sync Connections', bn: 'সিঙ্ক সংযোগ', t: 'g' },
       { id: 'M25-logs', en: 'Sync Logs', bn: 'সিঙ্ক লগ', t: 'g' },
+      { id: 'M25-pricing-facts', en: 'Pricing Facts', bn: 'মূল্য তথ্য', t: 'g' },
       { id: 'M25-packs', en: 'Spreadsheet Retirement', bn: 'স্প্রেডশিট অবসর রেজিস্টার', t: 'g' },
       { id: 'M25-usage', en: 'Content Usage', bn: 'কনটেন্ট ব্যবহার', t: 'g' }
     ]}
@@ -144,7 +145,7 @@ export const MODULE = {
     ['3', 'Self-Service', 8, { model: 'fix.bi.exploration', cols: ['name', 'metric_key', 'metric_key_2', 'target_role', 'workspace', 'state', 'author_id', 'last_run_at'], screens: ['M25-explorations', 'M25-builder', 'M25-datasets', 'M25-bi'], reports: ['Any dashboard → export'], forms: ['Exploration', 'Dashboard'] }],
     ['4', 'Distribution & Alerting', 9, { model: 'fix.bi.distribution.schedule', cols: ['name', 'report_key', 'cadence', 'channel', 'format', 'last_status'], screens: ['M25-schedules', 'M25-alerts', 'M25-alert-raised'], reports: [], forms: ['Distribution Schedule', 'Alert Subscription'] }],
     /* the chart placed inside an operational screen or portal (FR-BID-029..032) */
-    ['5', 'Embedded Analytics', 7, { model: 'fix.bi.embedded.surface', cols: ['name', 'host_module', 'host_screen', 'audience', 'context_binding', 'metric_key', 'token_ttl_seconds', 'state'], screens: ['M25-embedded', 'M25-sync', 'M25-logs', 'M25-datasets'], reports: [], forms: ['Embedded Surface', 'Sync Connection'] }],
+    ['5', 'Embedded Analytics', 7, { model: 'fix.bi.embedded.surface', cols: ['name', 'host_module', 'host_screen', 'audience', 'context_binding', 'metric_key', 'token_ttl_seconds', 'state'], screens: ['M25-embedded', 'M25-sync', 'M25-logs', 'M25-pricing-facts', 'M25-datasets'], reports: [], forms: ['Embedded Surface', 'Sync Connection'] }],
     /* mobile renders the role cockpits; what a branch on a poor connection
      * gets is a low-bandwidth text summary (FR-BID-028) */
     ['6', 'Mobile', 5, { model: 'fix.bi.distribution.schedule', create: 'M25-form-schedule', createLabel: 'New Low-Bandwidth Summary', cols: ['name', 'report_key', 'cadence', 'recipients', 'last_status', 'last_sent_at'], screens: ['M25-coo', 'M25-people', 'M25-quality', 'M25-schedules'], reports: ['Service KPI Pack', 'People Pack'], forms: ['Distribution Schedule', 'Dashboard'], domain: [['channel', '=', 'low_bandwidth']] }],
@@ -217,6 +218,10 @@ export const SCREENS = {
     cols: ['config_id', 'dataset_scope', 'ran_at', 'ran_by', 'status', 'notes'],
     stateField: 'status',
     empty: 'No snapshot has run. Each run of a sync connection (operator button or the daily cron) writes one row here; the log is append-only.' },
+  /* A04 round 3: M11 pricing events as BI facts (append-only) */
+  'M25-pricing-facts': { kind: 'model_list', model: 'fix.bi.pricing.fact', create: false,
+    cols: ['fact_date', 'event_type', 'reference', 'version', 'items_affected', 'discount_type', 'discount_value', 'channel', 'recorded_at'],
+    empty: 'No price book or promotion has come into force since the pricing consumers were installed. Each one writes one fact here.' },
   /* FR-BID-034 the spreadsheet-retirement register (KPI-094 -> zero) */
   'M25-packs': { kind: 'model_list', model: 'fix.bi.manual.pack', stateField: 'state',
     cols: ['name', 'function_area', 'owner_id', 'frequency', 'effort_hours', 'replacement_dashboard_id', 'replacement_report_key', 'state', 'reconciliation_result', 'retired_at'],

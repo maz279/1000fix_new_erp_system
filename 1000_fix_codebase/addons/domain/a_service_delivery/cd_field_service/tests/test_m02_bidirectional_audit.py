@@ -37,7 +37,8 @@ def test_a_technician_on_approved_leave_is_neither_offered_nor_dispatched(fx):  
     env = fx.env
     if "fix.leave.request" not in env:
         pytest.skip("cd_hr_core leave is not installed")
-    away = env["hr.employee"].create({"name": "M02 Away Tech"})
+    # M02-N5: only a technician who serves the order's branch/zone is offered
+    away = env["hr.employee"].create({"name": "M02 Away Tech", "branch_id": fx.branch.id})
     _certify(env, away)
     env["fix.work.order"].create({"order_id": fx.order.id, "technician_id": away.id})
     fo = _field_order(fx, scheduled_start=fields.Datetime.now() + timedelta(hours=1))
@@ -62,7 +63,8 @@ def test_a_roster_slot_marked_on_leave_rules_the_technician_out(fx):  # noqa: F8
 
 def test_an_unrostered_technician_is_offered_with_the_reason(fx):  # noqa: F811
     env = fx.env
-    tech = env["hr.employee"].create({"name": "M02 Unrostered Tech"})
+    # M02-N5: only a technician who serves the order's branch/zone is offered
+    tech = env["hr.employee"].create({"name": "M02 Unrostered Tech", "branch_id": fx.branch.id})
     _certify(env, tech)  # the M22 gate refuses an uncertified technician on a slot
     env["fix.work.order"].create({"order_id": fx.order.id, "technician_id": tech.id})
     fo = _field_order(fx)

@@ -16,7 +16,9 @@
 # Manager who did not handle the drawer, and action_approve_variance runs
 # only from that manager's inbox, pinned to the variance it saw.
 import logging
+from datetime import datetime
 
+import pytz
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
@@ -36,6 +38,7 @@ LIVE_STATES = ("open", "counting")
 FINAL_STATES = ("reconciled", "discrepancy")
 
 GROUP_CASHIER = "cd_front_desk.group_fd_cashier"
+GROUP_SO_CASHIER = "cd_service_order.group_so_cashier"
 GROUP_MANAGER = "cd_front_desk.group_fd_branch_manager"
 
 DENOMINATIONS = (
@@ -58,6 +61,13 @@ SYSTEM_TYPE_FOR = {
 
 
 DHAKA = "Asia/Dhaka"
+# fix.cash.movement's field-shortage type (kept here: fix_cash_movement imports
+# this module, never the reverse)
+FIELD_SHORTAGE_TYPE = "field_shortage"
+# AUT-FRD-10 (M04-N13): minutes after the branch's opening time before a
+# missing cash shift is alerted. A policy number; 15 until the owner sets it.
+NO_SHIFT_GRACE_PARAM = "cd_front_desk.no_shift_alert_grace_minutes"
+DEFAULT_NO_SHIFT_GRACE = 15.0
 
 
 def dhaka_today(record, timestamp=None):
@@ -394,6 +404,63 @@ class FixCashShift(models.Model):
     reconciled_by = fields.Many2one("res.users", readonly=True)
     reconciled_at = fields.Datetime(readonly=True)
 
+    # A02 independent audit M04-N9: the blind count was not blind. The drawer
+    # screens showed the expected closing and the takings / refunds / cash-out
+    # totals (which add up to it) while the shift was open or being counted,
+    # and the variance as soon as a count was in, so a short count was simply
+    # recounted until it matched. The workspace shows these figures instead:
+    # hidden from the drawer's own cashiers until the count is confirmed;
+    # a Branch Manager who did not handle the cash sees them throughout.
+    count_is_blind = fields.Boolean(
+        string="Figures Hidden (Blind Count)", compute="_compute_blind_figures"
+    )
+    expected_closing_shown = fields.Char(
+        string="Expected Closing", compute="_compute_blind_figures"
+    )
+    variance_shown = fields.Char(string="Variance", compute="_compute_blind_figures")
+    cash_payments_shown = fields.Char(string="Cash Payments", compute="_compute_blind_figures")
+    cash_refunds_shown = fields.Char(string="Cash Refunds", compute="_compute_blind_figures")
+    cash_advances_shown = fields.Char(string="Cash Advances", compute="_compute_blind_figures")
+    field_cash_shown = fields.Char(string="Field Cash Handed In", compute="_compute_blind_figures")
+
+    BLIND_FIGURES = {
+        "expected_closing_shown": "expected_closing",
+        "variance_shown": "variance",
+        "cash_payments_shown": "cash_payments",
+        "cash_refunds_shown": "cash_refunds",
+        "cash_advances_shown": "cash_advances",
+        "field_cash_shown": "field_cash_deposited",
+    }
+    BLIND_TEXT = "Hidden until the count is confirmed"
+
+    @api.depends_context("uid")
+    @api.depends(
+        "state",
+        "expected_closing",
+        "variance",
+        "cash_payments",
+        "cash_refunds",
+        "cash_advances",
+        "field_cash_deposited",
+    )
+    def _compute_blind_figures(self):
+        for rec in self:
+            blind = rec._fd_count_is_blind()
+            rec.count_is_blind = blind
+            for shown, source in self.BLIND_FIGURES.items():
+                rec[shown] = self.BLIND_TEXT if blind else f"{rec[source] or 0.0:,.2f}"
+
+    def _fd_count_is_blind(self) -> bool:
+        """Until the count is confirmed (the shift is closed), the drawer's
+        figures are hidden from everyone but a Branch Manager who did not
+        handle its cash (the variance approver must see what they approve)."""
+        self.ensure_one()
+        if self.state not in LIVE_STATES or self.env.su:
+            return False
+        user = self.env.user
+        independent = user.has_group(GROUP_MANAGER) and user not in self.sudo()._fd_cash_handlers()
+        return not independent
+
     @api.depends(
         "opening_float",
         "cash_payments",
@@ -566,7 +633,10 @@ class FixCashShift(models.Model):
         )
 
     def _fd_require_cashier(self, action):
-        if self.env.su or self.env.user.has_group(GROUP_CASHIER):
+        # A02 independent audit M01-N4: a Service Order Cashier takes counter
+        # cash into the drawer (fix_service_order_drawer), so she runs one too
+        user = self.env.user
+        if self.env.su or user.has_group(GROUP_CASHIER) or user.has_group(GROUP_SO_CASHIER):
             return
         self._fd_require_group(GROUP_MANAGER, "Front Desk Cashier or Branch Manager", action)
 
@@ -645,6 +715,16 @@ class FixCashShift(models.Model):
                     "Shift #%s is %s: cash can be posted only to an open shift."
                     % (rec.id, dict(rec._fields["state"].selection)[rec.state])
                 )
+            # A02 independent audit M04-N4: cash that is not in the drawer
+            # cannot be paid out of it (a 450 petty cash-out from a 100 float
+            # took the expected closing to -350). A field cash shortage is not
+            # cash leaving: it removes cash the drawer was credited with and
+            # never received.
+            paying_out = field in ("cash_refunds", "cash_advances") and not (
+                movement and movement.movement_type == FIELD_SHORTAGE_TYPE
+            )
+            if paying_out:
+                rec._fd_require_cash_available(amount, reference or (movement and movement.name))
             # sudo: the posting is the consequence of a transition the caller
             # already authorised (a refund approver need not be a cashier);
             # the acting user stays the author of the tracked change.
@@ -663,6 +743,32 @@ class FixCashShift(models.Model):
                         "posted_at": now,
                         "recorded_by_id": self.env.uid,
                     }
+                )
+
+    def _fd_require_cash_available(self, amount, what=None):
+        """M04-N4: refuse paying out more cash than the drawer holds."""
+        self.ensure_one()
+        self.invalidate_recordset(["expected_closing"])
+        available = round(self.sudo().expected_closing or 0.0, 2)
+        if round(amount or 0.0, 2) > available + 0.005:
+            raise UserError(
+                "Shift #%s holds BDT %.2f in cash: BDT %.2f cannot be paid out of it%s. Pay it "
+                "from a drawer that holds the cash, or from the branch's imprest."
+                % (self.id, available, amount or 0.0, " (%s)" % what if what else "")
+            )
+
+    @api.constrains("coins_amount", *[name for name, _value in DENOMINATIONS])
+    def _check_count_not_negative(self):
+        """M04-N4: a count is of physical notes and coins: never negative."""
+        for rec in self:
+            bad = [
+                rec._fields[name].string
+                for name in ("coins_amount", *[n for n, _v in DENOMINATIONS])
+                if (rec[name] or 0) < 0
+            ]
+            if bad:
+                raise ValidationError(
+                    "Shift #%s: a cash count is never negative (%s)." % (rec.id, ", ".join(bad))
                 )
 
     def _post_field_cash(self, amount, reference=None, order=None):
@@ -759,6 +865,100 @@ class FixCashShift(models.Model):
                 if own:
                     return own
         return Shift.search(domain, order="id desc", limit=1)
+
+    # ------------------------------------------------------------ AUT-FRD-10
+
+    @api.model
+    def _fd_no_shift_grace_minutes(self) -> float:
+        raw = self.env["ir.config_parameter"].sudo().get_param(NO_SHIFT_GRACE_PARAM)
+        try:
+            return max(float(raw), 0.0) if raw not in (None, False, "") else DEFAULT_NO_SHIFT_GRACE
+        except ValueError:
+            return DEFAULT_NO_SHIFT_GRACE
+
+    @api.model
+    def _cron_alert_no_open_shift(self, now=None):
+        """A02 independent audit M04-N13 (AUT-FRD-10): a live branch whose
+        opening time (its working calendar, Dhaka time) passed more than the
+        grace minutes ago with no cash shift opened today alerts its Branch
+        Manager (an activity) and operations (the branch's chatter followers).
+        Once per branch and day. A branch with no calendar, a closed day or a
+        holiday is skipped: no opening time is guessed. Returns the branches
+        alerted."""
+        stamp = now or fields.Datetime.now()
+        tz = pytz.timezone(DHAKA)
+        local = pytz.utc.localize(stamp).astimezone(tz).replace(tzinfo=None)
+        day = local.date()
+        weekday = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[day.weekday()]
+        hour_now = local.hour + local.minute / 60.0
+        grace = self._fd_no_shift_grace_minutes() / 60.0
+        day_start_utc = (
+            tz.localize(datetime.combine(day, datetime.min.time()))
+            .astimezone(pytz.utc)
+            .replace(tzinfo=None)
+        )
+        Branch = self.env["fix.branch"].sudo()
+        domain = [("calendar_id", "!=", False)]
+        if "state" in Branch._fields:
+            domain.append(("state", "=", "live"))
+        alerted = Branch.browse()
+        summary = "No cash shift open at %s" % fields.Date.to_string(day)
+        for branch in Branch.search(domain):
+            calendar = branch.calendar_id
+            lines = calendar.line_ids or calendar.template_id.line_ids
+            holidays = calendar.holiday_ids | calendar.template_id.holiday_ids
+            if holidays.filtered(lambda h, d=day: h.date_from <= d <= h.date_to):
+                continue
+            today = lines.filtered(lambda line, w=weekday: line.weekday == w)
+            if not today:
+                continue
+            opening = min(today.mapped("hour_from"))
+            closing = max(today.mapped("hour_to"))
+            if not (opening + grace <= hour_now < closing):
+                continue
+            opened = self.sudo().search_count(
+                [
+                    ("branch_id", "=", branch.id),
+                    "|",
+                    ("state", "in", LIVE_STATES),
+                    ("opened_at", ">=", day_start_utc),
+                ]
+            )
+            if opened:
+                continue
+            done = (
+                self.env["mail.activity"]
+                .sudo()
+                .search_count(
+                    [
+                        ("res_model", "=", "fix.branch"),
+                        ("res_id", "=", branch.id),
+                        ("summary", "=", summary),
+                    ]
+                )
+            )
+            if done or summary in (branch.message_ids[:20].mapped("subject") or []):
+                continue
+            body = (
+                "AUT-FRD-10: %s opens at %02d:%02d (Dhaka) and no cash shift is open at %s. "
+                "Open the drawer before the counter takes cash."
+                % (
+                    branch.display_name,
+                    int(opening),
+                    round((opening % 1) * 60),
+                    local.strftime("%H:%M"),
+                )
+            )
+            branch.message_post(subject=summary, body=body)
+            if branch.manager_id:
+                branch.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    summary=summary,
+                    note=body,
+                    user_id=branch.manager_id.id,
+                )
+            alerted |= branch
+        return alerted
 
     # ------------------------------------------------------------ transitions
 

@@ -65,6 +65,28 @@ class FixCounterSaleMethod(models.Model):
             vals = dict(vals, payment_method=self._counter_method_for(method))
         return super().write(vals)
 
+    def action_confirm(self):
+        """A02 independent audit M04-N2: a wallet / card TrxID pays once,
+        at the counter too: against every confirmed M20 receipt and every
+        other counter sale of the company (the sales of one basket share its
+        one payment)."""
+        # imported here: that module's models load after this one's (it
+        # extends fix.cash.id.check after fix_m04_cash_id, see __init__)
+        from .fix_order_cash_receipt import COUNTER_SALE_METHOD, fdf_check_reference_unused
+
+        for sale in self.filtered(lambda s: s.state == "draft"):
+            method = COUNTER_SALE_METHOD.get(sale.payment_method)
+            if method:
+                fdf_check_reference_unused(
+                    self.env,
+                    sale.company_id or self.env.company,
+                    method,
+                    sale.transaction_ref,
+                    "Counter sale %s" % sale.name,
+                    exclude_sales=sale,
+                )
+        return super().action_confirm()
+
 
 # the header values the drafted sales copy: changing one re-drafts them
 BASKET_HEADER_FIELDS = frozenset(

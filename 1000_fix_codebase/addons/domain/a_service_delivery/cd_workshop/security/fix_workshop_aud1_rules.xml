@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A02 independent audit AUD1 (30 Nov 2026), M01-N5 / M31-N4.
+
+  A service order now carries its branch's operating unit, so the OU rule
+  finally scopes it. Most staff hold one or two OUs, and the depot flow
+  crosses branches: an order booked at any of the 73 branches is repaired at
+  one of three workshops. These rules keep that flow working without opening
+  orders to everyone. Odoo ORs the rules of a user's groups, so each widens
+  the generated OU rule only for the people and records named:
+
+  * a workshop user reaches an order (its QC checklists and estimates) once
+    it is in the workshop pipeline, scoped to the job's OU when the workshop
+    has one;
+  * the order's branch (its OU) reads the order's workshop jobs.
+-->
+<odoo>
+    <record id="rule_fix_service_order_workshop_pipeline" model="ir.rule">
+        <field name="name">fix.service.order: orders in the workshop pipeline (workshop users)</field>
+        <field name="model_id" ref="cd_service_order.model_fix_service_order"/>
+        <field name="groups" eval="[(4, ref('cd_workshop.group_fix_workshop_user'))]"/>
+        <field name="domain_force">['&amp;', ('workshop_job_ids', '!=', False), '|', ('workshop_job_ids.operating_unit_id', '=', False), ('workshop_job_ids.operating_unit_id', 'in', operating_unit_ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_fix_qc_checklist_workshop_pipeline" model="ir.rule">
+        <field name="name">fix.qc.checklist: orders in the workshop pipeline (workshop users)</field>
+        <field name="model_id" ref="cd_service_order.model_fix_qc_checklist"/>
+        <field name="groups" eval="[(4, ref('cd_workshop.group_fix_workshop_user'))]"/>
+        <field name="domain_force">['&amp;', ('order_id.workshop_job_ids', '!=', False), '|', ('order_id.workshop_job_ids.operating_unit_id', '=', False), ('order_id.workshop_job_ids.operating_unit_id', 'in', operating_unit_ids)]</field>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_fix_estimate_workshop_pipeline" model="ir.rule">
+        <field name="name">fix.estimate: orders in the workshop pipeline (workshop users)</field>
+        <field name="model_id" ref="cd_service_order.model_fix_estimate"/>
+        <field name="groups" eval="[(4, ref('cd_workshop.group_fix_workshop_user'))]"/>
+        <field name="domain_force">['&amp;', ('order_id.workshop_job_ids', '!=', False), '|', ('order_id.workshop_job_ids.operating_unit_id', '=', False), ('order_id.workshop_job_ids.operating_unit_id', 'in', operating_unit_ids)]</field>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_fix_workshop_job_order_branch" model="ir.rule">
+        <field name="name">fix.workshop.job: the jobs of the user's branch orders (read)</field>
+        <field name="model_id" ref="model_fix_workshop_job"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">[('order_id.operating_unit_id', 'in', operating_unit_ids)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

@@ -79,7 +79,11 @@ class FixQmsGateCheckpoint(models.Model):
     def _compute_readiness_warning(self):
         for gate in self:
             template = gate.sudo().mandatory_checklist_id
-            problem = _template_problem(template) if template and gate.state == "active" else ""
+            problem = ""
+            if template and gate.state == "active":
+                # the gate follows its checklist to the newest published
+                # version (A02-AUD1 M01-N1): that version is what must be ready
+                problem = _template_problem(gate._m23_effective_template() or template)
             gate.readiness_warning = ("%s: %s" % (gate.code, problem)) if problem else False
 
     @api.model
@@ -87,6 +91,75 @@ class FixQmsGateCheckpoint(models.Model):
         """Every active gate's readiness gap, one line each (empty = ready)."""
         gates = self.sudo().search([("state", "=", "active")])
         return [gate.readiness_warning for gate in gates if gate.readiness_warning]
+
+    def _m23_effective_template(self):
+        """The template this gate holds the floor to: the newest PUBLISHED
+        version of its mandatory checklist (A02-AUD1 M01-N1). A Quality
+        Manager changes a published template by publishing a new version
+        (BRU-QMS-03); the gate kept pointing at the old one, so loading the
+        items on a new version could never open it."""
+        self.ensure_one()
+        template = self.sudo().mandatory_checklist_id
+        return template._m23_effective_version() if template else template
+
+    def _m23_owner_problem(self, order) -> str:
+        """Why NO inspection can satisfy this gate today, or ''. The live
+        templates were published with 0 items (their item count was typed);
+        every order then hit "no PASSED inspection" with nothing a user could
+        do. The gate now says what is missing and whose it is.
+
+        Merge of the ERP readiness wave (D2) and A02-AUD1 (M01-N1): a
+        published template with NO items does not block here. It is a named
+        readiness gap (readiness_warning, m23_readiness_report) and the four
+        inspection stages stand in for its items until the Quality Manager
+        publishes a version with items; only a gate with no published
+        version at all can be satisfied by nobody."""
+        self.ensure_one()
+        template = self.sudo().mandatory_checklist_id
+        if not template:
+            return ""
+        effective = self._m23_effective_template()
+        if not effective:
+            return (
+                "Quality gate %s (%s) blocks order %s: its mandatory checklist '%s' has no "
+                "published version, so no inspection can satisfy it. OWNER - the Quality "
+                "Manager (M23): publish a version of that checklist with its items, or retire "
+                "the gate (FR-QMS-011/015, BRU-QMS-02)."
+                % (self.code, self.name, order.name, template.name)
+            )
+        return ""
+
+
+class FixQmsChecklistVersionChain(models.Model):
+    """A template's versions (previous_version_id) read as one chain."""
+
+    _inherit = "fix.qms.checklist"
+
+    def _m23_version_chain(self):
+        """Every version of this checklist: its ancestors and successors."""
+        self.ensure_one()
+        Checklist = self.sudo().with_context(active_test=False)
+        root = self.sudo()
+        seen = root
+        while root.previous_version_id and root.previous_version_id not in seen:
+            root = root.previous_version_id
+            seen |= root
+        chain = root
+        frontier = root
+        while frontier:
+            successors = Checklist.search(
+                [("previous_version_id", "in", frontier.ids), ("id", "not in", chain.ids)]
+            )
+            chain |= successors
+            frontier = successors
+        return chain
+
+    def _m23_effective_version(self):
+        """The newest published version of this checklist's chain (empty when
+        none is published)."""
+        self.ensure_one()
+        published = self._m23_version_chain().filtered(lambda t: t.state == "published")
+        return published.sorted("id")[-1:]
 
 
 class FixQcItemM23(models.Model):
@@ -115,15 +188,41 @@ class FixQcItemM23(models.Model):
         help="A failed item with this flag raises a non-conformance on completion.",
     )
 
+    # A02-AUD1 M01-N1: the P03 inspector ticks the template's items on the
+    # checklist grid. What the item IS comes from the M23 template; only its
+    # result is recorded at the bench.
+    _M23_TEMPLATE_FIELDS = frozenset(
+        {
+            "name",
+            "name_bn",
+            "template_item_id",
+            "acceptance_criteria",
+            "evidence_required",
+            "reportable",
+            "checklist_id",
+        }
+    )
+
+    def write(self, vals):
+        if not self.env.su and set(vals) & self._M23_TEMPLATE_FIELDS:
+            from_template = self.filtered("template_item_id")
+            if from_template:
+                raise UserError(
+                    "'%s' is an item of the M23 checklist template: record only its result "
+                    "(Passed, Notes). The Quality Manager changes the item on a new template "
+                    "version." % from_template[:1].name
+                )
+        return super().write(vals)
+
     def unlink(self):
-        # ERP readiness D2: an item copied from the gate's template is what the
-        # gate demands; deleting it from the bench form would pass a shorter
-        # inspection than the one published.
-        if not self.env.su and self.filtered("template_item_id"):
-            raise UserError(
-                "Items copied from the checklist template are part of the inspection the "
-                "quality gate demands: record them as passed or failed, do not remove them."
-            )
+        if not self.env.su:
+            from_template = self.filtered("template_item_id")
+            if from_template:
+                raise UserError(
+                    "'%s' is an item of the M23 checklist template the inspection runs: it "
+                    "cannot be removed. Record it as not passed if it fails."
+                    % from_template[:1].name
+                )
         return super().unlink()
 
 
@@ -226,37 +325,70 @@ class FixQcChecklistM23Chain(models.Model):
                 return False
         return True
 
+    # the order states before the repair: a checklist made then is the intake
+    # (job creation) inspection; from the repair on it is the release one
+    _M23_PRE_REPAIR = (
+        "draft",
+        "intake",
+        "diagnostic",
+        "estimate_pending",
+        "estimate_sent",
+        "awaiting_approval",
+        "approved",
+    )
+    # template kinds an inspection may fall back to (an internal-audit or
+    # safety-walk template is never a bench checklist)
+    _M23_BENCH_TYPES = ("qc", "handover")
+
     def _m23_gate_templates(self, checkpoint):
-        """The published mandatory templates of the active gates at
-        ``checkpoint``, blocking gates first (ERP readiness D2, 30 Nov 2026).
+        """The effective templates (newest published version) of the active
+        gates at ``checkpoint``, blocking gates first.
 
-        _check_qc_gate demands a gate's mandatory checklist whatever the
-        order, so the inspection that answers the gate runs that template
-        whatever the order too: picking it only when the applicability rules
-        matched left an order the gate blocked with no way to satisfy it."""
-        gates = (
-            self.env["fix.qms.gate"]
-            .sudo()
-            .search([("state", "=", "active"), ("checkpoint", "=", checkpoint)])
-        )
-        ordered = gates.filtered("blocking") | gates.filtered(lambda g: not g.blocking)
-        return ordered.mapped("mandatory_checklist_id").filtered(lambda t: t.state == "published")
+        ERP readiness D2 (30 Nov 2026): _check_qc_gate demands a gate's
+        mandatory checklist whatever the order, so the inspection that answers
+        the gate runs that template whatever the order too: picking it only
+        when the applicability rules matched left an order the gate blocked
+        with no way to satisfy it. A02-AUD1 M01-N1: a gate follows its
+        checklist to the newest published version."""
+        Gate = self.env["fix.qms.gate"].sudo()
+        out = self.env["fix.qms.checklist"]
+        for gate in Gate.search(
+            [("state", "=", "active"), ("checkpoint", "=", checkpoint)],
+            order="blocking desc, sequence, id",
+        ):
+            template = gate._m23_effective_template()
+            if template and template not in out:
+                out |= template
+        return out
 
-    def _m23_resolve_template(self, order, checkpoint=GATE_QC):
-        """The template this inspection runs: the mandatory checklist of an
-        active gate AT THIS INSPECTION'S CHECKPOINT first (the register's
-        explicit word), else the best applicability match (most rules
-        matched wins).
+    def _m23_default_checkpoint(self, order) -> str:
+        """The checkpoint an inspection answers when its creator did not say:
+        before the repair the job-creation (intake) one, from the repair on
+        the QC-pass (release) one (A02-AUD1 M01-N1)."""
+        if order and order.sudo().state in self._M23_PRE_REPAIR:
+            return GATE_JOB
+        return GATE_QC
 
-        ERP readiness D2 (30 Nov 2026): the gates of BOTH checkpoints were
-        read, so a QC inspection ran QG-01's job-creation template and QG-02
-        (qc_pass) then refused Ready for want of its own template: no order
-        reached Ready through the screens while QG-02 was active."""
-        gate_templates = self._m23_gate_templates(checkpoint)
-        if gate_templates:
-            return gate_templates[:1]
+    def _m23_resolve_template(self, order, checkpoint=None):
+        """The template this inspection runs.
+
+        An active gate's mandatory checklist AT THIS INSPECTION'S CHECKPOINT
+        first (ERP readiness D2: the gates of BOTH checkpoints were read in
+        register order, so a QC inspection ran QG-01's job-creation template
+        and QG-02 then refused Ready), else the other checkpoint's gate, else
+        the best applicability match among the published bench templates
+        (most rules matched wins). A gate follows its checklist to the newest
+        published version (A02-AUD1 M01-N1)."""
+        checkpoint = checkpoint or self._m23_default_checkpoint(order)
+        other = GATE_JOB if checkpoint == GATE_QC else GATE_QC
+        for point in (checkpoint, other):
+            templates = self._m23_gate_templates(point)
+            if templates:
+                return templates[:1]
         best, best_score = None, -1
-        for template in self._m23_candidate_templates():
+        for template in self._m23_candidate_templates().filtered(
+            lambda t: t.checklist_type in self._M23_BENCH_TYPES
+        ):
             if not self._m23_template_matches(template, order):
                 continue
             score = (
@@ -312,33 +444,59 @@ class FixQcChecklistM23Chain(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        # the checkpoint the creator did not name follows the order's stage:
+        # intake before the repair, release from the repair on (M01-N1)
+        Order = self.env[self._fields["order_id"].comodel_name]
+        for vals in vals_list:
+            if not vals.get("checkpoint") and vals.get("order_id"):
+                vals["checkpoint"] = self._m23_default_checkpoint(Order.browse(vals["order_id"]))
         recs = super().create(vals_list)
-        # An inspection at a checkpoint whose active gate names a mandatory
-        # template ALWAYS runs that template, ticked stages or not: the gate
-        # demands exactly that template, and the workspace QC form (which
-        # ticks the stages) could otherwise never satisfy it (ERP readiness
-        # D2). Its items are copied in for the inspector to record.
-        # Without such a gate, a checklist born with NEITHER items NOR ticked
-        # stages runs the best applicability match (A1-F02); a stage-based
-        # checklist keeps its stages as its items.
+        # ERP readiness D2 + A02-AUD1 M01-N1: an inspection at a checkpoint
+        # whose active gate names a mandatory template ALWAYS runs that
+        # template, ticked stages or not: the gate demands exactly that
+        # template, and the workspace QC form (which ticks the stages) could
+        # otherwise never satisfy it. Its items are copied in for the
+        # inspector to record. Without such a gate, a checklist born with
+        # NEITHER items NOR ticked stages runs the register's / applicability
+        # rules' template (A1-F02); a stage-based checklist keeps its stages
+        # as its items. A checklist created with its own items (trusted code)
+        # keeps them; one created with a template gets the template's items.
         stage_fields = (
             "visual_inspection_passed",
             "functional_test_passed",
             "safety_electrical_passed",
             "cleaning_sanitization_passed",
         )
-        for rec in recs.filtered(lambda r: not r.item_ids and not r.template_id):
-            gate_template = rec._m23_gate_templates(rec.checkpoint)[:1]
-            if gate_template:
-                template = gate_template
-            elif not any(rec[name] for name in stage_fields):
-                template = rec._m23_resolve_template(rec.order_id, rec.checkpoint)
-            else:
-                continue
-            if template:
+        for rec in recs.filtered(lambda r: not r.item_ids):
+            if not rec.template_id:
+                template = rec._m23_gate_templates(rec.checkpoint)[:1]
+                if not template and not any(rec[name] for name in stage_fields):
+                    template = rec._m23_resolve_template(rec.order_id, rec.checkpoint)
+                if not template:
+                    continue
                 rec._guarded().write({"template_id": template.id})
-                rec._m23_materialise_items()
+            rec._m23_materialise_items()
         return recs
+
+    def _m23_assert_template_covered(self) -> None:
+        """A checklist that names a template with items runs ALL of them: a
+        template stamped onto a checklist with other items passed the gate on
+        whatever was typed (A02-AUD1 p05 path C)."""
+        for rec in self:
+            template = rec.sudo().template_id
+            if not template or not template.item_ids:
+                continue
+            missing = template.item_ids - rec.sudo().item_ids.mapped("template_item_id")
+            if missing:
+                raise UserError(
+                    "QC checklist of %s runs the template '%s' but lacks its item(s) %s. "
+                    "Start a new QC checklist: it is opened with every item of the template."
+                    % (
+                        rec.order_id.name,
+                        template.name,
+                        ", ".join("'%s'" % name for name in missing.mapped("name")),
+                    )
+                )
 
     def action_complete(self):
         stage_fields = (
@@ -355,6 +513,7 @@ class FixQcChecklistM23Chain(models.Model):
                     "%s Tick the inspection stages you checked, then complete the "
                     "inspection." % _template_problem(rec.template_id)
                 )
+        self._m23_assert_template_covered()
         result = super().action_complete()
         # A1-F05: the failed inspection raises its NCR through the takeover
         # method — MAJOR, checklist-linked (the relay's order-level minor NCR
@@ -373,36 +532,53 @@ class FixServiceOrderQmsGates(models.Model):
 
     _inherit = "fix.service.order"
 
-    def _check_qc_gate(self) -> None:
-        super()._check_qc_gate()
-        gates = (
+    def _m23_release_gates(self):
+        return (
             self.env["fix.qms.gate"]
             .sudo()
             .search(
                 [("state", "=", "active"), ("checkpoint", "=", GATE_QC), ("blocking", "=", True)]
             )
         )
+
+    def _m23_gate_passed(self, gate) -> bool:
+        """A PASSED inspection of this QC round ran a version (with items) of
+        the gate's mandatory checklist, or, while the newest published
+        version has no items, that version on the four stages (ERP readiness
+        D2: a readiness gap, not a dead form)."""
+        self.ensure_one()
+        chain = gate.sudo().mandatory_checklist_id._m23_version_chain().filtered("item_ids")
+        effective = gate._m23_effective_template()
+        if effective and not effective.item_ids:
+            chain |= effective
+        current = self.qc_round
+        return bool(
+            self.sudo().qc_checklist_ids.filtered(
+                lambda c: c.state == "passed"
+                and c.template_id in chain
+                and (not current or c.qc_round == current)
+            )
+        )
+
+    def _check_qc_gate(self) -> None:
+        super()._check_qc_gate()
+        gates = self._m23_release_gates()
         if not gates:
             return
         newest = self._fix_release_checklist()
         for gate in gates:
             if gate.mandatory_checklist_id:
-                passed = (
-                    self.env["fix.qc.checklist"]
-                    .sudo()
-                    .search_count(
-                        [
-                            ("order_id", "=", self.id),
-                            ("template_id", "=", gate.mandatory_checklist_id.id),
-                            ("state", "=", "passed"),
-                        ]
-                    )
-                )
-                if not passed:
+                # A02-AUD1 M01-N1: an item-less (or unpublished) mandatory
+                # template can be satisfied by nobody: say so, and whose it is
+                problem = gate._m23_owner_problem(self)
+                if problem:
+                    raise UserError(problem)
+                if not self._m23_gate_passed(gate):
                     raise UserError(
                         "Quality gate %s (%s) blocks order %s: its mandatory checklist "
-                        "'%s' has no PASSED inspection for this order. Complete that "
-                        "checklist first (FR-QMS-015, BRU-QMS-02)."
+                        "'%s' has no PASSED inspection for this QC round. Complete the QC "
+                        "checklist that runs its items (Service Orders > QC Checkpoints) "
+                        "first (FR-QMS-015, BRU-QMS-02)."
                         % (gate.code, gate.name, self.name, gate.mandatory_checklist_id.name)
                     )
             if gate.independence_required:
@@ -428,3 +604,47 @@ class FixServiceOrderQmsGates(models.Model):
                             f"{threshold:,.0f}" if threshold else "0",
                         )
                     )
+
+    # ------------------------------------------------------------------
+    # A02-AUD1 M01-N1 / M31-N1: the release inspection is opened for the
+    # floor when the order enters QC Pending, with the gate's items loaded,
+    # so the P03 inspector and the workshop bench tick the same checklist.
+    # ------------------------------------------------------------------
+    def _on_state_change(self, new_state: str, old_state: str) -> None:
+        super()._on_state_change(new_state, old_state)
+        if new_state == "qc_pending":
+            self._m23_open_release_checklist()
+
+    def _m23_open_release_checklist(self):
+        """The order's open inspection that runs the QC gate's template:
+        reused when one is open, else created. Only when a blocking QC gate's
+        template has items: an item-less template seeds nothing (its
+        readiness warning names the gap and the inspector's stage checklist
+        stands in), and with no gate M01's four stages are the inspection.
+        The gate's template runs whatever the order (ERP readiness D2: the
+        gate demands it whatever the order)."""
+        self.ensure_one()
+        Checklist = self.env["fix.qc.checklist"].sudo()
+        templates = self.env["fix.qms.checklist"]
+        for gate in self._m23_release_gates():
+            template = gate._m23_effective_template()
+            if template and template.item_ids:
+                templates |= template
+        if not templates:
+            return Checklist
+        template = templates[:1]
+        open_one = self.sudo().qc_checklist_ids.filtered(
+            lambda c: c.state in ("pending", "in_progress") and c.template_id == template
+        )
+        if open_one:
+            return open_one.sorted("id")[-1:]
+        order = self.sudo()
+        return Checklist.create(
+            {
+                "order_id": order.id,
+                "company_id": order.company_id.id or self.env.company.id,
+                "operating_unit_id": order.operating_unit_id.id or False,
+                "template_id": template.id,
+                "checkpoint": GATE_QC,
+            }
+        )

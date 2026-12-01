@@ -1,14 +1,19 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_msp_contract,fix.msp.contract,model_fix_msp_contract,base.group_user,1,0,0,0
+access_fix_msp_contract,fix.msp.contract cab,model_fix_msp_contract,group_msp_cab_member,1,0,0,0
+access_fix_msp_contract_cm,fix.msp.contract change manager,model_fix_msp_contract,group_msp_change_manager,1,0,0,0
 access_fix_msp_contract_eng,fix.msp.contract engineer,model_fix_msp_contract,group_msp_engineer,1,1,1,0
 access_fix_msp_contract_fin,fix.msp.contract credit approver,model_fix_msp_contract,group_msp_credit_approver,1,1,1,0
 access_fix_monitored_asset,fix.monitored.asset,model_fix_monitored_asset,base.group_user,1,0,0,0
 access_fix_monitored_asset_eng,fix.monitored.asset engineer,model_fix_monitored_asset,group_msp_engineer,1,1,1,0
 access_fix_msp_alert,fix.msp.alert,model_fix_msp_alert,base.group_user,1,0,0,0
 access_fix_msp_alert_eng,fix.msp.alert engineer,model_fix_msp_alert,group_msp_engineer,1,1,1,0
-access_fix_remote_session,fix.remote.session,model_fix_remote_session,base.group_user,1,0,0,0
+access_fix_remote_session,fix.remote.session cab,model_fix_remote_session,group_msp_cab_member,1,0,0,0
+access_fix_remote_session_cm,fix.remote.session change manager,model_fix_remote_session,group_msp_change_manager,1,0,0,0
+access_fix_remote_session_fin,fix.remote.session credit approver,model_fix_remote_session,group_msp_credit_approver,1,0,0,0
 access_fix_remote_session_eng,fix.remote.session engineer,model_fix_remote_session,group_msp_engineer,1,1,1,0
-access_fix_msp_service_report,fix.msp.service.report,model_fix_msp_service_report,base.group_user,1,0,0,0
+access_fix_msp_service_report,fix.msp.service.report cab,model_fix_msp_service_report,group_msp_cab_member,1,0,0,0
+access_fix_msp_service_report_cm,fix.msp.service.report change manager,model_fix_msp_service_report,group_msp_change_manager,1,0,0,0
+access_fix_msp_service_report_fin,fix.msp.service.report credit approver,model_fix_msp_service_report,group_msp_credit_approver,1,0,0,0
 access_fix_msp_service_report_eng,fix.msp.service.report engineer,model_fix_msp_service_report,group_msp_engineer,1,1,0,0
 access_fix_msp_runbook,fix.msp.runbook,model_fix_msp_runbook,base.group_user,1,0,0,0
 access_fix_msp_runbook_eng,fix.msp.runbook engineer,model_fix_msp_runbook,group_msp_engineer,1,1,1,1
@@ -21,7 +26,8 @@ access_fix_msp_patch_update,fix.msp.patch.update,model_fix_msp_patch_update,base
 access_fix_msp_patch_update_eng,fix.msp.patch.update engineer,model_fix_msp_patch_update,group_msp_engineer,1,1,1,0
 access_fix_msp_patch_update_cab,fix.msp.patch.update cab,model_fix_msp_patch_update,group_msp_cab_member,1,1,0,0
 access_fix_msp_patch_update_cm,fix.msp.patch.update change manager,model_fix_msp_patch_update,group_msp_change_manager,1,1,0,0
-access_fix_msp_sla_credit,fix.msp.sla.credit,model_fix_msp_sla_credit,base.group_user,1,0,0,0
+access_fix_msp_sla_credit,fix.msp.sla.credit cab,model_fix_msp_sla_credit,group_msp_cab_member,1,0,0,0
+access_fix_msp_sla_credit_cm,fix.msp.sla.credit change manager,model_fix_msp_sla_credit,group_msp_change_manager,1,0,0,0
 access_fix_msp_sla_credit_eng,fix.msp.sla.credit engineer,model_fix_msp_sla_credit,group_msp_engineer,1,1,1,0
 access_fix_msp_sla_credit_fin,fix.msp.sla.credit approver,model_fix_msp_sla_credit,group_msp_credit_approver,1,1,1,0
 access_fix_msp_sla_credit_dofa4,fix.msp.sla.credit dofa tier 4,model_fix_msp_sla_credit,cd_entity_config.group_dofa_tier_4,1,1,0,0
@@ -58,5 +64,10 @@ access_fix_msp_onboarding,fix.msp.onboarding,model_fix_msp_onboarding,base.group
 access_fix_msp_onboarding_eng,fix.msp.onboarding engineer,model_fix_msp_onboarding,group_msp_engineer,1,1,1,0
 access_fix_msp_onboarding_step,fix.msp.onboarding.step,model_fix_msp_onboarding_step,base.group_user,1,0,0,0
 access_fix_msp_onboarding_step_eng,fix.msp.onboarding.step engineer,model_fix_msp_onboarding_step,group_msp_engineer,1,1,1,0
-access_fix_msp_terms_amendment,fix.msp.terms.amendment,model_fix_msp_terms_amendment,base.group_user,1,0,0,0
+access_fix_msp_terms_amendment,fix.msp.terms.amendment cab,model_fix_msp_terms_amendment,group_msp_cab_member,1,0,0,0
+access_fix_msp_terms_amendment_cm,fix.msp.terms.amendment change manager,model_fix_msp_terms_amendment,group_msp_change_manager,1,0,0,0
+access_fix_msp_terms_amendment_eng,fix.msp.terms.amendment engineer,model_fix_msp_terms_amendment,group_msp_engineer,1,0,0,0
+access_fix_msp_terms_amendment_fin,fix.msp.terms.amendment credit approver,model_fix_msp_terms_amendment,group_msp_credit_approver,1,0,0,0
 access_fix_msp_alert_pause,fix.msp.alert.pause,model_fix_msp_alert_pause,base.group_user,1,0,0,0
+access_fix_msp_contract_m08_manager,fix.msp.contract M08 contract manager,model_fix_msp_contract,cd_contract_core.group_contract_manager,1,0,0,0
+access_fix_msp_sla_credit_m08_manager,fix.msp.sla.credit M08 contract manager,model_fix_msp_sla_credit,cd_contract_core.group_contract_manager,1,0,0,0

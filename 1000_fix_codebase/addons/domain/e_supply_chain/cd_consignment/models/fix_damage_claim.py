@@ -25,6 +25,13 @@ from libs.py.fix_events import publish  # FF-28
 
 GROUP_CLAIM_APPROVER = "cd_consignment.group_fix_damage_claim_approver"
 GROUP_MANAGER = "cd_consignment.group_fix_logistics_manager"
+# A02 independent audit M03-N5: a payout above the insured value still
+# available is refused unless a Tier 4 (CFO / CCO / COO) holder recorded an
+# override on the claim first; the DOFA tier bump alone was no cap.
+GROUP_CEILING_OVERRIDE = "cd_entity_config.group_dofa_tier_4"
+# a claim is raised on a leg whose custody has started (a scan, or a state
+# past confirmation): a draft or merely confirmed leg carried nothing yet
+CUSTODY_STATES = ("in_transit", "held", "returning", "delivered", "returned", "lost")
 
 # Fields fixed once the claim has been decided (approved, rejected, settled):
 # the approval covered THIS claim on THIS consignment.
@@ -178,6 +185,21 @@ class FixDamageClaim(models.Model):
     )
     settled_at = fields.Datetime(string="Settled At", readonly=True, copy=False)
     settled_by_id = fields.Many2one("res.users", string="Settled By", readonly=True, copy=False)
+    # A02 independent audit M03-N5: the recorded exception to the insured cap
+    ceiling_override_by_id = fields.Many2one(
+        "res.users", string="Insured Cap Overridden By", readonly=True, copy=False
+    )
+    ceiling_override_reason = fields.Text(
+        string="Insured Cap Override Reason", readonly=True, copy=False
+    )
+    ceiling_override_amount = fields.Monetary(
+        currency_field="currency_id",
+        string="Override Covers Up To",
+        readonly=True,
+        copy=False,
+        help="The payout the override allows above the insured value; a larger payout needs a "
+        "new override.",
+    )
     incident_photo_attachment_id = fields.Many2one(
         "ir.attachment",
         string="Transit Damage Photo / Forensic Report",
@@ -355,6 +377,9 @@ class FixDamageClaim(models.Model):
             "settled_at",
             "settled_by_id",
             "dofa_tier",
+            "ceiling_override_by_id",
+            "ceiling_override_reason",
+            "ceiling_override_amount",
         }
 
     def _fix_form_locked_fields(self) -> set:
@@ -399,7 +424,76 @@ class FixDamageClaim(models.Model):
                 consignment = self.env["fix.consignment"].browse(vals["consignment_id"])
                 if consignment.operating_unit_id:
                     vals["operating_unit_id"] = consignment.operating_unit_id.id
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        records._claim_assert_custody_started()
+        return records
+
+    def _claim_assert_custody_started(self):
+        """A02 independent audit M03-N5: a claim was accepted on a draft leg,
+        which had carried nothing. A claim needs the leg's custody to have
+        started: a custody scan, or a state past confirmation. A leg that is
+        delivered, returned or lost has carried the device, scanned or not
+        (a courier POD carries no internal scan)."""
+        for rec in self:
+            leg = rec.consignment_id.sudo()
+            if leg and not leg.custody_ids and leg.state in ("draft", "confirmed"):
+                raise UserError(
+                    "Claim %s: consignment %s is %s and its custody has not started (no scan): "
+                    "nothing was carried that could be damaged." % (rec.name, leg.name, leg.state)
+                )
+
+    def _claim_assert_within_cap(self, amount):
+        """M03-N5: the payout is capped at the insured value still available
+        to this claim (_claim_ceiling), unless a Tier 4 override recorded on
+        the claim covers it."""
+        self.ensure_one()
+        ceiling = self._claim_ceiling()
+        if amount <= ceiling + 0.005:
+            return
+        if self.ceiling_override_by_id and amount <= (self.ceiling_override_amount or 0.0) + 0.005:
+            return
+        raise UserError(
+            "Claim %s: a payout of BDT %.2f is above the BDT %.2f of insured value still available "
+            "on consignment %s. Pay no more than that, or have a Tier 4 approver (CFO / CCO / COO) "
+            "record an insured-cap override with the reason first."
+            % (self.name, amount, ceiling, self.consignment_id.sudo().name)
+        )
+
+    def action_override_ceiling(self, reason=None, amount=None, override=None):
+        """M03-N5: a Tier 4 holder (CFO / CCO / COO) who did not raise the
+        claim allows a payout above the insured value, up to ``amount`` (blank:
+        the payout requested), with a reason. ``override`` is the workspace
+        prompt's one string: "<amount> <reason>"."""
+        if override not in (None, "", False):
+            head, _sep, tail = str(override).strip().partition(" ")
+            amount, reason = head, tail
+        if not (self.env.su or self.env.user.has_group(GROUP_CEILING_OVERRIDE)):
+            raise UserError(
+                "Overriding the insured cap of a damage claim needs DOFA Tier 4 (CFO / CCO / COO)."
+            )
+        reason = (str(reason).strip() if reason else "") or ""
+        if not reason:
+            raise UserError("Give the reason the payout may exceed the insured value.")
+        cap = self._parse_amount(amount, "The override amount")
+        for rec in self:
+            if rec.state != "open":
+                raise UserError("The insured cap is overridden on an open claim.")
+            rec._claim_assert_not_creator("overriding its insured cap")
+            covers = cap if cap is not None else (rec.requested_payout or rec.claimed_amount or 0.0)
+            if covers <= 0:
+                raise UserError("Say up to what payout the override goes.")
+            rec._guarded().write(
+                {
+                    "ceiling_override_by_id": self.env.user.id,
+                    "ceiling_override_reason": reason,
+                    "ceiling_override_amount": covers,
+                }
+            )
+            rec.message_post(
+                body="Insured cap overridden by %s up to BDT %.2f (insured value still available "
+                "BDT %.2f): %s" % (self.env.user.name, covers, rec._claim_ceiling(), reason)
+            )
+        return True
 
     # ------------------------------------------------------------ decisions
     def _claim_require_approver(self, what):
@@ -455,6 +549,7 @@ class FixDamageClaim(models.Model):
                     "The approved payout (BDT %.2f) cannot exceed the amount claimed "
                     "(BDT %.2f)." % (amount, rec.claimed_amount or 0.0)
                 )
+            rec._claim_assert_within_cap(amount)
             rec._guarded().write({"approved_amount": amount})
             # tier group, segregation of duties, justification, amount pin
             rec.action_dofa_approve()
@@ -509,6 +604,8 @@ class FixDamageClaim(models.Model):
                     "The settlement (BDT %.2f) exceeds the approved payout (BDT %.2f)."
                     % (amount, ceiling)
                 )
+            # re-judged now: another claim on the leg may have used the cover
+            rec._claim_assert_within_cap(amount)
             now = fields.Datetime.now()
             rec._guarded().write(
                 {

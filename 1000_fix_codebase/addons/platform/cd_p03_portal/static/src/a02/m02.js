@@ -95,7 +95,7 @@ export const MODULE = {
       ['8', 'GPS Tracking & ETA', 7, { model: 'fix.technician.location', cols: ['technician_id', 'timestamp', 'latitude', 'longitude', 'speed_kmh'], screens: ['M02-map', 'M02-technician-location', 'M02-pauses'], reports: ['Geofence Breach & Delay Log', 'Travel-Time Analysis'], forms: ['Tracking Pause'], create: 'M02-form-pause' }],
       ['9', 'Field Evidence Capture', 6, { model: 'fix.field.order', cols: ['name', 'technician_id', 'customer_signature_signer', 'customer_otp_verified', 'post_work_photo_attachment_id'], screens: ['M02-evidence', 'M02-failed-visits'], reports: ['Field Exception Summary'], forms: ['Failed Visit Report'], create: 'M02-form-failedvisit', domain: [['state', 'in', ['arrived', 'in_progress', 'completed']]] }],
       ['10', 'Van Stock', 5, { model: 'fix.stock.van.recon', cols: ['name', 'location_id', 'technician_id', 'recon_date', 'state'], screens: ['M02-vanstock', 'M02-fieldparts'], reports: ['Van Stock Variance'], forms: ['Van Stock Reconciliation'], create: 'M15-form-recon' }],
-      ['11', 'On-Site Payment', 6, { model: 'fix.field.order', cols: ['name', 'onsite_collection_amount', 'onsite_payment_method', 'onsite_payment_trx_id', 'customer_otp_verified'], screens: ['M02-collect', 'M02-field-cash', 'M02-fieldpay', 'M02-cashrec'], reports: ['On-Site Payment Reconciliation'], forms: ['Field Cash Reconciliation'], create: 'M02-form-cashrecon', domain: [['onsite_payment_method', 'in', ['cash', 'bkash', 'nagad', 'sslcommerz', 'corporate_credit']]] }],
+      ['11', 'On-Site Payment', 6, { model: 'fix.field.order', cols: ['name', 'onsite_collection_amount', 'onsite_payment_method', 'onsite_payment_trx_id', 'customer_otp_verified'], screens: ['M02-collect', 'M02-field-cash', 'M02-fieldpay', 'M02-cashrec'], reports: ['On-Site Payment Reconciliation'], forms: ['Field Cash Reconciliation'], create: 'M02-form-cashrecon', domain: [['onsite_payment_method', 'in', ['cash', 'bkash', 'nagad', 'rocket', 'upay', 'sslcommerz', 'corporate_credit']]] }],
       ['12', 'Field Safety', 7, { model: 'fix.hse.loneworker', cols: ['name', 'employee_id', 'field_order_id', 'checkin_time', 'expected_end', 'state'], screens: ['M02-loneworker', 'M02-panic'], reports: [], forms: ['Lone-Worker Check-In', 'Field Incident Report'], create: 'M59-form-loneworker', domain: [['field_order_id', '!=', false]] }]
     ]
   }
@@ -174,7 +174,7 @@ export const SCREENS = {
     cols: ['name', 'field_order_id', 'technician_id', 'reason', 'decline_date', 'notes'],
     empty: 'No field exception recorded. An exception is recorded when the assigned technician declines a field order (Decline on Work Order Record, or the technician app), with a coded reason: it cannot be typed in here.' },
   'M02-crews': { kind: 'table_report', module: 'M02', report: 'crews',
-    title: 'Crews & Multi-Tech Jobs', period: false },
+    title: 'Crews & Multi-Tech Jobs', period: true },
   'M02-zones': { kind: 'model_list', model: 'fix.geofence',
     cols: ['name', 'zone_id', 'geofence_type', 'active'] },
   /* The route's three workflow methods were whitelisted but on no button, so
@@ -211,7 +211,7 @@ export const SCREENS = {
     cols: ['field_order_id', 'product_id', 'quantity', 'lot_serial_number', 'state', 'consumed_by_id', 'consumed_at'],
     stateField: 'state',
     note: 'Parts are fitted from the technician app on site; a fitted line is frozen (A02 audit M02-P2).' },
-  'M02-vanstock': { kind: 'table_report', module: 'M02', report: 'van_stock', title: 'Van Stock Consumption', period: false },
+  'M02-vanstock': { kind: 'table_report', module: 'M02', report: 'van_stock', title: 'Van Stock Consumption', period: true },
   /* These two said "no safety-event store exists yet". fix.hse.loneworker
    * (M59) exists: the field-order slice of its sessions is listed here, and
    * "+ New" opens M59's check-in form (a dispatcher opens a session for the
@@ -232,7 +232,9 @@ export const SCREENS = {
    * open branch shift after completion. The On-Site Payment page had only two
    * reports, so the buttons that write a collection were on no page of it. */
   'M02-collect': { kind: 'model_list', model: 'fix.field.order', create: false,
-    cols: ['name', 'order_id', 'technician_id', 'state', 'onsite_collection_amount', 'onsite_payment_method', 'onsite_payment_trx_id', 'onsite_payment_state', 'cash_declared_by_id', 'cash_shift_id', 'cash_accepted_by_id'],
+    /* A02 independent audit M02-N1: what a confirmed count booked as the
+     * technician's shortage, and what of it was handed in later */
+    cols: ['name', 'order_id', 'technician_id', 'state', 'onsite_collection_amount', 'onsite_payment_method', 'onsite_payment_trx_id', 'onsite_payment_state', 'cash_declared_by_id', 'cash_shift_id', 'cash_accepted_by_id', 'cash_short_amount', 'cash_short_recovered'],
     domain: [['state', 'in', ['arrived', 'in_progress', 'completed']]],
     stateField: 'state',
     actions: [
@@ -241,23 +243,23 @@ export const SCREENS = {
       { m: 'action_accept_field_cash', l: 'Accept Field Cash (cashier)', states: ['completed'] }
     ],
     empty: 'No field order is on site or completed. A collection is recorded while the technician is on site (arrived or working). After completion the technician declares the cash handed over, and a cashier of the service order\'s branch accepts it into that branch\'s open drawer.' },
-  'M02-fieldpay': { kind: 'table_report', module: 'M02', report: 'field_payments', title: 'On-Site Payments', period: false },
-  'M02-cashrec': { kind: 'table_report', module: 'M02', report: 'cash_recon', title: 'Daily Cash Reconciliation', period: false },
+  'M02-fieldpay': { kind: 'table_report', module: 'M02', report: 'field_payments', title: 'On-Site Payments', period: true },
+  'M02-cashrec': { kind: 'table_report', module: 'M02', report: 'cash_recon', title: 'Daily Cash Reconciliation', period: true },
 
   /* ============ THE SIX REGISTRY BUILT-IN REPORTS (v2 forensic audit) =====
    * Every chip opens its OWN computed report over controllers/a02/m02.py. */
   'M02-rpt-dispatch': { kind: 'table_report', module: 'M02', report: 'dispatch_performance',
-    title: 'Dispatch Performance by Zone', period: false },
-  'M02-rpt-travel': { kind: 'table_report', module: 'M02', report: 'travel_time', title: 'Travel-Time Analysis', period: false },
-  'M02-rpt-jobs': { kind: 'table_report', module: 'M02', report: 'jobs_per_technician', title: 'Jobs per Technician', period: false },
-  'M02-rpt-exceptions': { kind: 'table_report', module: 'M02', report: 'field_exceptions', title: 'Field Exception Summary', period: false },
-  'M02-rpt-vanstock': { kind: 'table_report', module: 'M02', report: 'van_stock', title: 'Van Stock Variance', period: false },
-  'M02-rpt-pay': { kind: 'table_report', module: 'M02', report: 'field_payments', title: 'On-Site Payment Reconciliation', period: false },
+    title: 'Dispatch Performance by Zone', period: true },
+  'M02-rpt-travel': { kind: 'table_report', module: 'M02', report: 'travel_time', title: 'Travel-Time Analysis', period: true },
+  'M02-rpt-jobs': { kind: 'table_report', module: 'M02', report: 'jobs_per_technician', title: 'Jobs per Technician', period: true },
+  'M02-rpt-exceptions': { kind: 'table_report', module: 'M02', report: 'field_exceptions', title: 'Field Exception Summary', period: true },
+  'M02-rpt-vanstock': { kind: 'table_report', module: 'M02', report: 'van_stock', title: 'Van Stock Variance', period: true },
+  'M02-rpt-pay': { kind: 'table_report', module: 'M02', report: 'field_payments', title: 'On-Site Payment Reconciliation', period: true },
 
   /* ============ DEDICATED ANALYTICAL SURFACES (kept, secondary) ========== */
   'M02-rpt-utilization': { kind: 'table_report', module: 'M02', report: 'technician_utilization', title: 'Technician Utilization & Travel Time', period: true },
   'M02-rpt-ftfr': { kind: 'table_report', module: 'M02', report: 'ftfr_by_skill', title: 'First-Time Fix Rate by Skill', period: true },
-  'M02-rpt-geofence': { kind: 'table_report', module: 'M02', report: 'geofence_delays', title: 'Geofence Breach & Delay Log', period: false },
+  'M02-rpt-geofence': { kind: 'table_report', module: 'M02', report: 'geofence_delays', title: 'Geofence Breach & Delay Log', period: true },
 
   /* ============ D365 IN-WORKSPACE FORM SCREENS (Audit M02) ============
    * Canonical Microsoft Dynamics 365 field forms with zero modal popups,
@@ -419,7 +421,13 @@ export const SCREENS = {
           { name: 'cash_declared_at', label: 'Hand-over Declared At', readonly: true },
           { name: 'cash_shift_id', label: 'Accepted Into Branch Cash Shift (M04)', readonly: true },
           { name: 'cash_accepted_by_id', label: 'Accepted By (Cashier)', readonly: true },
-          { name: 'cash_handed_over_at', label: 'Accepted Into Drawer At', readonly: true }
+          { name: 'cash_handed_over_at', label: 'Accepted Into Drawer At', readonly: true },
+          /* A02 independent audit M02-N1: a confirmed shortage clears the
+           * customer's account and is owed by the technician */
+          { name: 'cash_declared_amount', label: 'Cash Declared Handed Over', readonly: true },
+          { name: 'cash_short_amount', label: 'Booked As Shortage Owed By The Technician', readonly: true },
+          { name: 'cash_short_recovered', label: 'Shortage Recovered', readonly: true },
+          { name: 'cash_short_recon_id', label: 'Shortage Counted On', readonly: true }
         ]
       },
       {
@@ -651,11 +659,12 @@ export const SCREENS = {
     /* A08 wave 7 (M50): the treasury extension on this register — the day's M20
      * receipts tie-out, the tolerance variance against them, and whether the
      * shortfall is still open (which blocks the technician's next declaration). */
-    cols: ['name', 'employee_id', 'recon_date', 'order_count', 'cash_collected', 'cash_handed_over', 'cash_outstanding', 'counted_amount', 'receipts_amount', 'variance', 'receipts_variance', 'variance_state', 'state', 'confirmed_by_id'],
+    cols: ['name', 'employee_id', 'recon_date', 'order_count', 'cash_collected', 'cash_handed_over', 'cash_outstanding', 'counted_amount', 'receipts_amount', 'variance', 'receipts_variance', 'variance_state', 'shortfall_amount', 'overage_amount', 'state', 'confirmed_by_id'],
     actions: [
       { m: 'action_submit', l: 'Submit Count', states: ['draft'] },
       { m: 'action_confirm', l: 'Confirm (dispatcher / finance)', states: ['submitted'] },
-      { m: 'action_clear_variance', l: 'Clear Variance (finance)', states: ['confirmed'] }
+      { m: 'action_clear_variance', l: 'Clear Variance (finance)', states: ['confirmed'] },
+      { m: 'action_accept_overage', l: 'Accept Surplus Into Drawer (cashier)', states: ['confirmed'] }
     ],
     empty: 'No field cash day reconciled. + New Field Cash Reconciliation takes one technician\'s day: the cash their completed jobs collected and what reached a branch shift come from the jobs; the technician counts what they still hold, and someone else confirms (BRU-FSM-07).' },
 
@@ -789,7 +798,7 @@ export const SCREENS = {
     status: { field: 'state' },
     tabs: [
       { id: 'day', label: '1. Technician & Count', bn: '১. টেকনিশিয়ান ও গণনা', icon: '💵', badge: '4' },
-      { id: 'jobs', label: '2. From The Jobs', bn: '২. কাজের হিসাব', icon: '📋', badge: '6' }
+      { id: 'jobs', label: '2. From The Jobs', bn: '২. কাজের হিসাব', icon: '📋', badge: '9' }
     ],
     sections: [
       { tab: 'day', title: 'The Technician\'s Day (FR-FSM-056)',
@@ -808,7 +817,11 @@ export const SCREENS = {
           { name: 'cash_handed_over', label: 'Handed To A Branch Shift', readonly: true },
           { name: 'cash_outstanding', label: 'Still With The Technician', readonly: true },
           { name: 'variance', label: 'Variance', readonly: true },
-          { name: 'order_refs', type: 'text', label: 'Jobs Counted', readonly: true }
+          { name: 'order_refs', type: 'text', label: 'Jobs Counted', readonly: true },
+          /* M02-N1 / M02-N10: booked on confirmation */
+          { name: 'shortage_booked', label: 'Shortage Booked To The Technician', readonly: true },
+          { name: 'overage_amount', label: 'Surplus To Hand In', readonly: true },
+          { name: 'overage_move_id', label: 'Surplus GL Entry', readonly: true }
         ] }
     ]
   },

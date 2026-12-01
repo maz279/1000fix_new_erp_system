@@ -440,6 +440,10 @@ class FixSubscriptionWithLines(models.Model):
                 plain |= sub
                 continue
             amount = period._fix_price_now()
+            # A02 M05-N10: priced at the price in force on the period's first day
+            amount = round(
+                amount * sub._fix_price_factor(period.period_start, period.period_end), 2
+            )
             if amount <= 0:
                 raise UserError("Subscription %s has no recurring amount to charge" % sub.name)
             charge = Charge._guarded().create(

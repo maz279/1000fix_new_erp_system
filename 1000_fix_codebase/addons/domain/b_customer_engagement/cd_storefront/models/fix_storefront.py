@@ -187,8 +187,12 @@ class FixStorefrontCart(models.Model):
         # cart waits), so the order is always placed at the price the server
         # sets; a line with no released price refuses the whole order. A
         # graded refurb device sells at its own resale price.
+        # A04 ERP round 3: the promotions M11 applied by itself to each line,
+        # consumed by the order below (fix_storefront_promotion.py)
+        auto_uses = {}
         for line in rec.line_ids:
             info = line._sf_price_info()
+            auto_uses[line.id] = info.get("promotion_uses") or []
             vals = line._sf_price_vals(info)
             if any(line._sf_value_differs(k, v) for k, v in vals.items()):
                 line.sudo().write(vals)
@@ -328,7 +332,11 @@ class FixStorefrontCart(models.Model):
         for item in stock:
             item.action_reserve()
         rec._guarded().write({"order_id": order.id, "state": "ordered"})
-        rec._sf_spend_voucher(quote)
+        # A04 ERP round 3: the order spends the budget and a use of every
+        # promotion that priced it (the voucher and those M11 applied by
+        # itself), under the promotions' row lock; a promotion spent in the
+        # meantime refuses the order, and a cancel or refund gives it back
+        order._sf_consume_promotions(rec.line_ids, auto_uses, quote)
         order = order.with_env(self.env)
 
         publish(
@@ -451,9 +459,12 @@ class FixStorefrontCartLine(models.Model):
                 "%s has no released M11 storefront price (M11 is not installed): it is not "
                 "sold online." % product.display_name
             )
+        # A04 ERP round 3: the line's units share what is left of a promotion's
+        # budget (fix.promotion.discount_on reads fix_promotion_qty)
         res = (
             self.env["fix.rate.card"]
             .sudo()
+            .with_context(fix_promotion_qty=qty or 1.0)
             .price_for(
                 variant, partner=partner, channel="storefront", qty=qty or 1.0, company=company
             )
@@ -475,6 +486,9 @@ class FixStorefrontCartLine(models.Model):
             "incl": incl,
             "card_id": res.get("card_id") or False,
             "source": res.get("source") or "m11",
+            # A04 ERP round 3: [(promotion id, discount per unit)] M11 applied
+            # by itself; placement consumes them (fix_storefront_promotion.py)
+            "promotion_uses": self._sf_promotion_uses(res, company, qty or 1.0),
         }
 
     @api.model

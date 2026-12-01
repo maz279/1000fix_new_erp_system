@@ -1,0 +1,116 @@
+2026-11-30 06:12:51,100 64712 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:12:54,569 64712 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:12:59,264 64712 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+USER jahidul.alam@1000fix.com emp=Jahidul Alam ous=1 ['Main Operating Unit']
+USER mainul.hasan@1000fix.com emp=Md Mainul Hasan ous=1 ['Main Operating Unit']
+USER tanjin.rabby@1000fix.com emp=Md. Tanjin Ahmed Rabby ous=1 ['Main Operating Unit']
+USER ashish.kumar@1000fix.com emp=Ashish Kumar Mazumder ous=1 ['Main Operating Unit']
+USER fahad.ratul@1000fix.com emp=Abdulla Al Fahad Ratul ous=2 ['Main Operating Unit', 'OU Chattogram CSC']
+BRANCH 106 1000FiX Shewrapara HQ & Flagship OU 1000FiX Shewrapara HQ & Flagship 1000Fix Services Limited
+agents at branch OU ['shariful.islam@1000fix.com']
+users in OU 1
+   shariful.islam@1000fix.com | so_qc False ws_user False fd_agent True bm False emp True
+ACL fix.service.order [('1000FiX Portal Workspaces / P01 Customer Portal', 'r'), ('Role / User', 'rwc')]
+ACL fix.estimate [('1000FiX Portal Workspaces / P01 Customer Portal', 'r'), ('Role / User', 'rwc')]
+ACL fix.estimate.line [('Role / User', 'rwcu')]
+ACL fix.workshop.job [('1000FiX Workshop Operations / Workshop Supervisor / Depot Manager', 'rwcu'), ('1000FiX Workshop Operations / Workshop Technician / Bench Operator', 'rwc'), ('Role / User', 'r')]
+ACL fix.qc.checklist [('Role / User', 'rwc')]
+ACL fix.workshop.part.line [('1000FiX Workshop Operations / Workshop Supervisor / Depot Manager', 'rwcu'), ('1000FiX Workshop Operations / Workshop Technician / Bench Operator', 'rwcu')]
+RULES fix.service.order [('P01 order: own orders only', "[('customer_id','=',user.partner_id.id)]", ['P01 Customer Portal']), ('fix.service.order: allowed companies', "['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]", []), ('fix.service.order: allowed operating units (internal users)', "['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]", ['Role / User'])]
+RULES fix.workshop.job [('Workshop Job Multi-Company Rule', "['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]", []), ('fix.workshop.job: allowed operating units (internal users)', "['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]", ['Role / User'])]
+RULES fix.estimate [('fix.estimate: allowed companies', "['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]", []), ('fix.estimate: allowed operating units (internal users)', "['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]", ['Role / User']), ('P01 estimate: estimates on own orders only', "[('order_id.customer_id','=',user.partner_id.id)]", ['P01 Customer Portal'])]
+LOC [(502, 'Non-Warranty HO/Stock', 'Main Operating Unit'), (503, 'Non-Warranty GCSC/Stock', 'OU Gazipur Service Center'), (519, 'Non-Warranty MCSC/Stock', 'OU Mymensingh City Service Center'), (520, 'Non-Warranty BRCSC/Stock', 'OU Barishal City Service Center'), (521, 'Non-Warranty RCSC/Stock', 'OU Rangpur City Service Center'), (522, 'Non-Warranty BCSC/Stock', 'OU Bogura Service Center'), (523, 'Non-Warranty KCSC/Stock', 'OU Khulna City Service Center'), (524, 'Non-Warranty NCSC/Stock', 'OU Noakhali Service Center'), (525, 'Non-Warranty MOCSC/Stock', 'OU Motijheel Service Center'), (526, 'Non-Warranty CTCSC/Stock', 'OU Chattogram CSC'), (527, 'Non-Warranty CUCSC/Stock', 'OU Cumilla Service Center'), (528, 'Non-Warranty SYCSC/Stock', 'OU Sylhet Zindabazar Service Center'), (529, 'Non-Warranty HORMA/Stock', 'Main Operating Unit'), (552, 'Non-Warranty ERCSC/Stock', 'OU Elephant Road Service Center'), (556, 'Samsung Non-Warranty WH/Stock', 'Main Operating Unit'), (559, 'Honor Non-Warranty WH/Stock', 'Main Operating Unit'), (561, 'Dinajpur Non-Warranty WH/Stock', 'OU Dinajpur Service Center'), (562, 'Dinajpur Eng Non-Warranty WH/Stock', 'OU Dinajpur Service Center'), (564, 'IDB Non-Warranty WH/Stock', 'OU IDB Bhaban Service Center'), (566, 'IDB Eng Non-Warranty WH/Stock', 'OU IDB Bhaban Service Center'), (568, 'Uttara Non-Warranty WH/Stock', 'OU Uttara Service Center'), (570, 'Uttara Eng Non-Warranty WH/Stock', 'OU Uttara Service Center'), (572, 'Jashore Non-Warranty WH/Stock', 'OU Jashore Service Center'), (574, 'Jashore Eng Non-Warranty WH/Stock', 'OU Jashore Service Center'), (576, 'Narayanganj Eng Non-Warranty WH/Stock', 'OU Narayanganj Service Center'), (579, 'Basundhara City Non-Warranty WH/Stock', 'OU Bashundhara City Service Center'), (582, 'Feni CSC Non-Warranty WH/Stock', 'OU Feni Service Center'), (584, 'Feni CSC Eng Non-Warranty WH/Stock', 'OU Feni Service Center'), (586, 'Rajshahi CSC Non-Warranty WH/Stock', 'OU Rajshahi City Service Center'), (588, 'Rajshahi CSC Eng Non-Warranty WH/Stock', 'OU Rajshahi City Service Center'), (589, 'LG Non-Warranty HO WH/Stock', 'Main Operating Unit'), (591, 'Honor Mirpur ASC Non-Warranty WH/Stock', 'Main Operating Unit'), (593, 'Honor Mirpur ASC Eng Non-Warranty WH/Stock', 'Main Operating Unit'), (596, 'Honor B.City ASC Non-Warranty/Stock', 'OU Bashundhara City Service Center'), (597, 'Honor B.City ASC Eng Non-Warranty WH/Stock', 'OU Bashundhara City Service Center'), (599, 'Honor Uttara ASC Non-Warranty WH/Stock', 'OU Uttara Service Center'), (600, 'Honor Uttara ASC Eng Non-Warranty WH/Stock', 'OU Uttara Service Center'), (602, 'Honor Dinajpur ESP Non-Warranty WH/Stock', 'OU Dinajpur Service Center'), (604, 'Xiaomi -Bogura Eng Non-Warranty WH/Stock', 'OU Bogura Service Center'), (605, 'Xiaomi -Bogura Non-Warranty WH/Stock', 'OU Bogura Service Center'), (607, 'Sony-Smart Service Operation Non-Warranty WH/Stock', 'Main Operating Unit'), (610, 'Whirlpool Service Operation Eng Non-Warranty WH/Stock', 'Main Operating Unit'), (611, 'Whirlpool Service Operation Non-Warranty WH/Stock', 'Main Operating Unit'), (612, 'OH Appliances Eng Non-Warranty WH/Stock', 'Main Operating Unit'), (615, 'R F Tower Eng Non-Warranty WH/Stock', 'Main Operating Unit'), (617, 'Samsung CSP Dhaka Eng Non-Warranty WH/Stock', 'OU Samsung, Dhaka'), (618, 'Samsung CSP Dhaka Non-Warranty WH/Stock', 'OU Samsung, Dhaka'), (619, 'Xiaomi -CTG Eng Non-Warranty WH/Stock', 'OU Xiaomi, Chattogram'), (620, 'Xiaomi -CTG Non-Warranty WH/Stock', 'OU Xiaomi, Chattogram'), (621, 'Xiaomi -Dinajpur Non-Warranty WH/Stock', 'OU Dinajpur Service Center'), (622, 'Xiaomi -Mirpur-10 Eng Non-Warranty WH/Stock', 'OU Xiaomi, Mirpur'), (623, 'Xiaomi -Mirpur-10 Non-Warranty WH/Stock', 'OU Xiaomi, Mirpur'), (625, 'Xiaomi -Mymensingh Non-Warranty WH/Stock', 'OU Mymensingh City Service Center'), (626, 'Xiaomi -Savar Eng Non-Warranty WH/Stock', 'OU Savar Service Center'), (627, 'Xiaomi -Savar Non-Warranty WH/Stock', 'OU Savar Service Center'), (628, 'Xiaomi Sirajganj Eng Non-Warranty WH/Stock', 'OU Sirajganj Service Center'), (629, 'Xiaomi Sirajganj Non-Warranty WH/Stock', 'OU Sirajganj Service Center'), (630, 'Xiaomi-CTG EPZ (QSP) Non-Warranty WH/Stock', 'Main Operating Unit'), (631, 'Xiaomi-Feni (QSP) Eng Non-Warranty WH/Stock', 'OU Feni Service Center'), (632, 'Xiaomi-Feni (QSP) Non-Warranty WH/Stock', 'OU Feni Service Center'), (633, 'Xiaomi-Gazipur Eng Non-Warranty WH/Stock', 'OU Gazipur Service Center'), (634, 'Xiaomi-Gazipur Non-Warranty WH/Stock', 'OU Gazipur Service Center'), (635, 'Xiaomi-Jashore Eng Non-Warranty WH/Stock', 'OU Jashore Service Center'), (636, 'Xiaomi-Jashore Non-Warranty WH/Stock', 'OU Jashore Service Center'), (637, 'Xiaomi-Kushtia Eng Non-Warranty WH/Stock', 'OU Kushtia Service Center'), (638, 'Xiaomi-Kushtia Non-Warranty WH/Stock', 'OU Kushtia Service Center'), (639, 'Xiaomi-Narayanganj Eng Non-Warranty WH/Stock', 'OU Narayanganj Service Center'), (640, 'Xiaomi-Narayanganj Non-Warranty WH/Stock', 'OU Narayanganj Service Center'), (642, 'Samsung CTG Non-Warranty WH/Stock', 'Main Operating Unit'), (643, 'Samsung NOA Non-Warranty WH/Stock', 'OU Noakhali Service Center'), (645, 'Epson Non-Warranty Eng WH/Stock', 'Main Operating Unit'), (646, 'Zebra Non-Warranty Eng WH/Stock', 'Main Operating Unit'), (649, 'Epson Projector Non-Warranty WH/Stock', 'Main Operating Unit'), (651, 'Speaker All Brands Non-Warranty WH/Stock', 'Main Operating Unit'), (659, 'Acer Desktop Non-Warranty WH/Stock', 'Main Operating Unit'), (661, 'Acer Notebook Non-Warranty WH/Stock', 'Main Operating Unit'), (662, 'Apple Non-Warranty WH/Stock', 'Main Operating Unit'), (668, 'HP Notebook Non-Warranty WH/Stock', 'Main Operating Unit'), (672, 'Security Surveillance Non-Warranty WH/Stock', 'Main Operating Unit'), (673, 'Post Warranty Desktop/AIO Non-Warranty WH/Stock', 'Main Operating Unit'), (679, 'Huawei-CASIO Non-Warranty WH/Stock', 'Main Operating Unit'), (682, 'Dell Notebook Non-Warranty WH/Stock', 'Main Operating Unit'), (684, 'HP Desktop Non-Warranty WH/Stock', 'Main Operating Unit'), (686, "Cox's Bazar CSC Non-Warranty WH/Stock", "OU Cox's Bazar Service Center"), (687, "Cox's Bazar CSC Eng Non-Warranty WH/Stock", "OU Cox's Bazar Service Center"), (690, "Honor,Cox's Bazar Non-Warranty WH/Stock", "OU Cox's Bazar Service Center"), (692, 'Corporate Service Br Non-Warranty WH/Stock', 'Main Operating Unit'), (694, 'Honor Bogura ASC Non-Warranty WH/Stock', 'OU Bogura Service Center'), (696, 'Honor Bogura ASC Eng Non-Warranty WH/Stock', 'OU Bogura Service Center')]
+ONHAND 49767 APAC-Mic-SD-1140985 20997 2.0 970.0 Non-Warranty HO/Stock owned
+ONHAND 49933 APAC-MDD-AP64GAH356B-1 21024 2.0 570.0 Non-Warranty HO/Stock owned
+ONHAND 49971 APAC-SSD-AP120GAS340G-1 21040 4.0 3330.69 Non-Warranty HO/Stock owned
+ONHAND 49992 APAC-SSD-AP128GAS350-1 21042 2.0 2278.57 Cox's Bazar CSC Non-Warranty WH/Stock owned
+ONHAND 50323 COR-D-RAM-CMK32GX4M2E3200C16 21421 2.0 11550.0 Non-Warranty HO/Stock owned
+equipment model True
+EQ fix.equipment 0
+cert 0
+price floors [('Floor - Audio subsystem overhaul', 1000.0, None), ('Floor - Component-level board repair', 640.0, None), ('Floor - Field-visit diagnostic call-out', 200.0, None), ('Floor - Workshop diagnostic bench fee', 420.0, None)]
+working calendars []
+branch calendar field ['activity_calendar_event_id', 'calendar_id']

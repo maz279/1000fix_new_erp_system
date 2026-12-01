@@ -134,11 +134,21 @@ class FixQuotationLine(models.Model):
         customer, contract, date or company and fell back to the catalogue
         list price - the 1.00 placeholder on every real item. No released
         price now means no price: (None, 'manual', None)."""
-        if not product:
+        res = self._fix_price_result(product, quotation, qty)
+        if not res or res["price"] is None:
             return None, "manual", None
+        return res["price"], "rate_card", res["list_price"]
+
+    def _fix_price_result(self, product, quotation=None, qty=1.0):
+        """The full M11 answer (fix.rate.card.price_for) for `product` on
+        `quotation`: its customer, contract, date, company and currency; None
+        when there is no product or no price service. A04 ERP round 3 (R3-1):
+        shared by the line pricing and the price-event re-check."""
+        if not product:
+            return None
         Card = self.env.get("fix.rate.card")
         if Card is None or not hasattr(Card, "price_for"):
-            return None, "manual", None
+            return None
         quotation = quotation or self.env["fix.quotation"]
         partner = None
         if quotation:
@@ -158,7 +168,7 @@ class FixQuotationLine(models.Model):
             if quotation and name in quotation._fields and quotation[name]:
                 date = quotation[name]
                 break
-        res = Card.price_for(
+        return Card.price_for(
             product,
             partner=partner or None,
             channel="quotation",
@@ -168,9 +178,6 @@ class FixQuotationLine(models.Model):
             contract=contract,
             currency=(quotation.currency_id if quotation else None) or None,
         )
-        if res["price"] is None:
-            return None, "manual", None
-        return res["price"], "rate_card", res["list_price"]
 
     def _priced_vals(self, vals, product):
         """Price a line: an empty price takes the released M11 price; a typed

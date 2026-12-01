@@ -21,5 +21,17 @@
             <field name="module">cd_settlement_ext</field>
         </record>
 
+        <!-- A02 independent audit (30 Nov 2026) M06-N1 (D18): a partial recovery
+             under no-data-no-fee is invoiced once its fee is decided (target
+             data confirmed, or the lab manager's reduced fee approved). New
+             record in a noupdate block: created on the module's upgrade. -->
+        <record id="consumer_data_case_fee_decided" model="fix.event.consumer">
+            <field name="name">M20: invoice of a partial data recovery once its fee is decided (D18)</field>
+            <field name="event_type">data_case.fee_decided</field>
+            <field name="model">fix.data.case.billing</field>
+            <field name="method">consume_data_case_fee_decided</field>
+            <field name="module">cd_settlement_ext</field>
+        </record>
+
     </data>
 </odoo>

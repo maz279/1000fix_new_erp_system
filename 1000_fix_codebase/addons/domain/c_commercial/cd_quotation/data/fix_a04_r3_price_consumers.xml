@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A04 ERP round 3 (30 Nov 2026, R3-1): M36 consumes the M11 / M37 price
+     events (M11 spec 12.3, M37 spec 12.3). Each re-checks the open (not yet
+     issued) quotations holding an item the event touches against M11 now,
+     and flags them for re-price; a flagged quotation is not submitted,
+     approved or issued until re-priced. Idempotent: recomputed from the
+     quotation as it stands. -->
+<odoo>
+    <data noupdate="1">
+
+        <record id="consumer_r3_quote_book_activated" model="fix.event.consumer">
+            <field name="name">M36: a price-book version in force re-checks open quotations</field>
+            <field name="event_type">pricing.book_activated</field>
+            <field name="model">fix.a04.quotation.price.consumers</field>
+            <field name="method">consume_pricing_book_activated</field>
+            <field name="module">cd_quotation</field>
+        </record>
+
+        <record id="consumer_r3_quote_price_changed" model="fix.event.consumer">
+            <field name="name">M36: a released price change re-checks open quotations</field>
+            <field name="event_type">pricing.price_changed</field>
+            <field name="model">fix.a04.quotation.price.consumers</field>
+            <field name="method">consume_pricing_price_changed</field>
+            <field name="module">cd_quotation</field>
+        </record>
+
+        <record id="consumer_r3_quote_item_activated" model="fix.event.consumer">
+            <field name="name">M36: an activated catalogue item re-checks open quotations</field>
+            <field name="event_type">catalogue.item_activated</field>
+            <field name="model">fix.a04.quotation.price.consumers</field>
+            <field name="method">consume_catalogue_item_activated</field>
+            <field name="module">cd_quotation</field>
+        </record>
+
+    </data>
+</odoo>

@@ -81,6 +81,15 @@ def _sub(c, **kw):
     return c.env["fix.subscription"].create(vals)  # A08's model: set up as the system
 
 
+def _expected_credit(charge, effective, old=30000.0, new=15000.0):
+    """The rule under test: (new - old) x unused days / days in the billed
+    cycle. The cycle is a calendar period, so its length is read from the
+    charge (30 or 31 days), never assumed."""
+    cycle = (charge.period_end - charge.period_start).days + 1
+    left = (charge.period_end - effective).days + 1
+    return round((new - old) * left / cycle, 2), left
+
+
 def _bill(c, sub):
     # A04 ERP M39-F9: a cycle is billed with a reviewed run's authority (the
     # guard token the run's commit carries), never from the plain button
@@ -194,9 +203,8 @@ def _credit(charge, effective):
     billed cycle. A monthly cycle is a calendar month from today, 28 to 31
     days long: the expected figure follows the cycle actually billed (the
     test assumed 30 days and failed on a 31-day month, regression 1 Dec)."""
-    cycle = (charge.period_end - charge.period_start).days + 1
-    left = (charge.period_end - effective).days + 1
-    return left, cycle, round((15000.0 - 30000.0) * left / cycle, 2)
+    credit, left = _expected_credit(charge, effective)
+    return left, (charge.period_end - charge.period_start).days + 1, credit
 
 
 def test_proration_is_computed_not_typed(c, p03):

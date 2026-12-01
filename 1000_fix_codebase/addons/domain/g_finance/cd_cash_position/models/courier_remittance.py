@@ -37,9 +37,11 @@ from .treasury_common import (
     bank_account_of,
     float_param,
     post_treasury_move,
+    posting_dims,
     require_other_person,
     require_role,
     treasury_account,
+    treasury_alert,
 )
 
 _REF_SPLIT = re.compile(r"[\s,;]+")
@@ -687,4 +689,250 @@ class FixCourierRemittance(models.Model):
             if not why:
                 raise UserError("Record the dispute reason first.")
             rec._guarded().write({"state": "disputed", "dispute_reason": why})
+        return True
+
+
+# ---------------------------------------------------------------------------
+# A02 independent audit M03-N4 (D22): courier freight reaches AP
+# ---------------------------------------------------------------------------
+# A courier's charges for legs it carried reached the books only when the
+# courier deducted them from a COD payout (Dr courier charges, above). Freight
+# on legs with no COD to net it from (prepaid storefront orders, pickups,
+# branch transfers) - the booking's charged_amount - never reached AP at all.
+# One draft AP bill per courier per batch now carries every delivered booking
+# of the courier with freight, not yet billed and not in a COD remittance; AP
+# approves and posts it (input VAT on the supplier's Mushak, AIT by the
+# vendor's tax profile) and pays it in a payment run.
+FREIGHT_PRODUCT_PARAM = "cd_cash_position.courier_freight_product"
+BILLABLE_BOOKING_STATES = ("delivered", "returned")
+
+
+class FixCourierPartnerFreight(models.Model):
+    _inherit = "fix.courier.partner"
+
+    def _fix_unbilled_freight(self):
+        """Delivered (or returned) bookings of this courier with freight to
+        pay, not billed yet, whose consignment no live courier remittance
+        covers (that freight is netted from the COD payout instead)."""
+        self.ensure_one()
+        Booking = self.env["fix.courier.booking"].sudo()
+        bookings = Booking.search(
+            [
+                ("partner_id", "=", self.id),
+                ("state", "in", BILLABLE_BOOKING_STATES),
+                ("charged_amount", ">", 0),
+                ("freight_bill_ref", "=", False),
+            ],
+            order="booked_on, id",
+        )
+        netted = self.env["fix.consignment"]
+        for remittance in (
+            self.env["fix.courier.remittance"]
+            .sudo()
+            .search([("courier_id", "=", self.id), ("state", "!=", "disputed")])
+        ):
+            netted |= remittance.consignment_ids | remittance.order_ids.carrier_consignment_id
+        return bookings.filtered(lambda b: not (b.consignment_id and b.consignment_id in netted))
+
+    def _fix_freight_product(self):
+        raw = (
+            self.env["ir.config_parameter"].sudo().get_param(FREIGHT_PRODUCT_PARAM) or ""
+        ).strip()
+        Product = self.env["product.product"].sudo()
+        product = Product
+        if raw:
+            product = Product.search([("default_code", "=", raw)], limit=1)
+            if not product and raw.isdigit():
+                product = Product.browse(int(raw)).exists()
+        if not product:
+            raise UserError(
+                "No courier freight product for AP bills: set the system parameter %s to the "
+                "service product's internal reference. Nothing is billed on a guessed product."
+                % FREIGHT_PRODUCT_PARAM
+            )
+        return product
+
+    def action_bill_freight(self):
+        """Raise one draft AP bill per courier for its unbilled freight (an
+        accountant; AP then approves and posts it). Returns the bill ids."""
+        require_role(self.env, GROUP_ACCOUNTANT, "Billing courier freight")
+        Bill = self.env.get("fix.vendor.invoice")
+        if Bill is None:
+            raise UserError(
+                "Accounts payable (M52) is not installed: courier freight cannot be billed."
+            )
+        bills = []
+        for courier in self.sudo():
+            bookings = courier._fix_unbilled_freight()
+            if not bookings:
+                continue
+            if not courier.vendor_id:
+                raise UserError(
+                    "%s has no supplier record (Supplier (AP)): link the courier to its supplier "
+                    "before its freight is billed." % courier.name
+                )
+            company = courier.company_id or self.env.company
+            unit = bookings.consignment_id.operating_unit_id[:1] or self.env[
+                "operating.unit"
+            ].sudo().search([("company_id", "=", company.id)], limit=1)
+            product = courier._fix_freight_product()
+            ref = "FREIGHT/%s/%s/%s" % (
+                courier.code or courier.id,
+                fields.Date.context_today(self),
+                bookings[:1].id,
+            )
+            bill = Bill.sudo().create(
+                {
+                    "company_id": company.id,
+                    "operating_unit_id": unit.id,
+                    "vendor_id": courier.vendor_id.id,
+                    "currency_id": (courier.currency_id or company.currency_id).id,
+                    "invoice_ref": ref,
+                    "bill_type": "non_po",
+                    "line_ids": [
+                        (
+                            0,
+                            0,
+                            {
+                                "product_id": product.id,
+                                "description": "Freight %s%s"
+                                % (
+                                    b.awb_no or b.name,
+                                    " (%s)" % b.consignment_id.name if b.consignment_id else "",
+                                ),
+                                "quantity": 1.0,
+                                "unit_price": b.charged_amount,
+                            },
+                        )
+                        for b in bookings
+                    ],
+                }
+            )
+            bookings._guarded().write({"freight_bill_ref": bill.invoice_ref})
+            bill.message_post(
+                body="Courier freight of %s: %d booking(s), BDT %.2f (M03-N4, D22)."
+                % (courier.name, len(bookings), sum(bookings.mapped("charged_amount")))
+            )
+            bills.append(bill.id)
+        return {"bill_ids": bills}
+
+
+# ---------------------------------------------------------------------------
+# A02 independent audit M03-N6: a rider's damage-claim recovery reaches the books
+# ---------------------------------------------------------------------------
+# A claim our own rider is liable for was announced for payroll and booked
+# nothing: no one owed the company the payout. On settlement the rider now owes
+# it: Dr staff receivable (the rider; cd_cash_position.account_code.rider_shortage,
+# 100203 on the live chart, as the rider COD shortage) / Cr damage-claim
+# recovery (cd_cash_position.account_code.damage_claim_recovery: the account
+# the claims' cost is booked to, chosen by finance; fail closed). Unconfigured,
+# the claim settles and finance is told; Book Rider Recovery posts it then.
+RIDER_RECOVERY_SOURCE_REF = "damage_claim_rider_recovery:%s"
+
+
+class FixDamageClaimRiderRecovery(models.Model):
+    _inherit = "fix.damage.claim"
+
+    def _claim_request_rider_recovery(self, amount):
+        result = super()._claim_request_rider_recovery(amount)
+        try:
+            with self.env.cr.savepoint():
+                self._fix_book_rider_recovery(amount)
+        except UserError as exc:
+            treasury_alert(
+                self,
+                "Rider recovery not booked",
+                "BDT %.2f is owed by rider %s for claim %s and is not on the books yet: %s "
+                "Fix it and press Book Rider Recovery."
+                % (
+                    amount,
+                    self.consignment_id.sudo().rider_id.name,
+                    self.name,
+                    exc.args[0] if exc.args else exc,
+                ),
+            )
+        return result
+
+    def _fix_rider_recovery_move(self):
+        self.ensure_one()
+        log = (
+            self.env["fix.journal.posting.log"]
+            .sudo()
+            .search(
+                [
+                    ("source", "=", "treasury"),
+                    ("source_ref", "=", RIDER_RECOVERY_SOURCE_REF % self.id),
+                ],
+                limit=1,
+            )
+        )
+        return log.move_id
+
+    def _fix_book_rider_recovery(self, amount=None):
+        self.ensure_one()
+        if self.state != "settled" or self.liability != "rider":
+            raise UserError("Claim %s is not a settled claim our rider is liable for." % self.name)
+        done = self._fix_rider_recovery_move()
+        if done:
+            return done
+        amount = round(amount if amount is not None else (self.settled_amount or 0.0), 2)
+        if amount <= 0:
+            raise UserError("Claim %s settled nothing to recover." % self.name)
+        rider = self.consignment_id.sudo().rider_id
+        partner = self.env["fix.cod.settlement"]._fix_staff_cash_partner(rider)
+        company = self.company_id
+        receivable = treasury_account(self.env, company, "rider_shortage")
+        recovery = treasury_account(self.env, company, "damage_claim_recovery")
+        journal = self.env["account.journal"].search(
+            [("type", "=", "general"), ("company_id", "=", company.id)], limit=1
+        )
+        if not journal:
+            raise UserError("Treasury posting refused: %s has no general journal." % company.name)
+        branch = (
+            self.env["fix.branch"]
+            .sudo()
+            .search([("operating_unit_id", "=", self.operating_unit_id.id)], limit=1)
+        )
+        dims = posting_dims(self.env, branch or None, self.operating_unit_id or None)
+        label = "Damage claim %s: recovered from rider %s" % (self.name, rider.name)
+        move = self.env["account.move"]._fix_post_via_m19(
+            {
+                "journal_id": journal.id,
+                "company_id": company.id,
+                "date": fields.Date.context_today(self),
+                "ref": label,
+                "line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "account_id": receivable.id,
+                            "name": label,
+                            "debit": amount,
+                            "credit": 0.0,
+                            "partner_id": partner.id,
+                        },
+                    ),
+                    (
+                        0,
+                        0,
+                        {"account_id": recovery.id, "name": label, "debit": 0.0, "credit": amount},
+                    ),
+                ],
+            },
+            "treasury",
+            source_ref=RIDER_RECOVERY_SOURCE_REF % self.id,
+            dimension_by_line={0: dict(dims), 1: dict(dims)},
+        )
+        self.message_post(
+            body="BDT %.2f booked as owed by rider %s (%s)." % (amount, rider.name, move.name)
+        )
+        return move
+
+    def action_book_rider_recovery(self):
+        """Post a settled rider-liable claim's recovery the books still lack
+        (an accountant; idempotent)."""
+        require_role(self.env, GROUP_ACCOUNTANT, "Booking a rider's damage-claim recovery")
+        for rec in self.sudo():
+            rec._fix_book_rider_recovery()
         return True

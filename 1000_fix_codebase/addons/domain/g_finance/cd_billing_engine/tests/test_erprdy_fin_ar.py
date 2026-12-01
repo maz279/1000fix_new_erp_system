@@ -239,7 +239,7 @@ def test_svc_d7_parts_revenue_on_its_own_account(c):
         )
     )
     c.env["ir.config_parameter"].sudo().set_param(
-        "cd_billing_engine.account_code.revenue_parts", "400102"
+        "cd_billing_engine.account_code.parts_revenue", "400102"
     )
     maker = as_(c, c.acct)["fix.ar.invoice"]
     i = maker.create_manual_invoice(

@@ -43,7 +43,8 @@ export const MODULE = {
     { en: 'Quotation & Handover', screens: [
       { id: 'M06-eval', en: 'Free Evaluations', bn: 'ফ্রি মূল্যায়ন', t: 'g' },
       { id: 'M06-quotes', en: 'Firm Quotations', bn: 'চূড়ান্ত কোট', t: 'g' },
-      { id: 'M06-handover', en: 'Secure Handover & Purge', bn: 'নিরাপদ হস্তান্তর', t: 'g' }
+      { id: 'M06-handover', en: 'Secure Handover & Purge', bn: 'নিরাপদ হস্তান্তর', t: 'g' },
+      { id: 'M06-fee-reductions', en: 'Reduced Fee Requests', bn: 'হ্রাসকৃত ফি অনুরোধ', t: 'g' }
     ]},
     { en: 'Backup & Destruction', screens: [
       { id: 'M06-backup', en: 'Backup Plans & Tests', bn: 'ব্যাকআপ পরিকল্পনা', t: 'g' },
@@ -66,7 +67,9 @@ export const MODULE = {
      * capture because they did not exist (FR-DTS-010, 008b, 006, 019/024,
      * 012/013) */
     'Staff Confidentiality Undertaking', 'Retention Hold', 'Recovered Data by File Type',
-    'Wipe Request', 'Restore Test', 'Backup Job Run'],
+    'Wipe Request', 'Restore Test', 'Backup Job Run',
+    /* A02 independent M06-N2 (D18): the reduced fee of a partial recovery */
+    'Reduced Fee Request'],
   cross: ['M36 recovery quotations', 'M24 evidence certificates', 'M18 e-waste routing', 'M01 data-service orders'],
   freg: {
     src: 75,
@@ -91,7 +94,7 @@ export const MODULE = {
       /* 7 FR-DTS-007 / 008: recipient and target drive, the verified
        * handover against the signed receipt, then the purge on a verified
        * wipe certificate */
-      ['7', 'Secure Handover & Purge', 7, { model: 'fix.data.recovery.case', cols: ['name', 'customer_id', 'purge_certificate_id', 'residency_zone', 'state'], screens: ['M06-handover', 'M06-retention-holds'], reports: ['Destruction & Purge Audit'], forms: ['Handover Preparation', 'Secure Handover', 'Retention Hold', 'Secure Purge'], create: 'M06-form-handover', domain: [['state', 'in', ['handover', 'purged']]] }],
+      ['7', 'Secure Handover & Purge', 7, { model: 'fix.data.recovery.case', cols: ['name', 'customer_id', 'purge_certificate_id', 'residency_zone', 'state'], screens: ['M06-handover', 'M06-retention-holds', 'M06-fee-reductions'], reports: ['Destruction & Purge Audit'], forms: ['Handover Preparation', 'Secure Handover', 'Retention Hold', 'Secure Purge', 'Reduced Fee Request'], create: 'M06-form-handover', domain: [['state', 'in', ['handover', 'purged']]] }],
       /* 8 FR-DTS-011/012/013: the plan, each job's outcome (two failures in
        * a row raise an incident) and the evidenced restore test */
       ['8', 'Backup Plans', 6, { model: 'fix.data.backup.plan', cols: ['name', 'customer_id', 'plan_type', 'rpo_hours', 'next_test_due'], screens: ['M06-backup', 'M06-restore-tests', 'M06-backup-runs'], reports: ['Backup Restore-Test Compliance'], forms: ['Backup Plan', 'Restore Test', 'Backup Job Run'] }],
@@ -142,6 +145,8 @@ export const SCREENS = {
       { m: 'action_start_recovery', l: 'Start Recovery' },
       { m: 'action_recovered', l: 'Mark Recovered' },
       { m: 'action_confirm_target_serial', l: 'Confirm Target Drive Serial', ask: 'Serial read off the target drive', kwarg: 'serial' },
+      /* A02 independent M06-N1 (D18): a partial recovery under no-data-no-fee is billed in full only once the customer confirms the target data */
+      { m: 'action_confirm_target_data', l: 'Customer Confirms Target Data (D18)', ask: 'What the customer confirmed was recovered', kwarg: 'confirmation' },
       { m: 'action_request_handover_otp', l: 'Send Handover Code' },
       { m: 'action_mark_unrecoverable', l: 'Mark Unrecoverable', ask: 'Reason (no data, no fee)', kwarg: 'reason' },
       /* A02 ERP audit M06-F1: hand-over needs the case's paid M20 invoice, or one of these */
@@ -216,6 +221,8 @@ export const SCREENS = {
      * only on the Recovery Cases list, so the console could not hand over */
     actions: [
       { m: 'action_confirm_target_serial', l: 'Confirm Target Drive Serial', ask: 'Serial read off the target drive', kwarg: 'serial' },
+      /* A02 independent M06-N1 (D18): a partial recovery under no-data-no-fee is billed in full only once the customer confirms the target data */
+      { m: 'action_confirm_target_data', l: 'Customer Confirms Target Data (D18)', ask: 'What the customer confirmed was recovered', kwarg: 'confirmation' },
       { m: 'action_request_handover_otp', l: 'Send Handover Code' },
       /* A02 ERP audit M06-F1: hand-over needs the case's paid M20 invoice, or one of these */
       /* ERP readiness (owner decision 4): hand-over on credit is decided by an Accounting
@@ -259,10 +266,10 @@ export const REPORT_ROUTES = {
 };
 
 Object.assign(SCREENS, {
-  'M06-rpt-success': { kind: 'table_report', module: 'M06', report: 'recovery_success_by_specialism', title: 'Recovery Success by Specialism', period: false },
-  'M06-rpt-cycle': { kind: 'table_report', module: 'M06', report: 'case_cycle_time', title: 'Case Cycle Time', period: false },
+  'M06-rpt-success': { kind: 'table_report', module: 'M06', report: 'recovery_success_by_specialism', title: 'Recovery Success by Specialism', period: true },
+  'M06-rpt-cycle': { kind: 'table_report', module: 'M06', report: 'case_cycle_time', title: 'Case Cycle Time', period: true },
   'M06-rpt-revenue': { kind: 'table_report', module: 'M06', report: 'data_service_revenue', title: 'Data Service Revenue', period: true },
-  'M06-rpt-destruction': { kind: 'table_report', module: 'M06', report: 'destruction_purge_audit', title: 'Destruction & Purge Audit', period: false },
+  'M06-rpt-destruction': { kind: 'table_report', module: 'M06', report: 'destruction_purge_audit', title: 'Destruction & Purge Audit', period: true },
   'M06-rpt-backup': { kind: 'table_report', module: 'M06', report: 'backup_restore_compliance', title: 'Backup Restore-Test Compliance', period: false }
 });
 
@@ -1154,7 +1161,40 @@ Object.assign(SCREENS, {
           { name: 'incident_raised', label: 'Incident Raised', readonly: true }
         ] }
     ]
-  }
+  },
+  /* A02 independent M06-N1 (D18): the reduced fee of a partial recovery */
+  'M06-fee-reductions': { kind: 'model_list', model: 'fix.data.fee.reduction', create: true,
+    title: 'Reduced Fee Requests (partial recovery)',
+    cols: ['name', 'case_id', 'quoted_fee', 'reduced_fee', 'state', 'reduced_fee_set_by_id', 'decided_by_id', 'decided_at'],
+    stateField: 'state',
+    actions: [
+      { m: 'action_request_approval', l: 'Request Lab Manager Decision', ask: 'Justification', kwarg: 'justification', states: ['draft'] },
+      { m: 'action_recall_approval', l: 'Recall Request', states: ['draft'] },
+      { m: 'action_set_reduced_fee', l: 'Set Reduced Fee (Lab Manager)', ask: 'Reduced fee in BDT', kwarg: 'amount', states: ['draft'] }
+    ] },
+  'M06-form-fee-reduction': {
+    kind: 'model_form',
+    model: 'fix.data.fee.reduction',
+    title: 'Reduced Fee Request',
+    back: 'M06-fee-reductions',
+    status: { field: 'state', labels: { draft: 'Draft', approved: 'Approved', rejected: 'Rejected' } },
+    sections: [
+      { title: 'Partial Recovery Under No-Data-No-Fee (D18)',
+        note: 'When only part of the data came back and the customer has not confirmed the target data, the case is billed the donor fee only. The case staff asks for a reduced fee with the reason; a Data Recovery Lab Manager enters the reduced figure and approves it from the inbox. The figure is always set by the deciding lab manager.',
+        fields: [
+          { name: 'case_id', required: true, label: 'Recovery Case', domain: [['state', '=', 'recovered']],
+            emptyNote: 'No case is recovered and awaiting hand-over.' },
+          { name: 'reason', required: true, label: 'What was and was not recovered', type: 'text' },
+          { name: 'quoted_fee', label: 'Quoted Recovery Fee', readonly: true },
+          { name: 'reduced_fee', label: 'Reduced Fee (set by the deciding lab manager)', readonly: true },
+          { name: 'reduced_fee_set_by_id', label: 'Reduced Fee Set By', readonly: true },
+          { name: 'state', label: 'Status', readonly: true },
+          { name: 'decided_by_id', label: 'Decided By', readonly: true },
+          { name: 'decided_at', label: 'Decided At', readonly: true }
+        ] }
+    ]
+  },
+
 });
 
 export const FORM_CHIPS = {
@@ -1182,6 +1222,7 @@ export const FORM_CHIPS = {
   'M06:Wipe Request': 'M06-form-wipe-request',
   'M06:Restore Test': 'M06-form-restore-test',
   'M06:Backup Job Run': 'M06-form-backup-run',
+  'M06:Reduced Fee Request': 'M06-form-fee-reduction',
   'M06:__by_model__': {
     'fix.data.recovery.case': 'M06-form-case',
     'fix.data.media.unit': 'M06-form-media',
@@ -1196,7 +1237,8 @@ export const FORM_CHIPS = {
     'fix.data.recovered.inventory': 'M06-form-inventory-line',
     'fix.data.wipe.request': 'M06-form-wipe-request',
     'fix.data.backup.test': 'M06-form-restore-test',
-    'fix.data.backup.run': 'M06-form-backup-run'
+    'fix.data.backup.run': 'M06-form-backup-run',
+    'fix.data.fee.reduction': 'M06-form-fee-reduction'
   },
   'M06:__by_screen__': {
     'M06-cases': 'M06-form-case',
@@ -1213,7 +1255,8 @@ export const FORM_CHIPS = {
     'M06-inventory-lines': 'M06-form-inventory-line',
     'M06-wipe-requests': 'M06-form-wipe-request',
     'M06-restore-tests': 'M06-form-restore-test',
-    'M06-backup-runs': 'M06-form-backup-run'
+    'M06-backup-runs': 'M06-form-backup-run',
+    'M06-fee-reductions': 'M06-form-fee-reduction'
   }
 };
 

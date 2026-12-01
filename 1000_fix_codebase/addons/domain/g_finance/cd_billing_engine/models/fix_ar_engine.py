@@ -58,10 +58,6 @@ AR_ACCOUNTS = {
     # (cd_settlement_ext hand-back). MD-035 4-90-10-010 "Other income" is
     # Odoo 450000, the account rentals use for damage recovery income.
     "claim_recovery": ("450000", "Damage Claim Recovery Income (liable courier)"),
-    # ERP readiness (service audit D7): parts and goods sold on an invoice are
-    # parts revenue (fix_real: 400102 Parts Sales Income), not service revenue.
-    # No default code: set where the chart has the account (post-migration).
-    "revenue_parts": (None, "Parts / Goods Sales Revenue"),
     # A08 M20-5/-6: the IFRS 9 loss allowance and its expense. No default
     # code: the chart has no account that is certainly the allowance, so a
     # write-off without a posted ECL run or this parameter expenses in full.
@@ -73,13 +69,25 @@ AR_ACCOUNTS = {
     # (cd_cash_position.account_code.cod_clearing), read when this role's own
     # parameter is unset, so both sides of the clearing are one account.
     "cod_clearing": (None, "COD Clearing (courier cash awaiting the M50 settlement)"),
+    # A02 independent audit M01-N8 / M04-N12: parts, accessories and goods on a
+    # service invoice are parts sales, as the same part sold at the counter is
+    # (cd_front_desk_finance.account_code.parts_revenue: 400102 "Parts Sales
+    # Income" on fix_real). No default code of its own: unset, they stay on
+    # the service revenue account (the behaviour before this role). The ERP
+    # readiness wave's service audit D7 asked for the same split; its
+    # post-migration names 400102 here only when neither parameter is set.
+    "parts_revenue": (None, "Parts Sales Income (stock lines of an invoice)"),
 }
 
 # Roles that fall back to another module's parameter for the SAME account
 # (no module dependency: a parameter is read, never a model).
 AR_ROLE_FALLBACK_PARAMS = {
     "cod_clearing": "cd_cash_position.account_code.cod_clearing",
+    "parts_revenue": "cd_front_desk_finance.account_code.parts_revenue",
 }
+
+# Invoice line types that are stock sold (the parts revenue role).
+PARTS_LINE_TYPES = ("part", "accessory", "goods")
 
 # The eight capture tenders (FR-ARB-019) and the GL role each clears into.
 # Two-stage model: MFS/card money lands in a CHANNEL CLEARING account and is
@@ -679,7 +687,7 @@ class FixArReceipt(models.Model):
         index=True,
         help="bKash/Nagad TrxID, cheque number, bank reference — the match key",
     )
-    receipt_date = fields.Date(default=fields.Date.today, required=True)
+    receipt_date = fields.Date(default=lambda self: _dhaka_today(), required=True)
     nid_captured = fields.Char(
         string="Customer NID (cash > BDT 50,000)",
         help="FR-ARB-026: high-value cash, at the counter or collected on delivery (G9), must "
@@ -815,7 +823,7 @@ class FixArReceipt(models.Model):
             if vals.get("name", "New") == "New":
                 vals["name"] = (
                     self.env["ir.sequence"].sudo().next_by_code("fix.ar.receipt")
-                    or "RCP/%s/New" % fields.Date.today().year
+                    or "RCP/%s/New" % _dhaka_today().year
                 )
         return super().create(vals_list)
 
@@ -1244,7 +1252,7 @@ class FixArAllocation(models.Model):
         for invoice in self.invoice_id:
             if invoice.state == "issued" and invoice.amount_residual <= 0.005:
                 receipt_refs = ", ".join(invoice.allocation_ids.mapped("receipt_id.name"))
-                invoice._guarded().write({"state": "paid", "paid_date": fields.Date.today()})
+                invoice._guarded().write({"state": "paid", "paid_date": _dhaka_today()})
                 publish(
                     invoice.env,
                     "invoice.paid",
@@ -1652,7 +1660,7 @@ class FixArAgingSnapshot(models.Model):
     company_id = fields.Many2one(
         "res.company", required=True, index=True, default=lambda self: self.env.company
     )
-    as_of_date = fields.Date(required=True, default=fields.Date.today)
+    as_of_date = fields.Date(required=True, default=lambda self: _dhaka_today())
     state = fields.Selection(
         [("draft", "Draft"), ("captured", "Captured")], default="draft", required=True
     )
@@ -1719,7 +1727,7 @@ class FixArAgingSnapshot(models.Model):
         for rec in self:
             if rec.state == "captured":
                 raise UserError("Snapshot already captured — take a new one instead")
-            on = fields.Date.to_date(as_of or rec.as_of_date or fields.Date.today())
+            on = fields.Date.to_date(as_of or rec.as_of_date or _dhaka_today())
             rec.write({"as_of_date": on})
             # ERP readiness D3/D11: the whole AR sub-ledger (invoices at
             # their raw residual, unapplied receipts, take-on by due date or
@@ -2051,7 +2059,7 @@ def compute_leakage(env, company_id=None) -> dict:
         Invoice.sudo().search([("source_model", "=", "fix.service.order")]).mapped("source_id")
     )
     unbilled = []
-    today = fields.Date.today()
+    today = _dhaka_today()
     for order in closed_orders:
         if order.id in invoiced_sources:
             continue

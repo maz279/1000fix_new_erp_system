@@ -241,8 +241,9 @@ def test_d11_an_m15_issue_against_the_job_counts(d11):
 
 
 def test_d11_unstocked_lines_are_exempt(d11):
-    """A service product, a product with no spare-part record and a free-text
-    part line are not stock: they need no issue."""
+    """A service product and a product with no spare-part record are not
+    stock: they need no issue. (A free-text part line is refused at the
+    estimate since A02-AUD1 M01-N7: a part line names its item.)"""
     w = d11
     service = w.env["product.product"].create(
         {"name": "D11 cleaning", "list_price": 200.0, "type": "service"}
@@ -255,7 +256,6 @@ def test_d11_unstocked_lines_are_exempt(d11):
         [
             dict(_part_line(w, product=service), line_type="service"),
             _part_line(w, product=loose),
-            {"line_type": "part", "description": "thermal paste", "quantity": 1, "unit_price": 30},
             LABOUR,
         ],
     )

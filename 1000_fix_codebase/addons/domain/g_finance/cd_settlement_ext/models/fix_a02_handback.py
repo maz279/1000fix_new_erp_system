@@ -737,7 +737,14 @@ class FixFinanceHandback(models.AbstractModel):
                 "%s refused: contract %s names no customer." % (label, contract.display_name)
             )
         company = report.company_id or msp.company_id
-        first = fields.Date.to_date("%s-01" % report.period_label)
+        # A02 independent audit M05-N8: the invoice was dated the 1st of the
+        # service month, which can sit in a VAT period already closed (the
+        # month's report is made after the month ends). An invoice is dated on
+        # the Dhaka business day it is raised; the service month stays in the
+        # description.
+        from odoo.addons.cd_billing_engine.models.fix_billing_engine import dhaka_date
+
+        first = dhaka_date(fields.Datetime.now())
         det = m51_determine(
             self.env,
             [

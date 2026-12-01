@@ -227,8 +227,11 @@ export const SCREENS = {
   // author); acceptance from the customer's code, the provider's e-signature
   // callback, or a signed copy recorded by someone other than the author.
   'M36-quotes': { kind: 'model_list', model: 'fix.quotation', stateField: 'state',
-    cols: ['name', 'customer_id', 'version', 'value', 'amount_total', 'margin_pct', 'valid_until', 'state', 'approval_state'],
+    cols: ['name', 'customer_id', 'version', 'value', 'amount_total', 'margin_pct', 'valid_until', 'state', 'approval_state', 'reprice_required', 'reprice_reason'],
     actions: [
+      /* A04 round 3: an M11 price, book or item event flagged this quotation; it cannot be submitted, approved or issued until re-priced */
+      { m: 'action_reprice', l: 'Re-price from M11 (flagged)', states: ['draft', 'approved'] },
+      { m: 'action_recheck_prices', l: 'Re-check Prices Against M11', states: ['draft', 'approved'] },
       { m: 'action_pull_estimate_lines', l: 'Pull Lines from Estimate', states: ['draft'] },
       { m: 'action_apply_template', l: 'Apply Template (replaces the lines)', states: ['draft'] },
       { m: 'action_apply_standard_terms', l: 'Attach the Standard Terms', states: ['draft'] },

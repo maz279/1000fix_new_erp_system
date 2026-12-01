@@ -84,7 +84,7 @@ export const SCREENS = {
   // capture audit 2026-11-19: a reading is recorded here (Subscription Officer);
   // it rates against its usage tariff, and what cannot be rated is queued.
   'M39-usage': { kind: 'model_list', model: 'fix.subscription.usage', stateField: 'state',
-    cols: ["subscription_id", "period_start", "period_end", "metric", "line_id", "quantity", "committed", "overage_charge", "source_module", "state", "charge_id"],
+    cols: ["subscription_id", "period_start", "period_end", "metric", "line_id", "quantity", "committed", "overage_charge", "source_module", "state", "charge_id", "late", "late_closed_charge_id", "rated_period_start", "rated_period_end", "late_note"],
     actions: [{ m: 'action_rerate', l: 'Re-rate', states: ['exception'] }] },
   'M39-usage-exceptions': { kind: 'model_list', model: 'fix.subscription.usage', create: false, stateField: 'state',
     domain: [['state', '=', 'exception']],
@@ -440,6 +440,12 @@ export const SCREENS = {
         { name: 'metric', label: 'Metric', required: true },
         { name: 'quantity', label: 'Used Quantity', required: true },
         { name: 'committed', label: 'Committed Quantity (no tariff only)', required: true },
+        /* A04 round 3 FR-SUB-025: late usage is re-rated into the next open period, never into the closed charge */
+        { name: 'late', label: 'Late Usage (its period was already billed)', readonly: true },
+        { name: 'late_closed_charge_id', label: 'Closed Charge It Missed', readonly: true },
+        { name: 'rated_period_start', label: 'Re-rated Into Period From', readonly: true },
+        { name: 'rated_period_end', label: 'Re-rated Into Period To', readonly: true },
+        { name: 'late_note', label: 'Late Usage Explanation', readonly: true },
         { name: 'overage_quantity', label: 'Overage (computed)', readonly: true },
         { name: 'source_module', label: 'Source', required: true },
         { name: 'source_key', label: 'Source Record Key (duplicates refused)' },

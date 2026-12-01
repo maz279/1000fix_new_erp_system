@@ -55,3 +55,8 @@ from . import fix_so_settlement_ext
 # uncollected-device crons, the on-site completion (D4) and the M15 part
 # reservation. Reads the settlement rules above, so it imports after them.
 from . import fix_so_a02r2
+
+# isort: split
+# A02 independent audit AUD1 (30 Nov 2026): cost and margin, OU stamping, the
+# warranty hand-over and the estimate stock-line item rule. Imports last.
+from . import fix_so_aud1

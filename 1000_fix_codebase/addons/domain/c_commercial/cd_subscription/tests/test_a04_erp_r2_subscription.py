@@ -52,6 +52,8 @@ def s(odoo_env):
     x.partner = env["res.partner"].create({"name": "R2 Customer %s" % TAG, "email": "r2@x.test"})
     x.officer = _user(env, ou, "officer", SUB_OFFICER)
     x.acct = _user(env, ou, "acct", BILLING)
+    # A02 M05-N10: a decrease is a real credit on the cycle, decided under DOFA
+    x.tier1 = _user(env, ou, "tier1", BILLING, "cd_entity_config.group_dofa_tier_1")
     x.manager = _user(env, ou, "cmgr", CONTRACT_MANAGER)
     x.plain = _user(env, ou, "plain")
     env["ir.config_parameter"].sudo().set_param("cd_subscription.price_change_notice_days", "30")
@@ -80,7 +82,8 @@ def _change(s, sub, amount, **kw):
 
 
 def _approve(s, pro):
-    approve_via_inbox(pro, s.acct, requester=s.officer)
+    credit = pro.sudo()._dofa_current_tier() not in (False, "tier_0")
+    approve_via_inbox(pro, s.tier1 if credit else s.acct, requester=s.officer)
     return pro
 
 

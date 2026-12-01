@@ -56,6 +56,7 @@ export const MODULE = {
     ]},
     { en: 'Commerce Marketing', screens: [
       { id: 'M38-promos', en: 'Checkout Promotions (from M11)', bn: 'প্রমোশন (M11)', t: 'g' },
+      { id: 'M38-promotion-uses', en: 'Promotion Spend by Order', bn: 'অর্ডার অনুযায়ী প্রমোশন ব্যয়', t: 'g' },
       { id: 'M38-recovery', en: 'Abandoned-Cart Recovery', bn: 'কার্ট রিকভারি', t: 'r' },
       { id: 'M38-recovery-attempts', en: 'Recovery Contacts', bn: 'রিকভারি যোগাযোগ', t: 'g' }
     ]}
@@ -69,7 +70,7 @@ export const MODULE = {
     ['1', 'Storefront & Browse', 12, { model: 'fix.storefront.content', cols: ['name', 'content_type', 'slot', 'audience', 'valid_from', 'valid_to', 'state'], screens: ['M38-content', 'M38-storefront', 'M38-rpt-funnel'], reports: ['Funnel & Conversion'], forms: ['Storefront Content'] }],
     ['2', 'Merchandising', 7, { model: 'fix.storefront.collection', cols: ['name', 'collection_type', 'anchor_product_id', 'valid_from', 'valid_to', 'state'], screens: ['M38-collections', 'M38-merch', 'M38-compat'], reports: ['Refurb GMV by Grade'], forms: ['Storefront Collection'] }],
     ['3', 'Cart', 9, { model: 'fix.storefront.cart', cols: ['name', 'channel', 'customer_id', 'state', 'total', 'order_id'], screens: ['M38-carts'], reports: ['Abandonment Recovery Rate'], forms: ['Assisted Cart'] }],
-    ['4', 'Checkout & Payments', 14, { model: 'fix.storefront.cod.rule', cols: ['name', 'max_order_value', 'history_value', 'min_delivered_orders', 'max_open_cod_orders', 'state'], screens: ['M38-cod-rules', 'M38-checkout', 'M38-promos', 'M38-rpt-pay', 'M38-orders'], reports: ['Payment Method Mix', 'Funnel & Conversion'], forms: ['COD Rule'] }],
+    ['4', 'Checkout & Payments', 14, { model: 'fix.storefront.cod.rule', cols: ['name', 'max_order_value', 'history_value', 'min_delivered_orders', 'max_open_cod_orders', 'state'], screens: ['M38-cod-rules', 'M38-checkout', 'M38-promos', 'M38-promotion-uses', 'M38-rpt-pay', 'M38-orders'], reports: ['Payment Method Mix', 'Funnel & Conversion'], forms: ['COD Rule'] }],
     ['5', 'Online Orders', 9, { model: 'fix.storefront.order', cols: ['name', 'customer_id', 'order_date', 'total_amount', 'shipping_method', 'state'], screens: ['M38-orders', 'M38-order-changes'], reports: ['Payment Method Mix'], forms: ['Online Order', 'Order Change'], create: 'M38-form-order-change', createLabel: 'Request Order Change' }],
     ['6', 'Stock Exposure', 6, { model: 'fix.stock.exposure.policy', cols: ['name', 'product_id', 'category_id', 'buffer_qty', 'buffer_pct', 'enabled', 'state'], screens: ['M38-exposure', 'M38-stock', 'M38-rpt-refurb'], reports: ['Refurb GMV by Grade'], forms: ['Stock Exposure Policy'] }],
     ['7', 'Returns & RMA', 9, { model: 'fix.storefront.rma', cols: ['name', 'state', 'customer_id', 'order_id', 'reason', 'requested_on', 'refund_amount'], screens: ['M38-returns', 'M38-storefront-return', 'M38-return-policies', 'M38-rpt-rma'], reports: ['RMA & Returns Report'], forms: ['RMA Request', 'Return Policy'] }],
@@ -203,6 +204,10 @@ export const SCREENS = {
       { m: 'action_record_client_approval', l: 'Record Client Approval', states: ['open', 'checkout'] },
       { m: 'action_place_assisted_order', l: 'Place Order', states: ['open', 'checkout'] }
     ] },
+  // A04 round 3 (R3-2): each order's spend of each M11 promotion and what a
+  // cancel or refund gave back. Server-written ledger, read only.
+  'M38-promotion-uses': { kind: 'model_list', model: 'fix.storefront.promotion.use', create: false,
+    cols: ['order_id', 'order_line_id', 'promotion_id', 'kind', 'quantity', 'amount', 'released_qty', 'released_amount', 'counts_use', 'use_released'] },
   'M38-recovery-attempts': { kind: 'model_list', model: 'fix.storefront.recovery.attempt',
     cols: ['cart_id', 'customer_id', 'cart_total', 'channel', 'outcome', 'contacted_by_id', 'contacted_at', 'converted'] },
   'M38-service-bookings': { kind: 'model_list', model: 'fix.storefront.service.booking', stateField: 'state',
@@ -325,6 +330,23 @@ export const SCREENS = {
     title: 'E-Commerce Return Merchandise Authorisation (RMA)',
     back: 'M38-returns',
     status: { field: 'state' },
+    /* A04 ERP round 3: the RMA names the order lines and units it takes back,
+     * as a return does; more units than were sold (across returns and RMAs)
+     * are refused, and restock and the M20 credit follow the lines. */
+    grids: [
+      { field: 'line_ids', tab: 'rma_header', title: 'Lines Returned',
+        addLabel: '+ Add line',
+        empty: 'No line named: the whole order is returned.',
+        note: 'One row per order line returned. Paid per Unit, the line refund, the credited share and the restock are set by the system.',
+        fields: [
+          { name: 'order_line_id', label: 'Order Line', required: true },
+          { name: 'quantity', label: 'Units Returned', required: true },
+          { name: 'unit_refund', label: 'Paid per Unit', readonly: true },
+          { name: 'amount', label: 'Line Refund', readonly: true },
+          { name: 'credit_amount', label: 'Credited (M20)', readonly: true },
+          { name: 'restock_state', label: 'Restock', readonly: true }
+        ] }
+    ],
     tabs: [
       { id: 'rma_header', label: '1. Return Request', bn: '১. ফেরতের আবেদন', icon: '↩️', badge: '4' },
       { id: 'inspection_refund', label: '2. Inspection & Refund Value', bn: '২. পরিদর্শন ও ফেরত মূল্য', icon: '🔍', badge: '3' },

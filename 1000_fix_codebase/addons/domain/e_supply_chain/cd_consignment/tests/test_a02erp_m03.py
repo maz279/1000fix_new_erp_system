@@ -292,6 +292,8 @@ def test_f10_a_settlement_elsewhere_reopens_the_tier(w):
     # a second claim on the same leg: 2,000 of insured value left for it
     a = w.claim(3000.0, consignment=b.consignment_id)
     assert a._claim_ceiling() == 2000.0
+    # A02 independent audit M03-N5: above the cover only with a Tier 4 override
+    a.with_user(w.approver).action_override_ceiling(reason="Invoice shows more", amount=3000)
     a.with_user(w.clerk).action_request_approval()
     approve_via_inbox(a, w.approver, requester=w.clerk)
     a.with_user(w.manager).action_settle()

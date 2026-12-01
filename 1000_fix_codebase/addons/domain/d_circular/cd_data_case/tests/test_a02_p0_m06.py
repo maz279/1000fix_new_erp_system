@@ -550,7 +550,11 @@ def test_W5_a_log_changed_after_verification_voids_it(m6):
     case = m6.to_handover(m6.new_case(serial="WD-S-%d" % m6.n))
     cert, att = m6.purge_cert(case)
     assert not case._m06_purge_denial(cert)
-    att.with_user(m6.tech).write({"raw": b"wipe FAILED - 12 bad sectors"})
+    # A02 independent audit M06-N3: a user can no longer rewrite the log of a
+    # verified certificate; a change below the ORM user layer is still caught
+    with pytest.raises(UserError, match="evidence is frozen"):
+        att.with_user(m6.tech).write({"raw": b"wipe FAILED - 12 bad sectors"})
+    att.sudo().write({"raw": b"wipe FAILED - 12 bad sectors"})
     cert.invalidate_recordset()
     assert not cert.evidence_intact
     with pytest.raises(UserError, match="verification is void"):

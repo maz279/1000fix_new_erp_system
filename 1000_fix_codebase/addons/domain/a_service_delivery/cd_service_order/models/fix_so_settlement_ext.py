@@ -41,6 +41,27 @@ class FixServiceOrderSettlementRules(models.Model):
             return self._fix_record_topup(amount, reference, source)
         if self.payment_settlement_state == "partial":
             return self._fix_record_balance(amount, reference, source)
+        if (
+            self.payment_settlement_state == "settled"
+            and not self.settlement_verified
+            and not (source == "m20_receipt" and (reference or "").strip() == self.invoice_ref)
+        ):
+            # A02-AUD1 (S1 cross-finding): an unverified claim (a technician's
+            # field collection, a rider's cash on delivery) is money someone
+            # holds. A second payment overwrote it and orphaned that cash; it
+            # is verified (Verify Settlement, or the M20 receipt of the same
+            # reference) or voided first.
+            raise UserError(
+                "Order %s already holds an unverified BDT %.2f payment (%s, %s) that someone "
+                "collected: a cashier verifies it (Verify Settlement) or it is voided before "
+                "another payment is taken."
+                % (
+                    self.name,
+                    self.amount_settled_bdt or 0.0,
+                    self.settlement_source or "-",
+                    self.invoice_ref or "-",
+                )
+            )
         due = self._fix_amount_due()
         if source == "field_collection" and due > CENT and 0 < amount < due - CENT:
             # D3: part of the amount due, taken on site

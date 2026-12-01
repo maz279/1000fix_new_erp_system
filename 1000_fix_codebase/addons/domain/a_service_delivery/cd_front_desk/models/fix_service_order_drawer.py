@@ -121,18 +121,22 @@ class FixServiceOrderDrawer(models.Model):
                 "Cash on delivery is recorded as a COD settlement (source 'cod') on the "
                 "delivery leg, not as a %s payment." % source
             )
-        # a top-up adds to what was paid (a part payment or a settlement): the
-        # drawer takes the difference
-        before = (
-            self.amount_settled_bdt or 0.0
-            if self.payment_settlement_state in ("settled", "partial") and self.settlement_verified
-            else 0.0
-        )
         result = super()._fix_record_settlement(amount_bdt, reference, source)
-        if source in ("counter", "field_collection", COD_TENDER) and not before:
+        # A02 independent audit M04-N1 (P0): the drawer takes exactly the money
+        # THIS call took. It took "settled now less settled before", where
+        # "before" counted only VERIFIED money: the balance of an order part-paid
+        # on site (unverified) put the technician's part into the drawer too
+        # (+1,500 for a 1,000 balance), and the count later showed it short.
+        # The order module refuses a counter amount that is not exactly what
+        # is due (settlement, balance or top-up), so the amount IS the cash.
+        taken = round(float(amount_bdt or 0.0), 2)
+        # the tender describes the order's first payment: it is (re)written
+        # only when this call's money is all the order now holds (a first
+        # payment, or one that replaced an unverified claim)
+        holds_only_this = abs((self.amount_settled_bdt or 0.0) - taken) <= 0.005
+        if source in ("counter", "field_collection", COD_TENDER) and holds_only_this:
             self._guarded().write({"settlement_tender": tender})
         if source == "counter":
-            taken = round((self.amount_settled_bdt or 0.0) - before, 2)
             if tender == "cash":
                 self._fd_post_counter_cash(taken)
             else:
@@ -169,10 +173,13 @@ class FixServiceOrderDrawer(models.Model):
                 "Order %s belongs to %s, which is not one of your operating units: its "
                 "settlement is verified at its own branch." % (order.name, unit.display_name)
             )
+        # M04-N1: the counter may have taken the balance of an order whose
+        # field part (cash) is still unverified; the order's source is then
+        # "counter", but the unverified money is still the technician's cash
         if (
             order.payment_settlement_state in ("settled", "partial")
             and not order.settlement_verified
-            and order.settlement_source == "field_collection"
+            and order.settlement_source in ("field_collection", "counter")
             and (order.settlement_tender or "cash") == "cash"
         ):
             FieldOrder = self.env.get("fix.field.order")

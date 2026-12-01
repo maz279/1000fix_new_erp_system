@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from decimal import ROUND_HALF_UP, Decimal
 
 from odoo import api, fields, models
@@ -53,10 +54,23 @@ from odoo.addons.cd_inventory.models.fix_inventory_approval import (
 from odoo.addons.cd_tax_engine_bd.models import tax_logic
 from odoo.addons.cd_tax_engine_bd.models.fix_tax_engine import normalize_bin, valid_bin
 from odoo.exceptions import UserError
+from psycopg2 import errors as pg_errors
 
 from .fix_engine_ext import SOURCE
 
 _logger = logging.getLogger(__name__)
+
+# A02 independent audit M04-N15: under load the Mushak 6.3 leg hit a lock on
+# the statutory sequence (ir_sequence_date_range ... FOR UPDATE NOWAIT, held by
+# another counter's posting for a few milliseconds), and the sale went to
+# Pending until the hourly job. A leg refused by a lock is now retried after a
+# short wait (savepoint rolled back each time), then left pending as before.
+LOCK_ERRORS = (
+    pg_errors.LockNotAvailable,
+    pg_errors.SerializationFailure,
+    pg_errors.DeadlockDetected,
+)
+LOCK_RETRY_WAITS = (0.2, 0.5, 1.0)
 
 CENT = Decimal("0.01")
 DHAKA = "Asia/Dhaka"
@@ -403,8 +417,7 @@ class FixCounterSalePosting(models.Model):
         problems = []
         for leg in sale._cdff_todo():
             try:
-                with self.env.cr.savepoint():
-                    getattr(sale, "_cdff_leg_%s" % leg)()
+                sale._cdff_run_leg(leg)
             except Exception as exc:
                 if not isinstance(exc, UserError | ValueError):
                     _logger.exception("counter sale %s: %s leg failed", sale.name, leg)
@@ -412,6 +425,24 @@ class FixCounterSalePosting(models.Model):
                 if leg == "stock" and sale.stock_state == "none":
                     sale._guarded().write({"stock_state": "pending"})
         sale._cdff_record(problems)
+
+    def _cdff_run_leg(self, leg):
+        """One leg on its own savepoint; a lock held by a concurrent posting
+        (the Mushak / journal sequences) is waited out a few times."""
+        waits = list(LOCK_RETRY_WAITS)
+        while True:
+            try:
+                with self.env.cr.savepoint():
+                    return getattr(self, "_cdff_leg_%s" % leg)()
+            except LOCK_ERRORS:
+                if not waits:
+                    raise
+                wait = waits.pop(0)
+                _logger.info(
+                    "counter sale %s: %s leg waited %.1fs for a lock", self.name, leg, wait
+                )
+                time.sleep(wait)
+                self.invalidate_recordset()
 
     def _cdff_record(self, problems):
         self.ensure_one()

@@ -177,9 +177,10 @@ class FixStorefrontCartCheckout(models.Model):
         }
 
     def _sf_voucher_discount(self, voucher_code):
-        """{promotion, code, excl, incl, shares} of the checkout voucher on this
-        cart, through the M11 promotion engine. `shares` maps each covered cart
-        line to the VAT-inclusive amount taken off it. Raises UserError when the
+        """{promotion, code, excl, incl, shares, excl_shares} of the checkout
+        voucher on this cart, through the M11 promotion engine. `shares` maps
+        each covered cart line to the VAT-inclusive amount taken off it
+        (`excl_shares`: VAT-exclusive). Raises UserError when the
         code is not a usable checkout voucher of the company, or covers nothing."""
         self.ensure_one()
         code = (voucher_code or "").strip()
@@ -209,7 +210,7 @@ class FixStorefrontCartCheckout(models.Model):
         base_total = sum(r[1] for r in rows)
         wanted = promo.discount_on(base_total)
         currency = self.currency_id
-        shares, excl_total, incl_total = {}, 0.0, 0.0
+        shares, excl_shares, excl_total, incl_total = {}, {}, 0.0, 0.0
         for line, base, room in rows:
             share = min(money(wanted * base / base_total), money(room))
             if share <= 0.005:
@@ -217,6 +218,7 @@ class FixStorefrontCartCheckout(models.Model):
             incl = currency.round(share * line.unit_price / line.unit_price_excl)
             incl = min(incl, currency.round(line.subtotal - 0.01))
             shares[line.id] = incl
+            excl_shares[line.id] = share
             excl_total += share
             incl_total += incl
         if incl_total <= 0.005:
@@ -230,6 +232,9 @@ class FixStorefrontCartCheckout(models.Model):
             "excl": money(excl_total),
             "incl": currency.round(incl_total),
             "shares": shares,
+            # A04 ERP round 3: each line's VAT-exclusive share, the budget it
+            # spent (released by line on a return)
+            "excl_shares": excl_shares,
         }
 
     def _sf_voucher_room(self, line, variant, Card):
@@ -237,11 +242,6 @@ class FixStorefrontCartCheckout(models.Model):
         the floor and no further, as M11 stops a promotion at it."""
         floor = Card._floor_info(variant, company=self.company_id)["floor"] or 0.0
         return max(0.0, (line.unit_price_excl - floor) * line.quantity)
-
-    def _sf_spend_voucher(self, quote):
-        """The voucher's use and budget are spent by the order it priced."""
-        if quote["discount"]:
-            quote["discount"]["promotion"].sudo().consume(quote["discount"]["excl"])
 
     def _sf_checkout_quote(self, shipping_method, voucher_code=None):
         """What the customer pays, priced by the server now: the goods (the
@@ -379,19 +379,32 @@ class FixStorefrontOrderCheckout(models.Model):
 
 # =========================================================================
 # M38-F8: per-line returns
+#
+# A04 ERP round 3: the legacy RMA (fix.storefront.rma) names its lines too.
+# A return line belongs to exactly one return OR one RMA; both share the
+# refund lifecycle (fix.storefront.refund.mixin), so restock and the M20
+# credit note follow the lines the same way (cd_storefront_finance) - one
+# money path. The units ever returned of an order line are counted across
+# both models, so the two together never take back more than was sold.
 # =========================================================================
+PARENT_FIELDS = ("return_id", "rma_id")
+
+
 class FixStorefrontReturnLine(models.Model):
     _name = "fix.storefront.return.line"
     _description = "Storefront Return Line"
-    _order = "return_id, id"
+    _order = "return_id, rma_id, id"
 
-    return_id = fields.Many2one(
-        "fix.storefront.return", required=True, ondelete="cascade", index=True
-    )
+    return_id = fields.Many2one("fix.storefront.return", ondelete="cascade", index=True)
+    rma_id = fields.Many2one("fix.storefront.rma", string="RMA", ondelete="cascade", index=True)
     company_id = fields.Many2one(
-        "res.company", related="return_id.company_id", store=True, index=True, readonly=True
+        "res.company",
+        compute="_compute_company",
+        store=True,
+        index=True,
+        readonly=True,
     )
-    currency_id = fields.Many2one(related="return_id.currency_id", readonly=True)
+    currency_id = fields.Many2one("res.currency", compute="_compute_currency", readonly=True)
     order_line_id = fields.Many2one(
         "fix.storefront.order.line",
         string="Order Line",
@@ -431,13 +444,35 @@ class FixStorefrontReturnLine(models.Model):
         readonly=True,
     )
 
-    _TERMS = frozenset({"return_id", "order_line_id", "quantity"})
+    _one_parent = models.Constraint(
+        "CHECK ((return_id IS NULL) != (rma_id IS NULL))",
+        "A return line belongs to one return or one RMA.",
+    )
+
+    _TERMS = frozenset({"return_id", "rma_id", "order_line_id", "quantity"})
     _SERVER = frozenset({"unit_refund", "credit_amount", "restock_state"})
+
+    @api.depends("return_id.company_id", "rma_id.company_id")
+    def _compute_company(self):
+        for rec in self:
+            rec.company_id = (rec.return_id or rec.rma_id).company_id
+
+    @api.depends("return_id.currency_id", "rma_id.currency_id")
+    def _compute_currency(self):
+        for rec in self:
+            parent = rec.return_id or rec.rma_id
+            rec.currency_id = parent.currency_id or self.env.ref("base.BDT")
+
+    def _sf_parent(self):
+        """The return or RMA this line belongs to."""
+        self.ensure_one()
+        return self.return_id or self.rma_id
 
     @api.depends("quantity", "unit_refund")
     def _compute_amount(self):
         for rec in self:
-            rec.amount = rec.currency_id.round((rec.quantity or 0.0) * (rec.unit_refund or 0.0))
+            currency = rec.currency_id or self.env.ref("base.BDT")
+            rec.amount = currency.round((rec.quantity or 0.0) * (rec.unit_refund or 0.0))
 
     @api.model
     def _unit_paid(self, order_line):
@@ -446,15 +481,24 @@ class FixStorefrontReturnLine(models.Model):
             return 0.0
         return money((order_line.net_subtotal or 0.0) / order_line.quantity)
 
+    @api.model
+    def _sf_parent_of(self, vals):
+        if vals.get("return_id"):
+            return self.env["fix.storefront.return"].sudo().browse(vals["return_id"])
+        if vals.get("rma_id"):
+            return self.env["fix.storefront.rma"].sudo().browse(vals["rma_id"])
+        return None
+
     @api.model_create_multi
     def create(self, vals_list):
-        Return = self.env["fix.storefront.return"].sudo()
         OrderLine = self.env["fix.storefront.order.line"].sudo()
         for vals in vals_list:
-            ret = Return.browse(vals.get("return_id") or [])
-            if ret and ret.state != "requested":
+            if bool(vals.get("return_id")) == bool(vals.get("rma_id")):
+                raise ValidationError("A return line belongs to one return or one RMA.")
+            parent = self._sf_parent_of(vals)
+            if parent and parent.state != "requested":
                 raise UserError(
-                    "%s is authorised: the lines it returns are fixed." % ret.display_name
+                    "%s is authorised: the lines it returns are fixed." % parent.display_name
                 )
             for name in self._SERVER:
                 vals.pop(name, None)
@@ -468,11 +512,13 @@ class FixStorefrontReturnLine(models.Model):
             raise UserError("What the customer paid for a line is read from the order.")
         if self._TERMS & set(vals):
             for rec in self:
-                if rec.return_id.state != "requested":
+                if rec._sf_parent().state != "requested":
                     raise UserError(
                         "%s is authorised: the lines it returns are fixed."
-                        % rec.return_id.display_name
+                        % rec._sf_parent().display_name
                     )
+            if PARENT_FIELDS[0] in vals or PARENT_FIELDS[1] in vals:
+                raise UserError("A return line stays on the return or RMA it was raised on.")
             if "order_line_id" in vals:
                 vals = dict(vals)
                 vals["unit_refund"] = self._unit_paid(
@@ -482,30 +528,34 @@ class FixStorefrontReturnLine(models.Model):
 
     def unlink(self):
         for rec in self:
-            if rec.return_id.state != "requested":
+            if rec._sf_parent().state != "requested":
                 raise UserError(
-                    "%s is authorised: the lines it returns are fixed." % rec.return_id.display_name
+                    "%s is authorised: the lines it returns are fixed."
+                    % rec._sf_parent().display_name
                 )
         return super().unlink()
 
     @api.model
     def _sf_live_returned(self, order_line, exclude=None):
-        """Units of `order_line` named by live (not rejected) returns."""
+        """Units of `order_line` named by live (not rejected) returns and RMAs."""
         lines = (
             self.sudo()
-            .search([("order_line_id", "=", order_line.id), ("return_id.state", "!=", "rejected")])
-            .filtered(lambda r: not exclude or r not in exclude)
+            .search([("order_line_id", "=", order_line.id)])
+            .filtered(
+                lambda r: r._sf_parent().state != "rejected" and (not exclude or r not in exclude)
+            )
         )
         return sum(lines.mapped("quantity"))
 
-    @api.constrains("order_line_id", "quantity", "return_id")
+    @api.constrains("order_line_id", "quantity", "return_id", "rma_id")
     def _check_line(self):
         for rec in self.sudo():
             line = rec.order_line_id
-            if line.order_id != rec.return_id.order_id:
+            parent = rec._sf_parent()
+            if line.order_id != parent.order_id:
                 raise ValidationError(
                     "%s returns a line of order %s, not of %s."
-                    % (rec.return_id.display_name, line.order_id.name, rec.return_id.order_id.name)
+                    % (parent.display_name, line.order_id.name, parent.order_id.name)
                 )
             if line.line_type != "product":
                 raise ValidationError(
@@ -521,7 +571,7 @@ class FixStorefrontReturnLine(models.Model):
                 raise ValidationError(
                     "%s: %s unit(s) of %s are returned in all, but order %s sold %s."
                     % (
-                        rec.return_id.display_name,
+                        parent.display_name,
                         _qty(returned),
                         line.product_id.display_name,
                         line.order_id.name,
@@ -532,6 +582,50 @@ class FixStorefrontReturnLine(models.Model):
 
 def _qty(value):
     return ("%.4f" % (value or 0.0)).rstrip("0").rstrip(".")
+
+
+def _check_lines_bound_the_refund(records):
+    """A return or RMA that names its lines refunds at most what the customer
+    paid for them; and one order is returned either line by line or as a
+    whole - across both return models - never both (the whole-order restock
+    would bring the named lines back twice)."""
+    for rec in records:
+        if rec.state == "rejected":
+            continue
+        if rec.line_ids:
+            cap = sum(rec.line_ids.mapped("amount"))
+            if (rec.refund_amount or 0.0) > cap + 0.005:
+                raise ValidationError(
+                    "%s: the refund of BDT %.2f exceeds the BDT %.2f the customer paid for "
+                    "the lines returned." % (rec.name, rec.refund_amount or 0.0, cap)
+                )
+        if not rec.order_id:
+            continue
+        others = []
+        for model in ("fix.storefront.return", "fix.storefront.rma"):
+            found = (
+                rec.env[model]
+                .sudo()
+                .search([("order_id", "=", rec.order_id.id), ("state", "!=", "rejected")])
+            )
+            if model == rec._name:
+                found -= rec.sudo()
+            others.extend(found)
+        if others and any(bool(o.line_ids) != bool(rec.line_ids) for o in others):
+            raise ValidationError(
+                "Order %s is already being returned %s: name the lines returned on every "
+                "return of it, or on none."
+                % (
+                    rec.order_id.name,
+                    "line by line" if any(o.line_ids for o in others) else "as a whole",
+                )
+            )
+
+
+def _default_refund_from_lines(records):
+    """A return that names its lines asks, by default, for what they cost."""
+    for rec in records.filtered(lambda r: r.line_ids and not r.refund_amount):
+        rec.write({"refund_amount": sum(rec.line_ids.mapped("amount"))})
 
 
 class FixStorefrontReturnLines(models.Model):
@@ -550,45 +644,12 @@ class FixStorefrontReturnLines(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
-        # a return that names its lines asks, by default, for what they cost
-        for rec in records.filtered(lambda r: r.line_ids and not r.refund_amount):
-            rec.write({"refund_amount": sum(rec.line_ids.mapped("amount"))})
+        _default_refund_from_lines(records)
         return records
 
     @api.constrains("line_ids", "refund_amount", "order_id", "state")
     def _check_lines_bound_the_refund(self):
-        """A return that names its lines refunds at most what the customer
-        paid for them; and one order is returned either line by line or as a
-        whole, never both (the whole-order restock would bring the named
-        lines back twice)."""
-        for rec in self:
-            if rec.state == "rejected":
-                continue
-            if rec.line_ids:
-                cap = sum(rec.line_ids.mapped("amount"))
-                if (rec.refund_amount or 0.0) > cap + 0.005:
-                    raise ValidationError(
-                        "%s: the refund of BDT %.2f exceeds the BDT %.2f the customer paid for "
-                        "the lines returned." % (rec.name, rec.refund_amount or 0.0, cap)
-                    )
-            if not rec.order_id:
-                continue
-            others = self.sudo().search(
-                [
-                    ("order_id", "=", rec.order_id.id),
-                    ("id", "!=", rec.id),
-                    ("state", "!=", "rejected"),
-                ]
-            )
-            if others and any(bool(o.line_ids) != bool(rec.line_ids) for o in others):
-                raise ValidationError(
-                    "Order %s is already being returned %s: name the lines returned on every "
-                    "return of it, or on none."
-                    % (
-                        rec.order_id.name,
-                        "line by line" if others.filtered("line_ids") else "as a whole",
-                    )
-                )
+        _check_lines_bound_the_refund(self)
 
     def _sf_restock_graded_stock(self, condition):
         """A05's refurbished return path, unchanged for a whole-order return.

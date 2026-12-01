@@ -1,0 +1,170 @@
+2026-11-30 06:18:33,547 67064 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:18:39,272 67064 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:18:44,861 67064 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+agent OUs 58 tech OUs ['Main Operating Unit', 'OU Chattogram CSC']
+M01 QC inspector chosen adnan.mahmood@1000fix.com workshop qc? False ws manager? False
+device models on DB 0
+OK   M01 agent creates+intakes order -> 983
+order SO000948 intake OU False SLA policy M01 default service-order SLA (no specific policy matched) resolution deadline 2026-12-03 06:18:51 intake 2026-11-30 06:18:51
+SLA instances [('first_response', 8.0, False, '2026-11-30 06:18:51', '2026-11-30 14:18:51'), ('resolution', 72.0, False, '2026-11-30 06:18:51', '2026-12-03 06:18:51')]
+TECH can read order: True
+CASHIER can read order: True
+part APAC-Mic-SD-1140985 cost 970.0 product 20997 [APAC-Mic-SD-1140985] Apacer 128GB microSDXC UHS-I U1, Class10, R85 (AP128GMCSX10U5-R)-1140985 standard_price 0.0
+OK   M01 tech starts diagnostic -> None
+GATE FLOOR: part with product at BDT 100 (< cost 970) -> UserError APAC-Mic-SD-1140985 cannot be sold at BDT 100.00: the floor is BDT 970.00 (M15 cost 970.00 + 0% margin floor). A lower price needs a below-floor override approved for this document line (BRU-PRC-04).
+OK   FLOOR: part WITHOUT product at BDT 1 -> (26, 1151.15, [(1.0, False), (1000.0, 40251)])
+price_for {'price': None, 'source': 'none', 'floor': 970.0, 'floor_basis': 'M15 cost 970.00 + 0% margin floor', 'cost': 970.0, 'reason': 'no released M11 price for APAC-Mic-SD-1140985 on 2026-11-30 (no rate card of company 1000Fix Services Limited in BDT, no labour rate for its standard repair time, and no parts scheme)'}
+OK   M01 tech estimate part 1500 + labour 1000 -> (27, 2875.0, [(1500.0, 20997), (1000.0, 40251)])
+estimate 2875.0 vat 375.0 lines [('part', 1500.0, 20997), ('labour', 1000.0, 40251)]
+OK   M01 order request estimate (tech) -> None
+OK   M01 estimate send (tech) -> None
+GATE SoD: tech approves own estimate (2875 < 5000) -> UserError Segregation of duties: you prepared estimate SO000948 · Estimate v1, so you cannot approve it on your own word. Take the customer's approval code (Send / Verify Customer OTP), or have another member of staff record the approval.
+OK   M01 agent approves estimate -> None
+order after approve approved due 2875.0
+OK   M31 tech creates workshop job -> 74
+job WSJ/2026/00074 draft OU False company 1000Fix Services Limited equipment comodel fix.equipment
+GATE M31 tech intake/diag/bench/start repair -> UserError Job WSJ/2026/00074 cannot be booked in without the device's condition at book-in and the accessories received (or 'received without accessories').
+    (sudo fallback) -> in_repair
+order follows job: in_repair
+OK   M31/M15 tech consumes part -> (9, 970.0, 'consumed')
+OK   M31 tech books 60 min clock -> (60.0, 500.0)
+job cost: parts 970.0 labour_cost 500.0 total 1470.0
+OK   M31 tech files evidence + submit QC -> qc_pending
+order now qc_pending
+GATE M31 QC pass by M01 QC inspector (no workshop QC role) -> UserError Job WSJ/2026/00074 has no test protocol: QC is judged on the protocol's tests. Choose the protocol and record its results first.
+GATE BYPASS: M01 QC inspector readies order via M01 checklist while job is qc_pending -> UserError Quality gate QG-02 (QC Pass Gate) blocks order SO000948: its mandatory checklist 'Final Cosmetic & Function Check' has no PASSED inspection for this order. Complete that checklist first (FR-QMS-015, BRU-QMS-02).
+GATE M31 workshop QC pass (admin su fallback only path) -> ZeroDivisionError division by zero
+FAIL sudo fallback M31 workshop QC pass (admin su fallback only path) UserError Quality gate QG-02 (QC Pass Gate) blocks order SO000948: its mandatory checklist 'Final Cosmetic & Function Check' has no PASSED inspection for this order. Complete that checklist first (FR-QMS-015, BRU-QMS-02).
+_front_desk\models\fix_walkin_storage.py", line 301, in action_ready
+    return super().action_ready()
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_service_order\models\fix_service_order.py", line 2187, in action_ready
+    order._check_qc_gate()
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_qms_process\models\fix_qms_qc_chain.py", line 278, in _check_qc_gate
+    raise UserError(
+odoo.exceptions.UserError: Quality gate QG-02 (QC Pass Gate) blocks order SO000948: its mandatory checklist 'Final Cosmetic & Function Check' has no PASSED inspection for this order. Complete that checklist first (FR-QMS-015, BRU-QMS-02).
+
+order now qc_pending
+GATE M04 cashier opens Shewrapara shift -> AccessError Uh-oh! Looks like you have stumbled upon some top-secret records.  Sorry, Jahidul Alam (id=1516) doesn't have 'create' access to: - Cash Shift (fix.cash.shift)  If you really, really need access, perhaps you can win over your friendly administrator with a batc
+    (sudo fallback) -> 21
+OK   M04 cashier counter settlement -> (2875.0, 'settled', True)
+GATE M01 agent hands over -> UserError The handover code is sent when order SO000948 is Ready.
+FAIL sudo fallback M01 agent hands over UserError The handover code is sent when order SO000948 is Ready.
+ 2990, in action_send_delivery_otp
+    raise UserError("The handover code is sent when order %s is Ready." % order.name)
+odoo.exceptions.UserError: The handover code is sent when order SO000948 is Ready.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<string>", line 28, in tryas
+  File "<string>", line 173, in <lambda>
+  File "<string>", line 167, in deliver
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_service_order\models\fix_service_order.py", line 2990, in action_send_delivery_otp
+    raise UserError("The handover code is sent when order %s is Ready." % order.name)
+odoo.exceptions.UserError: The handover code is sent when order SO000948 is Ready.
+
+after delivery: order qc_pending job qc_pending invoice False False 0.0 residual 0.0 warranty False
+GATE M01 agent closes -> ValidationError Invalid state transition: qc_pending -> closed. Valid transitions from 'qc_pending': cancelled, qc_failed, ready
+FAIL sudo fallback M01 agent closes ValidationError Invalid state transition: qc_pending -> closed. Valid transitions from 'qc_pending': cancelled, qc_failed, ready
+ 368, in _validate_transition
+    return super()._validate_transition(new_state)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_service_order\models\fix_so_a02r2.py", line 52, in _validate_transition
+    return super()._validate_transition(new_state)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_service_order\models\fix_service_order.py", line 1046, in _validate_transition
+    raise ValidationError(
+odoo.exceptions.ValidationError: Invalid state transition: qc_pending -> closed. Valid transitions from 'qc_pending': cancelled, qc_failed, ready
+
+final order qc_pending
+=== JOURNAL LINES ===
+  JL STJ/2026/11/0187 posted STJ 100502 Stock Of Inventory Dr 0.00 Cr 970.00 OU=Main Operating Unit BR=1000 FiX Head Office P=- Job Consumption CNS/000008 APAC-Mic-SD-1
+  JL STJ/2026/11/0187 posted STJ 600002 Cost of Goods Sold-Parts Sales Dr 970.00 Cr 0.00 OU=Main Operating Unit BR=1000 FiX Head Office P=- Job Consumption CNS/000008 APAC-Mic-SD-1
+  JL MISC/2026/11/0001 posted MISC 100108 Cash In Hand Dr 2875.00 Cr 0.00 OU=OU 1000FiX Shewrapara HQ & Flagship BR=1000FiX Shewrapara HQ & Flagship P=- Receipt via cash
+  JL MISC/2026/11/0001 posted MISC 100201 Account Receivable Dr 0.00 Cr 2875.00 OU=OU 1000FiX Shewrapara HQ & Flagship BR=1000FiX Shewrapara HQ & Flagship P=AUD1 Probe Customer AR applied
+fix.inventory.valuation.suspense 1
+ROLLED BACK

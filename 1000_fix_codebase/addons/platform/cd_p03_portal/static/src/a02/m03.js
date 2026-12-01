@@ -146,7 +146,7 @@ export const SCREENS = {
     back: 'M03-couriers',
     tabs: [
       { id: 'profile', label: '1. Partner Identity', bn: '১. কুরিয়ার পরিচিতি', icon: '🏢', badge: '9' },
-      { id: 'commercial', label: '2. Tariff & Billing', bn: '২. ভাড়া ও বিলিং', icon: '💵', badge: '6' }
+      { id: 'commercial', label: '2. Tariff & Billing', bn: '২. ভাড়া ও বিলিং', icon: '💵', badge: '7' }
     ],
     sections: [
       { tab: 'profile', title: 'Partner Profile & Service Coverage', note: 'A third-party courier account: coverage, contractual delivery SLA and the account manager. Courier Performance measures on-time against this SLA.',
@@ -170,7 +170,9 @@ export const SCREENS = {
           { name: 'volumetric_divisor', label: 'Volumetric Divisor (cm³/kg)' },
           { name: 'insurance_max_bdt', label: 'Max Insured Liability (BDT)' },
           { name: 'cod_supported', label: 'COD Supported' },
-          { name: 'cod_cycle_days', label: 'COD Cycle (days)' }
+          { name: 'cod_cycle_days', label: 'COD Cycle (days)' },
+          /* A02 independent audit M03-N4: the supplier its freight is billed to */
+          { name: 'vendor_id', label: 'Supplier (AP)' }
         ] }
     ]
   },
@@ -256,7 +258,7 @@ export const SCREENS = {
     domain: [['service_order_id', '!=', false]],
     stateField: 'state',
     empty: 'No service order has a logistics leg yet. Plan the next leg of a journey from Multi-Leg Journey Planning, or with Hand to Logistics on the service order.' },
-  'M03-manifest': { kind: 'table_report', module: 'M03', report: 'manifest_register', title: 'Item Manifests', period: false },
+  'M03-manifest': { kind: 'table_report', module: 'M03', report: 'manifest_register', title: 'Item Manifests', period: true },
   'M03-custody': { kind: 'model_list', model: 'fix.custody.scan', create: false,
     cols: ['consignment_id', 'step', 'scanned_at', 'exception_reason', 'device_serial'],
     domain: [['exception_reason', '!=', false]],
@@ -271,15 +273,18 @@ export const SCREENS = {
       { m: 'action_generate_otp', l: 'Send POD Code to Recipient' },
       { m: 'action_verify_pod', l: 'Verify POD (OTP)', ask: 'Code the recipient received by SMS' }
     ] },
-  'M03-seals': { kind: 'table_report', module: 'M03', report: 'custody_exceptions', period: false },
+  'M03-seals': { kind: 'table_report', module: 'M03', report: 'custody_exceptions', period: true },
   'M03-riders': { kind: 'model_list', model: 'fix.consignment', create: false,
     cols: ['name', 'rider_id', 'consignment_type', 'state', 'scheduled_date', 'origin_branch_id', 'dest_branch_id'],
     domain: [['rider_id', '!=', false]] },
   /* the rider's legs per day ARE the route manifest; this screen showed the
    * reverse-logistics volume report (M03 capture audit 2026-11-12) */
-  'M03-routes': { kind: 'table_report', module: 'M03', report: 'route_manifest', title: 'Route Manifests', period: false },
-  'M03-app': { kind: 'table_report', module: 'M03', report: 'rider_day', title: 'Rider App (P09) Preview', period: false },
-  'M03-couriers': { kind: 'model_list', model: 'fix.courier.partner', cols: ['name', 'code', 'service_area', 'base_rate', 'cod_supported', 'cod_cycle_days', 'active'] },
+  'M03-routes': { kind: 'table_report', module: 'M03', report: 'route_manifest', title: 'Route Manifests', period: true },
+  'M03-app': { kind: 'table_report', module: 'M03', report: 'rider_day', title: 'Rider App (P09) Preview', period: true },
+  /* A02 independent audit M03-N4 (D22): freight with no COD payout to net it
+   * from goes on one draft AP bill per courier (AP approves and posts it) */
+  'M03-couriers': { kind: 'model_list', model: 'fix.courier.partner', cols: ['name', 'code', 'service_area', 'base_rate', 'cod_supported', 'cod_cycle_days', 'vendor_id', 'active'],
+    actions: [{ m: 'action_bill_freight', l: 'Bill Unpaid Freight To AP (accountant)' }] },
   'M03-bookings': { kind: 'model_list', model: 'fix.courier.booking', stateField: 'state', cols: ['name', 'partner_id', 'consignment_id', 'awb_no', 'booked_on', 'weight_kg', 'charged_amount', 'cod_amount', 'pod_attachment_id', 'state'], actions: [
       { m: 'action_pick_up', l: 'Handed to Courier' },
       { m: 'action_deliver', l: 'Mark Delivered (needs POD)' },
@@ -287,7 +292,7 @@ export const SCREENS = {
       { m: 'action_cancel', l: 'Cancel Booking (not picked up)', ask: 'Why is the booking cancelled?', kwarg: 'reason' },
       { m: 'action_mark_returned', l: 'Close as Returned (parcel back)', ask: 'Why did the parcel come back?', kwarg: 'reason' }
     ] },
-  'M03-recon': { kind: 'table_report', module: 'M03', report: 'courier_performance', title: 'Courier Performance & COD', period: false },
+  'M03-recon': { kind: 'table_report', module: 'M03', report: 'courier_performance', title: 'Courier Performance & COD', period: true },
   'M03-exc': { kind: 'model_list', model: 'fix.consignment', create: false,
     cols: ['name', 'consignment_type', 'state', 'chain_broken', 'chain_problem', 'seal_status', 'hold_reason', 'custody_summary', 'rider_id'],
     domain: ['|', '|', '|', ['chain_broken', '=', true], ['state', '=', 'lost'], ['state', '=', 'held'], ['state', '=', 'returning']],
@@ -298,17 +303,17 @@ export const SCREENS = {
       { m: 'action_receive_return', l: 'Receive Return at Origin Hub' },
       { m: 'action_report_lost', l: 'Report Lost', ask: 'What happened', kwarg: 'reason' }
     ] },
-  'M03-charges': { kind: 'table_report', module: 'M03', report: 'zone_charges', title: 'Distance & Zone Charging', period: false },
-  'M03-cod': { kind: 'table_report', module: 'M03', report: 'cod_settlement', period: false },
+  'M03-charges': { kind: 'table_report', module: 'M03', report: 'zone_charges', title: 'Distance & Zone Charging', period: true },
+  'M03-cod': { kind: 'table_report', module: 'M03', report: 'cod_settlement', period: true },
 
   /* computed pack that had no screen (closure 2026-10-28) */
-  'M03-rpt-damage': { kind: 'table_report', module: 'M03', report: 'damage_claims', title: "Damage & Insurance Claims", period: false },
+  'M03-rpt-damage': { kind: 'table_report', module: 'M03', report: 'damage_claims', title: "Damage & Insurance Claims", period: true },
   /* M03 sweep audit 2026-11-06 (D17): the registry report tiles now open
    * their own computed reports instead of the nearest grid. */
-  'M03-rpt-cycletime': { kind: 'table_report', module: 'M03', report: 'cycle_time', title: 'Consignment Cycle Time', period: false },
-  'M03-rpt-custody': { kind: 'table_report', module: 'M03', report: 'custody_exceptions', title: 'Custody Exception Register', period: false },
-  'M03-rpt-courier': { kind: 'table_report', module: 'M03', report: 'courier_performance', title: 'Courier Performance', period: false },
-  'M03-rpt-reverse': { kind: 'table_report', module: 'M03', report: 'reverse_volume', title: 'Reverse Logistics Volume', period: false },
+  'M03-rpt-cycletime': { kind: 'table_report', module: 'M03', report: 'cycle_time', title: 'Consignment Cycle Time', period: true },
+  'M03-rpt-custody': { kind: 'table_report', module: 'M03', report: 'custody_exceptions', title: 'Custody Exception Register', period: true },
+  'M03-rpt-courier': { kind: 'table_report', module: 'M03', report: 'courier_performance', title: 'Courier Performance', period: true },
+  'M03-rpt-reverse': { kind: 'table_report', module: 'M03', report: 'reverse_volume', title: 'Reverse Logistics Volume', period: true },
 
   /* ===== service data-entry forms (registry names) ===== */
   'M03-form-consignment': {
@@ -727,7 +732,9 @@ export const SCREENS = {
       { m: 'action_request_approval', l: 'Request Payout Approval', ask: 'Justification for the payout', kwarg: 'justification' },
       { m: 'action_recall_approval', l: 'Recall Approval Request' },
       { m: 'action_reject', l: 'Reject Claim', ask: 'Reason for rejecting', kwarg: 'reason' },
-      { m: 'action_settle', l: 'Settle Payout', ask: 'Amount paid in BDT (blank = approved amount)', kwarg: 'settled_amount' }
+      { m: 'action_settle', l: 'Settle Payout', ask: 'Amount paid in BDT (blank = approved amount)', kwarg: 'settled_amount' },
+      { m: 'action_override_ceiling', l: 'Override Insured Cap (Tier 4)', ask: 'Payout allowed (BDT), then the reason', kwarg: 'override', states: ['open'] },
+      { m: 'action_book_rider_recovery', l: 'Book Rider Recovery (accountant)', states: ['settled'] }
     ] },
 
   'M03-form-damage-claim': {
@@ -767,6 +774,10 @@ export const SCREENS = {
           { name: 'approved_at', label: "Approved At", readonly: true },
           { name: 'settled_amount', label: "Settled Amount (BDT)", readonly: true },
           { name: 'settled_by_id', label: "Settled By", readonly: true },
+          /* A02 independent audit M03-N5 */
+          { name: 'ceiling_override_by_id', label: "Insured Cap Overridden By", readonly: true },
+          { name: 'ceiling_override_amount', label: "Override Covers Up To (BDT)", readonly: true },
+          { name: 'ceiling_override_reason', label: "Override Reason", type: "text", readonly: true },
           { name: 'incident_photo_attachment_id', label: "Damage Photo / Police GD Proof" }
         ] }
     ]

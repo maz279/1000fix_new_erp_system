@@ -98,7 +98,7 @@ export const MODULE = {
        * whose identity is checked (the intake hand-off is Counter Workstation's) */
       ['4', 'Collection & Handover', 9, { model: 'fix.service.order', cols: ['name', 'customer_id', 'recipient_name', 'collector_is_customer', 'collector_id_verified_by', 'delivery_otp_verified', 'state'], screens: ['M04-collection', 'M04-uncollected'], reports: ['Uncollected Device Ageing'], forms: ['Handover (ID verified)', 'Customer Rating at Handover'], create: 'M04-form-release', domain: [['state', 'in', ['ready', 'delivered']]] }],
       ['5', 'Counter Sales', 8, { model: 'fix.counter.sale', cols: ['name', 'sale_date', 'product_id', 'total', 'state'], screens: ['M04-sales', 'M04-baskets', 'M04-kiosk'], reports: ['Counter Sales by Category'], forms: ['Counter Sale', 'Counter Basket'] }],
-      ['6', 'Cash Drawer', 12, { model: 'fix.cash.shift', cols: ['shift_date', 'opening_float', 'expected_closing', 'closing_counted', 'variance'], screens: ['M04-drawer', 'M04-movements', 'M04-books'], reports: ['Branch Daily Cash Summary', 'Shift Variance Register', 'Front-Desk Money Not Yet in the Books'], forms: ['Shift Open/Close', 'Drawer Cash-Out', 'Petty Cash Voucher'] }],
+      ['6', 'Cash Drawer', 12, { model: 'fix.cash.shift', cols: ['shift_date', 'opening_float', 'expected_closing_shown', 'closing_counted', 'variance_shown'], screens: ['M04-drawer', 'M04-movements', 'M04-books'], reports: ['Branch Daily Cash Summary', 'Shift Variance Register', 'Front-Desk Money Not Yet in the Books'], forms: ['Shift Open/Close', 'Drawer Cash-Out', 'Petty Cash Voucher'] }],
       /* 7 FR-FRD-016: the method, reference and tender of a rung-up sale */
       ['7', 'Payment Capture', 9, { model: 'fix.counter.sale', cols: ['name', 'customer_id', 'total', 'payment_method', 'transaction_ref'], screens: ['M04-payments', 'M04-idchecks', 'M04-receipts', 'M04-books'], reports: ['Branch Daily Cash Summary', 'Front-Desk Money Not Yet in the Books'], forms: ['Counter Payment', 'High-Value Cash ID Check'], create: 'M04-form-payment' }],
       /* 8 FR-FRD-014/022: the outgoing shift hands over to the incoming team,
@@ -133,7 +133,7 @@ export const SCREENS = {
       /* A02 audit M04-9: the wait SLA also runs on a 5-minute cron */
       { m: 'action_evaluate_wait_sla', l: 'Check Wait SLA' }
     ] },
-  'M04-counter': { kind: 'table_report', module: 'M04', report: 'wait_distribution', period: false },
+  'M04-counter': { kind: 'table_report', module: 'M04', report: 'wait_distribution', period: true },
   /* M04 build 2026-11-13: the RULES (BRU-FRD-07). This screen listed the
    * waiting tokens under the rules' name; those are on Token & Waiting Display. */
   'M04-priority': { kind: 'model_list', model: 'fix.queue.priority.rule',
@@ -179,12 +179,21 @@ export const SCREENS = {
       { m: 'action_redeem_loyalty_points', l: 'Redeem Points', states: ['ready'], asks: [{ kwarg: 'points', label: 'Points the customer is spending', number: true }] },
       { m: 'action_deliver', l: 'Release Device', states: ['ready'] },
       /* A02 pass 2 M04-06: the customer rates on their own page (tablet / phone) */
-      { m: 'action_request_counter_rating', l: 'Ask the Customer to Rate', states: ['ready', 'delivered'] }
+      { m: 'action_request_counter_rating', l: 'Ask the Customer to Rate', states: ['ready', 'delivered'] },
+      /* A02 independent audit M04-N10: the customer's money receipt and the
+       * repair's tax invoice (M20 documents) printed at the counter */
+      { m: 'p03_print_money_receipt', print: 'money_receipt', l: 'Print Money Receipt', states: ['ready', 'delivered'] },
+      { m: 'p03_print_invoice_80', print: 'invoice_80', l: 'Print Tax Invoice (80 mm)', states: ['delivered'] },
+      { m: 'p03_print_invoice', print: 'invoice', l: 'Print Tax Invoice (A4)', states: ['delivered'] }
     ] },
-  'M04-uncollected': { kind: 'table_report', module: 'M04', report: 'uncollected_ageing', period: false },
+  'M04-uncollected': { kind: 'table_report', module: 'M04', report: 'uncollected_ageing', period: true },
   /* a drawer starts with a counted float (FR-FRD-014): "+ New" opens a shift */
   'M04-drawer': { kind: 'model_list', model: 'fix.cash.shift',
-    cols: ['shift_date', 'shift_type', 'branch_id', 'operator_id', 'opening_float', 'proposed_float', 'cash_payments', 'cash_refunds', 'cash_advances', 'expected_closing', 'closing_counted', 'variance', 'variance_posting_state', 'state'],
+    /* A02 independent audit M04-N9: the expected closing, the variance and the
+     * totals that add up to them are the *_shown figures, hidden from the
+     * drawer's own cashiers until the count is confirmed (a Branch Manager
+     * who did not handle the cash sees them throughout) */
+    cols: ['shift_date', 'shift_type', 'branch_id', 'operator_id', 'opening_float', 'proposed_float', 'cash_payments_shown', 'cash_refunds_shown', 'cash_advances_shown', 'field_cash_shown', 'expected_closing_shown', 'closing_counted', 'variance_shown', 'variance_posting_state', 'state'],
     stateField: 'state',
     /* A02 audit M04-2/-11: the cashier submits a BLIND count (it no longer
      * echoes the variance); a Branch Manager who did not handle the cash
@@ -223,7 +232,7 @@ export const SCREENS = {
     /* the payment is taken on the Counter Payment form; confirming puts cash
      * in the open drawer and issues the Mushak-6.3 number (FR-FRD-016) */
     actions: [{ m: 'action_confirm', l: 'Confirm Payment & Issue Receipt', states: ['draft'] }] },
-  'M04-shift': { kind: 'table_report', module: 'M04', report: 'daily_cash', period: false },
+  'M04-shift': { kind: 'table_report', module: 'M04', report: 'daily_cash', period: true },
   /* A02 pass 2 X5-20: what the counter took that the books still owe, and why */
   'M04-books': { kind: 'table_report', module: 'M04', report: 'books_pending', period: false },
   /* FR-FRD-018: the branch deposits M04 records with M50's form; M50
@@ -243,7 +252,7 @@ export const SCREENS = {
   'M04-idchecks': { kind: 'model_list', model: 'fix.cash.id.check',
     cols: ['name', 'branch_id', 'sale_id', 'basket_id', 'partner_id', 'amount', 'threshold', 'nid_last4', 'notice_version_id', 'recorded_by_id', 'recorded_at'],
     empty: 'No high-value cash receipt yet. A cash sale or basket above the threshold is confirmed only after its ID check is recorded with + New.' },
-  'M04-banking': { kind: 'table_report', module: 'M04', report: 'variance_register', period: false },
+  'M04-banking': { kind: 'table_report', module: 'M04', report: 'variance_register', period: true },
   /* a sale is rung up at the counter (FR-FRD-012): "+ New" opens Counter Sale */
   'M04-sales': { kind: 'model_list', model: 'fix.counter.sale',
     cols: ['name', 'sale_date', 'product_id', 'quantity', 'unit_price', 'total', 'payment_method', 'state', 'refund_state', 'posting_state', 'sold_by'],
@@ -265,7 +274,7 @@ export const SCREENS = {
       /* A02 pass 2 X5-20: a sale / refund whose posting is pending */
       { m: 'action_retry_posting', l: 'Retry Posting to Books', states: ['confirmed', 'refunded'] }
     ] },
-  'M04-kiosk': { kind: 'table_report', module: 'M04', report: 'sales_category', period: false },
+  'M04-kiosk': { kind: 'table_report', module: 'M04', report: 'sales_category', period: true },
   /* quote-to-cash 2026-11-13: a customer buying several items pays once.
    * Confirming raises one counter sale per item (each posted, priced and
    * approved as a single sale); any refusal confirms none. */
@@ -282,7 +291,7 @@ export const SCREENS = {
     stateField: 'state',
     empty: 'No checklist recorded yet. Start the day with + New: the opening checklist comes with its items.',
     actions: [{ m: 'action_complete', l: 'Sign Off Checklist', states: ['draft'] }] },
-  'M04-shift-close': { kind: 'table_report', module: 'M04', report: 'shift_checklists', title: 'Shift Cash-Close Status', period: false },
+  'M04-shift-close': { kind: 'table_report', module: 'M04', report: 'shift_checklists', title: 'Shift Cash-Close Status', period: true },
   'M04-announcements': { kind: 'model_list', model: 'fix.branch.announcement',
     cols: ['name', 'kind', 'valid_from', 'valid_until', 'state', 'published_by_id', 'ack_count', 'is_current'],
     stateField: 'state',
@@ -292,7 +301,7 @@ export const SCREENS = {
       { m: 'action_acknowledge', l: 'I Have Read This', states: ['published'] },
       { m: 'action_withdraw', l: 'Withdraw', states: ['published'] }
     ] },
-  'M04-dashboard': { kind: 'table_report', module: 'M04', report: 'branch_league', period: false },
+  'M04-dashboard': { kind: 'table_report', module: 'M04', report: 'branch_league', period: true },
   'M04-receipts': { kind: 'model_list', model: 'fix.counter.sale', create: false,
     cols: ['name', 'sale_date', 'customer_id', 'product_id', 'total', 'payment_method', 'state'],
     domain: [['state', '=', 'confirmed']],
@@ -439,9 +448,10 @@ export const SCREENS = {
       { tab: 'reconciliation', title: "M02 Field Service Cash Handover & Supervisor Variance Gate (FLAW-04.2 / HS-08)",
         note: "Variances exceeding ৳১০০ require branch supervisor cryptographic / user sign-off.",
         fields: [
-          { name: 'field_cash_deposited', label: "M02 On-Site Field Cash Deposited (BDT)", readonly: true },
+          /* M04-N9: hidden from the drawer's cashiers until the count is confirmed */
+          { name: 'field_cash_shown', label: "M02 On-Site Field Cash Deposited (BDT)", readonly: true },
           { name: 'mfs_settled_amount', label: "bKash / Nagad POS Settled Amount (BDT)" },
-          { name: 'variance', label: "Cash Drawer Variance (BDT)", readonly: true },
+          { name: 'variance_shown', label: "Cash Drawer Variance (BDT)", readonly: true },
           /* A02 audit M04-2: stamped by Approve Variance, never typed */
           { name: 'supervisor_variance_approved_by', label: "Supervisor Variance Approved By", readonly: true },
           { name: 'variance_approved_amount', label: "Approved Variance (BDT)", readonly: true },

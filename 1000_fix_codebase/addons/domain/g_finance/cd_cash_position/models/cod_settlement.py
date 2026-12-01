@@ -173,6 +173,11 @@ class FixCodSettlement(models.Model):
     settled_by_id = fields.Many2one("res.users", readonly=True, copy=False)
     dispute_reason = fields.Char(tracking=True)
     move_id = fields.Many2one("account.move", string="GL Entry", readonly=True, copy=False)
+    # A02 independent audit M03-N3: the receiving branch's drawer a cash
+    # remittance was counted into
+    cash_shift_id = fields.Many2one(
+        "fix.cash.shift", string="Counted Into Drawer", readonly=True, copy=False, index=True
+    )
     shortage_approved_by_id = fields.Many2one(
         "res.users", string="Shortage Approved By", readonly=True, copy=False
     )
@@ -227,6 +232,7 @@ class FixCodSettlement(models.Model):
             "submitted_by_id",
             "settled_by_id",
             "move_id",
+            "cash_shift_id",
             "order_ids",
             "consignment_ids",
             "shortage_approved_by_id",
@@ -858,6 +864,10 @@ class FixCodSettlement(models.Model):
                     self.env, rec.shortage_approved_by_id, "Settling the shortage of %s" % rec.name
                 )
             cash = bank_account_of(rec.remittance_journal_id)
+            # M03-N3: cash remitted into the branch cash account is cash in the
+            # receiving branch's drawer: it is counted into the open drawer
+            # (or refused), never debited to the drawer account alone
+            rec._fix_count_into_drawer(cash)
             clearing = treasury_account(self.env, rec.company_id, "cod_clearing")
             lines = [(cash, "COD remitted %s" % rec.name, rec.remitted_amount, 0.0, None)]
             if rec.variance < -0.005:
@@ -904,6 +914,49 @@ class FixCodSettlement(models.Model):
                 rec._fix_request_recovery()
             rec._fix_verify_service_order_cod()
         return True
+
+    def _fix_count_into_drawer(self, cash_account):
+        """A02 independent audit M03-N3: a rider's "cash to branch" posted
+        Dr drawer cash (100108) / Cr COD clearing and touched no drawer, even
+        with no shift open: the drawer's count never saw the cash the ledger
+        said it held. When the remittance's account is the branch drawer
+        account, the remitted cash enters the receiving branch's OPEN drawer
+        (a cash receipt movement naming the settlement); without a receiving
+        branch or an open drawer the settlement is refused. A bank or MFS
+        remittance never touches a drawer."""
+        self.ensure_one()
+        from .fix_cash_position import drawer_cash_account
+
+        drawer = drawer_cash_account(self.env, self.company_id)
+        if not drawer or cash_account != drawer:
+            return False
+        if self.remittance_method != "cash":
+            raise UserError(
+                "%s is a %s remittance but names the branch drawer's cash account: a bank or "
+                "MFS remittance is received into its bank or wallet account."
+                % (
+                    self.name,
+                    dict(self._fields["remittance_method"].selection)[self.remittance_method],
+                )
+            )
+        if not self.branch_id:
+            raise UserError(
+                "%s is cash handed in at a branch: name the receiving branch, whose drawer counts "
+                "it." % self.name
+            )
+        if (self.remitted_amount or 0.0) <= 0.005:
+            return False
+        shift = self.env["fix.cash.shift"]._fd_open_shift_for(self.branch_id, self.company_id)
+        if not shift:
+            raise UserError(
+                "%s: %s has no open cash shift to count the rider's BDT %.2f into. Open the drawer "
+                "first." % (self.name, self.branch_id.display_name, self.remitted_amount)
+            )
+        shift._post_cash_movement(
+            "cash_payments", self.remitted_amount, reference="Rider COD settlement %s" % self.name
+        )
+        self._guarded().write({"cash_shift_id": shift.id})
+        return shift
 
     def _fix_request_recovery(self):
         """Hand a booked shortage to HR / payroll: the event a payroll consumer

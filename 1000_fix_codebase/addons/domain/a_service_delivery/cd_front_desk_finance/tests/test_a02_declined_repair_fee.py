@@ -106,11 +106,13 @@ def test_only_a_decline_charges_the_fee(books):
 
     order.action_cancel(reason_code="duplicate")
 
-    # a duplicate order's fee is the customer's money: it stays their credit
-    # (moved to the live order or refunded by finance), never invoiced
+    # a duplicate order's fee is the customer's money, never invoiced. Since
+    # the A02 independent audit (M04-N11) the cancel hands it back at once: an
+    # M20 refund request for the whole fee, on the receipt, for finance to
+    # authorise (cd_billing_engine.cancel_advance_policy "duplicate": refund)
     assert not _fee_invoice(order)
-    receipt.invalidate_recordset()
-    assert receipt.unapplied_amount == FEE
+    refunds = m.env["fix.ar.refund"].sudo().search([("receipt_id", "=", receipt.id)])
+    assert len(refunds) == 1 and refunds.amount == FEE and refunds.state != "rejected"
     with pytest.raises(UserError, match="not a declined repair"):
         order.with_user(m.fin_manager).action_invoice_diagnostic_fee()
 

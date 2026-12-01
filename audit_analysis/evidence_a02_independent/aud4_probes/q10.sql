@@ -1,0 +1,3 @@
+select split_part(event_type,'.',1) pfx, status, count(*), max(create_date)::date from fix_event_outbox where split_part(event_type,'.',1) in ('msp','data_case','service_order','field','consignment','front_desk','workshop','contract','subscription','approval') group by 1,2 order by 1;
+select count(*) filter (where relayed_at is null) unrelayed, count(*) total from fix_event_outbox;
+select e.event_type, count(*) from fix_event_outbox e left join fix_event_consumer c on c.event_type=e.event_type and c.active where c.id is null and e.create_date > now() - interval '30 days' group by 1 order by 2 desc limit 15;

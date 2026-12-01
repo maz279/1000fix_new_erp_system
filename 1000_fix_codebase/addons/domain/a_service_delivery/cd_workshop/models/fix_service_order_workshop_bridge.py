@@ -30,6 +30,29 @@ class FixServiceOrderWorkshopBridge(models.Model):
             self.sudo().workshop_job_ids.filtered(lambda j: j.state in self._STARTED_JOB_STATES)
         )
 
+    # A02-AUD1 M01-N2: the workshop job states from which the order may be
+    # Ready: the bench is done with the device (QC passed and released), or
+    # the job is finished one way or another.
+    _M31_JOB_DONE_STATES = ("ready", "released", "delivered", "cancelled", "unrepairable")
+
+    def _check_qc_gate(self) -> None:
+        """A depot repair is Ready only once its workshop job is: an order
+        whose job was still in_repair could be passed at the counter and
+        delivered, skipping the workshop QC, burn-in and release, and the
+        job then held its bench for ever (A02-AUD1 M01-N2)."""
+        super()._check_qc_gate()
+        live = self.sudo().workshop_job_ids.filtered(
+            lambda j: j.state not in self._M31_JOB_DONE_STATES
+        )
+        if live:
+            job = live[:1]
+            states = dict(job._fields["state"]._description_selection(self.env))
+            raise UserError(
+                "Order %s cannot be Ready: its workshop job %s is %s. The workshop passes "
+                "QC and releases the device first (or cancels the job)."
+                % (self.name, job.name, states.get(job.state, job.state))
+            )
+
     def _default_workshop(self):
         """Pick this order's workshop: the one attached to the order's
         branch if linked, else the central workshop, else any active."""

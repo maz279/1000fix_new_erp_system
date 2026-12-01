@@ -52,6 +52,14 @@ from .treasury_common import (
     treasury_account,
 )
 
+
+def drawer_cash_account(env, company):
+    """The branch counter drawer's GL account: the account the M50 deposit
+    credits (cd_cash_position.account_code.branch_cash), or an empty
+    recordset when none is configured."""
+    return treasury_account(env, company, "branch_cash", required=False)
+
+
 # Requesting documents that book their own payment entry when the execution
 # is confirmed (treasury then posts nothing). A source model may also declare
 # `_fix_posts_own_payment = True` on its class.
@@ -312,6 +320,10 @@ class FixPaymentExecution(models.Model):
         "res.users", string="Cash Paid Out By", readonly=True, copy=False
     )
     cash_paid_at = fields.Datetime(string="Cash Paid Out At", readonly=True, copy=False)
+    # A02 independent audit M04-N3: the branch drawer a cash voucher paid out of
+    cash_shift_id = fields.Many2one(
+        "fix.cash.shift", string="Paid From Drawer", readonly=True, copy=False, index=True
+    )
     cash_received_by = fields.Char(
         string="Cash Received By",
         readonly=True,
@@ -365,6 +377,7 @@ class FixPaymentExecution(models.Model):
             "cash_paid_by_id",
             "cash_paid_at",
             "cash_received_by",
+            "cash_shift_id",
         }
     )
 
@@ -1545,6 +1558,35 @@ class FixPaymentExecution(models.Model):
             "operating_unit": self.operating_unit_id or None,
         }
 
+    def _fix_pay_from_drawer(self, journal):
+        """M04-N3: when the cash journal's account is the branch drawer
+        account, the cash leaves the open drawer of the instruction's branch
+        (a cash_refunds movement naming the instruction). Refused when no
+        branch is named or its drawer is not open or holds too little:
+        cash is never paid from a drawer the count does not see."""
+        self.ensure_one()
+        drawer = drawer_cash_account(self.env, self.company_id)
+        if not drawer or bank_account_of(journal) != drawer:
+            return False
+        Shift = self.env["fix.cash.shift"]
+        if not self.branch_id:
+            raise UserError(
+                "%s is paid from the branch cash journal (%s), the counter drawer's account: name "
+                "the branch whose drawer pays it." % (self.name, journal.display_name)
+            )
+        shift = Shift._fd_open_shift_for(self.branch_id, self.company_id, self.env.user)
+        if not shift:
+            raise UserError(
+                "%s is paid in cash at %s, but the branch has no open cash shift: open the drawer "
+                "first, so the cash leaves the drawer the count sees."
+                % (self.name, self.branch_id.display_name)
+            )
+        shift._post_cash_movement(
+            "cash_refunds", self.released_amount, reference="Cash voucher %s" % self.name
+        )
+        self._guarded().write({"cash_shift_id": shift.id})
+        return shift
+
     def action_pay_cash_voucher(self, received_by=None):
         """A05 FIN-12: the confirmation path of a CASH instruction. Cash never
         reaches a bank statement, so a released cash instruction is a cash
@@ -1592,6 +1634,12 @@ class FixPaymentExecution(models.Model):
                     "%s no longer matches the instruction that was released." % pay.name
                 )
             today = fields.Date.context_today(pay.with_context(tz="Asia/Dhaka"))
+            # A02 independent audit M04-N3: a cash voucher paid from the branch
+            # cash journal is paid out of the branch's DRAWER (its account is
+            # the drawer account, 100108 on fix_real). It credited that account
+            # and never moved the drawer, so the drawer's count then showed the
+            # refund as a shortage, which was booked a second time.
+            rec._fix_pay_from_drawer(journal)
             move = self.env["account.move"]
             note = False
             if rec.source_posts_gl:

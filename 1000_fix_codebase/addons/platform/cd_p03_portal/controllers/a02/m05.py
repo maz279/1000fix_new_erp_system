@@ -19,20 +19,101 @@
 # surfaces offer Request / Recall Approval; the decision is taken in the
 # approver's inbox, so the record's own approve method is no longer listed.
 import logging
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 
 import pytz
 from odoo import fields, http
+from odoo.exceptions import AccessError
 from odoo.http import request
 
 from ..p03_service_order_api import _require_internal
+from ._scope import (
+    DHAKA,
+    dhaka_today,
+    period_bounds,
+    period_note,
+    scope_domain,
+    scoped,
+    scoped_count,
+)
 
 _logger = logging.getLogger(__name__)
-DHAKA = pytz.timezone("Asia/Dhaka")
 
 
 def _dhaka_today():
-    return datetime.now(DHAKA).date()
+    return dhaka_today()
+
+
+# A02 independent audit M05-N4: the M05 packs read through sudo() (the whole
+# register, fenced to the caller's companies), and the M29 gate returns None
+# for a user with no narrowed M05 row, so ANY internal user could view,
+# download and email the MSP billing reconciliation (client fees) and the SLA
+# credit register. A pack - and so its download and email, which run it - is
+# open to the M05 roles (and the CFO / CCO / COO DOFA tier for the
+# commercial figures) only.
+MSP_REPORT_GROUPS = (
+    "cd_msp_contract.group_msp_engineer",
+    "cd_msp_contract.group_msp_cab_member",
+    "cd_msp_contract.group_msp_change_manager",
+    "cd_msp_contract.group_msp_credit_approver",
+    "cd_entity_config.group_dofa_tier_4",
+)
+
+
+def pack_refusal(env):
+    """None when the caller may run (view, download, email) the M05 packs,
+    else the refusal text. Used by the packs and by the export / email gate
+    in p03_generic_api."""
+    if env.su:
+        return None
+    for xmlid in MSP_REPORT_GROUPS:
+        if env.ref(xmlid, raise_if_not_found=False) and env.user.has_group(xmlid):
+            return None
+    return (
+        "The Managed Services (M05) reports carry client contracts, fees and SLA credits: "
+        "they are open to the MSP roles (engineer, CAB member, change manager, SLA credit "
+        "approver) and the DOFA tier 4 only."
+    )
+
+
+def _require_msp_role(env):
+    refusal = pack_refusal(env)
+    if refusal:
+        raise AccessError(refusal)
+
+
+def _gated(fn):
+    """An M05 pack that refuses a caller without an M05 role."""
+
+    def pack(env, **params):
+        _require_msp_role(env)
+        return fn(env, **params)
+
+    pack.__name__ = fn.__name__
+    pack.__doc__ = fn.__doc__
+    pack.__wrapped__ = fn
+    return pack
+
+
+# A02 independent audit X-N2 / M05-N5: every pack is a HISTORY pack (it
+# honours date_from / date_to on the business date named here) unless listed
+# in SNAPSHOT_REPORTS. tests/test_a02_report_scope.py enforces both tables.
+HISTORY_REPORTS = {
+    "sla_by_client": ("fix.msp.service.report", "period_label"),
+    "remote_resolution": ("fix.msp.alert", "create_date"),
+    "patch_compliance": ("fix.msp.patch.update", "create_date"),
+    "alert_conversion": ("fix.msp.alert", "create_date"),
+    "sla_credit_register": ("fix.msp.sla.credit", "period_label"),
+    "backup_log": ("fix.msp.backup.job", "run_at"),
+    "security_posture": ("fix.msp.patch.update", "create_date"),
+}
+SNAPSHOT_REPORTS = {
+    "msp_billing_reconciliation": "the contract terms against the live subscriptions now",
+    "estate_health": "the monitored estate's health now",
+    "cloud_cost": "the active cloud subscriptions now",
+    "licence_compliance": "the active subscriptions' seats now",
+}
+NO_RECORD_REPORTS = set()
 
 
 SURFACES = {
@@ -220,42 +301,12 @@ SURFACES = {
 }
 
 
-def _period_bounds(env, date_from=None, date_to=None):
-    """The report period as UTC datetimes. The dates the screen sends are the
-    reader's calendar days (Asia/Dhaka when no zone is set), not UTC days: a
-    UTC cut would move every alert raised before 06:00 into the day before."""
-    tz = pytz.timezone(env.context.get("tz") or env.user.tz or "Asia/Dhaka")
-
-    def _utc(day, end):
-        if not day:
-            return None
-        local = datetime.combine(fields.Date.to_date(day), time.max if end else time.min)
-        return tz.localize(local).astimezone(pytz.utc).replace(tzinfo=None)
-
-    return _utc(date_from, False), _utc(date_to, True)
+def _company(env, model="fix.msp.alert"):
+    return scope_domain(env, model)
 
 
-def _period_domain(env, field, date_from=None, date_to=None):
-    start, end = _period_bounds(env, date_from, date_to)
-    domain = []
-    if start:
-        domain.append((field, ">=", start))
-    if end:
-        domain.append((field, "<=", end))
-    return domain
-
-
-def _company(env):
-    return [("company_id", "in", env.companies.ids)]
-
-
-def _period_note(date_from=None, date_to=None):
-    if date_from or date_to:
-        return "Period: %s to %s (raised in the period)." % (
-            date_from or "start",
-            date_to or "today",
-        )
-    return "All periods."
+def _period_note(date_from=None, date_to=None, basis="date raised"):
+    return period_note(date_from, date_to, basis)
 
 
 # The desk: what clients reported and every alert that became a ticket
@@ -269,7 +320,7 @@ def _resolution_counts(env, extra=None):
     divided resolved by "ticketed or resolved", which counted alerts resolved
     without a ticket as tickets and so measured nothing."""
     Alert = env["fix.msp.alert"].sudo()
-    base = _company(env) + list(extra or [])
+    base = scope_domain(env, "fix.msp.alert") + list(extra or [])
     raised = Alert.search_count(base)
     resolved = Alert.search_count([*base, ("state", "=", "resolved")])
     remote = Alert.search_count([*base, ("state", "=", "resolved"), ("order_id", "=", False)])
@@ -286,12 +337,12 @@ def _resolution_counts(env, extra=None):
 def kpis(env):
     """The M05 module-tile KPI row (registry-canonical metrics), measured
     from the live models with the same definitions as the reports."""
-    Asset = env["fix.monitored.asset"].sudo()
     Alert = env["fix.msp.alert"].sudo()
     Credit = env["fix.msp.sla.credit"].sudo()
     Patch = env["fix.msp.patch.update"].sudo()
     domain = _company(env)
-    month_start, _end = _period_bounds(env, fields.Date.context_today(Alert).replace(day=1))
+    today = _dhaka_today()
+    month_start, _end = period_bounds(today.replace(day=1), today)
 
     # open desk items: client reports and tickets not yet resolved
     open_tickets = Alert.search_count(domain + DESK + [("state", "!=", "resolved")])
@@ -301,24 +352,23 @@ def kpis(env):
     # label for the current month, but a month's credit is drafted only after
     # that month closes, so the tile always read 0. The last closed month's
     # credits (whatever their state) are a second figure.
-    today = _dhaka_today()
-    month_start_utc, month_end_utc = _period_bounds(
-        env(context=dict(env.context, tz="Asia/Dhaka")), today.replace(day=1), today
-    )
-    credits = Credit.search(
-        [
-            *domain,
-            ("state", "in", ("approved", "applied")),
-            ("approved_at", ">=", month_start_utc),
-            ("approved_at", "<=", month_end_utc),
-        ]
+    credits = scoped(
+        env,
+        "fix.msp.sla.credit",
+        [("state", "in", ("approved", "applied"))],
+        "approved_at",
+        today.replace(day=1),
+        today,
     )
     last_label = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-    last_month = Credit.search([*domain, ("period_label", "=", last_label)])
-    tracked = Patch.search_count(domain)
-    installed = Patch.search_count([*domain, ("state", "=", "installed")])
+    last_month = Credit.search(
+        [*scope_domain(env, "fix.msp.sla.credit"), ("period_label", "=", last_label)]
+    )
+    patch_domain = scope_domain(env, "fix.msp.patch.update")
+    tracked = Patch.search_count(patch_domain)
+    installed = Patch.search_count([*patch_domain, ("state", "=", "installed")])
     return {
-        "monitored_assets": Asset.search_count(domain),
+        "monitored_assets": scoped_count(env, "fix.monitored.asset"),
         "remote_resolution": _resolution_counts(env)["rate"],
         "open_msp_tickets": open_tickets,
         "sla_credits_mtd": round(sum(credits.mapped("approved_amount")), 2),
@@ -333,19 +383,21 @@ def kpis(env):
 # ---------------------------------------------------------------- reports
 
 
-def _sla_by_client_report(env, **params):
-    """Per MSP contract: the average attainment of its monthly reports. A
-    report with no attainment figure (flagged by the credit run) is left out
-    of the average: it was read as 0% and dragged the client down."""
-    Contract = env["fix.msp.contract"].sudo()
-    Report = env["fix.msp.service.report"].sudo()
+def _sla_by_client_report(env, date_from=None, date_to=None, **params):
+    """Per MSP contract: the average attainment of its monthly reports for the
+    service months of the period. A report with no attainment figure (flagged
+    by the credit run) is left out of the average: it was read as 0% and
+    dragged the client down. A02 independent audit M05-N5: the pack ignored
+    the period (every month the contract ever had)."""
+    reports = scoped(env, "fix.msp.service.report", [], "period_label", date_from, date_to)
+    # a report with no figure stores NULL (read back as 0.0): ask the database
+    measured_all = reports.search([("id", "in", reports.ids), ("sla_attainment", "!=", False)])
     rows = []
-    for msp in Contract.search(_company(env), order="name"):
-        measured = Report.search(
-            [("msp_contract_id", "=", msp.id), ("sla_attainment", "!=", False)]
-        )
-        unmeasured = len(msp.report_ids) - len(measured)
-        if not msp.report_ids:
+    for msp in scoped(env, "fix.msp.contract", order="name"):
+        mine = reports.filtered(lambda r, m=msp: r.msp_contract_id == m)
+        measured = measured_all.filtered(lambda r, m=msp: r.msp_contract_id == m)
+        unmeasured = len(mine) - len(measured)
+        if not mine:
             continue
         avg = sum(measured.mapped("sla_attainment")) / len(measured) if measured else None
         rows.append(
@@ -383,13 +435,16 @@ def _sla_by_client_report(env, **params):
         "notes": [
             "Attainment = alerts resolved within the contract's resolution target / alerts "
             "judged, per monthly report; target from the contract. A month whose report has "
-            "no figure is counted separately, not as 0%."
+            "no figure is counted separately, not as 0%.",
+            _period_note(date_from, date_to, "service month"),
         ],
     }
 
 
 def _remote_resolution_report(env, date_from=None, date_to=None, **params):
-    c = _resolution_counts(env, _period_domain(env, "create_date", date_from, date_to))
+    c = _resolution_counts(
+        env, scope_domain(env, "fix.msp.alert", [], "create_date", date_from, date_to)
+    )
     rows = [
         {"measure": "Alerts and tickets raised", "value": c["raised"]},
         {"measure": "Resolved", "value": c["resolved"]},
@@ -412,7 +467,7 @@ def _remote_resolution_report(env, date_from=None, date_to=None, **params):
 
 def _alert_conversion_report(env, date_from=None, date_to=None, **params):
     Alert = env["fix.msp.alert"].sudo().with_context(lang="en_US")
-    base = _company(env) + _period_domain(env, "create_date", date_from, date_to)
+    base = scope_domain(env, "fix.msp.alert", [], "create_date", date_from, date_to)
     labels = dict(Alert._fields["state"].selection)
     sources = dict(Alert._fields["source"].selection)
     rows = []
@@ -453,8 +508,7 @@ def _estate_health_report(env, **params):
     """Health scoring, measured: per contract the asset mix plus the average
     health score (100 healthy / 50 degraded / 0 offline, minus 5 per open
     alert)."""
-    Asset = env["fix.monitored.asset"].sudo()
-    assets = Asset.search(_company(env))
+    assets = scoped(env, "fix.monitored.asset")
     if not assets:
         return {
             "title": "Estate Health Scoring",
@@ -495,9 +549,10 @@ def _estate_health_report(env, **params):
     }
 
 
-def _patch_compliance_report(env, **params):
-    Patch = env["fix.msp.patch.update"].sudo()
-    updates = Patch.search(_company(env))
+def _patch_compliance_report(env, date_from=None, date_to=None, **params):
+    """Patch compliance per contract over the updates detected in the period
+    (A02 independent audit M05-N5: every update ever tracked)."""
+    updates = scoped(env, "fix.msp.patch.update", [], "create_date", date_from, date_to)
     if not updates:
         return {
             "title": "Patch Compliance Report",
@@ -506,7 +561,10 @@ def _patch_compliance_report(env, **params):
             "rows": [
                 {"note": "No patch updates tracked yet — the register fills as patches land."}
             ],
-            "notes": ["Compliance = installed / tracked updates, live."],
+            "notes": [
+                "Compliance = installed / tracked updates, live.",
+                _period_note(date_from, date_to, "date detected"),
+            ],
         }
     by_contract = {}
     for u in updates:
@@ -536,7 +594,10 @@ def _patch_compliance_report(env, **params):
             "compliance_pct": "Compliance %",
         },
         "rows": rows,
-        "notes": ["Compliance = installed / tracked updates, live."],
+        "notes": [
+            "Compliance = installed / tracked updates detected in the period, live.",
+            _period_note(date_from, date_to, "date detected"),
+        ],
     }
 
 
@@ -544,12 +605,15 @@ def _sla_credit_register_report(env, date_from=None, date_to=None, **params):
     """Credits whose service month falls in the period (the period label is
     the month the credit is FOR, not the day it was computed)."""
     Credit = env["fix.msp.sla.credit"].sudo().with_context(lang="en_US")
-    domain = list(_company(env))
-    if date_from:
-        domain.append(("period_label", ">=", str(date_from)[:7]))
-    if date_to:
-        domain.append(("period_label", "<=", str(date_to)[:7]))
-    credits = Credit.search(domain, order="period_label desc, id desc")
+    credits = scoped(
+        env,
+        "fix.msp.sla.credit",
+        [],
+        "period_label",
+        date_from,
+        date_to,
+        order="period_label desc, id desc",
+    ).with_context(lang="en_US")
     states = dict(Credit._fields["state"].selection)
     if not credits:
         return {
@@ -603,8 +667,9 @@ def _backup_log_report(env, date_from=None, date_to=None, **params):
     """FR-RMS-039: the backup jobs and restore tests recorded per asset, with
     the run of failures each asset is on."""
     Job = env["fix.msp.backup.job"].sudo().with_context(lang="en_US")
-    domain = _company(env) + _period_domain(env, "run_at", date_from, date_to)
-    jobs = Job.search(domain, order="run_at desc, id desc")
+    jobs = scoped(
+        env, "fix.msp.backup.job", [], "run_at", date_from, date_to, order="run_at desc, id desc"
+    )
     outcomes = dict(Job._fields["outcome"].selection)
     if not jobs:
         return {
@@ -624,7 +689,7 @@ def _backup_log_report(env, date_from=None, date_to=None, **params):
         }
     rows = [
         {
-            "run_at": fields.Datetime.context_timestamp(Job, j.run_at).strftime("%Y-%m-%d %H:%M"),
+            "run_at": _dhaka_stamp(j.run_at),
             "contract": j.msp_contract_id.name,
             "asset": j.asset_id.hostname or j.asset_id.agent_id,
             "plan": j.plan_ref,
@@ -667,7 +732,9 @@ def _cloud_cost_report(env, **params):
     """FR-RMS-041: what each client spends on cloud subscriptions and what
     paying only for the seats in use would save."""
     Sub = env["fix.msp.cloud.subscription"].sudo().with_context(lang="en_US")
-    subs = Sub.search([*_company(env), ("state", "=", "active")], order="msp_contract_id, name")
+    subs = scoped(
+        env, "fix.msp.cloud.subscription", [("state", "=", "active")], order="msp_contract_id, name"
+    )
     providers = dict(Sub._fields["provider"].selection)
     rows = []
     for sub in subs:
@@ -724,8 +791,9 @@ def _licence_compliance_report(env, **params):
     """FR-RMS-052: seats in use against seats bought. More in use than
     bought is a licence breach; the subscriptions are the ones tracked under
     each contract."""
-    Sub = env["fix.msp.cloud.subscription"].sudo().with_context(lang="en_US")
-    subs = Sub.search([*_company(env), ("state", "=", "active")], order="msp_contract_id, name")
+    subs = scoped(
+        env, "fix.msp.cloud.subscription", [("state", "=", "active")], order="msp_contract_id, name"
+    )
     rows = []
     for sub in subs:
         gap = (sub.seats_used or 0) - (sub.seats or 0)
@@ -762,45 +830,43 @@ def _licence_compliance_report(env, **params):
     }
 
 
-def _security_posture_report(env, **params):
+def _security_posture_report(env, date_from=None, date_to=None, **params):
     """FR-RMS-044: each client's security posture as one periodic
-    deliverable: patching, monitoring coverage, backups, recurring incidents
-    and DR testing."""
-    Contract = env["fix.msp.contract"].sudo()
-    Patch = env["fix.msp.patch.update"].sudo()
-    Alert = env["fix.msp.alert"].sudo()
-    Job = env["fix.msp.backup.job"].sudo()
+    deliverable for the period: patching (updates detected in the period),
+    monitoring coverage gaps raised in it, backup plans failing in it, and DR
+    tests overdue at its end. A02 independent audit M05-N5: the pack ignored
+    the period."""
+    patches = scoped(env, "fix.msp.patch.update", [], "create_date", date_from, date_to)
+    gaps_raised = scoped(
+        env,
+        "fix.msp.alert",
+        [("coverage_gap", "=", True), ("state", "!=", "resolved")],
+        "create_date",
+        date_from,
+        date_to,
+    )
+    jobs = scoped(env, "fix.msp.backup.job", [], "run_at", date_from, date_to, order="run_at desc")
+    as_of = fields.Date.to_date(str(date_to)[:10]) if date_to else _dhaka_today()
     Plan = env["fix.msp.dr.plan"].sudo()
-    today = fields.Date.context_today(Contract)
+    plan_domain = scope_domain(env, "fix.msp.dr.plan")
     rows = []
-    for msp in Contract.search(_company(env), order="name"):
-        tracked = Patch.search_count([("msp_contract_id", "=", msp.id)])
-        installed = Patch.search_count(
-            [("msp_contract_id", "=", msp.id), ("state", "=", "installed")]
+    for msp in scoped(env, "fix.msp.contract", order="name"):
+        mine = patches.filtered(lambda u, m=msp: u.msp_contract_id == m)
+        tracked = len(mine)
+        installed = len(mine.filtered(lambda u: u.state == "installed"))
+        critical_open = len(
+            mine.filtered(lambda u: u.severity in ("critical", "high") and u.state != "installed")
         )
-        critical_open = Patch.search_count(
-            [
-                ("msp_contract_id", "=", msp.id),
-                ("severity", "in", ("critical", "high")),
-                ("state", "!=", "installed"),
-            ]
-        )
-        gaps = Alert.search_count(
-            [
-                ("msp_contract_id", "=", msp.id),
-                ("coverage_gap", "=", True),
-                ("state", "!=", "resolved"),
-            ]
-        )
+        gaps = len(gaps_raised.filtered(lambda a, m=msp: a.msp_contract_id == m))
         failing = len(
             {
                 (j.asset_id.id, j.plan_ref)
-                for j in Job.search([("msp_contract_id", "=", msp.id)], order="run_at desc")
-                if j.consecutive_failures
+                for j in jobs
+                if j.msp_contract_id == msp and j.consecutive_failures
             }
         )
         overdue = Plan.search_count(
-            [("msp_contract_id", "=", msp.id), ("next_test_due", "<", today)]
+            [*plan_domain, ("msp_contract_id", "=", msp.id), ("next_test_due", "<", as_of)]
         )
         rows.append(
             {
@@ -837,7 +903,10 @@ def _security_posture_report(env, **params):
         },
         "rows": rows,
         "notes": [
-            "A backup plan is failing while its latest jobs have failed since its last success."
+            "A backup plan is failing while its latest jobs have failed since its last success. "
+            "Patches, coverage gaps and backup runs are those of the period; DR tests are "
+            "overdue at its end.",
+            _period_note(date_from, date_to, "date detected / raised / run"),
         ],
     }
 
@@ -847,12 +916,11 @@ def _msp_billing_reconciliation_report(env, **params):
     are the price master; per MSP contract, its monthly fee against what its
     M39 subscription bills a month. A difference, no subscription, more than
     one, or an amendment not billed automatically is flagged."""
-    Contract = env["fix.msp.contract"].sudo().with_context(lang="en_US")
     Sub = env.get("fix.subscription")
     Amendment = env["fix.msp.terms.amendment"].sudo()
     months = {"monthly": 1, "quarterly": 3, "annual": 12}
     rows = []
-    for msp in Contract.search(_company(env), order="name"):
+    for msp in scoped(env, "fix.msp.contract", order="name").with_context(lang="en_US"):
         subs = (
             Sub.sudo().search(
                 [
@@ -928,18 +996,28 @@ def _msp_billing_reconciliation_report(env, **params):
     }
 
 
+def _dhaka_stamp(stamp):
+    if not stamp:
+        return ""
+    return pytz.utc.localize(stamp).astimezone(DHAKA).strftime("%Y-%m-%d %H:%M")
+
+
+# A02 independent audit M05-N4: every M05 pack is role-gated (_gated)
 REPORTS = {
-    "msp_billing_reconciliation": _msp_billing_reconciliation_report,
-    "sla_by_client": _sla_by_client_report,
-    "remote_resolution": _remote_resolution_report,
-    "estate_health": _estate_health_report,
-    "patch_compliance": _patch_compliance_report,
-    "alert_conversion": _alert_conversion_report,
-    "sla_credit_register": _sla_credit_register_report,
-    "backup_log": _backup_log_report,
-    "cloud_cost": _cloud_cost_report,
-    "licence_compliance": _licence_compliance_report,
-    "security_posture": _security_posture_report,
+    name: _gated(fn)
+    for name, fn in {
+        "msp_billing_reconciliation": _msp_billing_reconciliation_report,
+        "sla_by_client": _sla_by_client_report,
+        "remote_resolution": _remote_resolution_report,
+        "estate_health": _estate_health_report,
+        "patch_compliance": _patch_compliance_report,
+        "alert_conversion": _alert_conversion_report,
+        "sla_credit_register": _sla_credit_register_report,
+        "backup_log": _backup_log_report,
+        "cloud_cost": _cloud_cost_report,
+        "licence_compliance": _licence_compliance_report,
+        "security_posture": _security_posture_report,
+    }.items()
 }
 
 

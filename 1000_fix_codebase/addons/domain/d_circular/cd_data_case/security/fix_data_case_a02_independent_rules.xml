@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A02 independent audit (30 Nov 2026) M06-N1 (D18): the reduced-fee
+     decision of a partial recovery follows its case's company and operating
+     unit, as every other M06 record does (fix_isolation_rules.xml). -->
+<odoo>
+    <record id="rule_fix_data_fee_reduction_company" model="ir.rule">
+        <field name="name">fix.data.fee.reduction: allowed companies</field>
+        <field name="model_id" ref="model_fix_data_fee_reduction"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_fix_data_fee_reduction_operating_unit" model="ir.rule">
+        <field name="name">fix.data.fee.reduction: allowed operating units (internal users)</field>
+        <field name="model_id" ref="model_fix_data_fee_reduction"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]</field>
+    </record>
+</odoo>

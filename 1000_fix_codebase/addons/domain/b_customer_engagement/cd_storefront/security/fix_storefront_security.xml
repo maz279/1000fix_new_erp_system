@@ -73,4 +73,12 @@
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+
+    <!-- A04 ERP round 3: the storefront's promotion spend follows its order's
+         company; customers never see it (no portal access row). -->
+    <record id="rule_fix_storefront_promotion_use_company" model="ir.rule">
+        <field name="name">fix.storefront.promotion.use: allowed companies</field>
+        <field name="model_id" ref="model_fix_storefront_promotion_use"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

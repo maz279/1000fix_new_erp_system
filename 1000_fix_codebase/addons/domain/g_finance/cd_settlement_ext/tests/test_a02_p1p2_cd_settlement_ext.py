@@ -644,6 +644,8 @@ def test_a_forged_claim_event_is_refused(dc):
             "operating_unit_id": dc.ou.id,
         }
     )
+    # A02 independent M03-N5: a claim needs a leg whose custody has started
+    cons.write({"state": "in_transit"})  # setup by the superuser
     open_claim = (
         dc.env["fix.damage.claim"]
         .with_user(dc.clerk)
@@ -691,10 +693,15 @@ def test_a_forged_claim_event_is_refused(dc):
 @pytest.fixture
 def sla(odoo_env):
     env = odoo_env
+    # A02 independent audit M05-N1: this fixture bills no M39 subscription;
+    # the subscription gate is exercised on its own (test_a02_independent_s4_m05)
+    env["ir.config_parameter"].sudo().set_param("cd_msp_contract.subscription_required", "0")
     x = types.SimpleNamespace(env=env)
     x.ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
     x.eng = _user(env, "eng", "cd_msp_contract.group_msp_engineer")
     x.fin = _user(env, "fin", "cd_msp_contract.group_msp_credit_approver")
+    # A02 independent audit M05-N7: a second credit approver applies it
+    x.fin2 = _user(env, "fin2", "cd_msp_contract.group_msp_credit_approver")
     x.accountant = _user(env, "slaacct", ACCOUNTANT)
     n = next(_SEQ)
     x.customer = env["res.partner"].create(
@@ -745,7 +752,7 @@ def _applied_credit(sla, period):
     )
     # A02 audit B1: decided from the approver's inbox (M63), not directly
     approve_via_inbox(credit, sla.fin, requester=sla.eng)
-    credit.with_user(sla.fin).action_apply()
+    credit.with_user(sla.fin2).action_apply()
     assert credit.state == "applied" and credit.approved_amount == 4500.0
     return credit
 

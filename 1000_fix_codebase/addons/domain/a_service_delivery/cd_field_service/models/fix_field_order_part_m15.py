@@ -6,7 +6,9 @@
 # workshop bridge (cd_workshop/models/fix_workshop_part_line_m15.py): only a
 # product mapped to an M15 spare part (fix.spare.part.product_id) is issued,
 # through M15's own issue; not enough stock refuses the fit. A product that is
-# not an M15 part is unchanged unless cd_field_service.m15_issue_required is on.
+# not an M15 part is refused unless cd_field_service.m15_issue_required is
+# explicitly off ("0"): A02 independent audit M02-N13, an unset parameter
+# fitted an unmapped product with no stock move at all (it fails closed now).
 #
 # A06 ERP audit (20 Nov 2026) A06/A08/X22, owner decision D3: M15 picks the
 # store by the job's branch and warranty status (the van named on the job or
@@ -77,11 +79,12 @@ class FixFieldOrderPartM15(models.Model):
         Issue = self.env["fix.stock.consumption"].sudo()
         part = self._a06_m15_part()
         if not part:
-            raw = self.env["ir.config_parameter"].sudo().get_param(M15_REQUIRED_PARAM, "0")
-            if str(raw).strip() in ("1", "true", "True"):
+            raw = self.env["ir.config_parameter"].sudo().get_param(M15_REQUIRED_PARAM) or "1"
+            if str(raw).strip().lower() not in ("0", "false", "no", "off"):
                 raise UserError(
-                    "%s is not an M15 spare part, and %s is on: map the product to a spare "
-                    "part before it is fitted." % (self.product_id.display_name, M15_REQUIRED_PARAM)
+                    "%s is not an M15 spare part, and %s is on (it is unless set to 0): map the "
+                    "product to a spare part before it is fitted, so it leaves the van's stock."
+                    % (self.product_id.display_name, M15_REQUIRED_PARAM)
                 )
             return Issue
         order = self.field_order_id.sudo()

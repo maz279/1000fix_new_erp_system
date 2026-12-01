@@ -44,6 +44,13 @@ class FixDataCaseBilling(models.AbstractModel):
     def consume_data_case_unrecoverable(self, event: dict) -> dict:
         return self._bill_case(event, "unrecoverable")
 
+    @api.model
+    def consume_data_case_fee_decided(self, event: dict) -> dict:
+        """A02 independent audit M06-N1 (D18): the fee of a partial recovery
+        is decided (the customer confirmed the target data, or the lab
+        manager's reduced fee was approved): the case's invoice is raised now."""
+        return self._bill_case(event, "recovered")
+
     def _bill_case(self, event, outcome):
         Handback = self.env["fix.finance.handback"]
         Handback._handback_assert_relay()
@@ -61,6 +68,27 @@ class FixDataCaseBilling(models.AbstractModel):
                 "%s refused: case %s is '%s', not %s." % (label, case.name, case.state, outcome)
             )
         marker = "M20 billing:"
+        # D18: a partial recovery under no-data-no-fee is billed once its fee
+        # is decided (data_case.fee_decided raises the invoice then)
+        if hasattr(case, "_data_d18_pending") and case._data_d18_pending():
+            Handback._handback_note(
+                case,
+                marker,
+                "not billed yet: partial recovery under no-data-no-fee; the invoice is raised "
+                "when the customer confirms the target data or the reduced fee is approved (D18).",
+            )
+            return {"model": False, "id": False, "created": False, "reason": "awaiting D18"}
+        # A02 independent audit M06-N2: an invoice with no unit fell to the
+        # company's first operating unit. The case's unit is required.
+        if lines and not case.operating_unit_id:
+            raise UserError(
+                "%s refused: case %s has no operating unit. Set its intake branch (or its "
+                "operating unit) so the invoice posts to the right unit; the relay retries."
+                % (label, case.name)
+            )
+        branch = case.branch_id if "branch_id" in case._fields else case.browse()
+        if branch and branch.sudo().operating_unit_id != case.operating_unit_id:
+            branch = branch.browse()
         if not lines:
             why = (
                 "no accepted quotation"
@@ -75,6 +103,9 @@ class FixDataCaseBilling(models.AbstractModel):
             [{"description": desc, "taxable_amount": amount} for desc, amount in lines],
             "Data recovery case %s, quotation %s accepted (%s)" % (case.name, quote.name, outcome),
             operating_unit=case.operating_unit_id or None,
+            # M06-N2: the invoice (and every GL line of its issue) carries the
+            # case's intake branch when the branch belongs to the case's unit
+            branch=branch or None,
             issue=False,
         )
         total = round(sum(amount for _d, amount in lines), 2)

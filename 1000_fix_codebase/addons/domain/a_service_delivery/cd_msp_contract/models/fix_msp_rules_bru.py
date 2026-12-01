@@ -398,7 +398,12 @@ class FixRemoteSessionBru(models.Model):
         default="attended",
         required=True,
     )
-    # BRU-RMS-12
+    # BRU-RMS-12 (A02 independent audit M05-N4, P0): any internal user read
+    # the recording link straight off the session. The link is now readable
+    # by no one but the system administrator: an engineer sees it only
+    # through action_open_recording, which logs the opening. The model's
+    # own code reads and writes it as the system (sudo).
+    recording_url = fields.Char(groups="base.group_system")
     recording_purged_at = fields.Datetime(string="Recording Purged At", readonly=True, copy=False)
     recording_access_count = fields.Integer(
         string="Recording Opened", readonly=True, copy=False, default=0
@@ -445,7 +450,11 @@ class FixRemoteSessionBru(models.Model):
         and the opening is logged on the session."""
         self.ensure_one()
         require_role(self.env, [GROUP_ENGINEER], "Opening a session recording")
-        if not self.recording_url:
+        # the engineer must be able to read the session itself (ACL + OU rule)
+        self.check_access("read")
+        # M05-N4: the link is readable only here, as the system, and logged
+        link = self.sudo().recording_url
+        if not link:
             raise UserError(
                 "This session has no recording reference%s."
                 % (" (purged under the retention rule)" if self.recording_purged_at else "")
@@ -453,7 +462,7 @@ class FixRemoteSessionBru(models.Model):
         self._guarded().write({"recording_access_count": self.recording_access_count + 1})
         self.message_post(body="Session recording opened by %s." % self.env.user.name)
         return {
-            "secret": self.recording_url,
+            "secret": link,
             "note": "Session recording reference (opening logged)",
         }
 

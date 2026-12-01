@@ -89,16 +89,72 @@ class FixArInvoiceDocument(models.Model):
             inv.gross_total = sum(lines.mapped("gross_amount"))
             inv.discount_total = sum(lines.mapped("discount_amount"))
 
-    @api.depends("invoice_date", "customer_category", "customer_id")
+    @api.depends(
+        "invoice_date", "customer_category", "customer_id", "state", "allocation_ids.amount"
+    )
     def _compute_date_due(self):
         for inv in self:
             if not inv.invoice_date:
                 inv.date_due = False
-            elif inv.customer_category in PAY_NOW_CATEGORIES:
+            elif inv.customer_category in PAY_NOW_CATEGORIES or inv._fix_paid_at_issue():
+                # A02 independent audit M04-N14: a walk-in paid at the counter
+                # printed "due in 30 days": an invoice settled in full by its
+                # own date is due on that date
                 inv.date_due = inv.invoice_date
             else:
                 days = inv._payment_terms_days() if inv.customer_id else 0
                 inv.date_due = inv.invoice_date + timedelta(days=days or 0)
+
+    def _fix_paid_at_issue(self) -> bool:
+        """Paid in full by money applied on or before the invoice date (the
+        counter settlement and the advances of a repair applied at issue)."""
+        self.ensure_one()
+        if self.state != "paid" or not self.invoice_date:
+            return False
+        from .fix_billing_engine import dhaka_date
+
+        allocations = self.sudo().allocation_ids
+        return bool(allocations) and all(
+            dhaka_date(a.allocated_at) <= self.invoice_date for a in allocations
+        )
+
+    _TENDER_LABELS = {
+        "cash": "Cash",
+        "cheque": "Cheque",
+        "bank_transfer": "Bank Transfer",
+        "bkash": "bKash",
+        "nagad": "Nagad",
+        "card": "Card",
+        "mobile_wallet": "Mobile Wallet",
+        "adjustment": "Adjustment",
+        "cod": "Cash on Delivery",
+    }
+
+    def _fix_print_payment_rows(self):
+        """M04-N14: how the invoice was paid, for the print's totals block:
+        one row per receipt applied - the advance (e.g. the diagnostic fee
+        taken at intake) apart from the balance, with the tender and the
+        TrxID / cheque / bank reference. [(label, amount)]; the print layer
+        formats the amount."""
+        self.ensure_one()
+        rows = []
+        for allocation in self.sudo().allocation_ids.sorted(lambda a: (a.allocated_at, a.id)):
+            receipt = allocation.receipt_id
+            kind = (
+                "Advance"
+                if "is_order_advance" in receipt._fields and receipt.is_order_advance
+                else "Paid"
+            )
+            tender = self._TENDER_LABELS.get(receipt.method, receipt.method or "")
+            ref = (receipt.reference or "").strip()
+            label = "%s %s (%s%s)" % (
+                kind,
+                receipt.name or "",
+                tender,
+                (" · TrxID/Ref %s" % ref) if ref else "",
+            )
+            rows.append((label, round(allocation.amount, 2)))
+        return rows
 
     def _fix_mushak_buyer(self):
         self.ensure_one()

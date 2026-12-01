@@ -369,13 +369,17 @@ class FixRemoteSessionExt(models.Model):
                 raise UserError("Session already ended at %s." % session.ended_at)
             if not session.started:
                 raise UserError("Session has not started.")
-            if required and not (recording or session.recording_url):
+            # M05-N4: the link is a system-only field (groups); read as the system
+            if required and not (recording or session.sudo().recording_url):
                 raise UserError(
                     "Give the session recording reference to end the session - the "
                     "recording is the evidence of what was done on the client's endpoint."
                 )
         if recording:
-            self._guarded().write({"recording_url": recording})
+            # the ending engineer may read and write the session (checked by the
+            # ACL and OU rule); the system-only link field is written as the system
+            self.check_access("write")
+            self.sudo()._guarded().write({"recording_url": recording})
         return super().action_end()
 
     def action_session_duration_minutes(self):

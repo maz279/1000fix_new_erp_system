@@ -166,6 +166,7 @@ WRITABLE = {
             "restricted_item_certified",
             "service_area",
             "sla_delivery_hours",
+            "vendor_id",
             "volumetric_divisor",
         }
     ),
@@ -262,6 +263,12 @@ WRITABLE = {
             "recommended_specialism",
             "recoverability_pct",
             "verdict",
+        }
+    ),
+    "fix.data.fee.reduction": frozenset(
+        {
+            "case_id",
+            "reason",
         }
     ),
     "fix.data.media.unit": frozenset(

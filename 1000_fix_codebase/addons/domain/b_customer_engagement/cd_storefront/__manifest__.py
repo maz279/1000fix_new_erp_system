@@ -5,7 +5,7 @@
     "description": """
 CD-M38-02 (P10) — E-Commerce & Digital Storefront.
 """,
-    "version": "19.0.0.2.4",
+    "version": "19.0.0.2.5",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "E-Commerce & Digital Storefront",
@@ -36,6 +36,8 @@ CD-M38-02 (P10) — E-Commerce & Digital Storefront.
         "security/ir.model.access.csv",
         "data/ir_sequence_data.xml",
         "data/ir_cron.xml",
+        # A04 ERP round 3: M38 consumers of pricing.* / catalogue.item_activated
+        "data/fix_storefront_event_consumers.xml",
         "views/cd_storefront_views.xml",
     ],
     "installable": True,

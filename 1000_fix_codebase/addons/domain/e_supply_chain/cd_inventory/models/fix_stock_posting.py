@@ -80,6 +80,16 @@ ACCOUNT_ROLES = {
     "stock_default": (P + "account_code.stock_default", "100502", "Stock (other brands)"),
     "grni": (P + "account_code.grni", "100503", "Goods received not invoiced (Stock Incoming)"),
     "cogs": (P + "account_code.cogs", "600002", "Parts cost on jobs and sales"),
+    # A02 independent audit M01-N8: a part consumed on a WARRANTY job is a
+    # warranty cost (recovered from the OEM through the M09 claim), not the
+    # cost of a parts sale. No default: unset, it posts to the parts cost
+    # role as before (X5-13 owner decision; recommended 500229 "Warranty
+    # Cost Expense", an expense account on fix_real).
+    "warranty_cogs": (
+        P + "account_code.warranty_cogs",
+        None,
+        "Parts cost on warranty jobs",
+    ),
     "stock_adjustment": (
         P + "account_code.stock_adjustment",
         "500905",
@@ -124,6 +134,8 @@ COUNTER_ROLE = {
     "graded_intake": "graded_intake",
     "graded_issue": "cogs",
 }
+# A02 independent audit M01-N8/N9: the movements of a part on a job
+JOB_ENTRY_TYPES = ("consumption", "return")
 # X19 / D4: outgoing (or counted) movements of stock with no cost need an approval
 ISSUE_TYPES = ("consumption", "counter_sale", "storefront_sale")
 ZERO_COST_GUARDED = (*ISSUE_TYPES, "adjustment", "write_off")
@@ -474,7 +486,41 @@ class FixValuationSuspensePosting(models.Model):
             )
         if kind == "graded_issue" and self.env.context.get("fix_stock_counter_role"):
             role = self.env.context["fix_stock_counter_role"]
+        # A02 independent audit M01-N8: a part used on a warranty job is a
+        # warranty cost once Finance names its account (else parts cost)
+        if kind in JOB_ENTRY_TYPES and role == "cogs" and role_code(self.env, "warranty_cogs"):
+            order = self._fix_job_order()
+            if order and getattr(order, "order_category", False) == "warranty":
+                role = "warranty_cogs"
         return role_code(self.env, role), ACCOUNT_ROLES[role][2]
+
+    # ------------------------------------------- the job behind a movement
+    def _fix_job_order(self):
+        """The service order behind a job consumption or return (a workshop
+        job and a field order hang off one), or None."""
+        self.ensure_one()
+        consumption = self.consumption_id.sudo() if "consumption_id" in self._fields else None
+        if not consumption or not consumption.job_model or not consumption.job_res_id:
+            return None
+        if consumption.job_model not in self.env:
+            return None
+        order = consumption._job_service_order(consumption.job_model, consumption.job_res_id)
+        return order.exists() if order else None
+
+    def _fix_counter_dims(self, dims):
+        """A02 independent audit M01-N9: the cost of a part used on a job is
+        the cost of the JOB's branch (the revenue of the job is booked there),
+        not of the store it came from (Main / HO). The stock line keeps the
+        store's unit; the cost line takes the order branch's unit and branch."""
+        self.ensure_one()
+        if self.entry_type not in JOB_ENTRY_TYPES:
+            return dims
+        order = self._fix_job_order()
+        branch = order.branch_id.sudo() if order and "branch_id" in order._fields else None
+        ou = branch.operating_unit_id if branch else None
+        if not ou or (ou.company_id and ou.company_id != self.company_id):
+            return dims
+        return {"operating_unit_id": ou.id, "branch_id": branch.id}
 
     def _fix_post_one(self):
         """Post this row's own balanced entry (real time)."""
@@ -530,7 +576,8 @@ class FixValuationSuspensePosting(models.Model):
             "%s %s" % (label, subject),
             [
                 (stock, "%s %s" % (label, subject), value, dims),
-                (counter, "%s %s" % (label, subject), -value, dims),
+                # M01-N9: a job's parts cost sits in the job's branch unit
+                (counter, "%s %s" % (label, subject), -value, self._fix_counter_dims(dims)),
             ],
             source_ref=self.name,
         )

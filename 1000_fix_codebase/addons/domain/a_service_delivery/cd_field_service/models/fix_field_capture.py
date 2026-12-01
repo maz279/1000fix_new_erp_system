@@ -58,6 +58,9 @@ FINANCE_GROUP = "account.group_account_manager"
 # customer (absent / no access). Default 0 = off; a dispatcher can waive it.
 WASTED_VISIT_FEE_PARAM = "cd_field_service.wasted_visit_fee_bdt"
 WASTED_TYPES = ("customer_absent", "no_access")
+# A02 independent audit M02-N6: set while a dispatch's decision is (being)
+# recorded, so the dispatch is logged once
+DECISION_LOGGED = "fix_dispatch_decision_logged"
 
 
 def _is_dispatcher(env):
@@ -312,7 +315,7 @@ class FixDispatchDecision(models.Model):
             # certification gate and the fleet gate all run as on the board.
             # A reassignment is already being carried out by action_reassign.
             if rec.decision_type != "reassign":
-                order.action_dispatch(technician_id=tech.id)
+                order.with_context(**{DECISION_LOGGED: True}).action_dispatch(technician_id=tech.id)
             if rec.is_override:
                 publish(
                     self.env,
@@ -332,6 +335,90 @@ class FixDispatchDecision(models.Model):
     def write(self, vals):
         _immutable(self, "A dispatch decision")
         return super().write(vals)
+
+    @api.model
+    def _fix_log_direct_dispatch(self, order, tech, ranked):
+        """A02 independent audit M02-N6 (BRU-FSM-04): a dispatch made by
+        calling fix.field.order.action_dispatch (an RPC call, another module)
+        left no decision. It is recorded here, as the dispatcher, with the
+        engine's ranking; an override carries no reason code on that path, so
+        it is recorded as such and announced like any override."""
+        top = ranked[0] if ranked else None
+        mine = next((r for r in ranked if r["employee_id"] == tech.id), None)
+        override = bool(top) and (not mine or mine["score"] < top["score"])
+        vals = {
+            "field_order_id": order.id,
+            "technician_id": tech.id,
+            "decision_type": "dispatch",
+            "recommended_technician_id": top["employee_id"] if top else False,
+            "recommended_score": top["score"] if top else 0,
+            "selected_score": mine["score"] if mine else 0,
+            "selected_rank": (ranked.index(mine) + 1) if mine else 0,
+            "is_override": override,
+            "override_reason": "other" if override else False,
+            "override_notes": "Dispatched outside the dispatch board: no override reason was "
+            "given (BRU-FSM-04)."
+            if override
+            else False,
+            "explanation": (
+                "%s, score %s: %s" % (top["name"], top["score"], ", ".join(top["reasons"]))
+                if top
+                else "The engine had no candidate for this order's zone and day."
+            ),
+            "candidates_json": json.dumps(
+                [
+                    {k: r.get(k) for k in ("employee_id", "name", "score", "reasons")}
+                    for r in ranked[:5]
+                ]
+            ),
+            "decided_by_id": self.env.uid,
+            "decided_at": fields.Datetime.now(),
+            "name": self.env["ir.sequence"].sudo().next_by_code("fix.dispatch.decision") or "/",
+            "company_id": order.company_id.id,
+            "operating_unit_id": order.operating_unit_id.id,
+        }
+        # the record only: the dispatch itself has just been carried out
+        rec = super(FixDispatchDecision, self.sudo()).create([vals])
+        if override:
+            publish(
+                self.env,
+                "assignment.overridden",
+                "fix.dispatch.decision",
+                rec.id,
+                {
+                    "field_order_id": order.id,
+                    "recommended_technician_id": rec.recommended_technician_id.id,
+                    "selected_technician_id": tech.id,
+                    "reason": rec.override_reason,
+                    "decided_by": self.env.uid,
+                },
+            )
+        return rec
+
+
+class FixFieldOrderDispatchLog(models.Model):
+    _inherit = "fix.field.order"
+
+    def action_dispatch(self, technician_id=None):
+        """M02-N6: every dispatch leaves its fix.dispatch.decision. Through
+        the decision form the decision dispatches (and is logged there); a
+        direct call is logged here, with the ranking taken before it."""
+        if self.env.context.get(DECISION_LOGGED):
+            return super().action_dispatch(technician_id=technician_id)
+        self._fix_require_dispatcher("Dispatching a field order")
+        plans = []
+        for rec in self:
+            tech = rec._fix_resolve_technician(technician_id) or rec.technician_id
+            ranked = (rec.sudo().action_suggest_technicians(limit=20) or []) if tech else []
+            plans.append((rec, tech, ranked))
+        result = super(
+            FixFieldOrderDispatchLog, self.with_context(**{DECISION_LOGGED: True})
+        ).action_dispatch(technician_id=technician_id)
+        Decision = self.env["fix.dispatch.decision"]
+        for rec, tech, ranked in plans:
+            if tech:
+                Decision._fix_log_direct_dispatch(rec, tech, ranked)
+        return result
 
 
 # --------------------------------------------------------------------------
@@ -1153,44 +1240,74 @@ class FixFieldCashRecon(models.Model):
         "submitted_at",
         "confirmed_by_id",
         "confirmed_at",
+        "shortage_booked",
+        "overage_amount",
+        "overage_move_id",
+        "overage_shift_id",
+        "overage_accepted_by_id",
     )
 
-    def _fix_measure(self):
-        """The day's cash jobs, from the field orders themselves.
+    def _fix_day_orders(self):
+        """The technician's cash jobs this day accounts for: collected by the
+        end of the day and not yet accepted into a drawer when it began (the
+        cash still held, plus what was accepted during the day), oldest first.
 
-        A02 ERP audit M02-F13: "still with the technician" counted only the
-        jobs completed THAT day, so cash from yesterday's job that never reached
-        a drawer vanished from the next day's count. It is now all the
-        technician's field cash collected up to the end of the day and not yet
-        accepted into a drawer by then (cash_handed_over_at is the cashier's
-        acceptance; a declared but unaccepted hand-over is still outstanding)."""
+        A02 ERP audit M02-F13: cash from yesterday's job that never reached a
+        drawer is still held today (cash_handed_over_at is the cashier's
+        acceptance; a declared but unaccepted hand-over is still outstanding).
+        A02 ERP audit pass 2 M02-02: a job cancelled after it took cash holds
+        that cash too."""
         self.ensure_one()
         start, end = _local_day_bounds(self.env, self.recon_date)
-        FieldOrder = self.env["fix.field.order"].sudo()
-        # A02 ERP audit pass 2 M02-02: a job cancelled after it took cash
-        # (before cancelling such a job was refused) still holds that cash
-        cash = [
-            ("technician_id", "=", self.employee_id.id),
-            ("onsite_payment_method", "=", "cash"),
-            ("onsite_collection_amount", ">", 0),
-            ("state", "in", ("completed", "cancelled")),
-        ]
-        today = FieldOrder.search(
-            [*cash, ("completed_at", ">=", start), ("completed_at", "<", end)],
-            order="completed_at, id",
+        return (
+            self.env["fix.field.order"]
+            .sudo()
+            .search(
+                [
+                    ("technician_id", "=", self.employee_id.id),
+                    ("onsite_payment_method", "=", "cash"),
+                    ("onsite_collection_amount", ">", 0),
+                    ("state", "in", ("completed", "cancelled")),
+                    ("completed_at", "<", end),
+                    "|",
+                    ("cash_handed_over_at", "=", False),
+                    ("cash_handed_over_at", ">=", start),
+                ],
+                order="completed_at, id",
+            )
         )
-        outstanding = FieldOrder.search(
-            [
-                *cash,
-                ("completed_at", "<", end),
-                "|",
-                ("cash_handed_over_at", "=", False),
-                ("cash_handed_over_at", ">=", end),
-            ],
-            order="completed_at, id",
+
+    def _fix_accountable(self, order) -> float:
+        """What the technician answers for of ``order``'s cash on this day:
+        the collection, less a shortage an EARLIER day's count booked on it
+        (A02 independent audit M02-N1: that part is his receivable now, the
+        customer's account was cleared; counting it again booked it twice)."""
+        short = order.cash_short_amount or 0.0
+        earlier = (
+            order.cash_short_recon_id and order.cash_short_recon_id.recon_date < self.recon_date
         )
-        accepted = FieldOrder.search(
-            [*cash, ("cash_handed_over_at", ">=", start), ("cash_handed_over_at", "<", end)]
+        return round(
+            max((order.onsite_collection_amount or 0.0) - (short if earlier else 0.0), 0.0), 2
+        )
+
+    def _fix_outstanding_orders(self):
+        """The day's jobs whose cash is still with the technician at its end."""
+        self.ensure_one()
+        _start, end = _local_day_bounds(self.env, self.recon_date)
+        return self._fix_day_orders().filtered(
+            lambda o: (not o.cash_handed_over_at or o.cash_handed_over_at >= end)
+            and self._fix_accountable(o) > 0.005
+        )
+
+    def _fix_measure(self):
+        """The day's cash jobs, from the field orders themselves."""
+        self.ensure_one()
+        start, end = _local_day_bounds(self.env, self.recon_date)
+        orders = self._fix_day_orders()
+        today = orders.filtered(lambda o: o.completed_at >= start)
+        outstanding = self._fix_outstanding_orders()
+        accepted = orders.filtered(
+            lambda o: o.cash_handed_over_at and start <= o.cash_handed_over_at < end
         )
         carried = outstanding - today
         refs = ", ".join(today.mapped("name"))
@@ -1203,10 +1320,16 @@ class FixFieldCashRecon(models.Model):
         return {
             "order_count": len(today),
             "cash_collected": sum(today.mapped("onsite_collection_amount")),
-            "cash_handed_over": sum(accepted.mapped("onsite_collection_amount")),
-            "cash_outstanding": sum(outstanding.mapped("onsite_collection_amount")),
+            "cash_handed_over": sum(self._fix_accountable(o) for o in accepted),
+            "cash_outstanding": sum(self._fix_accountable(o) for o in outstanding),
             "order_refs": refs or False,
         }
+
+    def _fix_cash_due(self) -> float:
+        """FR-TRE-017: all the cash this day accounts for: still held at its
+        end, or accepted into a drawer during it."""
+        self.ensure_one()
+        return round(sum(self._fix_accountable(o) for o in self._fix_day_orders()), 2)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -1288,35 +1411,302 @@ class FixFieldCashRecon(models.Model):
             rec._fix_book_shortage()
 
     shortage_booked = fields.Boolean(string="Shortage Booked", readonly=True, copy=False)
+    # A02 independent audit M02-N10: a count above the jobs' cash
+    overage_amount = fields.Monetary(
+        string="Surplus To Hand In",
+        readonly=True,
+        copy=False,
+        help="Cash counted above what the jobs explain, at confirmation. It is handed in to a "
+        "branch drawer (Dr drawer / Cr cash overage); until then the technician holds it.",
+    )
+    overage_move_id = fields.Many2one(
+        "account.move", string="Surplus GL Entry", readonly=True, copy=False, ondelete="restrict"
+    )
+    overage_shift_id = fields.Many2one(
+        "fix.cash.shift", string="Surplus Handed In To", readonly=True, copy=False
+    )
+    overage_accepted_by_id = fields.Many2one(
+        "res.users", string="Surplus Accepted By", readonly=True, copy=False
+    )
 
     def _fix_book_shortage(self):
-        """A02 ERP audit pass 2 M02-11 (D20): a confirmed count short of the
-        cash the jobs say the technician holds is booked like the rider COD
-        shortage (recovered through payroll), by the finance method
-        ``_fix_book_field_cash_shortage(recon, amount)``. Without it the
-        shortage is put to finance as a to-do; it is never dropped."""
+        """A02 independent audit M02-N1 (P0), D20: a confirmed count short of
+        the cash the jobs say the technician holds.
+
+        It posted Dr payroll payable / Cr cash shortage (an expense credited),
+        left the customers' AR untouched (they still looked unpaid), kept the
+        jobs "pending hand-over" (D20 blocked the technician for good) and a
+        later hand-in raised a second receipt while the payroll deduction
+        stood. The shortage is now placed on the jobs whose cash is still out,
+        oldest first: each books receipts on its service order, Dr staff
+        receivable (the technician) / Cr the customer's AR
+        (fix.field.order._fix_book_cash_short), and leaves "pending hand-over".
+        A later hand-in of that cash clears the receivable and raises no new
+        receipt. Without the finance bridge the shortage goes to finance as a
+        to-do; it is never dropped. Returns the receipts (False without the
+        bridge or with nothing short)."""
         self.ensure_one()
         shortage = round(-(self.variance or 0.0), 2)
+        if self.variance and self.variance > 0.005:
+            self._fix_record_overage(self.variance)
         if shortage <= 0.005 or self.shortage_booked:
             return False
-        # The model-level booking (a reconciliation, no drawer) is the finance
-        # bridge's (cd_front_desk_finance _cdff_book_field_shortage_gl). The
-        # cd_front_desk base method books a SHIFT's shortage and takes an
-        # employee: calling it on the model with this record raised
-        # TypeError on a database without the bridge. Without the bridge the
-        # shortage goes to finance as a to-do below.
-        Shift = self.env.get("fix.cash.shift")
-        if Shift is not None and hasattr(Shift, "_cdff_book_field_shortage_gl"):
-            Shift.sudo()._fix_book_field_cash_shortage(self, shortage, self.name)
-            self.sudo().write({"shortage_booked": True})
-            return True
+        SO = self.env["fix.service.order"]
+        if not hasattr(SO, "_fdf_book_field_cash_short"):
+            group = self.env.ref(FINANCE_GROUP, raise_if_not_found=False)
+            for user in group.sudo().all_user_ids.filtered(lambda u: u.active) if group else []:
+                self.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    summary="Field cash shortage: %s" % self.name,
+                    note="%s is short BDT %.2f on %s (%s). Book it against the technician (D20)."
+                    % (
+                        self.employee_id.name,
+                        shortage,
+                        self.recon_date,
+                        self.variance_reason or "",
+                    ),
+                    user_id=user.id,
+                )
+            return False
+        orders = self._fix_outstanding_orders()
+        held = round(sum(self._fix_accountable(o) for o in orders), 2)
+        if held + 0.005 < shortage:
+            # cash came in between the count and its confirmation: what is
+            # still out is all that can be short
+            self.message_post(
+                body="BDT %.2f was short on the count; only BDT %.2f of the jobs' cash is still "
+                "out at confirmation, and that is what is booked." % (shortage, held)
+            )
+            shortage = held
+        receipts = self.env["fix.ar.receipt"]
+        left = shortage
+        for order in orders:
+            if left <= 0.005:
+                break
+            part = round(min(left, self._fix_accountable(order), order._fix_cash_to_hand_in()), 2)
+            if part <= 0.005:
+                continue
+            receipts |= order._fix_book_cash_short(part, self)
+            left = round(left - part, 2)
+        self.sudo().write({"shortage_booked": True})
+        self.message_post(
+            body="Shortage of BDT %.2f booked against %s on %s: receipts %s clear the customers' "
+            "accounts (Dr staff receivable / Cr AR)."
+            % (
+                shortage - left,
+                self.employee_id.name,
+                ", ".join(orders.filtered("cash_short_amount").mapped("name")) or "-",
+                ", ".join(receipts.mapped("name")) or "-",
+            )
+        )
+        return receipts
+
+    def _fix_short_orders(self):
+        """The jobs this count booked a shortage on."""
+        self.ensure_one()
+        return self.env["fix.field.order"].sudo().search([("cash_short_recon_id", "=", self.id)])
+
+    def _fix_short_open(self) -> float:
+        """What the technician still owes of the shortage this count booked."""
+        self.ensure_one()
+        return round(sum(o._fix_cash_short_open() for o in self._fix_short_orders()), 2)
+
+    def _fix_after_short_recovered(self):
+        """A shortage of this count was handed in (M02-N1). Extended by the
+        treasury to close its open variance once all of it is."""
+        self.ensure_one()
+        return self._fix_short_open() <= 0.005
+
+    def _fix_mark_short_recovered(self, how):
+        """Finance recovered the open shortage of this count another way (a
+        cash repayment into the bank, a payroll deduction): the jobs owe
+        nothing more, so no later hand-in clears the receivable twice."""
+        self.ensure_one()
+        for order in self._fix_short_orders():
+            owed = order._fix_cash_short_open()
+            if owed <= 0.005:
+                continue
+            vals = {"cash_short_recovered": order.cash_short_amount}
+            if order.onsite_payment_state == "short_staff" or order.cash_declared_recovery:
+                vals.update(
+                    {
+                        "onsite_payment_state": "settled",
+                        "cash_declared_recovery": False,
+                        "cash_declared_amount": 0.0,
+                    }
+                )
+            order._guarded().write(vals)
+            order.message_post(
+                body="BDT %.2f of the shortage recovered by finance (%s, %s)."
+                % (owed, how, self.name)
+            )
+
+    # ------------------------------------------- M02-N10: surplus cash
+    def _fix_record_overage(self, amount):
+        self.ensure_one()
+        amount = round(amount or 0.0, 2)
+        if amount <= 0.005 or self.overage_amount:
+            return
+        self.sudo().write({"overage_amount": amount})
         group = self.env.ref(FINANCE_GROUP, raise_if_not_found=False)
         for user in group.sudo().all_user_ids.filtered(lambda u: u.active) if group else []:
             self.activity_schedule(
                 "mail.mail_activity_data_todo",
-                summary="Field cash shortage: %s" % self.name,
-                note="%s is short BDT %.2f on %s (%s). Book it for payroll recovery (D20)."
-                % (self.employee_id.name, shortage, self.recon_date, self.variance_reason or ""),
+                summary="Field cash surplus: %s" % self.name,
+                note="%s counted BDT %.2f more than the jobs explain on %s (%s). It is handed in "
+                "to a branch drawer (Accept Surplus)."
+                % (self.employee_id.name, amount, self.recon_date, self.variance_reason or ""),
                 user_id=user.id,
             )
-        return False
+
+    def action_accept_overage(self, shift_id=None):
+        """A02 independent audit M02-N10: a cashier or branch manager of the
+        technician's branch counts the surplus into an open drawer:
+        Dr drawer cash / Cr cash overage. Never the technician or whoever
+        submitted the count (BRU-FSM-07)."""
+        user = self.env.user
+        groups = (
+            "cd_front_desk.group_fd_cashier",
+            "cd_service_order.group_so_cashier",
+            "cd_front_desk.group_fd_branch_manager",
+        )
+        if not (self.env.su or any(user.has_group(g) for g in groups)):
+            raise AccessError("A field cash surplus is counted in by a cashier or branch manager.")
+        Shift = self.env["fix.cash.shift"]
+        for rec in self.sudo():
+            if rec.state != "confirmed" or rec.overage_amount <= 0.005:
+                raise UserError("%s has no confirmed surplus to hand in." % rec.name)
+            if rec.overage_move_id:
+                raise UserError("The surplus of %s is already in a drawer." % rec.name)
+            if not self.env.su and user in (rec.submitted_by_id | rec.employee_id.user_id):
+                raise AccessError(
+                    "BRU-FSM-07: the technician and whoever submitted the count do not accept "
+                    "its surplus."
+                )
+            branch = rec._fix_branch_of()
+            if not branch:
+                raise UserError(
+                    "%s has no branch (operating unit) to take its surplus into." % rec.name
+                )
+            if (
+                not self.env.su
+                and "operating_unit_ids" in user._fields
+                and branch.operating_unit_id not in user.operating_unit_ids
+            ):
+                raise AccessError(
+                    "The surplus of %s goes into a drawer of %s, which is not one of your "
+                    "operating units." % (rec.name, branch.name)
+                )
+            shift = Shift._fd_open_shift_for(branch, rec.company_id)
+            if shift_id:
+                wanted = Shift.sudo().browse(int(shift_id)).exists()
+                if not wanted or wanted.branch_id != branch or wanted.state != "open":
+                    raise UserError(
+                        "Shift #%s is not an open shift of %s." % (shift_id, branch.name)
+                    )
+                shift = wanted
+            if not shift:
+                raise UserError("Branch %s has no open cash shift." % branch.name)
+            if not hasattr(shift, "_fdf_post_field_cash_overage"):
+                raise UserError("The finance bridge that books field cash is not installed.")
+            move = shift._fdf_post_field_cash_overage(
+                rec.overage_amount, rec.employee_id, "Field cash surplus %s" % rec.name
+            )
+            rec.write(
+                {
+                    "overage_move_id": move.id,
+                    "overage_shift_id": shift.id,
+                    "overage_accepted_by_id": self.env.uid,
+                }
+            )
+            rec.message_post(
+                body="Surplus of BDT %.2f accepted into cash shift #%s by %s (%s)."
+                % (rec.overage_amount, shift.id, user.name, move.name)
+            )
+        return True
+
+    @api.model
+    def _fix_alert_unreconciled_days(self, dispatchers, lookback_days=7):
+        """M02-N10 (BRU-FSM-07): a past day (within ``lookback_days``) on
+        which a technician completed cash jobs and no reconciliation of it
+        was confirmed, and a confirmed surplus not handed in: one to-do per
+        technician-day for the dispatchers (on the technician's record) and
+        per surplus (on the reconciliation). Returns the alerts raised."""
+        today = _local_today(self.env)
+        start, _end = _local_day_bounds(self.env, today - timedelta(days=lookback_days))
+        today_start, _ = _local_day_bounds(self.env, today)
+        jobs = (
+            self.env["fix.field.order"]
+            .sudo()
+            .search(
+                [
+                    ("onsite_payment_method", "=", "cash"),
+                    ("onsite_collection_amount", ">", 0),
+                    ("state", "in", ("completed", "cancelled")),
+                    ("technician_id", "!=", False),
+                    ("completed_at", ">=", start),
+                    ("completed_at", "<", today_start),
+                ]
+            )
+        )
+        tz = pytz.timezone(self.env.context.get("tz") or self.env.user.tz or LOCAL_TZ)
+        days = {}
+        for job in jobs:
+            day = pytz.utc.localize(job.completed_at).astimezone(tz).date()
+            days.setdefault((job.technician_id, day), job)
+        alerted = 0
+        for (tech, day), _job in sorted(days.items(), key=lambda kv: (kv[0][0].id, kv[0][1])):
+            if self.sudo().search_count(
+                [
+                    ("employee_id", "=", tech.id),
+                    ("recon_date", "=", day),
+                    ("state", "=", "confirmed"),
+                ]
+            ):
+                continue
+            summary = "Field cash not reconciled: %s %s" % (tech.name, day)
+            if tech.activity_ids.filtered(lambda a, s=summary: a.summary == s):
+                continue
+            users = dispatchers.filtered(lambda u, c=tech.company_id: not c or c in u.company_ids)
+            for user in users:
+                tech.sudo().activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    summary=summary,
+                    note="%s took cash on site on %s and that day's field cash is not "
+                    "reconciled and confirmed (BRU-FSM-07)." % (tech.name, day),
+                    user_id=user.id,
+                )
+            alerted += 1
+        surplus = self.sudo().search(
+            [
+                ("state", "=", "confirmed"),
+                ("overage_amount", ">", 0),
+                ("overage_move_id", "=", False),
+            ]
+        )
+        for rec in surplus:
+            summary = "Field cash surplus not handed in: %s" % rec.name
+            if rec.activity_ids.filtered(lambda a, s=summary: a.summary == s):
+                continue
+            for user in dispatchers.filtered(lambda u, c=rec.company_id: c in u.company_ids):
+                rec.activity_schedule(
+                    "mail.mail_activity_data_todo",
+                    summary=summary,
+                    note="%s counted BDT %.2f more than the jobs on %s and it is not in a drawer."
+                    % (rec.employee_id.name, rec.overage_amount, rec.recon_date),
+                    user_id=user.id,
+                )
+            alerted += 1
+        return alerted
+
+    def _fix_branch_of(self):
+        """The branch whose drawer takes this day's cash: the technician's
+        operating unit's, else the branch of the day's latest cash job."""
+        self.ensure_one()
+        Branch = self.env["fix.branch"].sudo()
+        if self.operating_unit_id:
+            branch = Branch.search([("operating_unit_id", "=", self.operating_unit_id.id)], limit=1)
+            if branch:
+                return branch
+        orders = self._fix_day_orders()
+        return orders[-1:].order_id.sudo().branch_id if orders else Branch

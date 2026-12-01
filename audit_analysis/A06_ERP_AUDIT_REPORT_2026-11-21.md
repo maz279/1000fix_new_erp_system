@@ -289,3 +289,32 @@ and the Dhaka date differ), all fixes in:
 | Demand plan | 151 | 0 (after two M43 tests were made to read the Dhaka day: they took "today" from the UTC server clock while the code plans in Dhaka days, which is why M43 statistics "failed across Dhaka midnight" in earlier runs) |
 | Requisition + vendor portal | 409 | 1 (R03, admin on the pre-change clone) |
 | AP | 257 | 10 (the A08 expense / TDS tests above; every A06 test passes) |
+
+Cross-area check on a clean test database at the deployed code b273bfdb (1 Dec, copy of
+fix_test_erprdy_intfix, -u all 0 errors), so other areas' suites meet their own fixtures:
+
+| Chunk | Tests | Failed |
+|---|---|---|
+| A02 service order / workshop / field | 767 | 5 |
+| A02b front desk / MSP / warranty / devices / consignment / data case / subscription | 1,283 | 6 (1 clock-only, passes after 00:00 UTC) |
+| A07 asset bridge / fixed assets | 212 | 2 |
+| GL (A08) | all | 0 |
+| AP | 257 | 1 -> 0 (a hard-coded "future" release date of 2026-11-30 had expired; now today + 60) |
+| Requisition + vendor portal | 409 | 0 |
+| Demand plan | 151 | 0 |
+| Imports | 242 | 0 |
+| P03 (A06 screens) | 916 | 0 |
+| Inventory + WMS | 591 | 0 |
+
+R03 rerun on a fix_real copy with admin removed (as on live): passes; M16 controls 86/86.
+
+12 failures remain after 00:00 UTC, all outside A06 and none touched by the A06 commits
+(23f9cd6c..b273bfdb changes no file outside e_supply_chain, cd_ap_ext, cd_p03_portal):
+- A02 workshop: a DOFA approver who is not workshop staff cannot approve an extra part from the
+  inbox (`action_dofa_approve` reads the part line without rights: AccessError). Likely a defect.
+- Tests behind newer rules: M22 certification gate now fail-closed (3), warranty-claim role (1),
+  trade-in needs an operating unit (2).
+- Calendar-dependent tests: subscription proration assumes a 30-day month (2; the code prorates by
+  the real month, 16/31), M49 lease months (1), M05 MSP month deferral (1).
+Owner decision 1 Dec: handed to a separate session (the A02 audit session has 145 uncommitted
+files in these modules).

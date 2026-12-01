@@ -7,3 +7,7 @@ from . import fix_storefront_refund, fix_storefront, fix_storefront_ops, fix_sto
 # A04 ERP round 2 (21 Nov 2026): checkout fee / voucher, idempotent placement,
 # customer self-cancel, per-line returns
 from . import fix_storefront_checkout
+
+# A04 ERP round 3 (30 Nov 2026): the storefront spends and gives back the
+# promotions that price it; the M38 consumers of the M11 / M37 events
+from . import fix_storefront_promotion, fix_storefront_consumers

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A04 ERP round 3 (30 Nov 2026, R3-1): M12 consumes the M11 / M37 price
+     events (M11 spec 12.3, M37 spec 12.3). Each re-checks the live listings
+     whose seller stock names an item the event touches against the M11
+     marketplace floor, and pauses an active listing that is now below it.
+     Idempotent: recomputed from the listing as it stands. -->
+<odoo>
+    <data noupdate="1">
+        <record id="consumer_r3_marketplace_book_activated" model="fix.event.consumer">
+            <field name="name">M12: a price-book version in force re-checks live listings</field>
+            <field name="event_type">pricing.book_activated</field>
+            <field name="model">fix.marketplace.price.consumers</field>
+            <field name="method">consume_pricing_book_activated</field>
+            <field name="module">cd_marketplace</field>
+        </record>
+        <record id="consumer_r3_marketplace_price_changed" model="fix.event.consumer">
+            <field name="name">M12: a released price change re-checks live listings</field>
+            <field name="event_type">pricing.price_changed</field>
+            <field name="model">fix.marketplace.price.consumers</field>
+            <field name="method">consume_pricing_price_changed</field>
+            <field name="module">cd_marketplace</field>
+        </record>
+        <record id="consumer_r3_marketplace_promotion_activated" model="fix.event.consumer">
+            <field name="name">M12: an activated promotion re-checks live listings</field>
+            <field name="event_type">pricing.promotion_activated</field>
+            <field name="model">fix.marketplace.price.consumers</field>
+            <field name="method">consume_pricing_promotion_activated</field>
+            <field name="module">cd_marketplace</field>
+        </record>
+        <record id="consumer_r3_marketplace_item_activated" model="fix.event.consumer">
+            <field name="name">M12: an activated catalogue item re-checks live listings</field>
+            <field name="event_type">catalogue.item_activated</field>
+            <field name="model">fix.marketplace.price.consumers</field>
+            <field name="method">consume_catalogue_item_activated</field>
+            <field name="module">cd_marketplace</field>
+        </record>
+    </data>
+</odoo>

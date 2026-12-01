@@ -1,0 +1,177 @@
+2026-11-30 06:22:56,513 48764 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:22:57,080 48764 WARNING fix_real_a02aud odoo.registry: Model attribute '_sql_constraints' is no longer supported, please define models.Constraint on the model. 
+2026-11-30 06:22:57,081 48764 WARNING fix_real_a02aud odoo.registry: Model attribute '_sql_constraints' is no longer supported, please define models.Constraint on the model. 
+2026-11-30 06:23:00,422 48764 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:23:05,517 48764 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+2026-11-30 06:23:07,295 48764 WARNING fix_real_a02aud odoo.fields: fix.data.recovery.attempt.specialism: selection attribute will be ignored as the field is related 
+2026-11-30 06:23:08,295 48764 WARNING fix_real_a02aud odoo.fields: Field fix.locale.pack.state: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,313 48764 WARNING fix_real_a02aud odoo.fields: Translated stored related field (fix.catalogue.item.name) will not be computed correctly in all languages 
+2026-11-30 06:23:08,313 48764 WARNING fix_real_a02aud odoo.fields: Translated stored related field (fix.subscription.plan.def.name) will not be computed correctly in all languages 
+2026-11-30 06:23:08,401 48764 WARNING fix_real_a02aud odoo.fields: Field fix.site.asset.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,402 48764 WARNING fix_real_a02aud odoo.fields: Field fix.site.asset.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,449 48764 WARNING fix_real_a02aud odoo.fields: Field fix.stock.count.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,449 48764 WARNING fix_real_a02aud odoo.fields: Field fix.stock.count.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,451 48764 WARNING fix_real_a02aud odoo.fields: Field fix.stock.quarantine.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,451 48764 WARNING fix_real_a02aud odoo.fields: Field fix.stock.quarantine.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,527 48764 WARNING fix_real_a02aud odoo.fields: Field fix.price.floor.dofa_approved: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+2026-11-30 06:23:08,527 48764 WARNING fix_real_a02aud odoo.fields: Field fix.price.floor.dofa_approved_by: unknown parameter 'tracking', if this is an actual parameter you may want to override the method _valid_field_parameter on the relevant model in order to allow it 
+P4| plain groups count 4 M29 refusal M05 view: None M06: None
+P4| M01 domain_events {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M01 channel_intake {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M01 wip_ageing {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M01 sla_compliance {'all': 7, 'all_s': 0.01, 'y2000': 7, 'y2000_s': 0.01, 'nov': 7, 'nov_s': 0.02, 'plain': 7} PERIOD-IGNORED?
+P4| M01 estimate_funnel {'all': 5, 'all_s': 0.01, 'y2000': 5, 'y2000_s': 0.01, 'nov': 5, 'nov_s': 0.02, 'plain': 5} PERIOD-IGNORED?
+P4| M01 rework_analysis {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M01 tat_distribution {'all': 4, 'all_s': 0.01, 'y2000': 4, 'y2000_s': 0.0, 'nov': 4, 'nov_s': 0.01, 'plain': 4} PERIOD-IGNORED?
+P4| M01 uncollected_register {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M01 type_matrix {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M01 approval_thresholds {'all': 2, 'all_s': 0.01, 'y2000': 2, 'y2000_s': 0.01, 'nov': 2, 'nov_s': 0.0, 'plain': 2} PERIOD-IGNORED?
+P4| M02 crews {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 dispatch_by_zone {'all': 8, 'all_s': 0.03, 'y2000': 8, 'y2000_s': 0.03, 'nov': 8, 'nov_s': 0.04, 'plain': 8} PERIOD-IGNORED?
+P4| M02 dispatch_performance {'all': 8, 'all_s': 0.03, 'y2000': 8, 'y2000_s': 0.03, 'nov': 8, 'nov_s': 0.03, 'plain': 8} PERIOD-IGNORED?
+P4| M02 travel_time {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M02 jobs_per_technician {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M02 field_exceptions {'all': 1, 'missing_cols': ['fee', 'waived'], 'all_s': 0.01, 'y2000': 1, 'y2000_s': 0.01, 'nov': 1, 'nov_s': 0.01, 'plain': 1} PERIOD-IGNORED?
+P4| M02 van_stock {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 field_payments {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 technician_utilization {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 ftfr_by_skill {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 geofence_delays {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 zone_workload {'all': 8, 'all_s': 0.05, 'y2000': 8, 'y2000_s': 0.08, 'nov': 8, 'nov_s': 0.04, 'plain': 8} PERIOD-IGNORED?
+P4| M02 day_queue {'all': 0, 'all_s': 0.02, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 cash_recon {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M02 lone_worker {'all': 5, 'all_s': 0.01, 'y2000': 5, 'y2000_s': 0.01, 'nov': 5, 'nov_s': 0.01, 'plain': 5} PERIOD-IGNORED?
+P4| M02 panic_alerts {'all': 2, 'all_s': 0.01, 'y2000': 2, 'y2000_s': 0.01, 'nov': 2, 'nov_s': 0.01, 'plain': 2} PERIOD-IGNORED?
+P4| M03 cycle_time {'all': 4, 'all_s': 0.01, 'y2000': 4, 'y2000_s': 0.01, 'nov': 4, 'nov_s': 0.01, 'plain': 4} PERIOD-IGNORED?
+P4| M03 custody_exceptions {'all': 0, 'all_s': 0.02, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M03 courier_performance {'all': 3, 'all_s': 0.01, 'y2000': 3, 'y2000_s': 0.01, 'nov': 3, 'nov_s': 0.01, 'plain': 3} PERIOD-IGNORED?
+P4| M03 cod_settlement {'all': 0, 'all_s': 0.02, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M03 reverse_volume {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M03 damage_claims {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M03 zone_charges {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M03 manifest_register {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M03 rider_day {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M03 route_manifest {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M04 daily_cash {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M04 wait_distribution {'all': 4, 'all_s': 0.01, 'y2000': 4, 'y2000_s': 0.0, 'nov': 4, 'nov_s': 0.0, 'plain': 4} PERIOD-IGNORED?
+P4| M04 uncollected_ageing {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M04 sales_category {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M04 variance_register {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M04 branch_league {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M04 shift_checklists {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M04 books_pending {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M05 msp_billing_reconciliation {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M05 sla_by_client {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M05 remote_resolution {'all': 6, 'all_s': 0.01, 'y2000': 6, 'y2000_s': 0.01, 'nov': 6, 'nov_s': 0.01, 'plain': 6} PERIOD-IGNORED?
+P4| M05 estate_health {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.01, 'plain': 1} 
+P4| M05 patch_compliance {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 1} 
+P4| M05 alert_conversion {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M05 sla_credit_register {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 1} 
+P4| M05 backup_log {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 1} 
+P4| M05 cloud_cost {'all': 1, 'missing_cols': ['contract', 'provider', 'plan', 'seats', 'used', 'monthly_cost', 'saving'], 'all_s': 0.0, 'y2000': 1, 'y2000_s': 0.0, 'nov': 1, 'nov_s': 0.0, 'plain': 1} PERIOD-IGNORED?
+P4| M05 licence_compliance {'all': 1, 'missing_cols': ['contract', 'plan', 'seats', 'used'], 'all_s': 0.0, 'y2000': 1, 'y2000_s': 0.0, 'nov': 1, 'nov_s': 0.0, 'plain': 1} PERIOD-IGNORED?
+P4| M05 security_posture {'all': 1, 'missing_cols': ['assets', 'patch_pct', 'critical_open', 'coverage_gaps', 'failing_backups', 'dr_overdue'], 'all_s': 0.0, 'y2000': 1, 'y2000_s': 0.0, 'nov': 1, 'nov_s': 0.0, 'plain': 1} PERIOD-IGNORED?
+P4| M06 recovery_success_by_specialism {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M06 case_cycle_time {'all': 3, 'all_s': 0.2, 'y2000': 3, 'y2000_s': 0.0, 'nov': 3, 'nov_s': 0.0, 'plain': 'ERR AccessError'} PERIOD-IGNORED?
+P4| M06 data_service_revenue {'all': 0, 'all_s': 0.09, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.0, 'plain': 'ERR AccessError'} 
+P4| M06 destruction_purge_audit {'all': 0, 'all_s': 0.09, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 'ERR AccessError'} 
+P4| M06 backup_restore_compliance {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 'ERR AccessError'} 
+P4| M06 recovered_inventory {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 'ERR AccessError'} 
+P4| M31 bench_utilisation {'all': 3, 'all_s': 0.01, 'y2000': 3, 'y2000_s': 0.0, 'nov': 3, 'nov_s': 0.0, 'plain': 3} PERIOD-IGNORED?
+P4| M31 cycle_time {'all': 3, 'all_s': 0.01, 'y2000': 3, 'y2000_s': 0.01, 'nov': 3, 'nov_s': 0.01, 'plain': 3} PERIOD-IGNORED?
+P4| M31 rework_loops {'all': 0, 'all_s': 0.01, 'y2000': 0, 'y2000_s': 0.01, 'nov': 0, 'nov_s': 0.01, 'plain': 0} 
+P4| M31 cost_per_repair {'all': 3, 'all_s': 0.01, 'y2000': 3, 'y2000_s': 0.01, 'nov': 3, 'nov_s': 0.01, 'plain': 3} PERIOD-IGNORED?
+P4| M31 parts_genealogy {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| M31 burn_in {'all': 5, 'all_s': 0.0, 'y2000': 5, 'y2000_s': 0.0, 'nov': 5, 'nov_s': 0.0, 'plain': 5} PERIOD-IGNORED?
+P4| M31 cost_variance {'all': 0, 'all_s': 0.0, 'y2000': 0, 'y2000_s': 0.0, 'nov': 0, 'nov_s': 0.0, 'plain': 0} 
+P4| kpi M01 {'open_orders': 0, 'sla_at_risk': 0, 'tat_under_24h': None, 'estimate_conversion': None, 'intake_minutes': None, 'rework_rate': None, 'delivered_not_closed': 0}
+P4| kpi M02 {'jobs_tech_day': 0.0, 'auto_assignment': None, 'on_time_arrival': None, 'travel_share': None, 'unassigned_15m': 0, 'offline_sync_health': None}
+P4| kpi M03 {'in_transit': 0, 'on_time_delivery': None, 'custody_exceptions': 0, 'cod_today': 0, 'avg_round_trip': None, 'rider_shifts_open': None}
+P4| kpi M04 {'tokens_today': 0, 'avg_wait_min': None, 'uncollected_7d': 0, 'cash_variance_today': 0, 'cash_shortage_today': 0, 'cash_overage_today': 0, 'shifts_open': 0, 'counter_sales_mtd': 0, 'counter_sales_mtd_bdt': 0, 'intakes_today': 0, 'orders_wip': 0, 'orders_ready': 0, 'takings_today_bdt': 0, 'books_pending': 0}
+P4| kpi M05 {'monitored_assets': 0, 'remote_resolution': None, 'open_msp_tickets': 0, 'sla_credits_mtd': 0, 'sla_credits_last_month': 0, 'patch_compliance': None, 'oncall_escalations': 0}
+P4| kpi M06 {'active_cases': 0, 'recovery_success': None, 'cleanroom_slots': 0, 'destruction_certs_mtd': 0, 'eval_turnaround': None, 'purge_verifications': 0, 'purge_overdue': 0}
+P4| kpi M31 {'on_bench': 0, 'first_pass_yield': None, 'l3_queue_48h': 0, 'avg_bench_days': None, 'parts_fitment': None, 'internal_rework': 0}
+P4| rolled back

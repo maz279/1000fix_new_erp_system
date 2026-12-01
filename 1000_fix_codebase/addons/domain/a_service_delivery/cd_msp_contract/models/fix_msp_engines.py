@@ -1240,6 +1240,14 @@ class FixMspSlaCredit(models.Model):
             if credit.state != "approved":
                 raise UserError("Credit %s must be approved before applying" % credit.id)
             require_role(self.env, [GROUP_CREDIT_APPROVER], "Applying an SLA credit to billing")
+            # A02 independent audit M05-N7: the approver applied the credit they
+            # had approved. Applying it is a second pair of eyes.
+            require_no_overlap(
+                self.env,
+                self.env.user,
+                credit.approved_by_id,
+                "Applying an SLA credit to billing",
+            )
             # Re-checked at the point of consequence: the approval covers the
             # amount approved, not whatever the record now says.
             if abs((credit.credit_amount or 0.0) - (credit.approved_amount or 0.0)) > 0.005:

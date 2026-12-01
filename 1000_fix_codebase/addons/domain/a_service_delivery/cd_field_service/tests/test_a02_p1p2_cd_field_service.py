@@ -21,6 +21,9 @@ _sync, _cmd = p0._sync, p0._cmd
 
 
 def _product(w, code="A02-FS-PART"):
+    # not an M15 part: fitted only with the M15 issue switched off (M02-N13
+    # made an unset switch refuse it)
+    w.env["ir.config_parameter"].sudo().set_param("cd_field_service.m15_issue_required", "0")
     return w.env["product.product"].create(
         {"name": "Field relay %s" % code, "default_code": code, "standard_price": 350.0}
     )

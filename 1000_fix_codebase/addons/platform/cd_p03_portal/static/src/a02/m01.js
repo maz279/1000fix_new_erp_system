@@ -67,7 +67,9 @@ export const MODULE = {
   reports: [
     'Daily Intake by Channel', 'WIP Ageing by Branch', 'SLA Compliance & Escalations',
     'Estimate Conversion Funnel', 'Rework & Repeat-Fault Analysis', 'Order Cycle-Time (TAT) Distribution', 'Uncollected Device Register',
-    'Domain Events Published'
+    'Domain Events Published',
+    /* A02-AUD1 M01-N10 (S5 packs): */
+    'Service Order Cost & Margin', 'Fault Pattern by Brand & Model'
   ],
   forms: [
     'New Service Order (12 channels, 34 fields)', 'Diagnostic Estimate Request', 'Hold / Release Reason', 'QC Checklist Inspection'
@@ -101,7 +103,7 @@ export const MODULE = {
       ['1', 'Omni-Channel Intake (12 channels)', 14, { model: 'fix.service.order', cols: ['name', 'service_type', 'customer_id', 'device_id', 'create_date'], screens: ['M01-intake', 'M01-channels', 'M01-hotline'], reports: ['Daily Intake by Channel'], forms: ['New Service Order (12 channels, 34 fields)'] }],
       ['2', 'Lifecycle State Machine & Stepper', 9, { model: 'fix.service.order', cols: ['name', 'state', 'order_category', 'priority', 'technician_id'], screens: ['M01-all', 'M01-order', 'M01-types'], reports: ['Order Cycle-Time (TAT) Distribution'], forms: ['New Service Order (12 channels, 34 fields)'] }],
       ['3', 'Entitlement Evaluation & SLA Clock', 8, { model: 'fix.warranty', cols: ['device_id', 'warranty_type', 'status', 'end_date', 'verification_state'], screens: ['M01-entitle', 'M01-sla-instances'], reports: ['SLA Compliance & Escalations'], forms: ['Warranty Register Entry'], create: 'M09-form-warranty' }],
-      ['4', 'Complaint & Fault Taxonomy Coding', 10, { model: 'fix.fault.code', cols: ['code', 'name', 'category', 'default_severity', 'active'], screens: ['M01-fault'], reports: ['Rework & Repeat-Fault Analysis'], forms: ['Fault Code'], create: 'M37-form-fault' }],
+      ['4', 'Complaint & Fault Taxonomy Coding', 10, { model: 'fix.fault.code', cols: ['code', 'name', 'category', 'default_severity', 'active'], screens: ['M01-fault', 'M01-rpt-faults'], reports: ['Rework & Repeat-Fault Analysis', 'Fault Pattern by Brand & Model'], forms: ['Fault Code'], create: 'M37-form-fault' }],
       ['5', 'Diagnostic Templates & Benchmarks', 7, { model: 'fix.diagnostic.node', cols: ['code', 'name', 'parent_id', 'fault_code', 'is_terminal'], screens: ['M01-templates'], reports: [], forms: ['Diagnostic Tree Node'], create: 'M01-form-diag-node' }],
       ['6', 'Estimate & Customer Approval Loop', 12, { model: 'fix.estimate', cols: ['order_id', 'version', 'grand_total', 'state', 'approved_at'], screens: ['M01-estimates', 'M01-thresholds'], reports: ['Estimate Conversion Funnel'], forms: ['Diagnostic Estimate Request'] }],
       ['7', 'Assignment & Field Dispatch Handoff', 6, { model: 'fix.service.order', cols: ['name', 'technician_id', 'preferred_technician_id', 'triage_verdict', 'state'], screens: ['M01-all'], reports: [], forms: ['Hand Off to Field Dispatch', 'Receive Device into Workshop', 'Technician Work Order'], create: 'M01-form-dispatch', domain: [['service_type', '=', 'onsite']] }],
@@ -109,7 +111,7 @@ export const MODULE = {
       ['9', 'Customer Hold & Release Management', 5, { model: 'fix.service.order', cols: ['name', 'customer_id', 'deferred_reason', 'deferred_until', 'state'], screens: ['M01-holds'], reports: [], forms: ['Hold / Release Reason'], create: 'M01-form-hold', domain: [['is_deferred_block', '=', true]] }],
       ['10', 'QC Checkpoints & Rework Detection', 11, { model: 'fix.qc.checklist', cols: ['order_id', 'inspector_id', 'state', 'all_passed', 'checked_at'], screens: ['M01-qc', 'M01-rework'], reports: ['Rework & Repeat-Fault Analysis'], forms: ['QC Checklist Inspection'] }],
       ['11', 'Service Reports & Repair Warranty', 12, { model: 'fix.service.order', cols: ['name', 'service_warranty_days', 'service_warranty_until', 'service_warranty_issued_by', 'state'], screens: ['M01-rwty', 'M01-reports'], reports: ['Uncollected Device Register'], forms: ['Issue Repair Warranty'], create: 'M01-form-rwty', domain: [['state', 'in', ['ready', 'delivered', 'closed']]] }],
-      ['12', 'Operations Boards & WIP Analysis', 11, { model: 'fix.service.order', cols: ['name', 'state', 'branch_id', 'priority', 'create_date'], screens: ['M01-board', 'M01-wip'], reports: ['WIP Ageing by Branch', 'Order Cycle-Time (TAT) Distribution'], forms: [], create: false, domain: [['state', 'not in', ['delivered', 'closed', 'cancelled']]] }],
+      ['12', 'Operations Boards & WIP Analysis', 11, { model: 'fix.service.order', cols: ['name', 'state', 'branch_id', 'priority', 'create_date'], screens: ['M01-board', 'M01-wip', 'M01-rpt-costmargin'], reports: ['WIP Ageing by Branch', 'Order Cycle-Time (TAT) Distribution', 'Service Order Cost & Margin'], forms: [], create: false, domain: [['state', 'not in', ['delivered', 'closed', 'cancelled']]] }],
       /* 13 has no record of its own: an event is counted, not opened. It
        * pointed at the device-history list (Service Reports, which is
        * sub-module 11's); it is fed by the outbox report instead. */
@@ -210,6 +212,11 @@ const SO_ACTIONS = [
   { id: 'print_jobcard', print: 'jobcard', l: 'Print Job Card', states: SO_OPEN },
   { id: 'print_challan', print: 'challan', l: 'Print Delivery Challan / Gate Pass', states: ['ready', 'delivered', 'closed'] },
   { id: 'print_report', print: 'service_report', l: 'Print Service Report', states: ['qc_pending', 'ready', 'delivered', 'closed'] },
+  /* A02 independent audit M04-N10: the repair's M20 tax invoice (A4 / 80 mm)
+   * and the customer's money receipt(s), from the order */
+  { id: 'print_invoice', print: 'invoice', l: 'Print Tax Invoice (A4)', states: ['delivered', 'closed'] },
+  { id: 'print_invoice_80', print: 'invoice_80', l: 'Print Tax Invoice (80 mm)', states: ['delivered', 'closed'] },
+  { id: 'print_money_receipt', print: 'money_receipt', l: 'Print Money Receipt', states: SO_OPEN.concat(['delivered', 'closed', 'cancelled']) },
   { id: 'cancel', m: 'action_cancel', l: 'Cancel Order', states: SO_OPEN,
     asks: [{ kwarg: 'reason', label: 'Reason: customer_declined, estimate_declined, duplicate, unrepairable, customer_unreachable, abandoned, or other: <note>' }] },
   /* FR-SRM-029: a declined repair is charged its diagnostic fee at the cancel;
@@ -370,7 +377,7 @@ export const SCREENS = {
         { name: 'delivery_otp_verified_by', label: 'Handover OTP Checked By', readonly: true },
       ]}
     ] },
-  'M01-types': { kind: 'table_report', module: 'M01', report: 'type_matrix', period: false },
+  'M01-types': { kind: 'table_report', module: 'M01', report: 'type_matrix', period: true },
   'M01-wip': { kind: 'so_list', scope: 'wip', actions: SO_ACTIONS },
   /* `create`: the list of holds is also where one is placed */
   'M01-holds': { kind: 'so_list', scope: 'holds', actions: SO_ACTIONS,
@@ -434,7 +441,7 @@ export const SCREENS = {
       { m: 'action_acknowledge', l: 'Acknowledge', ask: 'What are you doing about it? (optional)', kwarg: 'note' }
     ],
     empty: 'No escalation has been raised. The SLA clock raises one when a running clock reaches a level of its policy Escalation Rules; the people of that role in the branch get a to-do and one of them acknowledges it here.' },
-  'M01-sla-rep': { kind: 'table_report', module: 'M01', report: 'sla_compliance', period: false },
+  'M01-sla-rep': { kind: 'table_report', module: 'M01', report: 'sla_compliance', period: true },
   'M01-qc': { kind: 'model_list', model: 'fix.qc.checklist',
     cols: ['order_id', 'inspector_id', 'state', 'all_passed', 'checked_at', 'template_id'],
     stateField: 'state',
@@ -821,17 +828,18 @@ export const SCREENS = {
   'M01-form-qc': { kind: 'model_form', model: 'fix.qc.checklist',
     title: 'QC Checklist Inspection', back: 'M01-qc',
     status: { field: 'state' },
-    /* ERP readiness D2: an inspection at a quality gate runs the gate's M23
-     * template; its items are copied in on save and the inspector records
-     * each one here (fixed rows: a template item is never removed). With no
-     * template, or an empty one, the four stages above become the items. */
-    lines: { field: 'item_ids', title: 'Checklist Items', fixedRows: true,
-      note: 'Save the inspection to load the quality gate\'s template items, record each result, then Complete Inspection. With no template items, the ticked stages above become the items on completion.',
+    /* ERP readiness D2 + A02-AUD1 M01-N1: an inspection at a quality gate
+     * runs the gate's M23 template; its items are loaded when the checklist
+     * is saved (or opened at QC Pending) and the inspector records each one
+     * here (fixed rows: a template item is never removed). With no template,
+     * or an empty one, the four stages above become the items. */
+    lines: { field: 'item_ids', title: 'Checklist Items (M23 template)', fixedRows: true,
+      note: 'Save the inspection to load the quality gate\'s template items, tick each item you inspected, save, then Complete Inspection. With no template items, the ticked stages above become the items on completion.',
       fields: [
         { name: 'name', label: 'Item', readonly: true },
-        { name: 'acceptance_criteria', label: 'Acceptance Criteria', readonly: true },
+        { name: 'acceptance_criteria', label: 'Pass Condition', readonly: true },
         { name: 'evidence_required', label: 'Evidence', readonly: true },
-        { name: 'passed', label: 'Passed' },
+        { name: 'passed', label: 'Passed', type: 'boolean' },
         { name: 'notes', label: 'Result Notes' },
       ] },
     tabs: [
@@ -842,7 +850,7 @@ export const SCREENS = {
       { tab: 'inspection', title: 'ISO 9001 4-Stage Quality Control Checkpoints', fields: [
         { name: 'order_id', required: true, label: 'Service Order' },
         { name: 'inspector_id', label: 'QC Inspector (stamped on completion)', readonly: true },
-        { name: 'template_id', label: 'Checklist Template (quality gate)', readonly: true },
+        { name: 'template_id', label: 'Checklist Template (M23, set by the QC gate)', readonly: true },
         { name: 'template_warning', label: 'Template Readiness', readonly: true },
         { name: 'visual_inspection_passed', label: 'Stage 1: Cosmetic & Visual Fitment Passed' },
         { name: 'functional_test_passed', label: 'Stage 2: Full Functional Diagnostic Passed' },
@@ -870,7 +878,10 @@ export const SCREENS = {
   'M01-rpt-tat': { kind: 'table_report', module: 'M01', report: 'tat_distribution', title: 'Order Cycle-Time (TAT) Distribution', period: true },
   'M01-rpt-uncollected': { kind: 'table_report', module: 'M01', report: 'uncollected_register', title: 'Uncollected Device Register', period: false },
   /* what M01 has put on the transactional outbox, per event type (counts only) */
-  'M01-events': { kind: 'table_report', module: 'M01', report: 'domain_events', title: 'Domain Events Published (Outbox)', period: false },
+  'M01-events': { kind: 'table_report', module: 'M01', report: 'domain_events', title: 'Domain Events Published (Outbox)', period: true },
+  /* A02-AUD1 M01-N10: S5's computed packs (period-scoped) */
+  'M01-rpt-costmargin': { kind: 'table_report', module: 'M01', report: 'cost_margin', title: 'Service Order Cost & Margin', period: true },
+  'M01-rpt-faults': { kind: 'table_report', module: 'M01', report: 'fault_pattern', title: 'Fault Pattern by Brand & Model', period: true },
   /* ==================================================================
    * A03 GAP-CLOSURE BUILD - new surfaces for this module
    * Every cols list was validated against the model's real fields
@@ -1000,7 +1011,9 @@ export const REPORT_ROUTES = {
   "M01:Rework & Repeat-Fault Analysis": "M01-rpt-rework",
   "M01:Order Cycle-Time (TAT) Distribution": "M01-rpt-tat",
   "M01:Uncollected Device Register": "M01-rpt-uncollected",
-  "M01:Domain Events Published": "M01-events"
+  "M01:Domain Events Published": "M01-events",
+  "M01:Service Order Cost & Margin": "M01-rpt-costmargin",
+  "M01:Fault Pattern by Brand & Model": "M01-rpt-faults"
 };
 
 /* data-entry form chips: M01 data-entry chips open real in-workspace D365 model_form

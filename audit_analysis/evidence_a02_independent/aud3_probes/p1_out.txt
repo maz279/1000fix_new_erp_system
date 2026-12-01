@@ -1,0 +1,311 @@
+2026-11-30 06:21:16,157 15556 WARNING fix_real_a02aud py.warnings: C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py:4: DeprecationWarning: Since 19.0, odoo.osv is deprecated use odoo.fields.Domain
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\__init__.py", line 2, in <module>
+    from . import controllers, models
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\__init__.py", line 4, in <module>
+    from . import (
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\platform\cd_document_core\models\res_users_tiers.py", line 26, in <module>
+    from odoo.osv import expression
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\osv\__init__.py", line 4, in <module>
+    warnings.warn("Since 19.0, odoo.osv is deprecated use odoo.fields.Domain", DeprecationWarning)
+ 
+2026-11-30 06:21:21,785 15556 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py:59: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\__init__.py", line 2, in <module>
+    from . import fix_knowledge_offline_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_knowledge\controllers\fix_knowledge_offline_api.py", line 59, in <module>
+    class KnowledgeOfflineApi(http.Controller):
+ 
+2026-11-30 06:21:28,332 15556 WARNING fix_real_a02aud py.warnings: c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py:26: DeprecationWarning: Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo-bin", line 6, in <module>
+    odoo.cli.main()
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\command.py", line 133, in main
+    command().run(args)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 162, in run
+    self.shell(dbnames[0])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\cli\shell.py", line 137, in shell
+    registry = Registry(dbname)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 108, in __new__
+    return cls.new(db_name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\tools\func.py", line 88, in locked
+    return func(inst, *args, **kwargs)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\orm\registry.py", line 189, in new
+    load_modules(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 464, in load_modules
+    load_module_graph(
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\loading.py", line 178, in load_module_graph
+    load_openerp_module(package.name)
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\modules\module.py", line 506, in load_openerp_module
+    __import__(qualname)
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\__init__.py", line 3, in <module>
+    from . import controllers
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\__init__.py", line 2, in <module>
+    from . import fix_grc_dsr_api
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\i_governance\cd_grc\controllers\fix_grc_dsr_api.py", line 26, in <module>
+    class FixGrcDsrApi(http.Controller):
+ 
+2026-11-30 06:21:42,491 15556 ERROR fix_real_a02aud odoo.sql_db: bad query: b'SELECT id FROM ir_sequence WHERE id = 62 FOR UPDATE'
+ERROR: deadlock detected
+DETAIL:  Process 106419 waits for ShareLock on transaction 27269415; blocked by process 106407.
+Process 106407 waits for ExclusiveLock on advisory lock [16843130,190042,1,2]; blocked by process 106419.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (7,45) in relation "ir_sequence"
+ 
+2026-11-30 06:21:43,285 15556 ERROR fix_real_a02aud odoo.sql_db: bad query: b'SELECT number_next FROM ir_sequence_date_range WHERE id=6 FOR UPDATE NOWAIT'
+ERROR: could not obtain lock on row in relation "ir_sequence_date_range"
+ 
+2026-11-30 06:21:43,293 15556 ERROR fix_real_a02aud odoo.addons.cd_front_desk_finance.models.fix_counter_sale_posting: counter sale CS/2026/00022: vat leg failed 
+Traceback (most recent call last):
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 407, in _cdff_post_one
+    getattr(sale, "_cdff_leg_%s" % leg)()
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 555, in _cdff_leg_vat
+    "mushak_no": Invoice._next_mushak_no(company, day),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_billing_engine.py", line 1799, in _next_mushak_no
+    return seq.next_by_id(sequence_date=on)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 276, in next_by_id
+    return self._next(sequence_date=sequence_date)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 271, in _next
+    return seq_date.with_context(ir_sequence_date_range=seq_date.date_from, ir_sequence_date=ir_sequence_date)._next()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 340, in _next
+    number_next = _update_nogap(self, self.sequence_id.number_increment)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 61, in _update_nogap
+    self.env.cr.execute("SELECT number_next FROM %s WHERE id=%%s FOR UPDATE NOWAIT" % self._table, [self.id])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\sql_db.py", line 440, in execute
+    self._obj.execute(query, params)
+psycopg2.errors.LockNotAvailable: could not obtain lock on row in relation "ir_sequence_date_range"
+
+2026-11-30 06:21:43,675 15556 ERROR fix_real_a02aud odoo.sql_db: bad query: b'SELECT number_next FROM ir_sequence_date_range WHERE id=6 FOR UPDATE NOWAIT'
+ERROR: could not obtain lock on row in relation "ir_sequence_date_range"
+ 
+2026-11-30 06:21:43,683 15556 ERROR fix_real_a02aud odoo.addons.cd_front_desk_finance.models.fix_counter_sale_posting: counter sale CS/2026/00023: vat leg failed 
+Traceback (most recent call last):
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 407, in _cdff_post_one
+    getattr(sale, "_cdff_leg_%s" % leg)()
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 555, in _cdff_leg_vat
+    "mushak_no": Invoice._next_mushak_no(company, day),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_billing_engine.py", line 1799, in _next_mushak_no
+    return seq.next_by_id(sequence_date=on)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 276, in next_by_id
+    return self._next(sequence_date=sequence_date)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 271, in _next
+    return seq_date.with_context(ir_sequence_date_range=seq_date.date_from, ir_sequence_date=ir_sequence_date)._next()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 340, in _next
+    number_next = _update_nogap(self, self.sequence_id.number_increment)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 61, in _update_nogap
+    self.env.cr.execute("SELECT number_next FROM %s WHERE id=%%s FOR UPDATE NOWAIT" % self._table, [self.id])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\sql_db.py", line 440, in execute
+    self._obj.execute(query, params)
+psycopg2.errors.LockNotAvailable: could not obtain lock on row in relation "ir_sequence_date_range"
+
+2026-11-30 06:21:44,014 15556 ERROR fix_real_a02aud odoo.sql_db: bad query: b'SELECT number_next FROM ir_sequence_date_range WHERE id=6 FOR UPDATE NOWAIT'
+ERROR: could not obtain lock on row in relation "ir_sequence_date_range"
+ 
+2026-11-30 06:21:44,020 15556 ERROR fix_real_a02aud odoo.addons.cd_front_desk_finance.models.fix_counter_sale_posting: counter sale CS/2026/00024: vat leg failed 
+Traceback (most recent call last):
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 407, in _cdff_post_one
+    getattr(sale, "_cdff_leg_%s" % leg)()
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 555, in _cdff_leg_vat
+    "mushak_no": Invoice._next_mushak_no(company, day),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_billing_engine.py", line 1799, in _next_mushak_no
+    return seq.next_by_id(sequence_date=on)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 276, in next_by_id
+    return self._next(sequence_date=sequence_date)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 271, in _next
+    return seq_date.with_context(ir_sequence_date_range=seq_date.date_from, ir_sequence_date=ir_sequence_date)._next()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 340, in _next
+    number_next = _update_nogap(self, self.sequence_id.number_increment)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 61, in _update_nogap
+    self.env.cr.execute("SELECT number_next FROM %s WHERE id=%%s FOR UPDATE NOWAIT" % self._table, [self.id])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\sql_db.py", line 440, in execute
+    self._obj.execute(query, params)
+psycopg2.errors.LockNotAvailable: could not obtain lock on row in relation "ir_sequence_date_range"
+
+2026-11-30 06:21:44,191 15556 ERROR fix_real_a02aud odoo.sql_db: bad query: b'SELECT number_next FROM ir_sequence_date_range WHERE id=6 FOR UPDATE NOWAIT'
+ERROR: could not obtain lock on row in relation "ir_sequence_date_range"
+ 
+2026-11-30 06:21:44,196 15556 ERROR fix_real_a02aud odoo.addons.cd_front_desk_finance.models.fix_counter_sale_posting: counter sale CS/2026/00025: vat leg failed 
+Traceback (most recent call last):
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 407, in _cdff_post_one
+    getattr(sale, "_cdff_leg_%s" % leg)()
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_front_desk_finance\models\fix_counter_sale_posting.py", line 555, in _cdff_leg_vat
+    "mushak_no": Invoice._next_mushak_no(company, day),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_billing_engine.py", line 1799, in _next_mushak_no
+    return seq.next_by_id(sequence_date=on)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 276, in next_by_id
+    return self._next(sequence_date=sequence_date)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 271, in _next
+    return seq_date.with_context(ir_sequence_date_range=seq_date.date_from, ir_sequence_date=ir_sequence_date)._next()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 340, in _next
+    number_next = _update_nogap(self, self.sequence_id.number_increment)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\addons\base\models\ir_sequence.py", line 61, in _update_nogap
+    self.env.cr.execute("SELECT number_next FROM %s WHERE id=%%s FOR UPDATE NOWAIT" % self._table, [self.id])
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\sql_db.py", line 440, in execute
+    self._obj.execute(query, params)
+psycopg2.errors.LockNotAvailable: could not obtain lock on row in relation "ir_sequence_date_range"
+
+2026-11-30 06:21:55,529 15556 ERROR fix_real_a02aud odoo.sql_db: bad query: b'SELECT id FROM ir_sequence WHERE id = 62 FOR UPDATE'
+ERROR: deadlock detected
+DETAIL:  Process 106419 waits for ShareLock on transaction 27269415; blocked by process 106407.
+Process 106407 waits for ExclusiveLock on advisory lock [16843130,190042,1,2]; blocked by process 106419.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (7,45) in relation "ir_sequence"
+ 
+branch 1000FiX Shewrapara HQ & Flagship OU OU 1000FiX Shewrapara HQ & Flagship company 1000Fix Services Limited
+NID threshold 50000 variance tolerance 100.0 petty limit 500.0 refund_cash_max False
+part product A4TECH-1150065 consu | service product CHG-SERVICE
+OK   A open shift -> shift 25 open float 5000.0 proposed 0.0
+   [diag fee receipt RCP/2026/00012 method cash advance True] move MISC/2026/11/0001 journal MISC date 2026-11-30 state posted
+      100108   Cash In Hand                     Dr     300.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100201   Account Receivable               Dr       0.00 Cr     300.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   B walk-in intake, BDT 300 cash diagnostic fee -> order SO000959 fee receipt RCP/2026/00012 shift cash_payments 300.00
+OK   C estimate part 2000 + labour 1000, header discount 100; approve; ready -> estimate sub -1.00 vat 435.00 grand 3335.00; order ready due 3035.00
+   [settlement receipt RCP/2026/00013 bkash] move MISC/2026/11/0002 journal MISC date 2026-11-30 state posted
+      100111   MFS / Card Channel Clearing      Dr    3035.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100201   Account Receivable               Dr       0.00 Cr    3035.00 partner=AUD3 Customer Karim | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   D counter settles balance by bKash TrxID AUD3-BK-1 -> due 3035.00 receipt RCP/2026/00013; drawer cash_payments 300.00 (bkash must not enter)
+   [invoice False] NO MOVE
+OK   E deliver -> tax invoice at delivery -> invoice False state False total 0.00 residual 0.00; customer AR bal -3335.00; mushak fix.mushak.register()
+OK   E2 render 80mm + A4 invoice print, check commercial standard columns -> cd_doc_suite.report_invoice_receipt: SL=False Code=False Qty=False Unit=False Disc=False VAT=False Mushak=False BIN=False len=215 || cd_doc_suite.report_invoice: SL=False Code=False Qty=False Unit=False Disc=False VAT=False Mushak=False BIN=False len=215
+   [counter sale CS/2026/00022 posting pending note Mushak 6.3: could not obtain lock on row in relation "ir_sequence_date_range"
+
+GL entry: The sale is posted with its Mushak 6.3, which is not issued yet.] NO MOVE
+   [counter refund CS/2026/00022 posting reversed] NO MOVE
+OK   F counter sale cash, service product 1150, confirm -> Mushak + GL; refund -> reverse -> sale CS/2026/00022 mushak False note False; shift pay 1450.00 ref 1150.00
+OK   F2 counter sale cash 15000 refund -> paid in cash from drawer (M20 caps cash refunds at 10000) -> refunded refunded in cash; shift refunds 16150.00
+   [bkash counter sale CS/2026/00024] NO MOVE
+OK   G TrxID reuse: counter sale bKash TX AUD3-DUP, second counter sale same TX, then order settle same TX -> 2nd counter sale same TrxID ACCEPTED (CS/2026/00025, GL False) | order settle with counter-sale TrxID ACCEPTED receipt RCP/2026/00014
+FAIL I high-value cash: order due 60,000, counter cash without/with NID check -> UserError: BRU-SRM-08: branch-manager approval is required above BDT 25000 (record the customer approval first, then have the manager approve)
+FAIL I2 HV split: order 80,000: field part payment 40,000 cash + counter balance 40,000 cash -> any NID? -> UserError: BRU-SRM-08: branch-manager approval is required above BDT 25000 (record the customer approval first, then have the manager approve)
+OK   L field part payment 500 (unverified) then counter cash balance -> drawer/receipt double count? -> due 1500.00; counter took 1000.00; drawer +1500.00; receipts []; settled 1500.00 verified False
+OK   M paid order (counter cash) cancelled at Ready by supervisor -> refund hand-back -> order SO000964 refund_due; handback fix.ar.refund RFD/2026/00001 amount 2300.00 method cash; authorised -> PEX/2026/00052 state pending method cash debit 100201 credit-acct False journal CSHB; drawer refunds 16150.00 (does the drawer learn of a cash refund?)
+OK   N diag-fee order cancelled 'other' (not declined) before estimate: fate of advance -> order cancelled settle unpaid; refund events 0; fee receipt RCP/2026/00016 unapplied 500.00; invoices []
+FAIL N2 declined repair: diag fee 500 then estimate declined -> fee invoice -> DeadlockDetected: deadlock detected
+DETAIL:  Process 106419 waits for ShareLock on transaction 27269415; blocked by process 106407.
+Process 106407 waits for ExclusiveLock on advisory lock [16843130,190042,1,2]; blocked by process 106419.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (7,45) in relation "ir_sequence"
+
+   [petty Petty Expense Paid From Drawer #38 state posted] move MISC/2026/11/0006 journal MISC date 2026-11-30 state posted
+      500002   Conveyance Expense               Dr     300.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100108   Cash In Hand                     Dr       0.00 Cr     300.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+   [staff advance Staff Cash Advance #39] move MISC/2026/11/0007 journal MISC date 2026-11-30 state posted
+      100029   Advance Loan (Office Employee)   Dr    2000.00 Cr       0.00 partner=AHM Mashiuzzaman | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100108   Cash In Hand                     Dr       0.00 Cr    2000.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   H cash-outs: petty conveyance 300, staff advance 2000, safe drop 500 -> advance needs approval: Movement Staff Cash Advance #39 needs a Branch Manager's approval first (a staff advance). | safe drop refused: Safe drop refused: the branch safe has no GL account, so the cash would leave the drawer for nowhere on the books. No GL account for cash in the branch safe: cd; shift advances 2300.00
+   [variance shift 25 exp 7300.00 counted 7250.00 var -50.00] move MISC/2026/11/0008 journal MISC date 2026-11-30 state posted
+      500902   Cash Shortage                    Dr      50.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100108   Cash In Hand                     Dr       0.00 Cr      50.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+   [deposit CIT/2026/00008] move MISC/2026/11/0009 journal MISC date 2026-11-30 state posted
+      100103   Outstanding Receipts             Dr    2250.00 Cr       0.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+      100108   Cash In Hand                     Dr       0.00 Cr    2250.00 partner=- | branch=1000FiX Shewrapara HQ & Flagship OU=OU 1000FiX Shewrapara HQ & Flagship
+OK   J close shift with a BDT 50 shortage, confirm, variance posting; M50 deposit -> shift closed; float 5000.00 payments 20750.00 refunds 16150.00 advances 2300.00 field 0.00; drawer GL net 14890.00
+OK   K negative coins + cash-out larger than the drawer, fresh shift at another branch -> branch Farmgate Service Station float 100, petty 450 POSTED (drawer expected -350.00); count with coins -350 accepted: counted -350.00 variance 0.00
+
+--- tb_I high-value cash: order due 60,000, counter cash without/with NID check 
+ e_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_order_settlement.py", line 572, in action_approve
+    result = super().action_approve()
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_msp_contract\models\fix_msp_a02r2.py", line 1527, in action_approve
+    return super().action_approve()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\b_customer_engagement\cd_crm_ext\models\crm_lead_quote.py", line 123, in action_approve
+    result = super(FixEstimateCrm, self._guarded()).action_approve()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_service_order\models\fix_estimate.py", line 708, in action_approve
+    raise UserError(
+odoo.exceptions.UserError: BRU-SRM-08: branch-manager approval is required above BDT 25000 (record the customer approval first, then have the manager approve)
+
+
+--- tb_I2 HV split: order 80,000: field part payment 40,000 cash + counter balance 40,000 cash -> any NID? 
+ e_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_order_settlement.py", line 572, in action_approve
+    result = super().action_approve()
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_msp_contract\models\fix_msp_a02r2.py", line 1527, in action_approve
+    return super().action_approve()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\b_customer_engagement\cd_crm_ext\models\crm_lead_quote.py", line 123, in action_approve
+    result = super(FixEstimateCrm, self._guarded()).action_approve()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\a_service_delivery\cd_service_order\models\fix_estimate.py", line 708, in action_approve
+    raise UserError(
+odoo.exceptions.UserError: BRU-SRM-08: branch-manager approval is required above BDT 25000 (record the customer approval first, then have the manager approve)
+
+
+--- tb_N2 declined repair: diag fee 500 then estimate declined -> fee invoice 
+ ce_date, started)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_billing_engine.py", line 1552, in _fix_issue_order_invoice
+    invoice_no = invoice._next_invoice_no()
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\addons\domain\g_finance\cd_billing_engine\models\fix_billing_engine.py", line 675, in _next_invoice_no
+    cr.execute("SELECT id FROM ir_sequence WHERE id = %s FOR UPDATE", (seq.id,))
+  File "C:\software_project\software_project_14\1000 fix\a02aud-wt\1000_fix_codebase\vendor\odoo\odoo\sql_db.py", line 440, in execute
+    self._obj.execute(query, params)
+psycopg2.errors.DeadlockDetected: deadlock detected
+DETAIL:  Process 106419 waits for ShareLock on transaction 27269415; blocked by process 106407.
+Process 106407 waits for ExclusiveLock on advisory lock [16843130,190042,1,2]; blocked by process 106419.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (7,45) in relation "ir_sequence"
+
+
+ROLLED BACK

@@ -10,6 +10,9 @@
             <field name="code">fix.service.order</field>
             <field name="prefix">SO</field>
             <field name="padding">6</field>
+            <!-- A02-AUD1 M01-N12 (FR-SRM-002): gap-free; an existing database
+                 switches in migrations/19.0.2.4.2 (this record is noupdate) -->
+            <field name="implementation">no_gap</field>
             <field name="company_id" eval="False"/>
         </record>
         <record id="seq_fix_estimate" model="ir.sequence">

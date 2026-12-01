@@ -144,12 +144,11 @@ def test_dashboard_for_internal_user_by_seller_id(odoo_env, api):
             "name": "Dash Seller",
             "kyc_status": "in_review",
             "kyc_ref": seller.kyc_doc_z4_ref,
-            # the seller-portal release (ea79460d, 24 Nov) added the tier,
-            # type and KYC dates the dashboard shows
+            # the seller portal's onboarding panel (ea79460d)
             "tier": seller.tier,
             "seller_type": seller.seller_type,
             "kyc_submitted": str(seller.kyc_submission_date or ""),
-            "kyc_verified": "",
+            "kyc_verified": str(seller.kyc_verified_date or ""),
             "rating": 4.6,
             "total_jobs": 12,
         }

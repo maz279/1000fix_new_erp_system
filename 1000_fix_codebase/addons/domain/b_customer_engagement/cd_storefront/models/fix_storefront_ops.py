@@ -3,7 +3,7 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from .fix_storefront_refund import GROUP_OPERATOR
+from .fix_storefront_refund import GROUP_OPERATOR, INSPECTION_GRADES
 
 
 class FixStorefrontRma(models.Model):
@@ -45,6 +45,17 @@ class FixStorefrontRma(models.Model):
     )
     note = fields.Char()
 
+    # A04 ERP round 3: the RMA names the order lines and units it takes back,
+    # as a return does (fix.storefront.return.line, M38-F8): never more units
+    # than were sold (counted across returns and RMAs), a refund of at most
+    # what the customer paid for them, and restock and the M20 credit note
+    # by line through the one refund path both models share. An RMA that
+    # names no line still returns the whole order.
+    line_ids = fields.One2many("fix.storefront.return.line", "rma_id", string="Returned Lines")
+    lines_amount = fields.Monetary(
+        string="Lines Total", currency_field="currency_id", compute="_compute_lines_amount"
+    )
+
     _credit_note_unique = models.UniqueIndex(
         "(credit_note_id) WHERE credit_note_id IS NOT NULL",
         "This credit note already pays another storefront RMA.",
@@ -52,6 +63,35 @@ class FixStorefrontRma(models.Model):
 
     def _sf_change_of_mind(self) -> bool:
         return self.reason == "change_of_mind"
+
+    @api.depends("line_ids.amount")
+    def _compute_lines_amount(self):
+        for rec in self:
+            rec.lines_amount = sum(rec.line_ids.mapped("amount"))
+
+    @api.constrains("line_ids", "refund_amount", "order_id", "state")
+    def _check_lines_bound_the_refund(self):
+        from .fix_storefront_checkout import _check_lines_bound_the_refund
+
+        _check_lines_bound_the_refund(self)
+
+    def _sf_restock_graded_stock(self, condition):
+        """A05's refurbished return path is unchanged for an RMA that names
+        no line. One that names its lines takes back only the refurbished
+        devices on those lines, by A05's own rule: a unit never sold is
+        released, a sold one is received back and held for M14's re-wipe,
+        re-test and re-grade."""
+        self.ensure_one()
+        if not self.line_ids:
+            return super()._sf_restock_graded_stock(condition)
+        stock = self.line_ids.sudo().mapped("order_line_id.graded_stock_id")
+        for item in stock.filtered(lambda s: s.state == "reserved"):
+            item.action_release()
+        for item in stock.filtered(lambda s: s.state == "sold"):
+            item.action_receive_return(
+                reason="storefront RMA %s (lines), inspected as %s"
+                % (self._sf_label(), dict(INSPECTION_GRADES).get(condition, condition))
+            )
 
     def _fix_form_locked_fields(self) -> set:
         locked = super()._fix_form_locked_fields()
@@ -61,10 +101,14 @@ class FixStorefrontRma(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        from .fix_storefront_checkout import _default_refund_from_lines
+
         for vals in vals_list:
             if vals.get("name", "New") == "New":
                 vals["name"] = self.env["ir.sequence"].next_by_code("fix.storefront.rma") or "New"
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        _default_refund_from_lines(records)
+        return records
 
     def action_receive(self, condition=None):
         """The RMA's receive step is the shared receive-and-inspect: an item

@@ -244,3 +244,39 @@ Four more streams built what round 1 had deferred, wherever no owner data is nee
   - `verify_a04_live.py`: ALL OK on both ports (17 A04 surfaces including the round-2 ones, no dropped columns; the bundle carries every round-1 and round-2 screen);
   - rolled-back readiness on live fix_real: BDT 1.00 refused against M15 cost, storefront refuses unpriced items, ageing cron resolves, 100/100 A04 report packs run with 0 errors.
 - **Not changed:** the owner items listed above remain open (prices, role holders, account roles, business data).
+
+## Round 3: built and verified (1 Dec 2026)
+Scope: `evidence_a04_erp/R3_ROUND3_SCOPE.md`. Hand-backs: `R3-1_report.md`, `R3-2_report.md`.
+
+| Item | What was wrong | What changed | Module |
+|---|---|---|---|
+| FR-SUB-025 late usage | Late readings slipped into the next charge unexplained, and the allowance was given twice (100 + 30 on a 50 allowance billed 50, not 80) | Late readings are rated incrementally into the next open period with a line note; a closed charge is never touched; with no open period they go to the FR-SUB-030 exception queue | cd_subscription 19.0.1.4.4 |
+| Promotion budget | A storefront order never spent a promotion's budget or use count | Consumed once per order under a row lock (proved with two connections), released on cancel and pro rata on refund; ledger `fix.storefront.promotion.use` | cd_rate_card, cd_storefront 19.0.0.2.5 |
+| Per-line legacy RMA | An RMA could not name the lines it takes back; returns and RMAs together could refund more than was paid | A return line belongs to one return or one RMA; units and the refund cap are shared | cd_storefront |
+| Pricing consumers | M11/M37 price events reached no consumer | M36 flags open quotations for re-pricing and blocks submit, approve and issue until done; M12 pauses listings below the floor; M25 keeps a pricing fact table; open carts re-price | cd_quotation 19.0.1.6.1, cd_marketplace 19.0.0.4.4, cd_bi_reporting 19.0.0.4.2 |
+| Credit-note VAT split (found by R3-2) | A partial credit note could post Dr 2,500.01 / Cr 2,500 (revenue and VAT rounded separately) | VAT rounded once, revenue is the remainder; landed with the A02 fixes (cd_billing_engine) | cd_billing_engine |
+
+**Screens (lead):**
+- M36: re-price buttons and flags.
+- M39: late-usage columns.
+- M12: price-check columns.
+- M38: RMA lines grid, plus a new "Promotion Spend by Order" screen on page 4.
+- M25: a new "Pricing Facts" screen on page 5.
+- cd_p03_portal 19.0.1.5.6.
+
+**Verification:**
+- New tests: R3-1 16/16; R3-2 26/26.
+- Mutations caught: 12/13 (the surviving one is a redundant guard) and 16/16.
+- Lead regression on `fix_test_a04r32` (-u of 8 modules, EXIT 0): 8,391 tests, 32 failed.
+  - One was this round's own: the promotion-spend surface had no screen. Fixed.
+  - One was an out-of-date load-order test: it now checks the order rather than the last two names.
+  - Of the other 30:
+    - 26 fail the same way in the A02 run, on other code and another database.
+    - 2 are the known marketplace seller-API payload tests.
+    - 2 are M02 "delivered today" KPI tests (`test_a02_erp_b4`). The run crossed midnight in Dhaka; they pass on rerun.
+    - None is caused by round 3.
+
+**Owner decisions:**
+- Should activated catalogue items publish automatically to every storefront channel? What was built: "ready to publish" plus a publisher task.
+- Should a used-up promotion reopen after a cancel or refund while its window is open? Built: yes, and it is waiting for owner confirmation.
+- M36 and M01 do not yet consume promotions; only the storefront does.

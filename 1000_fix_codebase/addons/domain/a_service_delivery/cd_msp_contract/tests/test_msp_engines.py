@@ -16,6 +16,9 @@ from psycopg2 import IntegrityError
 @pytest.fixture
 def ms(odoo_env):
     env = odoo_env
+    # A02 independent audit M05-N1: this fixture bills no M39 subscription;
+    # the subscription gate is exercised on its own (test_a02_independent_s4_m05)
+    env["ir.config_parameter"].sudo().set_param("cd_msp_contract.subscription_required", "0")
     ou = env["operating.unit"].search([], limit=1)
     entity = env["fix.entity"].create(
         {"code": "MSENG", "legal_name": "MS Engines Entity", "company_id": env.company.id}
