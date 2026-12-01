@@ -16,12 +16,26 @@
 # role because PMs and sponsors hold no account.move access (F7).
 import datetime
 
+from .. import p03_read_scope
+
 NOT_MEASURED = "not measured"
 
 
 def _cost(project):
     """The project's measured cost, or the words saying nobody measured it."""
     return round(float(project.actual_cost or 0.0), 2) if project.cost_measured else NOT_MEASURED
+
+
+def _own_or_named(model, field):
+    """ERP readiness int5 (decision 2): a person NAMED on the row (the gate's
+    reviewer, the task's assignee - an employee field) works it from the
+    workspace without the PPM role; the generic own rows still apply."""
+
+    def domain(env):
+        own = p03_read_scope.own_domain(env, model, {})
+        return ["|", ("%s.user_id" % field, "=", env.uid), *own]
+
+    return domain
 
 
 def _measured(rows, key):
@@ -79,6 +93,7 @@ SURFACES = {
         "order": "id desc",
         "limit": 500,
         "actions": {"action_start", "action_log_hours", "action_done", "action_cancel"},
+        "self_domain": _own_or_named("fix.project.task", "assigned_to"),
     },
     "fix.project.template": {
         "order": "project_type, name",
@@ -99,6 +114,7 @@ SURFACES = {
         "order": "review_on desc, id desc",
         "limit": 300,
         "actions": {"action_record_decision", "action_hold", "action_close"},
+        "self_domain": _own_or_named("fix.project.gate", "reviewer_id"),
     },
     # M67 capture audit (2026-11-18): the records the spec makes M67 own that no
     # page could capture (cd_ppm/models/fix_ppm_capture.py).
