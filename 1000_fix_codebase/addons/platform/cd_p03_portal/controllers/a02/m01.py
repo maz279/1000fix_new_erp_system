@@ -831,8 +831,12 @@ def type_matrix_report(env, date_from=None, date_to=None, **params):
 
 def approval_thresholds_report(env, **params):
     """Approval Thresholds: the live BRU-SRM-07/08 values actually enforced by
-    fix.estimate (config-param overridable, defaults BDT 5,000 / 25,000)."""
+    fix.estimate. A02 lead gaps M01-N12 (owner decision D26): the M63 rule
+    book decides; the parameter and the coded default are only the fallback
+    when no rule is in force, and the Source column says which applied."""
     Estimate = env["fix.estimate"]
+    customer, customer_source = Estimate._d26_threshold("customer")
+    dual, dual_source = Estimate._d26_threshold("dual")
     return {
         "title": "Estimate Approval Thresholds",
         "cols": ["gate", "threshold_bdt", "source"],
@@ -840,18 +844,22 @@ def approval_thresholds_report(env, **params):
         "rows": [
             {
                 "gate": "BRU-SRM-07 — documented customer approval",
-                "threshold_bdt": Estimate._threshold_customer(),
-                "source": "cd_service_order.estimate_threshold_customer (default 5,000)",
+                "threshold_bdt": customer,
+                "source": customer_source,
             },
             {
                 "gate": "BRU-SRM-08 — + branch manager approval",
-                "threshold_bdt": Estimate._threshold_dual(),
-                "source": "cd_service_order.estimate_threshold_dual (default 25,000)",
+                "threshold_bdt": dual,
+                "source": dual_source,
             },
         ],
         "notes": [
-            "These are the approval limits the system applies to every estimate today; "
-            "changing them requires the configured approval."
+            "These are the approval limits the system applies to every estimate today. "
+            "The M63 rule book (Approval Matrix rows 'Estimate - Customer Approval "
+            "Threshold' and 'Estimate - Branch-Manager Approval Threshold') is the single "
+            "source (owner decision D26); a DoA Administrator changes a limit with a new "
+            "rule version. The parameter or coded default applies only while no rule is in "
+            "force."
         ],
     }
 
