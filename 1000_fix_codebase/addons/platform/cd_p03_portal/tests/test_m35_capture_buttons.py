@@ -432,13 +432,17 @@ def test_new_registers_are_secured_and_fenced():
         ref = "model_" + model.replace(".", "_")
         return [r[4:8] for r in rows if r[2] == ref and r[3] == group]
 
-    # spend: staff record and void it, never delete it
-    assert perms("fix.campaign.spend", "base.group_user") == [["1", "1", "1", "0"]]
+    # spend: the marketing officers record and void it, never delete it (ACL
+    # wave, decision 2: base.group_user reads only)
+    assert perms("fix.campaign.spend", "base.group_user") == [["1", "0", "0", "0"]]
+    assert perms("fix.campaign.spend", "cd_campaign.group_marketing_officer") == [
+        ["1", "1", "1", "0"]
+    ]
     # attribution model: staff read it; only the Marketing Manager configures it
     assert perms("fix.attribution.model", "base.group_user") == [["1", "0", "0", "0"]]
     assert perms("fix.attribution.model", "cd_campaign.group_marketing_manager")
-    # the touch ledger is written by the harvest, not by hand
-    assert perms("fix.campaign.touch", "base.group_user") == [["1", "0", "0", "0"]]
+    # the touch ledger is written by the harvest, not by hand (no plain row)
+    assert all(p[1:] == ["0", "0", "0"] for p in perms("fix.campaign.touch", "base.group_user"))
     rules = (CAMPAIGN / "security" / "fix_isolation_rules.xml").read_text(encoding="utf-8")
     assert 'ref="model_fix_campaign_spend"' in rules
 
@@ -454,11 +458,13 @@ def test_pass2_registers_are_secured_and_fenced():
         ref = "model_" + model.replace(".", "_")
         return [r[4:8] for r in rows if r[2] == ref and r[3] == group]
 
-    # staff plan programmes and record capacity checks, never delete either
-    assert perms("fix.campaign.programme", "base.group_user") == [["1", "1", "1", "0"]]
-    assert perms("fix.campaign.capacity.check", "base.group_user") == [["1", "1", "1", "0"]]
+    # the marketing officers plan programmes and record capacity checks, never
+    # delete either (ACL wave: base.group_user reads only)
+    for model in ("fix.campaign.programme", "fix.campaign.capacity.check"):
+        assert perms(model, "base.group_user") == [["1", "0", "0", "0"]], model
+        assert perms(model, "cd_campaign.group_marketing_officer") == [["1", "1", "1", "0"]]
     # a measured result is read, never written by hand
-    assert perms("fix.attribution.result", "base.group_user") == [["1", "0", "0", "0"]]
+    assert all(p[1:] == ["0", "0", "0"] for p in perms("fix.attribution.result", "base.group_user"))
     rules = (CAMPAIGN / "security" / "fix_isolation_rules.xml").read_text(encoding="utf-8")
     for model in NEW_MODELS[2:]:
         assert 'ref="model_%s"' % model.replace(".", "_") in rules, model

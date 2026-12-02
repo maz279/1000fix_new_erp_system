@@ -217,7 +217,11 @@ def test_the_inventory_is_recorded_by_the_case_staff_and_frozen_at_handover(reg,
 
     case = m6.recovering(m6.new_case())
     out = _run(m6, reg, sid, m6.tech2, case, values)
-    assert not out["success"] and "assigned staff" in out["error"]
+    # refused: by the case's own staff check, or (since the ACL wave) before it,
+    # when the unassigned technician may not open the case at all
+    assert not out["success"] and (
+        "assigned staff" in out["error"] or "not available to you" in out["error"]
+    )
     # a typed value is refused: the inventory is evidence
     res = m6.p03_write(m6.tech, CASE, case, {"recovered_files_count": 1})
     assert "error" in res and case.recovered_files_count == 0

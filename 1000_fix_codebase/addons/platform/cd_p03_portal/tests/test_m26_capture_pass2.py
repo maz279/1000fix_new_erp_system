@@ -660,7 +660,9 @@ def test_an_error_metric_breaches_upwards_and_a_good_period_does_nothing(env):
 # ---- page 5 / 7: the human decision carries its reason
 def test_an_override_without_a_reason_is_refused_from_the_form(env, p03):
     fault = env.ref("cd_ml_services.ml_model_fault_classifier")
-    clerk = _user(env)
+    # ACL wave (decision 2): inference runs are the ML roles' register; the
+    # person recording the human decision here is the model owner
+    clerk = _user(env, OWNER)
     run = (
         env["fix.ml.inference.run"]
         .with_user(clerk)

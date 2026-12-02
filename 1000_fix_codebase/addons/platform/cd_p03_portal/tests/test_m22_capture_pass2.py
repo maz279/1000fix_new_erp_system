@@ -231,7 +231,10 @@ def test_access_rows_and_rules_are_declared():
         assert by_model.get("model_" + model.replace(".", "_")), model
     # needs, plans, mentoring and evaluations are the Training Manager's to create
     for model in ("fix_training_need", "fix_training_plan", "fix_mentoring"):
-        assert by_model["model_" + model]["base.group_user"] == ("1", "0", "0", "0"), model
+        # ACL wave (decision 2): no base.group_user change right (the read row
+        # itself left with the wave; own rows come through the role scope)
+        plain = by_model["model_" + model].get("base.group_user", ("0", "0", "0", "0"))
+        assert plain[1:] == ("0", "0", "0"), model
     # the plan is decided by the Training Budget Approver
     assert (
         by_model["model_fix_training_plan"]["cd_competency.group_training_budget_approver"][1]

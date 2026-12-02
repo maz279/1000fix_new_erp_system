@@ -750,7 +750,8 @@ def test_page1_redeployment_moves_the_unit_and_rehomes_it_on_receipt(c, p03):
         rd.with_user(c.clerk).action_receive()  # the dispatcher, even as a member of both
     with pytest.raises(UserError, match="member of the receiving branch"):
         rd.with_user(c.clerk2).action_receive()  # a colleague at the sending branch
-    receiver = _user(c.env, "receiver")
+    # a rental desk officer of the receiving branch (ACL wave: the desk role)
+    receiver = _user(c.env, "receiver", ["cd_rental_asset.group_rental_officer"])
     receiver.write({"assigned_operating_unit_ids": [(6, 0, other.ids)]})
     rd.with_user(receiver).action_receive()
     c.asset.invalidate_recordset()

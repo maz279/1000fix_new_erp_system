@@ -103,8 +103,11 @@ def c(odoo_env):
         }
     )
     x.co_b = env["res.company"].create({"name": "A11 M26 Company B"})
-    x.clerk = _user(env, "a11m26_clerk", x.ou_a, x.co)
-    x.clerk2 = _user(env, "a11m26_clerk2", x.ou_a, x.co)
+    # ERP readiness ACL wave (decision 2): the clerks who run the models from
+    # their pages work service orders and CRM (a plain user holds no run row)
+    staff = ("cd_rbac_ext.group_ws_service_orders", "sales_team.group_sale_salesman_all_leads")
+    x.clerk = _user(env, "a11m26_clerk", x.ou_a, x.co, staff)
+    x.clerk2 = _user(env, "a11m26_clerk2", x.ou_a, x.co, staff)
     x.lead_model = env.ref("cd_ml_services.ml_model_lead_scoring")
     x.fault = env.ref("cd_ml_services.ml_model_fault_classifier")
     x.pdm = env.ref("cd_ml_services.ml_model_predictive_maintenance")

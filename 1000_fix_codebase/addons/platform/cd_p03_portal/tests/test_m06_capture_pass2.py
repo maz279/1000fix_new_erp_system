@@ -412,7 +412,10 @@ def test_the_inventory_is_recorded_per_file_type_and_sums_to_the_case(m6):  # no
 
 def test_a_request_is_answered_by_a_certificate_verified_on_its_uploaded_evidence(m6):  # noqa: F811
     serial = "SN-WRQ-%d" % m6.n
-    clerk = m6.user("clerk")  # an M14/M18 desk, no M06 role
+    # an M14 desk, no M06 role: the trade-in counter (ACL wave: it holds the
+    # workshop counter role, which may ask M06 for a wipe - base.group_user no
+    # longer creates requests)
+    clerk = m6.user("clerk", "cd_workshop.group_fix_workshop_user")
     out = _write(
         m6,
         clerk,

@@ -280,18 +280,18 @@ def test_n5_a_ladder_in_force_never_removes_the_manual_debit_approval(counter):
             {
                 "name": "CX2 CC agent",
                 "login": "cx2.ccagent@test.local",
+                # the loyalty desk role that raises a manual debit (the acl wave
+                # created the loyalty officer; there is no "loyalty user" group)
                 "group_ids": [
                     (
                         6,
                         0,
                         [
                             env.ref("base.group_user").id,
-                            env.ref("cd_loyalty.group_loyalty_user").id,
+                            env.ref("cd_loyalty.group_loyalty_officer").id,
                         ],
                     )
-                ]
-                if env.ref("cd_loyalty.group_loyalty_user", raise_if_not_found=False)
-                else [(6, 0, [env.ref("base.group_user").id])],
+                ],
             }
         )
     )

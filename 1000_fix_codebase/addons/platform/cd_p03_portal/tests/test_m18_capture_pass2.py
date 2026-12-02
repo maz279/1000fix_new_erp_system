@@ -194,7 +194,9 @@ def _point(m, **vals):
     vals.setdefault("kind", "branch")
     vals.setdefault("capacity_kg", 500.0)
     vals.setdefault("responsible_id", m.env["hr.employee"].create({"name": "Point Lead"}).id)
-    point = m.env[POINT].with_user(m.clerk).create(vals)
+    # ACL wave (decision 2): collection points, corporate disposals and
+    # donations are registered by e-waste compliance, not the front desk
+    point = m.env[POINT].with_user(m.compliance).create(vals)
     hse2 = make_user(m.env, "hse2", [G.hse])
     point.with_user(hse2).action_activate()
     return point
@@ -213,7 +215,7 @@ def _bound_item(m, **vals):
 def test_collection_point_registered_with_ceilings_and_activated_by_hse(m):
     out = _ok(
         m.p03_write(
-            m.clerk,
+            m.compliance,
             POINT,
             None,
             {
@@ -227,7 +229,7 @@ def test_collection_point_registered_with_ceilings_and_activated_by_hse(m):
     point = m.env[POINT].browse(out["id"])
     # no ceiling yet: a hazardous store is not activated without them (T-06)
     assert "ceiling" in _err(m.p03_action(m.hse, POINT, [point.id], "action_activate"))
-    point.with_user(m.clerk).write(
+    point.with_user(m.compliance).write(
         {"limit_ids": [(0, 0, {"hazard_class": "li_sound", "max_kg": 10.0})]}
     )
     # the registrant does not activate it, even holding the role
@@ -251,7 +253,7 @@ def test_collection_point_registered_with_ceilings_and_activated_by_hse(m):
 def test_battery_ceiling_is_per_point_and_class(m):
     point = (
         m.env[POINT]
-        .with_user(m.clerk)
+        .with_user(m.compliance)
         .create(
             {
                 "name": "Ceiling Point",
@@ -310,7 +312,7 @@ def test_battery_ceiling_is_per_point_and_class(m):
 
 
 def test_collection_received_only_at_an_active_point(m):
-    draft = m.env[POINT].with_user(m.clerk).create({"name": "Draft Bin", "kind": "public_bin"})
+    draft = m.env[POINT].with_user(m.compliance).create({"name": "Draft Bin", "kind": "public_bin"})
     assert refused(m.env, lambda: m.collection(collection_point_id=draft.id))
     point = _point(m, kind="public_bin")
     col = m.collection(collection_point_id=point.id, weight_kg=0.4)
@@ -360,14 +362,14 @@ def test_corporate_disposal_closes_only_when_every_asset_reconciles(m):
     client = m.env["res.partner"].create({"name": "M18 Corporate Client"})
     out = _ok(
         m.p03_write(
-            m.clerk,
+            m.compliance,
             CORP,
             None,
             {"client_id": client.id, "contract_ref": "PO-77"},
         )
     )
     disposal = m.env[CORP].browse(out["id"])
-    disposal.with_user(m.clerk).write(
+    disposal.with_user(m.compliance).write(
         {
             "line_ids": [
                 (0, 0, {"asset_ref": "ASSET-1", "material_type": "phone"}),
@@ -377,7 +379,7 @@ def test_corporate_disposal_closes_only_when_every_asset_reconciles(m):
     )
     a1, a2 = disposal.line_ids.sorted("id")
     # receiving starts only with a list, then the list freezes
-    _ok(m.p03_action(m.clerk, CORP, [disposal.id], "action_confirm"))
+    _ok(m.p03_action(m.compliance, CORP, [disposal.id], "action_confirm"))
     disposal.invalidate_recordset()
     assert disposal.state == "receiving"
     assert refused(m.env, lambda: a1.with_user(m.clerk).write({"asset_ref": "OTHER"}))
@@ -579,7 +581,7 @@ def test_donation_is_approved_by_another_officer_and_leaves_through_the_gate(m):
     assert "acknowledgement" in _err(m.p03_action(m.dispatcher, DON, [don.id], "action_hand_over"))
     _ok(
         m.p03_write(
-            m.clerk,
+            m.compliance,
             DON,
             don.id,
             {"acknowledgement_file": SCAN, "acknowledgement_filename": "signed.pdf"},

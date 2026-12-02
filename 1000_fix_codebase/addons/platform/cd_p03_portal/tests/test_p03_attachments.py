@@ -67,9 +67,14 @@ def _read_only_record(env, who):
             continue
         Model = env[model].with_user(who)
         if Model.has_access("read") and not Model.has_access("write"):
-            rec = env[model].search([], limit=1)
-            if rec and rec.with_user(who).has_access("read"):
-                return rec
+            # ERP readiness ACL wave: a record the user may also OPEN in the
+            # workspace (the role-based read scope), not only read by ACL
+            from odoo.addons.cd_p03_portal.controllers import p03_read_scope
+
+            domain, _refusal = p03_read_scope.scope(env(user=who.id), model, api.SURFACES[model])
+            rec = Model.search(domain, limit=1)
+            if rec:
+                return env[model].browse(rec.id)
     pytest.skip("no served record is read-only for a basic internal user here")
 
 

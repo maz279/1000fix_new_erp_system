@@ -228,5 +228,7 @@ def test_only_training_managers_create_sessions():
         for r in acl.splitlines()
         if "model_fix_training_session," in r
     }
-    assert rows["base.group_user"] == ["1", "0", "0", "0"]
+    # ACL wave (decision 2): a plain employee changes no session (the read row
+    # itself left with the wave)
+    assert rows.get("base.group_user", ["0", "0", "0", "0"])[1:] == ["0", "0", "0"]
     assert rows["cd_competency.group_training"] == ["1", "1", "1", "0"]

@@ -69,7 +69,9 @@ def _user(env, ou, *xmlids):
 
 @pytest.fixture
 def clerk(odoo_env, ou):
-    return _user(odoo_env, ou)
+    # ERP readiness ACL wave (decision 2): templates and e-sign envelopes are
+    # the records office's (base.group_user alone no longer creates them)
+    return _user(odoo_env, ou, "cd_document_core.group_document_records")
 
 
 @pytest.fixture
@@ -191,10 +193,13 @@ def test_controlled_document_starts_as_a_draft(call, clerk, ou):
     assert doc.is_controlled and doc.control_state == "draft" and doc.version == "1.0"
 
 
-def test_only_a_records_officer_places_a_hold(call, clerk, records_officer, ou):
-    doc = _upload(call, clerk, ou)
+def test_only_a_records_officer_places_a_hold(call, odoo_env, records_officer, ou):
+    # the uploader is a plain employee (the suite's clerk is a records officer
+    # since the ACL wave, and a records officer may place a hold)
+    plain = _user(odoo_env, ou)
+    doc = _upload(call, plain, ou)
     refused = call(
-        clerk,
+        plain,
         "model_action",
         model="fix.document",
         ids=[doc.id],

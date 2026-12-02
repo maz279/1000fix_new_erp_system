@@ -71,6 +71,9 @@ def clerk_env(odoo_env):
                         [
                             odoo_env.ref("base.group_user").id,
                             odoo_env.ref("cd_rbac_ext.group_ws_front_desk").id,
+                            # ACL wave (decision 2): surveys, ratings, reviews and
+                            # follow-ups are worked by the CX officer role
+                            odoo_env.ref("cd_cx_feedback.group_cx_officer").id,
                         ],
                     )
                 ],
@@ -86,6 +89,7 @@ def supervisor_env(odoo_env):
     groups = [
         odoo_env.ref("base.group_user").id,
         odoo_env.ref("cd_contact_centre.group_cc_supervisor").id,
+        odoo_env.ref("cd_cx_feedback.group_cx_manager").id,  # ACL wave: the CX role
     ]
     user = (
         odoo_env["res.users"]

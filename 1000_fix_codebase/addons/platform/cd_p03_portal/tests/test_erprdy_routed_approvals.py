@@ -144,7 +144,8 @@ def test_sod_exception_is_decided_from_the_inbox(odoo_env):
 # ------------------------------------------------------------------ M24
 def test_document_template_version_is_decided_from_the_inbox(odoo_env):
     env = odoo_env
-    author = _user(env, "Author")
+    # ACL wave (decision 2): templates are drafted by the records office
+    author = _user(env, "Author", "cd_document_core.group_document_records")
     controller = _user(env, "Ctl", "cd_document_core.group_document_controller")
     tpl = (
         env["fix.document.template"]

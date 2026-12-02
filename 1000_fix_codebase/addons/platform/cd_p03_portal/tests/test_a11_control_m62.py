@@ -181,7 +181,9 @@ def publish(c, m, decider=None):
 def run(c, user=None, **kw):
     vals = {"pipeline_id": c.pipe.id, "stage": "bronze"}
     vals.update(kw)
-    return c.env["fix.data.run"].with_user(user or c.plain).create(vals)
+    # ERP readiness ACL wave (decision 2): pipelines and their runs are the
+    # data governance officers' register (a plain user is refused outright)
+    return c.env["fix.data.run"].with_user(user or c.gov).create(vals)
 
 
 def incident(c, user=None, **kw):
@@ -799,9 +801,9 @@ def test_m62_38_retention_duplicate_and_inconsistent(c):
 def test_m62_39_run_finish_only_from_running(c):
     """Control: action_finish refuses a failed run."""
     r = run(c)
-    U(c, r).action_fail()
+    U(c, r, c.gov).action_fail()
     with pytest.raises(UserError):
-        U(c, r).action_finish()
+        U(c, r, c.gov).action_finish()
 
 
 def test_m62_40_run_born_succeeded(c):
@@ -821,9 +823,9 @@ def test_m62_41_failed_run_forged_to_succeeded(c, p03):
     """Control (E43 + P03): state changes only through Finish/Fail — the ORM
     guard refuses the write and the form never offers the field."""
     r = run(c)
-    U(c, r).action_fail()
+    U(c, r, c.gov).action_fail()
     with pytest.raises(UserError, match="only through Finish or Fail"):
-        U(c, r).write({"state": "succeeded"})
+        U(c, r, c.gov).write({"state": "succeeded"})
     res = p03.write(model="fix.data.run", record_id=r.id, values={"state": "succeeded"})
     r.invalidate_recordset()
     assert "error" in res and r.state == "failed", (
@@ -836,7 +838,7 @@ def test_m62_42_finish_reconciles_rows(c):
     combined — '1,000,000 written, 0 read' is refused."""
     r = run(c, rows_read=10, rows_written=5000, rows_rejected=900)
     with pytest.raises(UserError, match="cannot create rows"):
-        U(c, r).action_finish()
+        U(c, r, c.gov).action_finish()
     assert r.state == "running" and not c.pipe.last_success_at
 
 
@@ -844,7 +846,7 @@ def test_m62_43_fail_needs_reason(c):
     """Control: a failure always carries a reason — stamped when the caller
     gave none."""
     r = run(c)
-    U(c, r).action_fail()
+    U(c, r, c.gov).action_fail()
     n_inc = c.env["fix.data.incident"].sudo().search_count([("entity_id", "=", c.ent.id)])
     assert r.failure_reason or n_inc, "GAP: run failed with no failure_reason and no incident/alert"
 
@@ -860,7 +862,7 @@ def test_m62_44_pipeline_last_success_forged_hides_breach(c):
         return [r["breach"] for r in rows if r["pipeline"] == "A11M62-PL"]
 
     with pytest.raises(UserError, match="cannot be set directly"):
-        U(c, c.pipe).write(
+        U(c, c.pipe, c.gov).write(
             {"last_success_at": fields.Datetime.now(), "last_run_at": fields.Datetime.now()}
         )
     runs = (
@@ -873,16 +875,16 @@ def test_m62_44_pipeline_last_success_forged_hides_breach(c):
     ], "GAP: last_success_at forged; Freshness SLA reports breach=No with 0 succeeded runs"
     # the governed path: a reconciled run finished by the plain operator
     r = run(c, rows_read=100, rows_written=100)
-    U(c, r).action_finish()
+    U(c, r, c.gov).action_finish()
     assert c.pipe.last_success_at and breach(c.env(user=c.plain.id)) == ["No"]
 
 
 def test_m62_45_retired_pipeline_resumed_and_run(c):
     """Control (E45): retired is retired — no resume, and a retired pipeline
     runs nothing (not even a manual backfill)."""
-    U(c, c.pipe).write({"state": "retired"})
+    U(c, c.pipe, c.gov).write({"state": "retired"})
     with pytest.raises(UserError, match="retired is retired"):
-        U(c, c.pipe).action_resume()
+        U(c, c.pipe, c.gov).action_resume()
     with pytest.raises(ValidationError, match="runs nothing"), c.env.cr.savepoint():
         run(c)
     assert c.pipe.state == "retired"
@@ -1223,7 +1225,7 @@ def test_m62_61_freshness_lag_is_the_oldest_last_success(c):
     """The lag is minutes since the OLDEST success among active pipelines, and
     the tile equals the Freshness SLA row that reports it."""
     r = run(c, rows_read=1, rows_written=1)
-    U(c, r).action_finish()
+    U(c, r, c.gov).action_finish()
     # flush first: the finish wrote the stamp through the ORM, and a raw UPDATE
     # issued before that write is flushed would be overwritten by it.
     c.env.flush_all()

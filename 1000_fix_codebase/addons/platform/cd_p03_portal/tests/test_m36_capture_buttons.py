@@ -419,8 +419,10 @@ def test_new_registers_are_secured_and_fenced():
         return [r[4:8] for r in rows if r[2] == ref and r[3] == group]
 
     for model in NEW_MODELS:
-        # everyone reads; nobody but the Commercial Manager deletes
-        assert perms(model, "base.group_user") == [["1", "0", "0", "0"]], model
+        # nobody but the Commercial Manager deletes; since the ACL wave (decision
+        # 2) a plain employee writes none of them (and reads them through the
+        # role scope, not an everyone-reads row)
+        assert all(p[1:] == ["0", "0", "0"] for p in perms(model, "base.group_user")), model
         author = perms(model, "group_quotation_user")
         assert author and author[0][3] == "0", model
     rules = (QUOTATION / "security" / "fix_isolation_rules.xml").read_text(encoding="utf-8")

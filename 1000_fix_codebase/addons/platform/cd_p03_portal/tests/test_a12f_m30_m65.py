@@ -1866,7 +1866,9 @@ def test_a12f_walk_all_reports_and_kpis_run(c, p03):
             out = p03(c.pa).report(module=module, report=rep)
             assert not out.get("error"), (module, rep, out)
     assert "dofa_awaiting_countersign" in m30.kpis(c.env(user=c.t5.id))
-    assert m65.kpis(c.env(user=c.clerk.id))["entities"] >= 0
+    # the M65 tiles are computed for the roles that work M65 (the route gates
+    # them since round 2); the platform administrator is one
+    assert m65.kpis(c.env(user=c.pa.id))["entities"] >= 0
 
 
 # ===================================================================== seed script

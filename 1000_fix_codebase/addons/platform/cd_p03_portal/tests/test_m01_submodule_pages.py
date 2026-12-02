@@ -742,7 +742,19 @@ def test_a_hold_is_placed_through_the_endpoint_the_form_calls(odoo_env):
             {
                 "name": "Hold Form Clerk",
                 "login": "hold.form.clerk@m01.test",
-                "group_ids": [(6, 0, [env.ref("base.group_user").id])],
+                # round 2 (decision 2): a front-desk clerk (works the order, is
+                # not a Service Supervisor) - a plain user no longer opens it
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            env.ref("base.group_user").id,
+                            env.ref("cd_rbac_ext.group_ws_front_desk").id,
+                        ],
+                    )
+                ],
+                "operating_unit_ids": [(6, 0, ou.ids)],
             }
         )
     )

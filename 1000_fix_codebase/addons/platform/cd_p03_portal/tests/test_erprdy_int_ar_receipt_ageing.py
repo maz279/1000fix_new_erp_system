@@ -20,6 +20,7 @@ from odoo.addons.cd_billing_engine.tests.test_a08_m20_controls import (  # noqa:
 )
 from odoo.addons.cd_billing_engine.tests.test_erprdy_fin_ar import _ar_book, _gl
 from odoo.addons.cd_p03_portal.controllers import p03_ar_api
+from odoo.exceptions import AccessError
 
 pytestmark = [pytest.mark.financial]
 
@@ -131,6 +132,7 @@ def test_the_live_ageing_grid_hides_gl_items_from_non_finance_and_others(c, ar):
         rows = ar(c.billing, "ar_aging")["live"]
         row = next(r for r in rows if r["customer"] == c.customer.name)
         assert round(sum(row[b] for b in BUCKETS), 2) == 6500.0 - 1150.0
-    # a plain employee reads no other customer's receivables (fin D9): the
-    # grid is computed as the system, so it keeps only documents he may read
-    assert ar(c.plain, "ar_aging")["live"] == []
+    # a plain employee reads no other customer's receivables (fin D9); since
+    # the ACL wave he holds no AR row at all and the ageing is refused outright
+    with pytest.raises(AccessError):
+        ar(c.plain, "ar_aging")

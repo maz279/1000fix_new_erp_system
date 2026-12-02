@@ -136,7 +136,7 @@ def test_a_model_card_is_written_on_a_deployed_version(env, p03, deployed):
 
 
 def test_the_human_decision_is_recorded_on_a_computed_run(env, p03, fault):
-    clerk_user = _user(env)
+    clerk_user = _user(env, "cd_rbac_ext.group_ws_front_desk")  # the intake desk runs it
     run = (
         env["fix.ml.inference.run"]
         .with_user(clerk_user)
@@ -162,7 +162,7 @@ def test_the_human_decision_is_recorded_on_a_computed_run(env, p03, fault):
 
 
 def test_the_decision_form_cannot_move_a_run_to_another_model(env, p03, fault):
-    clerk_user = _user(env)
+    clerk_user = _user(env, "cd_rbac_ext.group_ws_front_desk")  # the intake desk runs it
     run = (
         env["fix.ml.inference.run"]
         .with_user(clerk_user)
@@ -181,7 +181,7 @@ def test_the_decision_form_cannot_move_a_run_to_another_model(env, p03, fault):
 
 # --------------------------------------------------------------- Bengali NLP & OCR
 def test_bengali_complaint_text_is_classified_from_the_page(env, p03, fault):
-    clerk_user = _user(env)
+    clerk_user = _user(env, "cd_rbac_ext.group_ws_front_desk")  # the intake desk runs it
     call = p03(clerk_user)
     res = call(
         "model_write",

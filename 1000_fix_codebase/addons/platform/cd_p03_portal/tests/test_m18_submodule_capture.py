@@ -358,9 +358,11 @@ def test_battery_photo_uploaded_on_intake_lets_hse_inspect(m):
     # A05 S3: a hazmat item is recorded by an HSE officer; another inspects it.
     # BRU-ESG-07: it is quarantined only at a point designated for its class.
     recorder = make_user(m.env, "hserec", [G.hse])
+    # the designated quarantine point is registered by e-waste compliance
+    # (ACL wave: the front desk clerk no longer creates collection points)
     point = (
         m.env["fix.ewaste.collection.point"]
-        .with_user(m.clerk)
+        .with_user(m.compliance)
         .create(
             {
                 "name": "M18 Hazmat Store (photo)",

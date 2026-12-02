@@ -206,11 +206,14 @@ def test_new_registers_are_secured_and_fenced():
         return [r[4:8] for r in rows if r[2] == ref and r[3] == group]
 
     for model in NEW_MODELS:
-        assert perms(model, "base.group_user"), model  # every member of staff reads
-        assert perms(model, "base.group_user")[0][0] == "1", model
+        # ACL wave (decision 2): a plain employee changes none of them (the
+        # everyone-reads row left with the wave; the roles read them)
+        assert all(p[1:] == ["0", "0", "0"] for p in perms(model, "base.group_user")), model
     # only the steward keeps the library; only Finance overrides; nobody deletes
     # a credit override, a hold or an outcome
-    assert perms("fix.quotation.standard.term", "base.group_user") == [["1", "0", "0", "0"]]
+    assert all(
+        p[1:] == ["0", "0", "0"] for p in perms("fix.quotation.standard.term", "base.group_user")
+    )
     assert perms("fix.quotation.credit.override", "account.group_account_manager") == [
         ["1", "0", "1", "0"]
     ]

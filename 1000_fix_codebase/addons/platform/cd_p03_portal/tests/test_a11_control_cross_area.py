@@ -111,16 +111,14 @@ def test_area_exposure_sweep(odoo_env):
     # The M63 rule book is closed (DoA administrator only); the two remaining
     # writable M63 models are the self-service ones the guards police
     # (substitution by the absent approver, task decisions by the assignee).
-    # Data-ops and ML runtime rows stay writable for the operational flows;
-    # their lifecycle rules are asserted by the M62/M26 control suites.
+    # ERP readiness ACL wave (1 Dec 2026, decision 2): the data-ops and ML
+    # runtime registers (pipelines, runs, inference runs, predictive
+    # maintenance) moved to their roles; a plain user keeps the self-service
+    # data incident report only.
     assert writable == {
         "fix.approval.substitution",
         "fix.workflow.task",
         "fix.data.incident",
-        "fix.data.pipeline",
-        "fix.data.run",
-        "fix.ml.inference.run",
-        "fix.predictive.maintenance",
     }, "the plain-user writable set on A11 surfaces changed: %s" % sorted(writable)
     for model in ("fix.approval.substitution", "fix.workflow.task"):
         row = next(r for r in rows if r[1] == model)

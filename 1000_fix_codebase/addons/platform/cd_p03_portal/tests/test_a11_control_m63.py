@@ -85,11 +85,13 @@ def c(odoo_env):
     x.env = env
     x.added_columns = _add_missing_columns(env)
     x.ou = env["operating.unit"].search([], limit=1)
-    x.clerk = _user(env, "a11m63_clerk")  # raises the record
-    x.clerk2 = _user(env, "a11m63_clerk2")
+    # ERP readiness ACL wave (decision 2): the record is raised by a CX officer
+    # (complaints left base.group_user); still a non-approver, non-admin user
+    x.clerk = _user(env, "a11m63_clerk", ["cd_cx_feedback.group_cx_officer"])  # raises the record
+    x.clerk2 = _user(env, "a11m63_clerk2", ["cd_cx_feedback.group_cx_officer"])
     x.p = _user(env, "a11m63_plain")  # the attacker: base.group_user + OU only
     x.t1 = _user(env, "a11m63_t1", [T1])
-    x.t1b = _user(env, "a11m63_t1b", [T1])
+    x.t1b = _user(env, "a11m63_t1b", [T1, "cd_cx_feedback.group_cx_officer"])  # also raises one
     x.t2 = _user(env, "a11m63_t2", [T2])
     x.customer = env["res.partner"].create({"name": "A11 M63 Customer", "phone": "01700006301"})
     x.accomplice = env["res.partner"].create({"name": "A11 M63 Accomplice", "phone": "01700006399"})
@@ -125,7 +127,9 @@ def assignees(rec):
 
 
 def overdue(req):
-    req.task_ids.filtered(lambda t: t.state == "pending")._guarded().write(
+    # test surgery: age the tasks as the system (the request may carry the
+    # creator's env, who holds no inbox write since the ACL wave)
+    req.sudo().task_ids.filtered(lambda t: t.state == "pending")._guarded().write(
         {"due_at": fields.Datetime.now() - timedelta(hours=2)}
     )
 

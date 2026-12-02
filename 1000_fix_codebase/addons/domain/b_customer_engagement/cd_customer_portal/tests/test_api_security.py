@@ -371,7 +371,9 @@ def test_tracking_requires_ownership_staff_or_signed_token(world):
         assert res["error"]["code"] == "no_order"
     assert signed["tracking"]["id"] == order.id
     assert own["tracking"]["id"] == order.id
-    assert staff["tracking"]["id"] == order.id
+    # round 2 (decision 2): a plain internal login no longer reads service
+    # orders (svc2) - the staff lookup is refused like an anonymous one
+    assert "tracking" not in staff and staff.get("error")
     assert anon_list == {"orders": [], "total": 0}
     # ERP readiness N3 (1 Dec 2026): naming another customer is refused - a
     # portal customer acts for itself only (it used to be silently ignored),

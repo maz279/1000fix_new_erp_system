@@ -41,6 +41,8 @@ def _user(env, tag, groups=()):
 def ppl(odoo_env):
     class P:
         clerk = _user(odoo_env, "clerk")
+        # round 2 (decision 2): estimates are written by the service counter
+        counter = _user(odoo_env, "counter", ["cd_rbac_ext.group_ws_front_desk"])
         officer = _user(odoo_env, "officer", [OFFICER])
         officer2 = _user(odoo_env, "officer2", [OFFICER])
         publisher = _user(odoo_env, "pub", [PUBLISHER])
@@ -304,17 +306,17 @@ def test_a_discontinued_item_is_not_quoted(odoo_env, ppl):
     item.with_user(ppl.publisher2).action_discontinue(reason="end of life")
     product = item.product_tmpl_id.product_variant_id
     with pytest.raises(UserError, match="Discontinued"), odoo_env.cr.savepoint():
-        _estimate(odoo_env, ppl.clerk, product)
+        _estimate(odoo_env, ppl.counter, product)
 
 
 def test_a_draft_item_is_quoted_only_while_the_gate_is_off(odoo_env, ppl):
     product = _item(odoo_env, ppl.officer).product_tmpl_id.product_variant_id
     Param = odoo_env["ir.config_parameter"].sudo()
     Param.set_param(SALE_GATE, "0")
-    assert _estimate(odoo_env, ppl.clerk, product)
+    assert _estimate(odoo_env, ppl.counter, product)
     Param.set_param(SALE_GATE, "1")
     with pytest.raises(UserError, match="only an Active item is sold"), odoo_env.cr.savepoint():
-        _estimate(odoo_env, ppl.clerk, product)
+        _estimate(odoo_env, ppl.counter, product)
 
 
 def test_the_gate_defaults_off_for_deploy(odoo_env):

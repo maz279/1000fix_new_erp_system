@@ -16,7 +16,6 @@
 # and fregPanels over the real registry fragments (the M37 guard's fixture).
 from __future__ import annotations
 
-import ast
 import importlib.util
 import json
 import re
@@ -119,12 +118,12 @@ def _sub(m24, no):
 
 def _served_actions():
     """{model: {method}} the M24 controller serves (SURFACES literal)."""
-    tree = ast.parse(CONTROLLER.read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SURFACES":
-            surfaces = ast.literal_eval(node.value)
-            return {m: set(cfg.get("actions") or ()) for m, cfg in surfaces.items()}
-    raise AssertionError("m24.py no longer declares SURFACES")
+    # the module itself, not its literal: since the ACL wave a surface may name
+    # a callable self_domain, which ast.literal_eval cannot read
+    from odoo.addons.cd_p03_portal.controllers.a10 import m24 as controller
+
+    assert CONTROLLER.exists() and hasattr(controller, "SURFACES"), "m24.py lost SURFACES"
+    return {m: set(cfg.get("actions") or ()) for m, cfg in controller.SURFACES.items()}
 
 
 def _model_source(model):
