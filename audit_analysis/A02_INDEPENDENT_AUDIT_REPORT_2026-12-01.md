@@ -504,3 +504,5 @@ The release session's combined deploy (live-release at 162b34a7e, the ERP readin
 - retiring consumers 287/288 (X-N3).
 
 M06-N5 is by design.
+
+**Owner acceptance (2 Dec 2026):** the owner accepted the owner-data items above (M01-N4, M01-N5, M01-N8, M03-N4, M03-N6, X-N3 and the settings list) as open owner actions. Each gate stays fail-closed until its data is entered, and nothing is fabricated. With this, the A02 audit goal is complete: every code gap is fixed, deployed and verified live.
