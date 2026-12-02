@@ -27,9 +27,25 @@ _RECHECK_FIELDS = {
 }
 
 
-def _event_time(event):
-    """When the M17 change happened: the outbox stamps metadata.emitted_at
-    (cd_event_outbox emit). None when the event carries no readable time."""
+def _event_time(env, event):
+    """When the M17 change happened, or None when the event carries no
+    readable time.
+
+    Round-3 journeys SVC3-3: metadata.emitted_at is the wall clock cut to the
+    second, while a record's create_date is its transaction's start, to the
+    microsecond. A claim assembled in the same transaction (the same second)
+    as the warranty change that preceded it read as created BEFORE the change
+    and was put on a re-check. The outbox row's own create_date is the
+    emitting transaction's start at full precision: that is compared first."""
+    event_id = (event or {}).get("event_id")
+    if event_id:
+        row = (
+            env["fix.event.outbox"]
+            .sudo()
+            .search([("event_id", "=", str(event_id))], order="id", limit=1)
+        )
+        if row.create_date:
+            return row.create_date
     raw = ((event or {}).get("metadata") or {}).get("emitted_at")
     if not raw:
         return None
@@ -117,9 +133,11 @@ class FixWarrantyClaimBridge(models.Model):
         # new claim on a spurious re-check. Only a change made after the
         # claim was created flags it; an event with no time flags (the safe
         # side).
-        emitted_at = _event_time(event)
+        # strictly before: a claim created in the change's own transaction
+        # (equal timestamps) was assembled against the device as changed
+        emitted_at = _event_time(self.env, event)
         if emitted_at:
-            domain.append(("create_date", "<=", emitted_at))
+            domain.append(("create_date", "<", emitted_at))
         claims = self.sudo().search(domain)
         tag = "[%s]" % (event.get("event_id") or "")
         for claim in claims:
