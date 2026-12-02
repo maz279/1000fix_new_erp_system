@@ -111,3 +111,18 @@ access_fix_rental_deposit_reduction_rental_officer,fix.rental.deposit.reduction 
 access_fix_rental_retirement_rental_officer,fix.rental.retirement rental officer,model_fix_rental_retirement,cd_rental_asset.group_rental_officer,1,1,1,0
 access_fix_rental_retirement_rental_csh,fix.rental.retirement rental csh,model_fix_rental_retirement,cd_rental_asset.group_rental_csh,1,1,0,0
 access_fix_rental_retirement_rental_cfo,fix.rental.retirement rental cfo,model_fix_rental_retirement,cd_rental_asset.group_rental_cfo,1,1,0,0
+access_fix_device_r3_group_rental_finance,fix.device group_rental_finance (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_rental_finance,1,0,0,0
+access_fix_device_r3_group_rental_fleet_manager,fix.device group_rental_fleet_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_rental_fleet_manager,1,0,0,0
+access_fix_device_r3_group_rental_officer,fix.device group_rental_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_rental_officer,1,0,0,0
+access_fix_warranty_r3_group_rental_finance,fix.warranty group_rental_finance (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_rental_finance,1,0,0,0
+access_fix_warranty_r3_group_rental_fleet_manager,fix.warranty group_rental_fleet_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_rental_fleet_manager,1,0,0,0
+access_fix_warranty_r3_group_rental_officer,fix.warranty group_rental_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_rental_officer,1,0,0,0
+access_fix_device_history_r3_group_rental_finance,fix.device.history group_rental_finance (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_rental_finance,1,0,0,0
+access_fix_device_history_r3_group_rental_fleet_manager,fix.device.history group_rental_fleet_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_rental_fleet_manager,1,0,0,0
+access_fix_device_history_r3_group_rental_officer,fix.device.history group_rental_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_rental_officer,1,0,0,0
+access_fix_device_component_r3_group_rental_finance,fix.device.component group_rental_finance (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_rental_finance,1,0,0,0
+access_fix_device_component_r3_group_rental_fleet_manager,fix.device.component group_rental_fleet_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_rental_fleet_manager,1,0,0,0
+access_fix_device_component_r3_group_rental_officer,fix.device.component group_rental_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_rental_officer,1,0,0,0
+access_fix_device_identifier_r3_group_rental_finance,fix.device.identifier group_rental_finance (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_rental_finance,1,0,0,0
+access_fix_device_identifier_r3_group_rental_fleet_manager,fix.device.identifier group_rental_fleet_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_rental_fleet_manager,1,0,0,0
+access_fix_device_identifier_r3_group_rental_officer,fix.device.identifier group_rental_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_rental_officer,1,0,0,0

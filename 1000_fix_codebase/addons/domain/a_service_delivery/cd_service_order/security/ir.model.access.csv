@@ -128,3 +128,23 @@ access_fix_so_part_exemption_dofa_tier_2_routed,fix.so.part.exemption dofa tier 
 access_fix_so_part_exemption_dofa_tier_3_routed,fix.so.part.exemption dofa tier 3 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_so_part_exemption_dofa_tier_4_routed,fix.so.part.exemption dofa tier 4 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_so_part_exemption_dofa_tier_5_routed,fix.so.part.exemption dofa tier 5 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_device_r3_group_so_cashier,fix.device group_so_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_cashier,1,0,0,0
+access_fix_device_r3_group_so_commercial_approver,fix.device group_so_commercial_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_commercial_approver,1,0,0,0
+access_fix_device_r3_group_so_qc_inspector,fix.device group_so_qc_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_qc_inspector,1,0,0,0
+access_fix_device_r3_group_so_supervisor,fix.device group_so_supervisor (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_supervisor,1,0,0,0
+access_fix_warranty_r3_group_so_cashier,fix.warranty group_so_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_so_cashier,1,0,0,0
+access_fix_warranty_r3_group_so_commercial_approver,fix.warranty group_so_commercial_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_so_commercial_approver,1,0,0,0
+access_fix_warranty_r3_group_so_qc_inspector,fix.warranty group_so_qc_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_so_qc_inspector,1,0,0,0
+access_fix_warranty_r3_group_so_supervisor,fix.warranty group_so_supervisor (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_so_supervisor,1,0,0,0
+access_fix_device_history_r3_group_so_cashier,fix.device.history group_so_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_so_cashier,1,0,0,0
+access_fix_device_history_r3_group_so_commercial_approver,fix.device.history group_so_commercial_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_so_commercial_approver,1,0,0,0
+access_fix_device_history_r3_group_so_qc_inspector,fix.device.history group_so_qc_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_so_qc_inspector,1,0,0,0
+access_fix_device_history_r3_group_so_supervisor,fix.device.history group_so_supervisor (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_so_supervisor,1,0,0,0
+access_fix_device_component_r3_group_so_cashier,fix.device.component group_so_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_so_cashier,1,0,0,0
+access_fix_device_component_r3_group_so_commercial_approver,fix.device.component group_so_commercial_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_so_commercial_approver,1,0,0,0
+access_fix_device_component_r3_group_so_qc_inspector,fix.device.component group_so_qc_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_so_qc_inspector,1,0,0,0
+access_fix_device_component_r3_group_so_supervisor,fix.device.component group_so_supervisor (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_so_supervisor,1,0,0,0
+access_fix_device_identifier_r3_group_so_cashier,fix.device.identifier group_so_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_so_cashier,1,0,0,0
+access_fix_device_identifier_r3_group_so_commercial_approver,fix.device.identifier group_so_commercial_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_so_commercial_approver,1,0,0,0
+access_fix_device_identifier_r3_group_so_qc_inspector,fix.device.identifier group_so_qc_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_so_qc_inspector,1,0,0,0
+access_fix_device_identifier_r3_group_so_supervisor,fix.device.identifier group_so_supervisor (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_so_supervisor,1,0,0,0

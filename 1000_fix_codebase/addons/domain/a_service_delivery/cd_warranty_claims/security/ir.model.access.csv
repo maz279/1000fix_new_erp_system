@@ -104,3 +104,8 @@ access_fix_warranty_transfer_dofa_tier_4_routed,fix.warranty.transfer dofa tier 
 access_fix_warranty_transfer_dofa_tier_5_routed,fix.warranty.transfer dofa tier 5 (routed approver),model_fix_warranty_transfer,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_brand_reimbursement_rate_warranty_officer,fix.brand.reimbursement.rate warranty officer (the rate a claim is valued at),cd_rate_card.model_fix_brand_reimbursement_rate,cd_device_registry.group_warranty_officer,1,0,0,0
 access_fix_brand_reimbursement_rate_claims_clerk,fix.brand.reimbursement.rate claims clerk (the rate a claim is valued at),cd_rate_card.model_fix_brand_reimbursement_rate,group_warranty_claims_clerk,1,0,0,0
+access_fix_device_r3_group_warranty_claims_clerk,fix.device group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_warranty_claims_clerk,1,0,0,0
+access_fix_warranty_r3_group_warranty_claims_clerk,fix.warranty group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_warranty_claims_clerk,1,0,0,0
+access_fix_device_history_r3_group_warranty_claims_clerk,fix.device.history group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_warranty_claims_clerk,1,0,0,0
+access_fix_device_component_r3_group_warranty_claims_clerk,fix.device.component group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_warranty_claims_clerk,1,0,0,0
+access_fix_device_identifier_r3_group_warranty_claims_clerk,fix.device.identifier group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_warranty_claims_clerk,1,0,0,0

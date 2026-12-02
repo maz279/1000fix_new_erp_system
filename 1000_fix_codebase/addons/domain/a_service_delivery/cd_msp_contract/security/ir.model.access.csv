@@ -3,9 +3,7 @@ access_fix_msp_contract,fix.msp.contract cab,model_fix_msp_contract,group_msp_ca
 access_fix_msp_contract_cm,fix.msp.contract change manager,model_fix_msp_contract,group_msp_change_manager,1,0,0,0
 access_fix_msp_contract_eng,fix.msp.contract engineer,model_fix_msp_contract,group_msp_engineer,1,1,1,0
 access_fix_msp_contract_fin,fix.msp.contract credit approver,model_fix_msp_contract,group_msp_credit_approver,1,1,1,0
-access_fix_monitored_asset,fix.monitored.asset,model_fix_monitored_asset,base.group_user,1,0,0,0
 access_fix_monitored_asset_eng,fix.monitored.asset engineer,model_fix_monitored_asset,group_msp_engineer,1,1,1,0
-access_fix_msp_alert,fix.msp.alert,model_fix_msp_alert,base.group_user,1,0,0,0
 access_fix_msp_alert_eng,fix.msp.alert engineer,model_fix_msp_alert,group_msp_engineer,1,1,1,0
 access_fix_remote_session,fix.remote.session cab,model_fix_remote_session,group_msp_cab_member,1,0,0,0
 access_fix_remote_session_cm,fix.remote.session change manager,model_fix_remote_session,group_msp_change_manager,1,0,0,0
@@ -107,3 +105,19 @@ access_fix_so_part_exemption_msp_engineer,fix.so.part.exemption msp_engineer,cd_
 access_fix_so_part_exemption_msp_change,fix.so.part.exemption msp_change,cd_service_order.model_fix_so_part_exemption,group_msp_change_manager,1,0,0,0
 access_fix_escalation_event_msp_engineer,fix.escalation.event msp_engineer,cd_service_order.model_fix_escalation_event,group_msp_engineer,1,1,0,0
 access_fix_escalation_event_msp_change,fix.escalation.event msp_change,cd_service_order.model_fix_escalation_event,group_msp_change_manager,1,0,0,0
+access_fix_device_r3_group_msp_change_manager,fix.device group_msp_change_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_msp_change_manager,1,0,0,0
+access_fix_device_r3_group_msp_engineer,fix.device group_msp_engineer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_msp_engineer,1,0,0,0
+access_fix_warranty_r3_group_msp_change_manager,fix.warranty group_msp_change_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_msp_change_manager,1,0,0,0
+access_fix_warranty_r3_group_msp_engineer,fix.warranty group_msp_engineer (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_msp_engineer,1,0,0,0
+access_fix_device_history_r3_group_msp_change_manager,fix.device.history group_msp_change_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_msp_change_manager,1,0,0,0
+access_fix_device_history_r3_group_msp_engineer,fix.device.history group_msp_engineer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_msp_engineer,1,0,0,0
+access_fix_device_component_r3_group_msp_change_manager,fix.device.component group_msp_change_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_msp_change_manager,1,0,0,0
+access_fix_device_component_r3_group_msp_engineer,fix.device.component group_msp_engineer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_msp_engineer,1,0,0,0
+access_fix_device_identifier_r3_group_msp_change_manager,fix.device.identifier group_msp_change_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_msp_change_manager,1,0,0,0
+access_fix_device_identifier_r3_group_msp_engineer,fix.device.identifier group_msp_engineer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_msp_engineer,1,0,0,0
+access_fix_monitored_asset_r3_group_msp_cab_member,fix.monitored.asset group_msp_cab_member (SVC3-2: reads the device it works),model_fix_monitored_asset,group_msp_cab_member,1,0,0,0
+access_fix_monitored_asset_r3_group_msp_change_manager,fix.monitored.asset group_msp_change_manager (SVC3-2: reads the device it works),model_fix_monitored_asset,group_msp_change_manager,1,0,0,0
+access_fix_monitored_asset_r3_group_msp_credit_approver,fix.monitored.asset group_msp_credit_approver (SVC3-2: reads the device it works),model_fix_monitored_asset,group_msp_credit_approver,1,0,0,0
+access_fix_msp_alert_r3_group_msp_cab_member,fix.msp.alert group_msp_cab_member (SVC3-2: reads the device it works),model_fix_msp_alert,group_msp_cab_member,1,0,0,0
+access_fix_msp_alert_r3_group_msp_change_manager,fix.msp.alert group_msp_change_manager (SVC3-2: reads the device it works),model_fix_msp_alert,group_msp_change_manager,1,0,0,0
+access_fix_msp_alert_r3_group_msp_credit_approver,fix.msp.alert group_msp_credit_approver (SVC3-2: reads the device it works),model_fix_msp_alert,group_msp_credit_approver,1,0,0,0

@@ -200,3 +200,8 @@ access_fix_stock_quarantine_dofa_tier_2,fix.stock.quarantine dofa tier 2,model_f
 access_fix_stock_quarantine_dofa_tier_3,fix.stock.quarantine dofa tier 3,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_3,1,0,0,0
 access_fix_stock_quarantine_dofa_tier_4,fix.stock.quarantine dofa tier 4,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_stock_quarantine_dofa_tier_5,fix.stock.quarantine dofa tier 5,model_fix_stock_quarantine,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_device_r3_group_inventory_controller,fix.device group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,cd_wms_structure.group_inventory_controller,1,0,0,0
+access_fix_warranty_r3_group_inventory_controller,fix.warranty group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,cd_wms_structure.group_inventory_controller,1,0,0,0
+access_fix_device_history_r3_group_inventory_controller,fix.device.history group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_wms_structure.group_inventory_controller,1,0,0,0
+access_fix_device_component_r3_group_inventory_controller,fix.device.component group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_wms_structure.group_inventory_controller,1,0,0,0
+access_fix_device_identifier_r3_group_inventory_controller,fix.device.identifier group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_wms_structure.group_inventory_controller,1,0,0,0

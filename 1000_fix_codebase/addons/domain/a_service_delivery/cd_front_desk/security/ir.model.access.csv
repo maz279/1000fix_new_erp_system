@@ -111,3 +111,23 @@ access_fix_counter_sale_dofa_tier_2_routed,fix.counter.sale dofa tier 2 (routed 
 access_fix_counter_sale_dofa_tier_3_routed,fix.counter.sale dofa tier 3 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_counter_sale_dofa_tier_4_routed,fix.counter.sale dofa tier 4 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_counter_sale_dofa_tier_5_routed,fix.counter.sale dofa tier 5 (routed approver),model_fix_counter_sale,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_device_r3_group_fd_branch_manager,fix.device group_fd_branch_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_fd_branch_manager,1,0,0,0
+access_fix_device_r3_group_fd_cashier,fix.device group_fd_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_fd_cashier,1,0,0,0
+access_fix_device_r3_group_fd_queue_agent,fix.device group_fd_queue_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_fd_queue_agent,1,0,0,0
+access_fix_device_r3_group_fd_refund_approver,fix.device group_fd_refund_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_fd_refund_approver,1,0,0,0
+access_fix_warranty_r3_group_fd_branch_manager,fix.warranty group_fd_branch_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_fd_branch_manager,1,0,0,0
+access_fix_warranty_r3_group_fd_cashier,fix.warranty group_fd_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_fd_cashier,1,0,0,0
+access_fix_warranty_r3_group_fd_queue_agent,fix.warranty group_fd_queue_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_fd_queue_agent,1,0,0,0
+access_fix_warranty_r3_group_fd_refund_approver,fix.warranty group_fd_refund_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_fd_refund_approver,1,0,0,0
+access_fix_device_history_r3_group_fd_branch_manager,fix.device.history group_fd_branch_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_fd_branch_manager,1,0,0,0
+access_fix_device_history_r3_group_fd_cashier,fix.device.history group_fd_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_fd_cashier,1,0,0,0
+access_fix_device_history_r3_group_fd_queue_agent,fix.device.history group_fd_queue_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_fd_queue_agent,1,0,0,0
+access_fix_device_history_r3_group_fd_refund_approver,fix.device.history group_fd_refund_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_fd_refund_approver,1,0,0,0
+access_fix_device_component_r3_group_fd_branch_manager,fix.device.component group_fd_branch_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_fd_branch_manager,1,0,0,0
+access_fix_device_component_r3_group_fd_cashier,fix.device.component group_fd_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_fd_cashier,1,0,0,0
+access_fix_device_component_r3_group_fd_queue_agent,fix.device.component group_fd_queue_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_fd_queue_agent,1,0,0,0
+access_fix_device_component_r3_group_fd_refund_approver,fix.device.component group_fd_refund_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_fd_refund_approver,1,0,0,0
+access_fix_device_identifier_r3_group_fd_branch_manager,fix.device.identifier group_fd_branch_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fd_branch_manager,1,0,0,0
+access_fix_device_identifier_r3_group_fd_cashier,fix.device.identifier group_fd_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fd_cashier,1,0,0,0
+access_fix_device_identifier_r3_group_fd_queue_agent,fix.device.identifier group_fd_queue_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fd_queue_agent,1,0,0,0
+access_fix_device_identifier_r3_group_fd_refund_approver,fix.device.identifier group_fd_refund_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fd_refund_approver,1,0,0,0

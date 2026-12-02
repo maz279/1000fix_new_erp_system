@@ -63,3 +63,18 @@ access_fix_complaint_dofa_tier_4,fix.complaint dofa tier 4,model_fix_complaint,c
 access_fix_complaint_dofa_tier_5,fix.complaint dofa tier 5,model_fix_complaint,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_service_order_cx_officer,fix.service.order cx officer (the order a complaint / survey is about),cd_service_order.model_fix_service_order,cd_cx_feedback.group_cx_officer,1,0,0,0
 access_fix_service_order_cx_manager,fix.service.order cx manager (the order a complaint / survey is about),cd_service_order.model_fix_service_order,cd_cx_feedback.group_cx_manager,1,0,0,0
+access_fix_device_r3_group_cc_agent,fix.device group_cc_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_device_r3_group_cx_manager,fix.device group_cx_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_cx_manager,1,0,0,0
+access_fix_device_r3_group_cx_officer,fix.device group_cx_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_cx_officer,1,0,0,0
+access_fix_warranty_r3_group_cc_agent,fix.warranty group_cc_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_warranty_r3_group_cx_manager,fix.warranty group_cx_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_cx_manager,1,0,0,0
+access_fix_warranty_r3_group_cx_officer,fix.warranty group_cx_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_cx_officer,1,0,0,0
+access_fix_device_history_r3_group_cc_agent,fix.device.history group_cc_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_device_history_r3_group_cx_manager,fix.device.history group_cx_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_cx_manager,1,0,0,0
+access_fix_device_history_r3_group_cx_officer,fix.device.history group_cx_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_cx_officer,1,0,0,0
+access_fix_device_component_r3_group_cc_agent,fix.device.component group_cc_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_device_component_r3_group_cx_manager,fix.device.component group_cx_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_cx_manager,1,0,0,0
+access_fix_device_component_r3_group_cx_officer,fix.device.component group_cx_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_cx_officer,1,0,0,0
+access_fix_device_identifier_r3_group_cc_agent,fix.device.identifier group_cc_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_device_identifier_r3_group_cx_manager,fix.device.identifier group_cx_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_cx_manager,1,0,0,0
+access_fix_device_identifier_r3_group_cx_officer,fix.device.identifier group_cx_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_cx_officer,1,0,0,0

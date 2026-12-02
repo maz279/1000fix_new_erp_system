@@ -7,3 +7,29 @@ access_fix_maintenance_demand_facility_manager,fix.maintenance.demand facility m
 access_fix_maintenance_demand_equipment_custodian,fix.maintenance.demand equipment custodian,model_fix_maintenance_demand,cd_equipment_register.group_equipment_custodian,1,1,0,0
 access_fix_maintenance_demand_logistics_manager,fix.maintenance.demand logistics manager,model_fix_maintenance_demand,cd_vehicle_ext.group_logistics_manager,1,1,0,0
 access_fix_maintenance_demand_iot_operator,fix.maintenance.demand iot operator,model_fix_maintenance_demand,cd_stream_registry.group_iot_operator,1,1,0,0
+access_fix_device_r3_group_facility_manager,fix.device group_facility_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,cd_facility.group_facility_manager,1,0,0,0
+access_fix_device_r3_group_iot_admin,fix.device group_iot_admin (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_device_r3_group_iot_manager,fix.device group_iot_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_device_r3_group_iot_operator,fix.device group_iot_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_warranty_r3_group_facility_manager,fix.warranty group_facility_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,cd_facility.group_facility_manager,1,0,0,0
+access_fix_warranty_r3_group_iot_admin,fix.warranty group_iot_admin (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_warranty_r3_group_iot_manager,fix.warranty group_iot_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_warranty_r3_group_iot_operator,fix.warranty group_iot_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_device_history_r3_group_facility_manager,fix.device.history group_facility_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_facility.group_facility_manager,1,0,0,0
+access_fix_device_history_r3_group_iot_admin,fix.device.history group_iot_admin (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_device_history_r3_group_iot_manager,fix.device.history group_iot_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_device_history_r3_group_iot_operator,fix.device.history group_iot_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_device_component_r3_group_facility_manager,fix.device.component group_facility_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_facility.group_facility_manager,1,0,0,0
+access_fix_device_component_r3_group_iot_admin,fix.device.component group_iot_admin (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_device_component_r3_group_iot_manager,fix.device.component group_iot_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_device_component_r3_group_iot_operator,fix.device.component group_iot_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_device_identifier_r3_group_facility_manager,fix.device.identifier group_facility_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_facility.group_facility_manager,1,0,0,0
+access_fix_device_identifier_r3_group_iot_admin,fix.device.identifier group_iot_admin (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_device_identifier_r3_group_iot_manager,fix.device.identifier group_iot_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_device_identifier_r3_group_iot_operator,fix.device.identifier group_iot_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_monitored_asset_r3_group_iot_admin,fix.monitored.asset group_iot_admin (SVC3-2: reads the device it works),cd_msp_contract.model_fix_monitored_asset,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_monitored_asset_r3_group_iot_manager,fix.monitored.asset group_iot_manager (SVC3-2: reads the device it works),cd_msp_contract.model_fix_monitored_asset,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_monitored_asset_r3_group_iot_operator,fix.monitored.asset group_iot_operator (SVC3-2: reads the device it works),cd_msp_contract.model_fix_monitored_asset,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_msp_alert_r3_group_iot_admin,fix.msp.alert group_iot_admin (SVC3-2: reads the device it works),cd_msp_contract.model_fix_msp_alert,cd_stream_registry.group_iot_admin,1,0,0,0
+access_fix_msp_alert_r3_group_iot_manager,fix.msp.alert group_iot_manager (SVC3-2: reads the device it works),cd_msp_contract.model_fix_msp_alert,cd_stream_registry.group_iot_manager,1,0,0,0
+access_fix_msp_alert_r3_group_iot_operator,fix.msp.alert group_iot_operator (SVC3-2: reads the device it works),cd_msp_contract.model_fix_msp_alert,cd_stream_registry.group_iot_operator,1,0,0,0

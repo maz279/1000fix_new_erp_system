@@ -36,3 +36,8 @@ access_fix_sla_kpi_instance_field,fix.sla.kpi.instance field,cd_service_order.mo
 access_fix_so_approval_field,fix.so.approval field,cd_service_order.model_fix_so_approval,group_fix_field_service_user,1,1,1,0
 access_fix_so_part_exemption_field,fix.so.part.exemption field,cd_service_order.model_fix_so_part_exemption,group_fix_field_service_user,1,1,1,0
 access_fix_escalation_event_field,fix.escalation.event field,cd_service_order.model_fix_escalation_event,group_fix_field_service_user,1,1,0,0
+access_fix_device_r3_group_fix_field_service_user,fix.device group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_fix_field_service_user,1,0,0,0
+access_fix_warranty_r3_group_fix_field_service_user,fix.warranty group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_fix_field_service_user,1,0,0,0
+access_fix_device_history_r3_group_fix_field_service_user,fix.device.history group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_fix_field_service_user,1,0,0,0
+access_fix_device_component_r3_group_fix_field_service_user,fix.device.component group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_fix_field_service_user,1,0,0,0
+access_fix_device_identifier_r3_group_fix_field_service_user,fix.device.identifier group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_field_service_user,1,0,0,0

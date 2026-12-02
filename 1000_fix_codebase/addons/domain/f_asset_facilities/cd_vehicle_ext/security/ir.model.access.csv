@@ -50,3 +50,8 @@ access_fix_vehicle_accident_dofa_tier_2,fix.vehicle.accident dofa tier 2,model_f
 access_fix_vehicle_accident_dofa_tier_3,fix.vehicle.accident dofa tier 3,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_vehicle_accident_dofa_tier_4,fix.vehicle.accident dofa tier 4,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_vehicle_accident_dofa_tier_5,fix.vehicle.accident dofa tier 5,model_fix_vehicle_accident,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_device_r3_group_logistics_manager,fix.device group_logistics_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_logistics_manager,1,0,0,0
+access_fix_warranty_r3_group_logistics_manager,fix.warranty group_logistics_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_logistics_manager,1,0,0,0
+access_fix_device_history_r3_group_logistics_manager,fix.device.history group_logistics_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_logistics_manager,1,0,0,0
+access_fix_device_component_r3_group_logistics_manager,fix.device.component group_logistics_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_logistics_manager,1,0,0,0
+access_fix_device_identifier_r3_group_logistics_manager,fix.device.identifier group_logistics_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_logistics_manager,1,0,0,0

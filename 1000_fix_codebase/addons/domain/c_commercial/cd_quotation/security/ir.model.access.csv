@@ -371,3 +371,23 @@ access_discount_policy_quotation_user,fix.discount.policy quotation user (read: 
 access_parts_price_scheme_quotation_user,fix.parts.price.scheme quotation user (read: quote from it),cd_rate_card.model_fix_parts_price_scheme,group_quotation_user,1,0,0,0
 access_parts_price_band_quotation_user,fix.parts.price.band quotation user (read: quote from it),cd_rate_card.model_fix_parts_price_band,group_quotation_user,1,0,0,0
 access_channel_differential_quotation_user,fix.channel.differential quotation user (read: quote from it),cd_rate_card.model_fix_channel_differential,group_quotation_user,1,0,0,0
+access_fix_device_r3_group_bid_coordinator,fix.device group_bid_coordinator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_bid_coordinator,1,0,0,0
+access_fix_device_r3_group_quotation_manager,fix.device group_quotation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_quotation_manager,1,0,0,0
+access_fix_device_r3_group_quotation_user,fix.device group_quotation_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_quotation_user,1,0,0,0
+access_fix_device_r3_group_tender_committee,fix.device group_tender_committee (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_tender_committee,1,0,0,0
+access_fix_warranty_r3_group_bid_coordinator,fix.warranty group_bid_coordinator (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_bid_coordinator,1,0,0,0
+access_fix_warranty_r3_group_quotation_manager,fix.warranty group_quotation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_quotation_manager,1,0,0,0
+access_fix_warranty_r3_group_quotation_user,fix.warranty group_quotation_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_quotation_user,1,0,0,0
+access_fix_warranty_r3_group_tender_committee,fix.warranty group_tender_committee (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_tender_committee,1,0,0,0
+access_fix_device_history_r3_group_bid_coordinator,fix.device.history group_bid_coordinator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_bid_coordinator,1,0,0,0
+access_fix_device_history_r3_group_quotation_manager,fix.device.history group_quotation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_quotation_manager,1,0,0,0
+access_fix_device_history_r3_group_quotation_user,fix.device.history group_quotation_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_quotation_user,1,0,0,0
+access_fix_device_history_r3_group_tender_committee,fix.device.history group_tender_committee (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_tender_committee,1,0,0,0
+access_fix_device_component_r3_group_bid_coordinator,fix.device.component group_bid_coordinator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_bid_coordinator,1,0,0,0
+access_fix_device_component_r3_group_quotation_manager,fix.device.component group_quotation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_quotation_manager,1,0,0,0
+access_fix_device_component_r3_group_quotation_user,fix.device.component group_quotation_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_quotation_user,1,0,0,0
+access_fix_device_component_r3_group_tender_committee,fix.device.component group_tender_committee (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_tender_committee,1,0,0,0
+access_fix_device_identifier_r3_group_bid_coordinator,fix.device.identifier group_bid_coordinator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_bid_coordinator,1,0,0,0
+access_fix_device_identifier_r3_group_quotation_manager,fix.device.identifier group_quotation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_quotation_manager,1,0,0,0
+access_fix_device_identifier_r3_group_quotation_user,fix.device.identifier group_quotation_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_quotation_user,1,0,0,0
+access_fix_device_identifier_r3_group_tender_committee,fix.device.identifier group_tender_committee (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_tender_committee,1,0,0,0

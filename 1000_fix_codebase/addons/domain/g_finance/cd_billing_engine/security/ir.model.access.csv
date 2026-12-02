@@ -192,3 +192,23 @@ access_fix_credit_limit_change_dofa_tier_2,fix.credit.limit.change dofa tier 2,m
 access_fix_credit_limit_change_dofa_tier_3,fix.credit.limit.change dofa tier 3,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_3,1,0,0,0
 access_fix_credit_limit_change_dofa_tier_4,fix.credit.limit.change dofa tier 4,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_credit_limit_change_dofa_tier_5,fix.credit.limit.change dofa tier 5,model_fix_credit_limit_change,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_device_r3_group_account_invoice,fix.device group_account_invoice (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,account.group_account_invoice,1,0,0,0
+access_fix_device_r3_group_account_manager,fix.device group_account_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,account.group_account_manager,1,0,0,0
+access_fix_device_r3_group_account_readonly,fix.device group_account_readonly (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,account.group_account_readonly,1,0,0,0
+access_fix_device_r3_group_account_user,fix.device group_account_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,account.group_account_user,1,0,0,0
+access_fix_warranty_r3_group_account_invoice,fix.warranty group_account_invoice (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,account.group_account_invoice,1,0,0,0
+access_fix_warranty_r3_group_account_manager,fix.warranty group_account_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,account.group_account_manager,1,0,0,0
+access_fix_warranty_r3_group_account_readonly,fix.warranty group_account_readonly (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,account.group_account_readonly,1,0,0,0
+access_fix_warranty_r3_group_account_user,fix.warranty group_account_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,account.group_account_user,1,0,0,0
+access_fix_device_history_r3_group_account_invoice,fix.device.history group_account_invoice (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,account.group_account_invoice,1,0,0,0
+access_fix_device_history_r3_group_account_manager,fix.device.history group_account_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,account.group_account_manager,1,0,0,0
+access_fix_device_history_r3_group_account_readonly,fix.device.history group_account_readonly (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,account.group_account_readonly,1,0,0,0
+access_fix_device_history_r3_group_account_user,fix.device.history group_account_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,account.group_account_user,1,0,0,0
+access_fix_device_component_r3_group_account_invoice,fix.device.component group_account_invoice (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,account.group_account_invoice,1,0,0,0
+access_fix_device_component_r3_group_account_manager,fix.device.component group_account_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,account.group_account_manager,1,0,0,0
+access_fix_device_component_r3_group_account_readonly,fix.device.component group_account_readonly (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,account.group_account_readonly,1,0,0,0
+access_fix_device_component_r3_group_account_user,fix.device.component group_account_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,account.group_account_user,1,0,0,0
+access_fix_device_identifier_r3_group_account_invoice,fix.device.identifier group_account_invoice (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,account.group_account_invoice,1,0,0,0
+access_fix_device_identifier_r3_group_account_manager,fix.device.identifier group_account_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,account.group_account_manager,1,0,0,0
+access_fix_device_identifier_r3_group_account_readonly,fix.device.identifier group_account_readonly (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,account.group_account_readonly,1,0,0,0
+access_fix_device_identifier_r3_group_account_user,fix.device.identifier group_account_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,account.group_account_user,1,0,0,0

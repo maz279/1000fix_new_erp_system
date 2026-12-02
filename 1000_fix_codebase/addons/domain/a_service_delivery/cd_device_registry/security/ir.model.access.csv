@@ -1,9 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_device,fix.device,model_fix_device,base.group_user,1,0,0,0
-access_fix_warranty,fix.warranty,model_fix_warranty,base.group_user,1,0,0,0
 access_fix_device_ownership,fix.device.ownership,model_fix_device_ownership,base.group_user,1,0,0,0
 access_fix_device_ownership_agent,fix.device.ownership agent,model_fix_device_ownership,group_device_registry_user,1,1,1,0
-access_fix_device_history,fix.device.history,model_fix_device_history,base.group_user,1,0,0,0
 access_fix_device_part_compatibility,fix.device.part.compatibility,model_fix_device_part_compatibility,base.group_user,1,0,0,0
 access_fix_device_part_compatibility_manager,fix.device.part.compatibility manager,model_fix_device_part_compatibility,group_device_branch_manager,1,1,1,1
 access_fix_device_estate,fix.device.estate,model_fix_device_estate,base.group_user,1,0,0,0
@@ -13,8 +10,6 @@ access_fix_device_pm_manager,fix.device.pm manager,model_fix_device_pm,group_dev
 access_fix_device_condition,fix.device.condition,model_fix_device_condition,base.group_user,1,0,0,0
 access_fix_device_identity,fix.device.identity,model_fix_device_identity,base.group_user,1,0,0,0
 access_fix_device_custody,fix.device.custody,model_fix_device_custody,base.group_user,1,0,0,0
-access_fix_device_component,fix.device.component,model_fix_device_component,base.group_user,1,0,0,0
-access_fix_device_identifier,fix.device.identifier,model_fix_device_identifier,base.group_user,1,0,0,0
 access_fix_device_merge,fix.device.merge,model_fix_device_merge,base.group_user,1,0,0,0
 access_fix_device_bulk_load,fix.device.bulk.load,model_fix_device_bulk_load,base.group_user,1,0,0,0
 access_fix_device_bulk_load_manager,fix.device.bulk.load manager,model_fix_device_bulk_load,group_device_branch_manager,1,1,1,1
@@ -124,3 +119,30 @@ access_fix_device_bulk_load_ws_devices,fix.device.bulk.load ws devices,model_fix
 access_fix_device_estate_node_ws_devices,fix.device.estate.node ws devices,model_fix_device_estate_node,cd_rbac_ext.group_ws_devices,1,1,1,0
 access_fix_device_eol_decision_ws_devices,fix.device.eol.decision ws devices,model_fix_device_eol_decision,cd_rbac_ext.group_ws_devices,1,1,1,0
 access_fix_device_warranty_officer,fix.device warranty officer,model_fix_device,cd_device_registry.group_warranty_officer,1,1,0,0
+access_fix_warranty_r3_group_device_quality_manager,fix.warranty group_device_quality_manager (SVC3-2: reads the device it works),model_fix_warranty,group_device_quality_manager,1,0,0,0
+access_fix_device_history_r3_group_device_quality_manager,fix.device.history group_device_quality_manager (SVC3-2: reads the device it works),model_fix_device_history,group_device_quality_manager,1,0,0,0
+access_fix_device_history_r3_group_warranty_officer,fix.device.history group_warranty_officer (SVC3-2: reads the device it works),model_fix_device_history,group_warranty_officer,1,0,0,0
+access_fix_device_history_r3_group_dofa_tier_1,fix.device.history group_dofa_tier_1 (SVC3-2: reads the device it works),model_fix_device_history,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_device_history_r3_group_dofa_tier_2,fix.device.history group_dofa_tier_2 (SVC3-2: reads the device it works),model_fix_device_history,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_device_history_r3_group_dofa_tier_3,fix.device.history group_dofa_tier_3 (SVC3-2: reads the device it works),model_fix_device_history,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_device_history_r3_group_dofa_tier_4,fix.device.history group_dofa_tier_4 (SVC3-2: reads the device it works),model_fix_device_history,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_device_history_r3_group_dofa_tier_5,fix.device.history group_dofa_tier_5 (SVC3-2: reads the device it works),model_fix_device_history,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_device_component_r3_group_device_quality_manager,fix.device.component group_device_quality_manager (SVC3-2: reads the device it works),model_fix_device_component,group_device_quality_manager,1,0,0,0
+access_fix_device_component_r3_group_warranty_officer,fix.device.component group_warranty_officer (SVC3-2: reads the device it works),model_fix_device_component,group_warranty_officer,1,0,0,0
+access_fix_device_component_r3_group_dofa_tier_1,fix.device.component group_dofa_tier_1 (SVC3-2: reads the device it works),model_fix_device_component,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_device_component_r3_group_dofa_tier_2,fix.device.component group_dofa_tier_2 (SVC3-2: reads the device it works),model_fix_device_component,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_device_component_r3_group_dofa_tier_3,fix.device.component group_dofa_tier_3 (SVC3-2: reads the device it works),model_fix_device_component,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_device_component_r3_group_dofa_tier_4,fix.device.component group_dofa_tier_4 (SVC3-2: reads the device it works),model_fix_device_component,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_device_component_r3_group_dofa_tier_5,fix.device.component group_dofa_tier_5 (SVC3-2: reads the device it works),model_fix_device_component,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_device_identifier_r3_group_device_branch_manager,fix.device.identifier group_device_branch_manager (SVC3-2: reads the device it works),model_fix_device_identifier,group_device_branch_manager,1,0,0,0
+access_fix_device_identifier_r3_group_device_quality_manager,fix.device.identifier group_device_quality_manager (SVC3-2: reads the device it works),model_fix_device_identifier,group_device_quality_manager,1,0,0,0
+access_fix_device_identifier_r3_group_device_registry_user,fix.device.identifier group_device_registry_user (SVC3-2: reads the device it works),model_fix_device_identifier,group_device_registry_user,1,0,0,0
+access_fix_device_identifier_r3_group_warranty_officer,fix.device.identifier group_warranty_officer (SVC3-2: reads the device it works),model_fix_device_identifier,group_warranty_officer,1,0,0,0
+access_fix_device_identifier_r3_group_dofa_tier_1,fix.device.identifier group_dofa_tier_1 (SVC3-2: reads the device it works),model_fix_device_identifier,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_device_identifier_r3_group_dofa_tier_2,fix.device.identifier group_dofa_tier_2 (SVC3-2: reads the device it works),model_fix_device_identifier,cd_entity_config.group_dofa_tier_2,1,0,0,0
+access_fix_device_identifier_r3_group_dofa_tier_3,fix.device.identifier group_dofa_tier_3 (SVC3-2: reads the device it works),model_fix_device_identifier,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_device_identifier_r3_group_dofa_tier_4,fix.device.identifier group_dofa_tier_4 (SVC3-2: reads the device it works),model_fix_device_identifier,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_device_identifier_r3_group_dofa_tier_5,fix.device.identifier group_dofa_tier_5 (SVC3-2: reads the device it works),model_fix_device_identifier,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_device_identifier_r3_group_ws_devices,fix.device.identifier group_ws_devices (SVC3-2: reads the device it works),model_fix_device_identifier,cd_rbac_ext.group_ws_devices,1,0,0,0
+access_fix_device_identifier_r3_group_ws_front_desk,fix.device.identifier group_ws_front_desk (SVC3-2: reads the device it works),model_fix_device_identifier,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_device_identifier_r3_group_ws_service_orders,fix.device.identifier group_ws_service_orders (SVC3-2: reads the device it works),model_fix_device_identifier,cd_rbac_ext.group_ws_service_orders,1,0,0,0

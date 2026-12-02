@@ -29,3 +29,18 @@ access_fix_data_case_cost_line_operator,fix.data.case.cost.line operator,model_f
 access_fix_data_wipe_request_data_recovery_operator,fix.data.wipe.request data recovery operator,model_fix_data_wipe_request,cd_data_case.group_data_recovery_operator,1,1,1,0
 access_fix_data_wipe_request_wipe_verifier,fix.data.wipe.request wipe verifier,model_fix_data_wipe_request,cd_data_case.group_wipe_verifier,1,1,1,0
 access_fix_data_wipe_request_data_lab_manager,fix.data.wipe.request data lab manager,model_fix_data_wipe_request,cd_data_case.group_data_lab_manager,1,1,1,0
+access_fix_device_r3_group_data_lab_manager,fix.device group_data_lab_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_data_lab_manager,1,0,0,0
+access_fix_device_r3_group_data_recovery_operator,fix.device group_data_recovery_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_data_recovery_operator,1,0,0,0
+access_fix_device_r3_group_wipe_verifier,fix.device group_wipe_verifier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_wipe_verifier,1,0,0,0
+access_fix_warranty_r3_group_data_lab_manager,fix.warranty group_data_lab_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_data_lab_manager,1,0,0,0
+access_fix_warranty_r3_group_data_recovery_operator,fix.warranty group_data_recovery_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_data_recovery_operator,1,0,0,0
+access_fix_warranty_r3_group_wipe_verifier,fix.warranty group_wipe_verifier (SVC3-2: reads the device it works),cd_device_registry.model_fix_warranty,group_wipe_verifier,1,0,0,0
+access_fix_device_history_r3_group_data_lab_manager,fix.device.history group_data_lab_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_data_lab_manager,1,0,0,0
+access_fix_device_history_r3_group_data_recovery_operator,fix.device.history group_data_recovery_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_data_recovery_operator,1,0,0,0
+access_fix_device_history_r3_group_wipe_verifier,fix.device.history group_wipe_verifier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_wipe_verifier,1,0,0,0
+access_fix_device_component_r3_group_data_lab_manager,fix.device.component group_data_lab_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_data_lab_manager,1,0,0,0
+access_fix_device_component_r3_group_data_recovery_operator,fix.device.component group_data_recovery_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_data_recovery_operator,1,0,0,0
+access_fix_device_component_r3_group_wipe_verifier,fix.device.component group_wipe_verifier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_wipe_verifier,1,0,0,0
+access_fix_device_identifier_r3_group_data_lab_manager,fix.device.identifier group_data_lab_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_data_lab_manager,1,0,0,0
+access_fix_device_identifier_r3_group_data_recovery_operator,fix.device.identifier group_data_recovery_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_data_recovery_operator,1,0,0,0
+access_fix_device_identifier_r3_group_wipe_verifier,fix.device.identifier group_wipe_verifier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_wipe_verifier,1,0,0,0
