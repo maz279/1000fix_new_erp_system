@@ -19,12 +19,16 @@ def test_amc_entitlement_is_drawn_when_the_estimate_approves_the_order(c):
         c, devices=dev, entitlements=[{"entitlement_type": "incidents", "quantity_included": 2}]
     )
     order = _amc_order(c, k, dev)
+    # round 2 (decision 2): estimates and order cancellations are the service
+    # counter's; svc2 took the service registers off base.group_user
+    FRONT = "cd_rbac_ext.group_ws_front_desk"
+    counter = _user(c.env, "a02erp_b5_counter", FRONT)
     order.action_intake()
     order.action_start_diagnostic()
     order.action_request_estimate()
     est = (
         c.env["fix.estimate"]
-        .with_user(c.clerk)
+        .with_user(counter)
         .create(
             {
                 "order_id": order.id,
@@ -42,12 +46,12 @@ def test_amc_entitlement_is_drawn_when_the_estimate_approves_the_order(c):
         )
     )
     est.action_send()
-    est.with_user(_user(c.env, "a02erp_b5_staff")).action_approve()
+    est.with_user(_user(c.env, "a02erp_b5_staff", FRONT)).action_approve()
     assert order.state == "approved"
     ent = k.entitlement_ids
     ent.invalidate_recordset()
     assert ent.quantity_consumed == 1.0 and order.contract_entitlement_id == ent
     # the cancelled order gives its unit back
-    order.with_user(c.clerk).action_cancel(reason_code="customer_declined")
+    order.with_user(counter).action_cancel(reason_code="customer_declined")
     ent.invalidate_recordset()
     assert ent.quantity_consumed == 0.0 and order.contract_entitlement_restored

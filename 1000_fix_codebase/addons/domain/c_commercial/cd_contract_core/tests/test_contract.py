@@ -175,7 +175,32 @@ def test_pm_visit_dispatch_opens_one_order_linked_to_the_contract(ctx):
         )
     ctx[3].branch_id = branch
     k = _live(ctx)
-    visit = k.pm_visit_ids[:1]
+    # round 2 (decision 2): the order opens under the dispatcher's own M01
+    # rights - a contract officer who also works service orders
+    dispatcher = (
+        env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "C13 dispatcher",
+                "login": "c13_dispatcher_%s" % TAG,
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            env.ref("base.group_user").id,
+                            env.ref(OFFICER).id,
+                            env.ref("cd_rbac_ext.group_ws_service_orders").id,
+                        ],
+                    )
+                ],
+                "assigned_operating_unit_ids": [(6, 0, ctx[1].ids)],
+                "default_operating_unit_id": ctx[1].id,
+            }
+        )
+    )
+    visit = k.pm_visit_ids[:1].with_user(dispatcher)
     visit.action_create_service_order()
     order = visit.service_order_id
     visit.action_create_service_order()

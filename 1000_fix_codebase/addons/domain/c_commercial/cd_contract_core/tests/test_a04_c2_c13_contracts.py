@@ -63,6 +63,11 @@ def c(odoo_env):
     x.today = fields.Date.context_today(env["fix.contract"])
     x.ou = env["operating.unit"].search([("company_id", "=", env.company.id)], limit=1)
     x.clerk = _user(env, "a4b1_clerk")
+    # round 2 (decision 2): service orders are opened by the service roles
+    # (svc2 took them off base.group_user): the counter books an AMC order, and
+    # a PM visit is dispatched by a contract officer who also works M01
+    x.counter = _user(env, "a4b1_counter", "cd_rbac_ext.group_ws_front_desk")
+    x.dispatcher = _user(env, "a4b1_dispatcher", OFFICER, "cd_rbac_ext.group_ws_service_orders")
     x.officer = _user(env, "a4b1_officer", OFFICER)
     x.officer2 = _user(env, "a4b1_officer2", OFFICER)
     x.manager = _user(env, "a4b1_manager", MANAGER)
@@ -598,7 +603,7 @@ def test_expiry_cron_announces_each_window_once_and_drafts_the_renewal(c):
 def _amc_order(c, k, dev, customer=None, user=None):
     return (
         c.env["fix.service.order"]
-        .with_user(user or c.clerk)
+        .with_user(user or c.counter)
         .create(
             {
                 "device_id": dev.id,
@@ -642,7 +647,7 @@ def test_pm_dispatch_links_the_contract_and_completion_waits_for_the_order(c, p0
         pytest.fail("setup: no branch with an operating unit in this database")
     dev = _device(c)
     k = _active(c, devices=dev)
-    visit = k.pm_visit_ids[:1].with_user(c.clerk)
+    visit = k.pm_visit_ids[:1].with_user(c.dispatcher)
     res = p03(c.officer).write(
         model="fix.contract.pm.visit", record_id=visit.id, values={"state": "completed"}
     )

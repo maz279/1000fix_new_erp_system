@@ -290,9 +290,11 @@ def test_a_line_priced_off_its_released_price_leaves_a_permanent_record(odoo_env
     item = _item(odoo_env, item_type="part")
     _card(odoo_env, ppl.officer, _code(item), 1000.0)
     product = item.product_tmpl_id.product_variant_id
+    # round 2 (decision 2): the estimate is written by the service counter
+    counter = _user(odoo_env, "counter", ["cd_rbac_ext.group_ws_front_desk"])
     estimate = (
         odoo_env["fix.estimate"]
-        .with_user(ppl.clerk)
+        .with_user(counter)
         .create(
             {
                 "order_id": est.id,
@@ -315,7 +317,7 @@ def test_a_line_priced_off_its_released_price_leaves_a_permanent_record(odoo_env
     Log = odoo_env["fix.price.override.log"]
     log = Log.search([("res_model", "=", "fix.estimate.line"), ("res_id", "=", line.id)])
     assert len(log) == 1
-    assert (log.original_price, log.override_price, log.actor_id) == (1000.0, 950.0, ppl.clerk)
+    assert (log.original_price, log.override_price, log.actor_id) == (1000.0, 950.0, counter)
     assert log.reason == "loyal customer" and log.document == estimate.display_name
     with pytest.raises(UserError, match="permanent"):
         log.write({"override_price": 1.0})
