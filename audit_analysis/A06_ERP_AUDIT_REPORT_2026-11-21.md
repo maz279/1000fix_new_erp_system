@@ -370,3 +370,15 @@ All 12 cross-area tests from 30 Nov now pass (13 test IDs, checked one by one), 
 x2 and M49 m49_61. A06 still passes after the wave made access role-based (decision 2). The only failure is
 `test_a02aud1_m01::test_n12`; fix_real and fix_dev have the gap-free sequence, and the failure comes from
 the `fix_test_erprdy_intfix` template.
+
+N12 shown to be a template artifact (2 Dec). Root cause: 98e86d927 (readiness wave, 30 Nov) moved
+cd_service_order from 19.0.2.4.1 to 19.0.2.4.2, and the template `fix_test_erprdy_intfix` was built from it
+that day (14:23 UTC). 166c9a265 (A02 audit, 1 Dec) then put the gap-free migration in folder 19.0.2.4.2,
+which a database already at 2.4.2 skips.
+Proof, on a private clone of the template:
+- I set cd_service_order back to 19.0.2.4.1.
+- `-u all` ran with rc 0 and 0 errors, and logged "SO sequence is gap-free from 602". The sequence is now
+  no_gap at 19.0.2.4.6.
+- `test_a02aud1_m01.py` passed 8/8, N12 included.
+fix_real and fix_dev are no_gap. Hardening (repeat the idempotent check in a later migration folder, or
+rebuild the template) is passed to the A02 owner and the release lead; it is not A06 code.
