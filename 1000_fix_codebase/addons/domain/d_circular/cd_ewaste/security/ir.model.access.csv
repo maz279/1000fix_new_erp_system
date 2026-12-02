@@ -110,3 +110,4 @@ access_fix_device_identifier_r3_group_ewaste_compliance_officer,fix.device.ident
 access_fix_device_identifier_r3_group_ewaste_dispatcher,fix.device.identifier group_ewaste_dispatcher (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_ewaste_dispatcher,1,0,0,0
 access_fix_device_identifier_r3_group_ewaste_hse_officer,fix.device.identifier group_ewaste_hse_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_ewaste_hse_officer,1,0,0,0
 access_fix_device_identifier_r3_group_ewaste_triage_assessor,fix.device.identifier group_ewaste_triage_assessor (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_ewaste_triage_assessor,1,0,0,0
+access_fix_ewaste_settlement_r3_admin_read,fix.ewaste.settlement administrator (D6: admins read every register),model_fix_ewaste_settlement,base.group_system,1,0,0,0

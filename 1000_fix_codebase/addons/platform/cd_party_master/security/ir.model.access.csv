@@ -110,3 +110,15 @@ access_fix_otp_log_ws_party_master,fix.otp.log ws party master,model_fix_otp_log
 access_fix_party_merge_mdm_domain_steward,fix.party.merge mdm domain steward,model_fix_party_merge,cd_entity_config.group_mdm_domain_steward,1,1,1,0
 access_fix_mdm_duplicate_r3_ws_party_master,fix.mdm.duplicate party desk (D5),cd_entity_config.model_fix_mdm_duplicate,cd_rbac_ext.group_ws_party_master,1,0,0,0
 access_fix_mdm_duplicate_r3_party_steward,fix.mdm.duplicate party data steward (D5),cd_entity_config.model_fix_mdm_duplicate,group_party_data_steward,1,0,0,0
+access_fix_dedup_job_r3_admin_read,fix.dedup.job administrator (D6: admins read every register),model_fix_dedup_job,base.group_system,1,0,0,0
+access_fix_identity_document_r3_admin_read,fix.identity.document administrator (D6: admins read every register),model_fix_identity_document,base.group_system,1,0,0,0
+access_fix_otp_log_r3_admin_read,fix.otp.log administrator (D6: admins read every register),model_fix_otp_log,base.group_system,1,0,0,0
+access_fix_party_duplicate_r3_admin_read,fix.party.duplicate administrator (D6: admins read every register),model_fix_party_duplicate,base.group_system,1,0,0,0
+access_fix_party_hierarchy_r3_admin_read,fix.party.hierarchy administrator (D6: admins read every register),model_fix_party_hierarchy,base.group_system,1,0,0,0
+access_fix_party_import_batch_r3_admin_read,fix.party.import.batch administrator (D6: admins read every register),model_fix_party_import_batch,base.group_system,1,0,0,0
+access_fix_party_import_line_r3_admin_read,fix.party.import.line administrator (D6: admins read every register),model_fix_party_import_line,base.group_system,1,0,0,0
+access_fix_party_merge_r3_admin_read,fix.party.merge administrator (D6: admins read every register),model_fix_party_merge,base.group_system,1,0,0,0
+access_fix_party_quality_r3_admin_read,fix.party.quality administrator (D6: admins read every register),model_fix_party_quality,base.group_system,1,0,0,0
+access_fix_processing_record_r3_admin_read,fix.processing.record administrator (D6: admins read every register),model_fix_processing_record,base.group_system,1,0,0,0
+access_fix_registration_approval_r3_admin_read,fix.registration.approval administrator (D6: admins read every register),model_fix_registration_approval,base.group_system,1,0,0,0
+access_fix_segment_membership_r3_admin_read,fix.segment.membership administrator (D6: admins read every register),model_fix_segment_membership,base.group_system,1,0,0,0

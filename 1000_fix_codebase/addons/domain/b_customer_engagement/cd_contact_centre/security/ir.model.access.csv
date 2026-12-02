@@ -126,3 +126,18 @@ access_fix_cc_notif_template_agent,fix.cc.notif.template agent (marketing drafts
 access_fix_cc_qa_calibration_agent,fix.cc.qa.calibration agent (an evaluator in the session),model_fix_cc_qa_calibration,cd_contact_centre.group_cc_agent,1,0,0,0
 access_fix_cc_qa_calibration_line_agent,fix.cc.qa.calibration.line agent (enters their own calibration score; guarded in code),model_fix_cc_qa_calibration_line,cd_contact_centre.group_cc_agent,1,1,1,0
 access_fix_cc_qa_coaching_agent,fix.cc.qa.coaching agent (reads and acknowledges their own coaching),model_fix_cc_qa_coaching,cd_contact_centre.group_cc_agent,1,1,0,0
+access_fix_assistant_ask_r3_admin_read,fix.assistant.ask administrator (D6: admins read every register),model_fix_assistant_ask,base.group_system,1,0,0,0
+access_fix_cc_callback_r3_admin_read,fix.cc.callback administrator (D6: admins read every register),model_fix_cc_callback,base.group_system,1,0,0,0
+access_fix_cc_voicemail_r3_admin_read,fix.cc.voicemail administrator (D6: admins read every register),model_fix_cc_voicemail,base.group_system,1,0,0,0
+access_fix_cc_qa_calibration_r3_admin_read,fix.cc.qa.calibration administrator (D6: admins read every register),model_fix_cc_qa_calibration,base.group_system,1,0,0,0
+access_fix_cc_qa_coaching_r3_admin_read,fix.cc.qa.coaching administrator (D6: admins read every register),model_fix_cc_qa_coaching,base.group_system,1,0,0,0
+access_fix_cc_channel_preference_r3_admin_read,fix.cc.channel.preference administrator (D6: admins read every register),model_fix_cc_channel_preference,base.group_system,1,0,0,0
+access_fix_cc_urgency_challenge_r3_admin_read,fix.cc.urgency.challenge administrator (D6: admins read every register),model_fix_cc_urgency_challenge,base.group_system,1,0,0,0
+access_fix_cc_outbound_list_r3_admin_read,fix.cc.outbound.list administrator (D6: admins read every register),model_fix_cc_outbound_list,base.group_system,1,0,0,0
+access_fix_cc_qa_evaluation_r3_admin_read,fix.cc.qa.evaluation administrator (D6: admins read every register),model_fix_cc_qa_evaluation,base.group_system,1,0,0,0
+access_fix_cc_script_completion_r3_admin_read,fix.cc.script.completion administrator (D6: admins read every register),model_fix_cc_script_completion,base.group_system,1,0,0,0
+access_fix_cc_wfm_adherence_r3_admin_read,fix.cc.wfm.adherence administrator (D6: admins read every register),model_fix_cc_wfm_adherence,base.group_system,1,0,0,0
+access_fix_cc_agent_state_r3_admin_read,fix.cc.agent.state administrator (D6: admins read every register),model_fix_cc_agent_state,base.group_system,1,0,0,0
+access_fix_cc_agent_state_log_r3_admin_read,fix.cc.agent.state.log administrator (D6: admins read every register),model_fix_cc_agent_state_log,base.group_system,1,0,0,0
+access_fix_routing_workitem_r3_admin_read,fix.routing.workitem administrator (D6: admins read every register),model_fix_routing_workitem,base.group_system,1,0,0,0
+access_fix_conversation_r3_admin_read,fix.conversation administrator (D6: admins read every register),model_fix_conversation,base.group_system,1,0,0,0

@@ -78,3 +78,10 @@ access_fix_device_component_r3_group_cx_officer,fix.device.component group_cx_of
 access_fix_device_identifier_r3_group_cc_agent,fix.device.identifier group_cc_agent (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_contact_centre.group_cc_agent,1,0,0,0
 access_fix_device_identifier_r3_group_cx_manager,fix.device.identifier group_cx_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_cx_manager,1,0,0,0
 access_fix_device_identifier_r3_group_cx_officer,fix.device.identifier group_cx_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_cx_officer,1,0,0,0
+access_fix_cx_rating_r3_admin_read,fix.cx.rating administrator (D6: admins read every register),model_fix_cx_rating,base.group_system,1,0,0,0
+access_fix_cx_followup_r3_admin_read,fix.cx.followup administrator (D6: admins read every register),model_fix_cx_followup,base.group_system,1,0,0,0
+access_fix_complaint_update_r3_admin_read,fix.complaint.update administrator (D6: admins read every register),model_fix_complaint_update,base.group_system,1,0,0,0
+access_fix_survey_r3_admin_read,fix.survey administrator (D6: admins read every register),model_fix_survey,base.group_system,1,0,0,0
+access_fix_complaint_r3_admin_read,fix.complaint administrator (D6: admins read every register),model_fix_complaint,base.group_system,1,0,0,0
+access_fix_cx_review_r3_admin_read,fix.cx.review administrator (D6: admins read every register),model_fix_cx_review,base.group_system,1,0,0,0
+access_fix_survey_answer_r3_admin_read,fix.survey.answer administrator (D6: admins read every register),model_fix_survey_answer,base.group_system,1,0,0,0
