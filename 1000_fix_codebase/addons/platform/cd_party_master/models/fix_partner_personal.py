@@ -152,6 +152,33 @@ class ResPartnerPersonalFields(models.Model):
         aggregator = Domain.AND if operator in Domain.NEGATIVE_OPERATORS else Domain.OR
         return aggregator([Domain(fname, operator, value) for fname in _NAME_SEARCH_FIELDS])
 
+    # ---- mail's e-mail -> partner resolution --------------------------------
+    # Posting a message with an explicit sender (a DOFA ruling mail, a gateway
+    # reply, a notification "from" the company) makes mail resolve that e-mail
+    # to a partner by searching email_normalized. That lookup is a system step
+    # of the mail engine, not the user reading someone's e-mail: it runs sudo
+    # for a user who may not read personal fields (round-3 PPL3-1: the Tier 5
+    # holder could not countersign a ladder). The partners come back in the
+    # caller's environment, so their personal fields stay guarded.
+    @api.model
+    def _find_or_create_from_emails(self, emails, *args, **kwargs):
+        if self._fix_reads_personal():
+            return super()._find_or_create_from_emails(emails, *args, **kwargs)
+        found = super(ResPartnerPersonalFields, self.sudo())._find_or_create_from_emails(
+            emails, *args, **kwargs
+        )
+        # one partner (or an empty recordset) per input e-mail
+        return [partner.with_env(self.env) for partner in found]
+
+    @api.model
+    def find_or_create(self, email, assert_valid_email=False):
+        if self._fix_reads_personal():
+            return super().find_or_create(email, assert_valid_email=assert_valid_email)
+        partner = super(ResPartnerPersonalFields, self.sudo()).find_or_create(
+            email, assert_valid_email=assert_valid_email
+        )
+        return partner.with_env(self.env)
+
     # ---- the chatter (mail Store) and its mention search -------------------
     def _to_store_defaults(self, target):
         res = super()._to_store_defaults(target)

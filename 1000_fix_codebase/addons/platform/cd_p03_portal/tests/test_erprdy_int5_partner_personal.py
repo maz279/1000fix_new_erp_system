@@ -169,3 +169,22 @@ def test_the_invoice_document_renders_for_billing(w):
     )
     text = html.decode() if isinstance(html, bytes) else html
     assert "INT5E Customer" in text
+
+
+def test_r3_mail_resolves_a_sender_email_for_a_plain_employee(w):
+    # Round 3 PPL3-1: a message posted with an explicit sender (the DOFA ruling
+    # mail "from" the company) makes mail search email_normalized. The guard
+    # refused that search, so the Tier 5 holder (no personal-field role) could
+    # not countersign a ladder. The lookup is a system step of the mail engine;
+    # the partner it returns still hides its personal fields from the caller.
+    env = w.env
+    sender = '"INT5E Sender" <%s>' % w.customer.email
+    found = (
+        env["mail.thread"]
+        .with_user(w.plain)
+        ._partner_find_from_emails_single([sender], no_create=True)
+    )
+    assert found == w.customer
+    assert env["res.partner"].with_user(w.plain).find_or_create(w.customer.email) == w.customer
+    with pytest.raises(AccessError):
+        found.with_user(w.plain).read(["email"])
