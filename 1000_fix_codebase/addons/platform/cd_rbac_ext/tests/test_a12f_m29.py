@@ -41,6 +41,9 @@ class Ctx:
         "sys": ("a12f_system", ("base.group_system",)),
         "off1": ("a12f_officer1", (OFFICER,)),
         "off2": ("a12f_officer2", (OFFICER,)),
+        # round 2 (decision 2): the security audit trail is read by the
+        # administrators and the security auditor only
+        "aud": ("a12f_auditor", ("cd_rbac_ext.group_security_auditor",)),
         "tgt": ("a12f_target", ()),
     }
 
@@ -1250,7 +1253,7 @@ def test_a12f_e20_clean_chain_is_a_result_not_an_error(c, p03):
     _seed_rows(c, "clean")
     row = c.env["fix.security.audit"].sudo().search([], limit=1)
     res = p03.action(
-        c.off1,  # the security office verifies the chain (ACL wave)
+        c.aud,  # the security auditor verifies the chain (the trail's reader)
         model="fix.security.audit",
         ids=[row.id],
         method="action_verify_chain",
@@ -1755,7 +1758,10 @@ def test_a12f_e28_masked_rule_and_write_back_cannot_overwrite(c, p03):
     # by id only for a role that works the register, not base.group_user)
     editor_group = c.env["res.groups"].sudo().create({"name": "a12f role editor group"})
     editor = _user(c.env, "a12f_editor")
-    editor.sudo().write({"group_ids": [(4, editor_group.id)]})
+    # round 2 (decision 2): the role list is read by the administrators and
+    # the security auditor only - the editor is an (uncleared) auditor
+    auditor = c.env.ref("cd_rbac_ext.group_security_auditor")
+    editor.sudo().write({"group_ids": [(4, editor_group.id), (4, auditor.id)]})
     c.env["ir.model.access"].sudo().create(
         {
             "name": "a12f role editor",
