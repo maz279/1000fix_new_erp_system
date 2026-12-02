@@ -1055,18 +1055,24 @@ class FixRentalReservation(models.Model):
             if rec.state != "reserved":
                 raise UserError("Can only dispatch delivery for reserved rentals")
             if not rec.delivery_consignment_id:
-                consignment = self.env["fix.consignment"].create(
-                    {
-                        "consignment_type": "delivery",
-                        "scheduled_date": fields.Datetime.now(),
-                        "operating_unit_id": rec._logistics_operating_unit().id,
-                        # A02 pass 2 review (P2): the loaner is not the
-                        # repaired device. A leg naming the repair's order
-                        # took that order's payment gate and COD (D1), its
-                        # door serial check (M03-04), and its one-live-leg
-                        # slot, blocking the repaired device's own leg. The
-                        # reservation keeps the order and both legs.
-                    }
+                # int5 (decision 2): the hand-off to M03 is a system step once
+                # the state check passed; the rental desk holds no logistics row
+                consignment = (
+                    self.env["fix.consignment"]
+                    .sudo()
+                    .create(
+                        {
+                            "consignment_type": "delivery",
+                            "scheduled_date": fields.Datetime.now(),
+                            "operating_unit_id": rec._logistics_operating_unit().id,
+                            # A02 pass 2 review (P2): the loaner is not the
+                            # repaired device. A leg naming the repair's order
+                            # took that order's payment gate and COD (D1), its
+                            # door serial check (M03-04), and its one-live-leg
+                            # slot, blocking the repaired device's own leg. The
+                            # reservation keeps the order and both legs.
+                        }
+                    )
                 )
                 rec._guarded().write({"delivery_consignment_id": consignment.id})
         return self.mapped("delivery_consignment_id")
@@ -1114,14 +1120,19 @@ class FixRentalReservation(models.Model):
             if rec.state not in ("active", "delivered"):
                 raise UserError("Return consignment requires active or delivered rental")
             if not rec.return_consignment_id:
-                consignment = self.env["fix.consignment"].create(
-                    {
-                        "consignment_type": "pickup",
-                        "scheduled_date": fields.Datetime.now(),
-                        "operating_unit_id": rec._logistics_operating_unit().id,
-                        # the loaner's return leg: not the repair's order (see
-                        # action_generate_delivery_consignment)
-                    }
+                # int5 (decision 2): the M03 hand-off runs as the bridge (above)
+                consignment = (
+                    self.env["fix.consignment"]
+                    .sudo()
+                    .create(
+                        {
+                            "consignment_type": "pickup",
+                            "scheduled_date": fields.Datetime.now(),
+                            "operating_unit_id": rec._logistics_operating_unit().id,
+                            # the loaner's return leg: not the repair's order (see
+                            # action_generate_delivery_consignment)
+                        }
+                    )
                 )
                 rec._guarded().write({"return_consignment_id": consignment.id})
         return self.mapped("return_consignment_id")

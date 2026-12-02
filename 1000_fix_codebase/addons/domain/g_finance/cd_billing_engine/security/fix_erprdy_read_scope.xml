@@ -8,6 +8,10 @@
   records they raised themselves (and, for expense claims and advances, their
   own and their direct reports'). Portal users keep their own rules.
 
+  int5: the front-desk cashier and branch manager collect at the counter
+  against the branch's invoices (loyalty redemption, receipts): they read the
+  invoices and receipts too.
+
   GLOBAL rules on purpose: a group rule for base.group_user would be OR-ed with
   the operating-unit rule of the same group and restrict nothing.
 -->
@@ -15,7 +19,7 @@
     <record id="rule_erprdy_read_scope_fix_ar_invoice" model="ir.rule">
         <field name="name">fix.ar.invoice: read scope by role (D9)</field>
         <field name="model_id" ref="model_fix_ar_invoice"/>
-        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer')) else [('create_uid', '=', user.id)]</field>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer') or user.has_group('cd_front_desk.group_fd_cashier') or user.has_group('cd_front_desk.group_fd_branch_manager')) else [('create_uid', '=', user.id)]</field>
         <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/>
@@ -24,7 +28,7 @@
     <record id="rule_erprdy_read_scope_fix_ar_invoice_line" model="ir.rule">
         <field name="name">fix.ar.invoice.line: read scope by role (D9)</field>
         <field name="model_id" ref="model_fix_ar_invoice_line"/>
-        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer')) else ['|', ('create_uid', '=', user.id), ('invoice_id.create_uid', '=', user.id)]</field>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer') or user.has_group('cd_front_desk.group_fd_cashier') or user.has_group('cd_front_desk.group_fd_branch_manager')) else ['|', ('create_uid', '=', user.id), ('invoice_id.create_uid', '=', user.id)]</field>
         <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/>
@@ -42,7 +46,7 @@
     <record id="rule_erprdy_read_scope_fix_ar_receipt" model="ir.rule">
         <field name="name">fix.ar.receipt: read scope by role (D9)</field>
         <field name="model_id" ref="model_fix_ar_receipt"/>
-        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer')) else [('create_uid', '=', user.id)]</field>
+        <field name="domain_force">[] if (user.share or user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_warranty_claims.group_warranty_claims_officer') or user.has_group('cd_front_desk.group_fd_cashier') or user.has_group('cd_front_desk.group_fd_branch_manager')) else [('create_uid', '=', user.id)]</field>
         <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/>

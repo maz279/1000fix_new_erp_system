@@ -136,3 +136,5 @@ access_fix_refurb_markdown_workshop_user,fix.refurb.markdown workshop user,model
 access_fix_tradein_request_ws_front_desk,fix.tradein.request ws front desk,model_fix_tradein_request,cd_rbac_ext.group_ws_front_desk,1,1,1,0
 access_fix_tradein_intake_check_ws_front_desk,fix.tradein.intake.check ws front desk,model_fix_tradein_intake_check,cd_rbac_ext.group_ws_front_desk,1,1,1,0
 access_fix_tradein_warranty_warranty_officer,fix.tradein.warranty warranty officer (voids with a reason),model_fix_tradein_warranty,cd_device_registry.group_warranty_officer,1,1,0,0
+access_fix_data_wipe_request_tradein_desk,fix.data.wipe.request trade-in desk (asks M06 to wipe a collected device),cd_data_case.model_fix_data_wipe_request,cd_workshop.group_fix_workshop_user,1,0,1,0
+access_fix_data_wipe_request_tradein_provenance,fix.data.wipe.request trade-in provenance officer,cd_data_case.model_fix_data_wipe_request,cd_tradein.group_tradein_provenance_officer,1,0,1,0

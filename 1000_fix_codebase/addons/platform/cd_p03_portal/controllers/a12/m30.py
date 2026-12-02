@@ -927,7 +927,10 @@ def dofa_coverage(env, date_from=None, date_to=None, **params):
     """
     approvable_cls = type(env["fix.approvable.mixin"])
     dofa_cls = type(env["fix.dofa.mixin"])
-    m63_rows = env["fix.approval.matrix"].search([])
+    # int5 (decision 2): the M63 rule book is the DoA administrators' register;
+    # this pack runs only for the roles that work M30 (report_delivery gates
+    # it), and it shows which models carry a rule, never the rows themselves
+    m63_rows = env["fix.approval.matrix"].sudo().search([])
     m63_targets = {row.res_model for row in m63_rows if row.res_model}
     domain_rows = len(m63_rows) - len([r for r in m63_rows if r.res_model])
     in_force = {

@@ -121,6 +121,8 @@ WRITABLE = {
     "fix.brand.remittance": frozenset(
         {
             "advice_document_id",
+            # round 2 (N2): the bank account the brand transfer landed in
+            "bank_journal_id",
             "bank_ref",
             "brand_id",
             "line_ids",
