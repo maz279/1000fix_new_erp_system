@@ -1327,7 +1327,11 @@ def test_the_daily_job_resolves_an_exception_left_open_at_a_closed_site(c):
 def test_pm_mark_done_needs_the_role_and_no_open_work_order(c, ui):
     PM = c.env["fix.site.pm"]
     free = PM.create({"site_id": c.site.id})
-    ui.no(c.clerk, PM._name, free, "action_done", match="Facility Manager")
+    # round-3 D2/D3: a plain clerk works no facility register, so the
+    # workspace refuses the record itself; the ORM still names the role
+    ui.no(c.clerk, PM._name, free, "action_done", match="not available")
+    with pytest.raises(UserError, match="Facility Manager"), c.env.cr.savepoint():
+        free.with_user(c.clerk).action_done()
     ui.ok(c.fm, PM._name, free, "action_done")
     assert free.state == "done"
     due = PM.create({"site_id": c.site.id, "scheduled_on": c.today - timedelta(days=1)})
@@ -1433,10 +1437,16 @@ def test_a_demand_is_not_routed_to_a_closed_or_planned_site(c, ui):
 
 def test_cancel_and_reopen_need_the_facility_manager(c, ui):
     order = _wo(c)
-    ui.no(c.clerk, WO, order, "action_cancel", match="Facility Manager", reason="x")
+    # round-3 D2/D3: the plain clerk is refused the record on the workspace;
+    # through the ORM the method still names the Facility Manager
+    ui.no(c.clerk, WO, order, "action_cancel", match="not available", reason="x")
+    with pytest.raises(UserError, match="Facility Manager"), c.env.cr.savepoint():
+        order.with_user(c.clerk).action_cancel(reason="x")
     ui.ok(c.fm, WO, order, "action_cancel", reason="Raised twice")
     done = _completed(c)
-    ui.no(c.clerk, WO, done, "action_reopen", match="Facility Manager", reason="x")
+    ui.no(c.clerk, WO, done, "action_reopen", match="not available", reason="x")
+    with pytest.raises(UserError, match="Facility Manager"), c.env.cr.savepoint():
+        done.with_user(c.clerk).action_reopen(reason="x")
     ui.ok(c.fm, WO, done, "action_reopen", reason="Still leaking")
     assert done.state == "in_progress"
 

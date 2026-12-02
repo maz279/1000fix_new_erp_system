@@ -130,6 +130,9 @@ SURFACES = {
         "limit": 400,
         "rules": True,
         "actions": {"action_flag", "action_release", "action_confirm_anomaly", "action_send_to_ap"},
+        # round-3 regression (D2): anyone may raise a concern on a bill
+        # (M47-18); the method checks the bill itself and writes as the system
+        "actions_beyond_scope": {"action_flag"},
     },
     "fix.site.pm": {
         "order": "scheduled_on desc, id desc",
