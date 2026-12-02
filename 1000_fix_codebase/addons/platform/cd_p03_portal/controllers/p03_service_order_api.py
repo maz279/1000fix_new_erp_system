@@ -582,11 +582,19 @@ class P03ServiceOrderApiController(http.Controller):
                 if not brand and brand_name:
                     # Intake may register a brand the master lacks yet — the
                     # value comes from the user's form, not a fabrication.
-                    brand = env["fix.brand"].create(
-                        {
-                            "name": brand_name,
-                            "code": brand_name[:4].upper(),
-                        }
+                    # Decision 2 made the catalogue master read-only for desk
+                    # roles, so the registration is a system step: it runs only
+                    # for a caller who may open a service order (checked here).
+                    env["fix.service.order"].check_access("create")
+                    brand = (
+                        env["fix.brand"]
+                        .sudo()
+                        .create(
+                            {
+                                "name": brand_name,
+                                "code": brand_name[:4].upper(),
+                            }
+                        )
                     )
                 if not brand:
                     raise _IntakeRefused("Brand is required and the brand master is empty.")
@@ -598,12 +606,17 @@ class P03ServiceOrderApiController(http.Controller):
                     else env["fix.device.model"].search([("brand_id", "=", brand.id)], limit=1)
                 )
                 if not device_model:
-                    device_model = env["fix.device.model"].create(
-                        {
-                            "name": model_name,
-                            "brand_id": brand.id,
-                            "device_type": "laptop",
-                        }
+                    env["fix.service.order"].check_access("create")
+                    device_model = (
+                        env["fix.device.model"]
+                        .sudo()
+                        .create(
+                            {
+                                "name": model_name,
+                                "brand_id": brand.id,
+                                "device_type": "laptop",
+                            }
+                        )
                     )
                 # A device is identified by its serial ONLY — never "the first
                 # device in the registry" (that attached another customer's
