@@ -362,3 +362,12 @@ access_fix_estimate_quotation_manager,fix.estimate quotation manager,cd_service_
 access_fix_estimate_line_quotation_manager,fix.estimate.line quotation manager,cd_service_order.model_fix_estimate_line,cd_quotation.group_quotation_manager,1,0,0,0
 access_fix_service_order_quotation_user,fix.service.order quotation author (the estimate's order),cd_service_order.model_fix_service_order,cd_quotation.group_quotation_user,1,0,0,0
 access_fix_service_order_quotation_manager,fix.service.order quotation manager,cd_service_order.model_fix_service_order,cd_quotation.group_quotation_manager,1,0,0,0
+access_rate_card_quotation_user,fix.rate.card quotation user (read: quote from it),cd_rate_card.model_fix_rate_card,group_quotation_user,1,0,0,0
+access_price_book_quotation_user,fix.price.book quotation user (read: quote from it),cd_rate_card.model_fix_price_book,group_quotation_user,1,0,0,0
+access_price_version_quotation_user,fix.price.version quotation user (read: quote from it),cd_rate_card.model_fix_price_version,group_quotation_user,1,0,0,0
+access_price_break_quotation_user,fix.price.break quotation user (read: quote from it),cd_rate_card.model_fix_price_break,group_quotation_user,1,0,0,0
+access_promotion_quotation_user,fix.promotion quotation user (read: quote from it),cd_rate_card.model_fix_promotion,group_quotation_user,1,0,0,0
+access_discount_policy_quotation_user,fix.discount.policy quotation user (read: quote from it),cd_rate_card.model_fix_discount_policy,group_quotation_user,1,0,0,0
+access_parts_price_scheme_quotation_user,fix.parts.price.scheme quotation user (read: quote from it),cd_rate_card.model_fix_parts_price_scheme,group_quotation_user,1,0,0,0
+access_parts_price_band_quotation_user,fix.parts.price.band quotation user (read: quote from it),cd_rate_card.model_fix_parts_price_band,group_quotation_user,1,0,0,0
+access_channel_differential_quotation_user,fix.channel.differential quotation user (read: quote from it),cd_rate_card.model_fix_channel_differential,group_quotation_user,1,0,0,0
