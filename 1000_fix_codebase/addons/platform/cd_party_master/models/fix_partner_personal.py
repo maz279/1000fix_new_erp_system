@@ -82,6 +82,27 @@ PERSONAL_READERS = ",".join(
         "cd_requisition.group_fix_procurement_buyer",
         "cd_requisition.group_fix_procurement_manager",
         "cd_vendor_portal.group_fix_supplier_steward",
+        # the other customer-facing desks: online shop, rental, trade-in and
+        # e-waste collection, data recovery, channel partners, contracts and
+        # quotations, managed services, warranty claims
+        "cd_storefront.group_fix_storefront_assisted_sales",
+        "cd_storefront.group_fix_storefront_operator",
+        "cd_storefront.group_fix_storefront_manager",
+        "cd_storefront.group_fix_storefront_payment_officer",
+        "cd_rental_asset.group_rental_officer",
+        "cd_workshop.group_fix_workshop_user",
+        "cd_tradein.group_tradein_valuation_manager",
+        "cd_tradein.group_tradein_provenance_officer",
+        "cd_ewaste.group_ewaste_compliance_officer",
+        "cd_data_case.group_data_recovery_operator",
+        "cd_partner.group_fix_channel_officer",
+        "cd_partner.group_fix_channel_manager",
+        "cd_contract_core.group_contract_officer",
+        "cd_contract_core.group_contract_manager",
+        "cd_quotation.group_quotation_user",
+        "cd_quotation.group_quotation_manager",
+        "cd_msp_contract.group_msp_engineer",
+        "cd_warranty_claims.group_warranty_claims_clerk",
     )
 )
 
