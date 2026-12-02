@@ -15,6 +15,19 @@
         <field name="perm_read" eval="False"/>
         <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rbac_ext.group_access_approver') or user.has_group('cd_rbac_ext.group_security_officer') or user.has_group('base.group_system') or user.has_group('hr.group_hr_user')) else ['|', '|', ('user_id', '=', user.id), ('create_uid', '=', user.id), ('user_id.employee_ids.parent_id.user_id', '=', user.id)]</field>
     </record>
+    <!-- Round-3 journeys D5 (owner decision 2): the rule above left READ open,
+         so a plain employee read all 334 access requests (who asked for which
+         role, and why) through JSON-RPC. An employee reads their own and their
+         reports' requests; the access approvers, security officer / auditor,
+         HR and administrators read all. -->
+    <record id="rule_fix_access_request_read_own" model="ir.rule">
+        <field name="name">fix.access.request: an employee reads own and their reports' requests (roles: all)</field>
+        <field name="model_id" ref="model_fix_access_request"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rbac_ext.group_access_approver') or user.has_group('cd_rbac_ext.group_security_officer') or user.has_group('cd_rbac_ext.group_security_auditor') or user.has_group('base.group_system') or user.has_group('hr.group_hr_user')) else ['|', '|', ('user_id', '=', user.id), ('create_uid', '=', user.id), ('user_id.employee_ids.parent_id.user_id', '=', user.id)]</field>
+    </record>
     <record id="rule_fix_sod_mitigation_self_service" model="ir.rule">
         <field name="name">fix.sod.mitigation: an employee asks for an SoD exception and edits only their own request</field>
         <field name="model_id" ref="model_fix_sod_mitigation"/>

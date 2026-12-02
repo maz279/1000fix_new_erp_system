@@ -108,3 +108,5 @@ access_fix_rights_request_ws_party_master,fix.rights.request ws party master,mod
 access_fix_otp_log_ws_front_desk,fix.otp.log ws front desk,model_fix_otp_log,cd_rbac_ext.group_ws_front_desk,1,1,1,0
 access_fix_otp_log_ws_party_master,fix.otp.log ws party master,model_fix_otp_log,cd_rbac_ext.group_ws_party_master,1,1,1,0
 access_fix_party_merge_mdm_domain_steward,fix.party.merge mdm domain steward,model_fix_party_merge,cd_entity_config.group_mdm_domain_steward,1,1,1,0
+access_fix_mdm_duplicate_r3_ws_party_master,fix.mdm.duplicate party desk (D5),cd_entity_config.model_fix_mdm_duplicate,cd_rbac_ext.group_ws_party_master,1,0,0,0
+access_fix_mdm_duplicate_r3_party_steward,fix.mdm.duplicate party data steward (D5),cd_entity_config.model_fix_mdm_duplicate,group_party_data_steward,1,0,0,0
