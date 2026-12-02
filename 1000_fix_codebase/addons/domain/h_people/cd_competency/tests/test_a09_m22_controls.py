@@ -674,14 +674,18 @@ def _rostered(c, *employees):
 
 
 def test_an_approved_waiver_covers_one_technician_on_one_job(c):
+    # round 2 (decision 2): the work order is the service roles' register; the
+    # person asking a waiver from the job works it (a plain user cannot)
+    req = _user(c.env, "cd_rbac_ext.group_ws_service_orders")
+    e_req = _employee(c.env, req)
     other = _employee(c.env)
     _rostered(c, c.e_uncert, other)
     wo = c.env["fix.work.order"].create({"order_id": c.so_laptop.id})
     Waiver = c.env["fix.certification.waiver"]
-    # RAP X-02: a plain user cannot create the record itself...
+    # RAP X-02: the requester cannot create the record itself...
     assert refused(
         c.env,
-        lambda: Waiver.with_user(c.plain).create(
+        lambda: Waiver.with_user(req).create(
             {
                 "employee_id": c.e_uncert.id,
                 "res_model": "fix.work.order",
@@ -691,21 +695,19 @@ def test_an_approved_waiver_covers_one_technician_on_one_job(c):
         ),
     )
     # ...they ask from the job, with a reason, never for themself
-    WO = wo.with_user(c.plain)
+    WO = wo.with_user(req)
     assert refused(c.env, lambda: WO.action_request_certification_waiver(c.e_uncert.id, "x"))
     assert refused(
         c.env,
-        lambda: WO.action_request_certification_waiver(
-            c.e_plain.id, "no certified tech within 50 km"
-        ),
+        lambda: WO.action_request_certification_waiver(e_req.id, "no certified tech within 50 km"),
     )
     out = WO.action_request_certification_waiver(
         waiver="%d no certified technician within 50 km today" % c.e_uncert.id
     )
     waiver = Waiver.browse(out["waiver_id"])
-    assert waiver.requester_id == c.plain and waiver.approval_state == "pending"
+    assert waiver.requester_id == req and waiver.approval_state == "pending"
     assert refused(c.env, lambda: waiver.with_user(c.override).action_approve())
-    assert not _task_for(waiver, c.plain)
+    assert not _task_for(waiver, req)
     _task_for(waiver, c.override).with_user(c.override).action_approve()
     assert waiver.state == "approved" and wo.certification_waiver_id == waiver
     # A02 M01-P2: the waived technician is assigned by the dispatcher; the
@@ -717,7 +719,7 @@ def test_an_approved_waiver_covers_one_technician_on_one_job(c):
 
 
 def test_the_requester_never_approves_their_waiver(c):
-    both = _user(c.env, OVERRIDE)
+    both = _user(c.env, OVERRIDE, "cd_rbac_ext.group_ws_service_orders")
     wo = c.env["fix.work.order"].create({"order_id": c.so_laptop.id})
     out = wo.with_user(both).action_request_certification_waiver(
         c.e_uncert.id, "no certified technician within 50 km today"
