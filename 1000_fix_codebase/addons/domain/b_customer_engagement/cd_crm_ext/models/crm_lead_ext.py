@@ -578,10 +578,17 @@ class CrmLeadExt(models.Model):
             if hasattr(lead.partner_id, "_fix_assert_party_usable_downstream"):
                 lead.partner_id._fix_assert_party_usable_downstream("a converted service order")
 
-            device = self.env["fix.device"].search(
-                [("owner_id", "child_of", lead.partner_id.commercial_partner_id.id)],
-                order="id desc",
-                limit=1,
+            # round-3 regression (SVC3-2): the seller reads no device register;
+            # the customer's device is looked up as a system step once the
+            # seller's own gates above passed (only its id and branch are used)
+            device = (
+                self.env["fix.device"]
+                .sudo()
+                .search(
+                    [("owner_id", "child_of", lead.partner_id.commercial_partner_id.id)],
+                    order="id desc",
+                    limit=1,
+                )
             )
             if not device:
                 lead._refuse_deviceless_conversion()
