@@ -660,14 +660,17 @@ def kpis(env):
         "duplicate_rate",
         lambda: _r(100.0 * dup_parties / total_parties) if total_parties else 0.0,
     )
-    governed = env["fix.party.role"].search([]).mapped("partner_id")
-    scored = env["fix.party.quality"].search([]).mapped("partner_id")
-    safe(
-        "golden_coverage",
-        lambda: _r(100.0 * len(set(governed.ids) & set(scored.ids)) / len(governed.ids))
-        if governed
-        else 0.0,
-    )
+
+    # round-3 journeys D7: read outside safe(), one AccessError on the party
+    # roles or the quality scores blanked every M33 tile for everyone
+    def _golden_coverage():
+        governed = env["fix.party.role"].search([]).mapped("partner_id")
+        scored = env["fix.party.quality"].search([]).mapped("partner_id")
+        if not governed:
+            return 0.0
+        return _r(100.0 * len(set(governed.ids) & set(scored.ids)) / len(governed.ids))
+
+    safe("golden_coverage", _golden_coverage)
     safe(
         "consent_current",
         lambda: _r(
