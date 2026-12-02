@@ -103,6 +103,10 @@ PERSONAL_READERS = ",".join(
         "cd_quotation.group_quotation_manager",
         "cd_msp_contract.group_msp_engineer",
         "cd_warranty_claims.group_warranty_claims_clerk",
+        "cd_subscription.group_subscription_officer",
+        # marketing reaches the customers (DND scrub on the phone / e-mail)
+        "cd_campaign.group_marketing_officer",
+        "cd_campaign.group_marketing_manager",
     )
 )
 

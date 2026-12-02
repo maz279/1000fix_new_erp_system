@@ -77,7 +77,10 @@ def w(odoo_env):
     c.env = odoo_env
     c.proposer = _user(odoo_env, "f64.proposer")
     c.plain = _user(odoo_env, "f64.plain")
-    c.contacts = _user(odoo_env, "f64.contacts", CONTACTS)
+    # int5 E (personal fields by role): the contact desk holds the party desk
+    # role that keeps a party's phone / e-mail / address, not the creation
+    # right alone
+    c.contacts = _user(odoo_env, "f64.contacts", CONTACTS, "cd_rbac_ext.group_ws_party_master")
     c.steward_a = _user(odoo_env, "f64.steward.a", STEWARD)
     c.steward_b = _user(odoo_env, "f64.steward.b", STEWARD)
     c.admin = _user(odoo_env, "f64.platform", PLATFORM_ADMIN)

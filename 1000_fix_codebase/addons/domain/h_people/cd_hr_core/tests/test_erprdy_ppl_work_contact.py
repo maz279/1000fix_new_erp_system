@@ -45,7 +45,9 @@ def contact_clerk(odoo_env):
     return _user(
         odoo_env,
         "erp.workcontact.clerk@test.local",
-        ("base.group_user", "base.group_partner_manager"),
+        # int5 E: a party's phone is written by the party desk role (personal
+        # fields by role), not by the contact-creation right alone
+        ("base.group_user", "base.group_partner_manager", "cd_rbac_ext.group_ws_party_master"),
     )
 
 

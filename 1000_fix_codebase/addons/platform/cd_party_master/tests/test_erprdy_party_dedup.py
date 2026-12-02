@@ -30,7 +30,8 @@ def make_user(odoo_env):
 
 @pytest.fixture
 def clerk(make_user):
-    return make_user("clerk")
+    # int5 E (personal fields by role): the party desk keeps a party's phone
+    return make_user("clerk", "cd_rbac_ext.group_ws_party_master")
 
 
 @pytest.fixture
