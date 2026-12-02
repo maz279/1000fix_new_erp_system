@@ -39,6 +39,8 @@ SURFACES = {
             "action_recall_approval",
             "action_reject",
             "action_reset_draft",
+            # round-3: AP discards a draft (duplicate) bill, with a reason
+            "action_discard_draft",
             "action_confirm_tds_category",
             "action_open_match_case",
             # the commercial document standard PDF (18 Nov 2026)

@@ -309,7 +309,7 @@ class VendorApiController(http.Controller):
                 [
                     ("requisition_id", "=", po.id),
                     ("vendor_id.commercial_partner_id", "=", po.vendor_id.commercial_partner_id.id),
-                    ("approval_state", "!=", "rejected"),
+                    ("approval_state", "not in", ("rejected", "cancelled")),
                 ]
             )
             .filtered(lambda b: norm_ref(b.invoice_ref) == key)[:1]

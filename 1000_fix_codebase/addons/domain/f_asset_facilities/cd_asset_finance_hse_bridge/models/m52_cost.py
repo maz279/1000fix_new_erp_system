@@ -962,8 +962,10 @@ class FixAssetCostEntry(models.Model):
                 )
             if bill.company_id != rec.company_id:
                 raise UserError("%s belongs to another company." % bill.display_name)
-            if bill.approval_state == "rejected":
-                raise UserError("%s is rejected: match a live bill." % bill.display_name)
+            if bill.approval_state in ("rejected", "cancelled"):
+                raise UserError(
+                    "%s is %s: match a live bill." % (bill.display_name, bill.approval_state)
+                )
             if not rec.vendor_id:
                 raise UserError(
                     "%s names no vendor: a bill is matched only to the payee its source "
@@ -1449,6 +1451,12 @@ class FixVendorInvoiceM52(models.Model):
         result = super().action_reject()
         for bill in self.filtered(lambda b: b.approval_state == "rejected"):
             bill._m52_entries(("matched",))._m52_bill_reopened(bill, "was rejected")
+        return result
+
+    def action_discard_draft(self, reason=None):
+        result = super().action_discard_draft(reason=reason)
+        for bill in self.filtered(lambda b: b.approval_state == "cancelled"):
+            bill._m52_entries(("matched",))._m52_bill_reopened(bill, "was discarded")
         return result
 
     def write(self, vals):

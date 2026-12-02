@@ -3313,7 +3313,10 @@ class FixStockRtv(models.Model):
             return None
         Invoice = self.env["fix.vendor.invoice"].sudo()
         bills = Invoice.search(
-            [("requisition_id", "=", order.id), ("approval_state", "!=", "rejected")],
+            [
+                ("requisition_id", "=", order.id),
+                ("approval_state", "not in", ("rejected", "cancelled")),
+            ],
             order="id",
         ).filtered(lambda b: product in b.line_ids.mapped("product_id"))
         if not bills:

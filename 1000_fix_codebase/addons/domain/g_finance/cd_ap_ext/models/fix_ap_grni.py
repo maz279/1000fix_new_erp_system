@@ -100,7 +100,7 @@ class FixVendorInvoiceGrni(models.Model):
                 ("id", "!=", self.id),
                 ("company_id", "=", self.company_id.id),
                 ("vendor_id.commercial_partner_id", "=", self.vendor_id.commercial_partner_id.id),
-                ("approval_state", "!=", "rejected"),
+                ("approval_state", "not in", ("rejected", "cancelled")),
             ]
         )
         return candidates.filtered(lambda b: norm_ref(b.invoice_ref) == key).with_env(self.env)
@@ -151,7 +151,7 @@ class FixVendorInvoiceGrni(models.Model):
                 ("id", "<", self.id or 0),
                 ("bill_type", "=", "import"),
                 ("import_order_ref", "=", "%s,%d" % (IMPORT_MODEL, imp.id)),
-                ("approval_state", "!=", "rejected"),
+                ("approval_state", "not in", ("rejected", "cancelled")),
             ]
         )
         prior = sum(
@@ -199,7 +199,7 @@ class FixVendorInvoiceGrni(models.Model):
         domain = [
             ("bill_type", "=", "import"),
             ("import_order_ref", "=", "%s,%d" % (IMPORT_MODEL, imp.id)),
-            ("approval_state", "!=", "rejected"),
+            ("approval_state", "not in", ("rejected", "cancelled")),
         ]
         if isinstance(my_id, int):
             domain.append(("id", "<", my_id))

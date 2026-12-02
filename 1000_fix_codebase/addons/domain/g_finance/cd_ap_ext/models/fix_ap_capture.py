@@ -865,7 +865,7 @@ class FixApMatchException(models.Model):
         self.ensure_one()
         bill = self.invoice_id
         if self.resolution_code == "bill_rejected":
-            return bill.approval_state == "rejected"
+            return bill.approval_state in ("rejected", "cancelled")
         return bill.match_state in PAYABLE_MATCH_STATES
 
     def action_resolve(self):
@@ -901,7 +901,7 @@ class FixApMatchException(models.Model):
             bill = case.invoice_id
             code = (
                 "bill_rejected"
-                if bill.approval_state == "rejected"
+                if bill.approval_state in ("rejected", "cancelled")
                 else "matched"
                 if bill.match_state in PAYABLE_MATCH_STATES
                 else None
@@ -922,7 +922,7 @@ class FixApMatchException(models.Model):
                 [
                     ("bill_type", "=", "po"),
                     ("match_state", "in", ("unmatched", "blocked")),
-                    ("approval_state", "!=", "rejected"),
+                    ("approval_state", "not in", ("rejected", "cancelled")),
                     ("payment_state", "=", "not_paid"),
                 ]
             )

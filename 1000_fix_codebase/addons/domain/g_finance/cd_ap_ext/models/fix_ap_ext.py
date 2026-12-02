@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from odoo import api, fields, models
 from odoo.addons.cd_requisition.models.fix_requisition import bdt_rate, float_param
 from odoo.addons.cd_tax_engine_bd.models.fix_tax_master import statutory_uplift
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from libs.py.fix_events import publish  # FF-28
 
@@ -164,6 +164,14 @@ def allocate(capacities, qty):
     if left > 1e-9 and capacities:
         out.append((capacities[-1][0], left))
     return out
+
+
+# round-3 journeys: who discards a draft vendor bill
+AP_DISCARD_GROUPS = (
+    "account.group_account_invoice",
+    "account.group_account_user",
+    "account.group_account_manager",
+)
 
 
 class FixVendorInvoice(models.Model):
@@ -364,6 +372,8 @@ class FixVendorInvoice(models.Model):
             ("to_approve", "To Approve"),
             ("approved", "Approved"),
             ("rejected", "Rejected"),
+            # round-3 journeys: a draft (e.g. a duplicate) discarded by AP
+            ("cancelled", "Discarded"),
         ],
         string="Approval",
         default="draft",
@@ -372,6 +382,7 @@ class FixVendorInvoice(models.Model):
         index=True,
     )
     approval_level = fields.Integer(string="Levels Approved", readonly=True, default=0)
+    discard_reason = fields.Text(string="Discard Reason", readonly=True, copy=False)
     approval_levels_required = fields.Integer(string="Levels Required", readonly=True)
     submitted_by = fields.Many2one("res.users", readonly=True, copy=False)
     approval_log_ids = fields.One2many("fix.ap.approval.log", "invoice_id", string="Approver Log")
@@ -604,7 +615,7 @@ class FixVendorInvoice(models.Model):
                 lambda other, me=my_id, saved=saved: (
                     other.id != me
                     and other.bill_type == "po"
-                    and other.approval_state != "rejected"
+                    and other.approval_state not in ("rejected", "cancelled")
                     and (not saved or other.id < me)
                 )
             )
@@ -762,7 +773,7 @@ class FixVendorInvoice(models.Model):
         if not rtvs:
             return {}
         bills = po.sudo().vendor_invoice_ids.filtered(
-            lambda b: b.bill_type == "po" and b.approval_state != "rejected"
+            lambda b: b.bill_type == "po" and b.approval_state not in ("rejected", "cancelled")
         )
         out = {}
         for rtv in rtvs:
@@ -978,7 +989,7 @@ class FixVendorInvoice(models.Model):
                 ("company_id", "=", self.company_id.id),
                 ("vendor_id.commercial_partner_id", "=", self.vendor_id.commercial_partner_id.id),
                 ("invoice_ref", "=ilike", (self.invoice_ref or "").strip()),
-                ("approval_state", "!=", "rejected"),
+                ("approval_state", "not in", ("rejected", "cancelled")),
             ]
         )
 
@@ -1291,6 +1302,37 @@ class FixVendorInvoice(models.Model):
             inv._guarded().write({"approval_state": "rejected", "approval_level": 0})
         return True
 
+    def action_discard_draft(self, reason=None):
+        """Round-3 journeys (P3): an accountant could not get rid of a draft
+        duplicate bill - there was no cancel, and only an Accounting
+        Administrator may delete. AP (the clerk, the accountant, the
+        administrator) discards a DRAFT, unposted, unpaid bill with a reason;
+        it stays on record as Discarded and leaves the duplicate check, the
+        three-way match and the vendor's lodged bills. Posted bills are
+        unchanged (reversed through their own path)."""
+        text = (reason or "").strip()
+        if not text:
+            raise UserError("Say why the draft bill is discarded (for example: a duplicate).")
+        user = self.env.user
+        if not self.env.su and not any(user.has_group(g) for g in AP_DISCARD_GROUPS):
+            raise AccessError("Only AP (the AP clerk, an accountant) discards a draft bill.")
+        self.check_access("read")
+        for inv in self:
+            if inv.approval_state != "draft" or inv.move_id or inv.payment_state != "not_paid":
+                raise UserError(
+                    "Bill %s is %s: only a draft, unposted bill is discarded."
+                    % (inv.invoice_ref or inv.display_name, inv.approval_state)
+                )
+            inv._log("discard", note=text[:250])
+            # stamped as the system after the AP role check (the AP clerk
+            # reads bills; the approval state is a guarded field)
+            inv.sudo()._guarded().write({"approval_state": "cancelled", "discard_reason": text})
+            inv.sudo().message_post(
+                body="Draft bill discarded by %s: %s" % (user.name, text),
+                author_id=user.partner_id.id,
+            )
+        return True
+
     def action_reset_draft(self):
         for inv in self:
             if inv.approval_state != "rejected":
@@ -1428,7 +1470,11 @@ class FixVendorInvoice(models.Model):
         if not pols:
             return []
         earlier = po.vendor_invoice_ids.filtered(
-            lambda b: b.id < self.id and b.bill_type == "po" and b.approval_state != "rejected"
+            lambda b: (
+                b.id < self.id
+                and b.bill_type == "po"
+                and b.approval_state not in ("rejected", "cancelled")
+            )
         )
         prior = sum(
             bl.quantity for b in earlier for bl in b.line_ids if bl.product_id == line.product_id
