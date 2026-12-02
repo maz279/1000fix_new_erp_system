@@ -7,7 +7,7 @@
 # and what is derived from them - are read and written only by the
 # customer-facing and finance roles (front desk / service-order workspace,
 # contact centre, CX, CRM, loyalty, billing and finance, the party desk, HR
-# for work contacts, logistics and field technicians who visit the customer,
+# for the employees' work contacts only, logistics and field technicians who visit the customer,
 # procurement for supplier contacts) and administrators.
 #
 # Done as a FIELD guard, the way the acl wave guarded the trade-in seller NID -
@@ -72,8 +72,7 @@ PERSONAL_READERS = ",".join(
         "cd_party_master.group_party_data_steward",
         "cd_party_master.group_party_dpo",
         "cd_party_master.group_party_registration_admin",
-        # HR keeps the employees' work contacts
-        "hr.group_hr_user",
+        # HR: the employees' work contacts only (_fix_hr_reads_these, CX3-6)
         # the people who visit or ship to the customer / supplier
         "cd_consignment.group_fix_logistics_rider",
         "cd_consignment.group_fix_logistics_hub",
@@ -139,8 +138,31 @@ class ResPartnerPersonalFields(models.Model):
             and not self._fix_reads_personal()
         ):
             # own profile and the user's companies stay readable / writable
-            return bool(self._ids) and set(self._ids) <= self._fix_own_partner_ids()
+            if bool(self._ids) and set(self._ids) <= self._fix_own_partner_ids():
+                return True
+            return self._fix_hr_reads_these()
         return super()._has_field_access(field, operation)
+
+    def _fix_hr_reads_these(self):
+        """Round-3 journeys CX3-6: HR held every customer's phone, e-mail and
+        address (hr.group_hr_user was a personal-field reader). HR keeps the
+        employees' work contacts - the partners that are an employee's work
+        contact or an employee's own user partner - and nothing else."""
+        ids = set(self._ids)
+        if not ids or not self.env.user.has_group("hr.group_hr_user"):
+            return False
+        Employee = self.env.get("hr.employee")
+        if Employee is None:
+            return False
+        employees = (
+            Employee.sudo()
+            .with_context(active_test=False)
+            .search(
+                ["|", ("work_contact_id", "in", list(ids)), ("user_id.partner_id", "in", list(ids))]
+            )
+        )
+        allowed = set(employees.work_contact_id.ids) | set(employees.user_id.partner_id.ids)
+        return ids <= allowed
 
     @api.model
     def _search_display_name(self, operator, value):
