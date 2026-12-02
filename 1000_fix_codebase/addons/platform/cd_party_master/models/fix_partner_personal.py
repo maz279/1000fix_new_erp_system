@@ -1,0 +1,166 @@
+# ERP readiness int5, leftover E - owner decision "Hide personal fields"
+# (2 Dec 2026).
+#
+# Every employee keeps reading a partner's name, company, commercial partner
+# and the other non-personal fields, so invoices, orders and lookups keep
+# working. The PERSONAL fields - phone, e-mail, street / street2 / city / zip
+# and what is derived from them - are read and written only by the
+# customer-facing and finance roles (front desk / service-order workspace,
+# contact centre, CX, CRM, loyalty, billing and finance, the party desk, HR
+# for work contacts, logistics and field technicians who visit the customer,
+# procurement for supplier contacts) and administrators.
+#
+# Done as a FIELD guard, the way the acl wave guarded the trade-in seller NID -
+# not a global record rule - through res.partner._has_field_access, which the
+# ORM asks on every read, write, search leaf and fields_get (Odoo 19). Two
+# exceptions keep core flows working for everyone:
+#   * a user's own partner and their companies' partners (letterheads, the
+#     preferences form) are always readable;
+#   * users who are not internal (portal, public) are scoped by their own
+#     record rules, as before (a portal customer reads their own profile).
+# System steps run sudo (the ORM skips field access for the superuser).
+# name_search (the partner pickers) and the chatter's mention search drop the
+# e-mail leaf for a user who may not read it, and the chatter's partner cards
+# (mail Store) leave e-mail / phone out for them, instead of failing.
+from odoo import api, models
+from odoo.addons.mail.tools.discuss import Store
+from odoo.fields import Domain
+
+PERSONAL_FIELDS = frozenset(
+    {
+        "phone",
+        "mobile",
+        "email",
+        "email_normalized",
+        "email_formatted",
+        "phone_sanitized",
+        "phone_mobile_search",
+        "street",
+        "street2",
+        "city",
+        "zip",
+        "contact_address",
+        "contact_address_inline",
+    }
+)
+
+PERSONAL_READERS = ",".join(
+    (
+        "base.group_system",
+        "base.group_erp_manager",
+        # front desk / service-order workspace
+        "cd_rbac_ext.group_ws_front_desk",
+        "cd_rbac_ext.group_ws_service_orders",
+        "cd_front_desk.group_fd_cashier",
+        "cd_front_desk.group_fd_branch_manager",
+        "cd_front_desk.group_fd_queue_agent",
+        "cd_service_order.group_so_cashier",
+        "cd_service_order.group_so_supervisor",
+        # contact centre, CX, CRM, loyalty
+        "cd_contact_centre.group_cc_agent",
+        "cd_contact_centre.group_cc_supervisor",
+        "cd_cx_feedback.group_cx_officer",
+        "cd_cx_feedback.group_cx_manager",
+        "sales_team.group_sale_salesman",
+        "cd_loyalty.group_loyalty_officer",
+        "cd_loyalty.group_loyalty_manager",
+        # billing and finance
+        "account.group_account_invoice",
+        "account.group_account_readonly",
+        # the party desk
+        "cd_rbac_ext.group_ws_party_master",
+        "cd_party_master.group_party_data_steward",
+        "cd_party_master.group_party_dpo",
+        "cd_party_master.group_party_registration_admin",
+        # HR keeps the employees' work contacts
+        "hr.group_hr_user",
+        # the people who visit or ship to the customer / supplier
+        "cd_consignment.group_fix_logistics_rider",
+        "cd_consignment.group_fix_logistics_hub",
+        "cd_consignment.group_fix_logistics_manager",
+        "cd_field_service.group_fix_field_service_user",
+        "cd_requisition.group_fix_procurement_buyer",
+        "cd_requisition.group_fix_procurement_manager",
+        "cd_vendor_portal.group_fix_supplier_steward",
+    )
+)
+
+_NAME_SEARCH_FIELDS = ("complete_name", "ref", "vat", "company_registry")
+
+
+class ResPartnerPersonalFields(models.Model):
+    _inherit = "res.partner"
+
+    @api.model
+    def _fix_reads_personal(self):
+        """True when the current user may read partners' personal fields."""
+        env = self.env
+        if env.su:
+            return True
+        user = env.user
+        if not user._is_internal():
+            return True  # portal / public: their own record rules decide
+        return user.has_groups(PERSONAL_READERS)
+
+    def _fix_own_partner_ids(self):
+        user = self.env.user
+        return {user.partner_id.id, *user.company_ids.partner_id.ids}
+
+    def _has_field_access(self, field, operation):
+        if (
+            field.name in PERSONAL_FIELDS
+            and field.model_name == "res.partner"
+            and not self.env.su
+            and not self._fix_reads_personal()
+        ):
+            # own profile and the user's companies stay readable / writable
+            return bool(self._ids) and set(self._ids) <= self._fix_own_partner_ids()
+        return super()._has_field_access(field, operation)
+
+    @api.model
+    def _search_display_name(self, operator, value):
+        if self._fix_reads_personal() or (
+            operator.endswith("like") and not value and "=" not in operator
+        ):
+            return super()._search_display_name(operator, value)
+        # the partner picker without the e-mail leaf (a personal field)
+        aggregator = Domain.AND if operator in Domain.NEGATIVE_OPERATORS else Domain.OR
+        return aggregator([Domain(fname, operator, value) for fname in _NAME_SEARCH_FIELDS])
+
+    # ---- the chatter (mail Store) and its mention search -------------------
+    def _to_store_defaults(self, target):
+        res = super()._to_store_defaults(target)
+        if self._fix_reads_personal():
+            return res
+        return [f for f in res if not (isinstance(f, str) and f in PERSONAL_FIELDS)]
+
+    def _get_store_avatar_card_fields(self, target):
+        res = super()._get_store_avatar_card_fields(target)
+        if self._fix_reads_personal():
+            return res
+        return [f for f in res if not (isinstance(f, str) and f in PERSONAL_FIELDS)]
+
+    @api.model
+    def _get_mention_suggestions_domain(self, search):
+        if self._fix_reads_personal():
+            return super()._get_mention_suggestions_domain(search)
+        return Domain("name", "ilike", search) & Domain("active", "=", True)
+
+
+class MailNotificationPersonalFields(models.Model):
+    _inherit = "mail.notification"
+
+    def _to_store_defaults(self, target):
+        res = super()._to_store_defaults(target)
+        if self.env["res.partner"]._fix_reads_personal():
+            return res
+        # the recipient card of a sent notification without their e-mail
+        return [
+            Store.One(
+                "res_partner_id",
+                ["name", Store.Attr("display_name", predicate=lambda p: not p.name)],
+            )
+            if isinstance(f, Store.One) and getattr(f, "field_name", None) == "res_partner_id"
+            else f
+            for f in res
+        ]
