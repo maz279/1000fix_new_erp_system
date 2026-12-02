@@ -32,7 +32,12 @@ def _free_mobile(env):
 
 
 def _clerk(env):
-    groups = [env.ref("base.group_user").id, env.ref("base.group_partner_manager").id]
+    # the walk-in desk (int5 E: the front desk reads and keeps a customer's phone)
+    groups = [
+        env.ref("base.group_user").id,
+        env.ref("base.group_partner_manager").id,
+        env.ref("cd_rbac_ext.group_ws_front_desk").id,
+    ]
     return (
         env["res.users"]
         .with_context(no_reset_password=True)
