@@ -63,10 +63,14 @@ def test_access_requests_are_read_by_their_requester_and_the_approvers(odoo_env)
     role = env["fix.role"].sudo().search([], limit=1)
     assert role, "the test database carries the role catalogue"
     mine = (
-        env["fix.access.request"].with_user(asker).create({"user_id": asker.id, "role_id": role.id})
+        env["fix.access.request"]
+        .with_user(asker)
+        .create({"user_id": asker.id, "role_id": role.id, "reason": "R3 D5 probe"})
     )
     theirs = (
-        env["fix.access.request"].with_user(other).create({"user_id": other.id, "role_id": role.id})
+        env["fix.access.request"]
+        .with_user(other)
+        .create({"user_id": other.id, "role_id": role.id, "reason": "R3 D5 probe"})
     )
     Req = env["fix.access.request"]
     ids = (mine | theirs).ids
