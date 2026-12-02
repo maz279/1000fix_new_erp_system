@@ -36,6 +36,7 @@
         <record id="group_party_data_steward" model="res.groups">
             <field name="name">Party Data Steward</field>
             <field name="privilege_id" ref="privilege_party_master"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_partner_manager'))]"/>
             <field name="comment">Decides duplicate candidates, executes and reverses supervised merges (SOD-15) and verifies identity documents (KYC).</field>
         </record>
 
@@ -46,4 +47,12 @@
         </record>
 
     </data>
+
+    <!-- Round-3 journeys CX3-3: the steward creates and fixes parties, so the
+         role carries Contact Creation. The group above is noupdate; this
+         write reaches databases installed before it. -->
+    <function model="res.groups" name="write">
+        <value eval="[ref('group_party_data_steward')]"/>
+        <value eval="{'implied_ids': [(4, ref('base.group_partner_manager'))]}"/>
+    </function>
 </odoo>

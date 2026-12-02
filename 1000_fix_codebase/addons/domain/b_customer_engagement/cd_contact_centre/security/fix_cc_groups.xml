@@ -13,9 +13,11 @@
          work the contact centre registers. base.group_user no longer reads the
          conversations, callbacks and deliveries or writes the centre's
          configuration; this role does the agent work. -->
+    <!-- Round-3 journeys CX3-3: the agent registers the caller as a party, so
+         the role carries Contact Creation (base.group_partner_manager) -->
     <record id="group_cc_agent" model="res.groups">
         <field name="name">Contact Centre Agent</field>
-        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('base.group_partner_manager'))]"/>
         <field name="comment">Handles conversations, callbacks, voicemail and outbound lists; reads the customer's contact points and consent for the call.</field>
     </record>
 
