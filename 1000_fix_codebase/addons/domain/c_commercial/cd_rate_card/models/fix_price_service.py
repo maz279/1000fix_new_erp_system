@@ -18,6 +18,7 @@
 # floor; below it a sale needs a below-floor override (fix.price.override)
 # approved for THAT document line, used once, before it expires.
 import logging
+from collections import Counter
 from datetime import timedelta
 
 from odoo import SUPERUSER_ID, api, fields, models
@@ -56,7 +57,10 @@ PART_ITEM_TYPES = ("part", "accessory", "finished_good")
 LABOUR_ITEM_TYPES = ("labour", "service", "inspection")
 # Transaction-scoped one-shot pass: an estimate line that cleared the floor
 # with its own bound override lets the line-less re-check that follows it
-# (product._fix_check_sale) through once. See check_sale_price.
+# (product._fix_check_sale) through once. See check_sale_price. The passes are
+# COUNTED per (item, channel, price): a write checks every line bound first,
+# then every line line-less, so two approved lines at the same price need two
+# passes (a set held one and refused the second approved line, 3 Dec 2026).
 _CLEARED_KEY = "fix_m11_floor_cleared"
 
 
@@ -614,13 +618,15 @@ class FixRateCardPriceService(models.Model):
                     product=variant,
                 )
             if line:
-                cleared = self.env.cr.precommit.data.setdefault(_CLEARED_KEY, set())
-                cleared.add((variant.id, channel, money(price)))
+                cleared = self.env.cr.precommit.data.setdefault(_CLEARED_KEY, Counter())
+                cleared[(variant.id, channel, money(price))] += 1
             return info
-        cleared = self.env.cr.precommit.data.get(_CLEARED_KEY) or set()
+        cleared = self.env.cr.precommit.data.get(_CLEARED_KEY)
         token = (variant.id, channel, money(price))
-        if token in cleared:
-            cleared.discard(token)
+        if cleared and cleared.get(token, 0) > 0:
+            cleared[token] -= 1
+            if not cleared[token]:
+                del cleared[token]
             return info
         raise UserError(
             "%s cannot be sold at BDT %.2f: the floor is BDT %.2f (%s). A lower price needs "

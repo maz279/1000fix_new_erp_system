@@ -578,6 +578,43 @@ def test_override_is_bound_to_its_line_used_once_and_lapses(odoo_env, ppl, est):
         odoo_env["fix.rate.card"].with_user(ppl.clerk).check_sale_price(product, 900.0, "quotation")
 
 
+def test_two_approved_lines_at_the_same_price_save_together(odoo_env, ppl, est):
+    """M11 (A02 AUD1 static note, 3 Dec 2026): the floor pass was a set keyed
+    (item, channel, price). Two approved lines with the same item and price
+    saved in one write left one pass for two line-less re-checks, so the
+    second approved line was refused. Passes are now counted."""
+    product = _product(odoo_env, cost=1000.0)
+    a = est(product, 1000.0).line_ids
+    b = est(product, 1000.0).line_ids
+    oa = _override(odoo_env, ppl, a, 900.0)
+    ob = _override(odoo_env, ppl, b, 900.0)
+    approve_via_inbox(oa, ppl.t2, requester=ppl.clerk)
+    approve_via_inbox(ob, ppl.t2, requester=ppl.clerk)
+    (a | b).with_user(ppl.clerk).write({"unit_price": 900.0})
+    assert (a.unit_price, b.unit_price) == (900.0, 900.0)
+    assert (oa.state, ob.state) == ("consumed", "consumed")
+    # no pass outlives the write
+    with pytest.raises(UserError, match="floor is BDT 1000.00"):
+        odoo_env["fix.rate.card"].with_user(ppl.clerk).check_sale_price(product, 900.0, "estimate")
+
+
+def test_an_approved_line_lends_no_pass_to_an_unapproved_one_in_the_same_write(odoo_env, ppl, est):
+    """The AUD1 concern: the pass is not keyed by line. The line-bound check
+    runs first for every line, so the unapproved line is refused there."""
+    product = _product(odoo_env, cost=1000.0)
+    a = est(product, 1000.0).line_ids
+    b = est(product, 1000.0).line_ids
+    oa = _override(odoo_env, ppl, a, 900.0)
+    approve_via_inbox(oa, ppl.t2, requester=ppl.clerk)
+    with pytest.raises(UserError, match="floor is BDT 1000.00"), odoo_env.cr.savepoint():
+        (a | b).with_user(ppl.clerk).write({"unit_price": 900.0})
+    with pytest.raises(UserError, match="floor is BDT 1000.00"), odoo_env.cr.savepoint():
+        (b | a).with_user(ppl.clerk).write({"unit_price": 900.0})
+    a.invalidate_recordset()
+    b.invalidate_recordset()
+    assert (a.unit_price, b.unit_price) == (1000.0, 1000.0)
+
+
 def test_an_unused_override_lapses_at_its_use_by_date(odoo_env, ppl, est):
     product = _product(odoo_env, cost=1000.0)
     line = est(product, 1000.0).line_ids
