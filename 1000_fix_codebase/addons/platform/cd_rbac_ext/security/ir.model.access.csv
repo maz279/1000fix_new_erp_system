@@ -68,3 +68,4 @@ access_fix_sod_mitigation_dofa_tier_2,fix.sod.mitigation dofa tier 2,model_fix_s
 access_fix_sod_mitigation_dofa_tier_3,fix.sod.mitigation dofa tier 3,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_sod_mitigation_dofa_tier_4,fix.sod.mitigation dofa tier 4,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_sod_mitigation_dofa_tier_5,fix.sod.mitigation dofa tier 5,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_sod_test_r3_access_approver,fix.sod.test access approver (D5: decides access against the SoD results),model_fix_sod_test,cd_rbac_ext.group_access_approver,1,0,0,0
