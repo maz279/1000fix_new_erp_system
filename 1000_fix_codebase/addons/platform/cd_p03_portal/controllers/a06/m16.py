@@ -6,6 +6,27 @@ import datetime
 
 from odoo.exceptions import UserError
 
+
+def _own_requisition_orders(prefix=""):
+    """Round-3 journeys SCM N-1 (owner decision 2): a requester reads, read
+    only, the purchase orders raised from their OWN requisitions (the ORM
+    rule cd_requisition.rule_fix_purchase_order_requester_own); the P03
+    list and form showed them nothing, as the default own rows of a PO are
+    the ones a user field on it names."""
+
+    def domain(env):
+        uid = env.uid
+        return [
+            "|",
+            "|",
+            (prefix + "requisition_id.requested_by.user_id", "=", uid),
+            (prefix + "requisition_id.create_uid", "=", uid),
+            (prefix + "source_requisition_ids.requested_by.user_id", "=", uid),
+        ]
+
+    return domain
+
+
 # A06 workflow audit (2026-11-03) M16-9/M16-13: every transition the screens
 # need is declared here; approval itself is decided in the M63 inbox (the
 # requisition and PO approvals are routed), never by a button on the record.
@@ -50,8 +71,14 @@ SURFACES = {
             # the commercial document standard PDF (18 Nov 2026)
             "action_fix_print",
         },
+        "self_domain": _own_requisition_orders(),
     },
-    "fix.purchase.order.line": {"order": "order_id, id", "limit": 400, "actions": set()},
+    "fix.purchase.order.line": {
+        "order": "order_id, id",
+        "limit": 400,
+        "actions": set(),
+        "self_domain": _own_requisition_orders("order_id."),
+    },
     # A local supplier's proforma and the advance against it (12 Nov 2026).
     # Read as the caller: the company / operating-unit rules apply.
     "fix.purchase.proforma": {
