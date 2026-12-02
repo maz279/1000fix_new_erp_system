@@ -158,7 +158,7 @@ def test_verification_needs_evidence_and_a_second_person(c):
     mine = consent(c, c.officer)
     assert mine.verification == "verified" and mine.verified_by == c.officer
     # a recorder later appointed officer still cannot verify their own record
-    recorder = c.user()
+    recorder = c.user("cd_rbac_ext.group_ws_service_orders")  # service staff record consent
     own = consent(c, recorder)
     recorder.group_ids = [(4, c.env.ref(CONSENT).id)]
     assert refused(c.env, lambda: own.with_user(recorder).action_verify())
