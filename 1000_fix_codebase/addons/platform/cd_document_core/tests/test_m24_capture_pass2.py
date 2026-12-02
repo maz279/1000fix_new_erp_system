@@ -62,6 +62,9 @@ def w(odoo_env):
     # the document registers. The controller / approver checks are unchanged.
     x.clerk = _user(env, "clerk", [RECORDS])
     x.clerk2 = _user(env, "clerk2", [RECORDS])
+    # the negative probes ask as an employee who works no document register
+    # (the clerks above are Records Officers since the ACL wave)
+    x.plain = _user(env, "plain")
     x.records = _user(env, "records", [RECORDS])
     x.records2 = _user(env, "records2", [RECORDS, APPROVER])
     x.controller = _user(env, "controller", [CONTROLLER])
@@ -152,7 +155,7 @@ def _class(x, doc_type="contract", **extra):
 def test_class_is_written_by_records_and_activated_by_another_controller(w):
     refused = write(
         w,
-        w.clerk,
+        w.plain,
         "fix.document.class",
         {"code": "X", "name": "X", "document_type": "contract", "retention_class_id": w.rc.id},
     )
@@ -209,7 +212,7 @@ def test_a_capture_missing_class_metadata_waits_in_the_exception_queue(w):
     # not filed while metadata is missing; a clerk cannot classify
     with pytest.raises(UserError, match="still lacks"):
         exc.with_user(w.records).action_resolve()
-    out = write(w, w.clerk, "fix.document.exception", {"doc_name_bn": "চুক্তি"}, record_id=exc.id)
+    out = write(w, w.plain, "fix.document.exception", {"doc_name_bn": "চুক্তি"}, record_id=exc.id)
     assert "error" in out, out
     out = write(
         w,
@@ -267,7 +270,7 @@ def test_paper_original_register_and_evidenced_destruction(w):
         "custodian_id": w.clerk.id,
         "condition": "good",
     }
-    assert "error" in write(w, w.clerk, "fix.physical.record", vals)
+    assert "error" in write(w, w.plain, "fix.physical.record", vals)
     res = write(w, w.records, "fix.physical.record", vals)
     assert "id" in res, res
     phys = w.env["fix.physical.record"].browse(res["id"])
@@ -303,7 +306,7 @@ def test_integrity_sweep_finds_bytes_that_no_longer_match(w):
     w.env.flush_all()
     w.env.cr.execute("UPDATE fix_document SET checksum_sha256=%s WHERE id=%s", ["0" * 64, doc.id])
     doc.invalidate_recordset()
-    assert "error" in write(w, w.clerk, "fix.document.integrity.check", {"note": "x"})
+    assert "error" in write(w, w.plain, "fix.document.integrity.check", {"note": "x"})
     res = write(w, w.records, "fix.document.integrity.check", {"note": "audit prep"})
     assert "id" in res, res
     sweep = w.env["fix.document.integrity.check"].browse(res["id"])
@@ -423,7 +426,7 @@ def test_disposal_batch_is_prepared_by_one_and_approved_by_another(w):
     held = _expire(w, _doc(w, retention_class_id=w.rc.id))
     held.with_user(w.records).action_legal_hold("Matter 9")
     vals = {"retention_class_id": w.rc.id, "cutoff_on": str(date.today()), "method": "secure_wipe"}
-    assert "error" in write(w, w.clerk, "fix.disposal.batch", vals)
+    assert "error" in write(w, w.plain, "fix.disposal.batch", vals)
     res = write(w, w.records2, "fix.disposal.batch", vals)
     assert "id" in res, res
     batch = w.env["fix.disposal.batch"].browse(res["id"])
@@ -481,7 +484,7 @@ def test_retention_scan_finds_both_directions_once(w):
     )
     (v,) = V.with_context(active_test=False).search([("document_id", "=", early.id)])
     assert v.violation_type == "missing_early" and v.raised_by == "scan"
-    assert not act(w, w.clerk, "fix.retention.violation", v.ids, "action_close", note="x").get(
+    assert not act(w, w.plain, "fix.retention.violation", v.ids, "action_close", note="x").get(
         "success"
     )
     with pytest.raises(UserError, match="cause"):
@@ -521,7 +524,7 @@ def test_a_scoped_hold_catches_existing_and_later_documents_and_releases_matter_
         },
     )
     order = w.env["fix.legal.hold.order"].browse(res["id"])
-    assert not act(w, w.clerk, "fix.legal.hold.order", order.ids, "action_apply").get("success")
+    assert not act(w, w.plain, "fix.legal.hold.order", order.ids, "action_apply").get("success")
     assert act(w, w.records, "fix.legal.hold.order", order.ids, "action_apply").get("success")
     assert a.legal_hold and b.legal_hold and not other.legal_hold and order.document_count == 2
     later = _doc(w, **link)

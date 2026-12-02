@@ -46,7 +46,9 @@ def g(odoo_env):
     x.env = env
     x.maker = _user(env, "maker", [OFFICER])
     x.checker = _user(env, "checker", [OFFICER])
-    x.clerk = _user(env, "clerk")
+    # the drafter who asks for the approval works the GRC registers (the acl
+    # wave took policy writes off base.group_user); never routed their own ask
+    x.clerk = _user(env, "clerk", [OFFICER])
     x.today = fields.Date.context_today(env["res.users"])
     x.policy = env["fix.grc.policy"].create(
         {"name": "PPL2 Policy", "code": "PPL2-POL-%d" % next(_SEQ), "policy_type": "security"}
