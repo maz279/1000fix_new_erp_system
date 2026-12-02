@@ -365,7 +365,10 @@ def test_m25_k08_finance_pack_report_scoped(c, p03):
         (inv.id,),
     )
     c.env.invalidate_all()
-    own_visible = c.env(user=c.clerk.id)["fix.ar.invoice"].search_count([("id", "=", inv.id)])
+    try:
+        own_visible = c.env(user=c.clerk.id)["fix.ar.invoice"].search_count([("id", "=", inv.id)])
+    except AccessError:  # ACL wave: the desk clerk holds no AR row at all
+        own_visible = 0
     out = p03.report(module="M25", report="finance_pack")
     ar = [r for r in out.get("rows", []) if r["metric"] == "AR outstanding"]
     val = ar[0]["value"] if ar else None

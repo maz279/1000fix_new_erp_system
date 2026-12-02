@@ -352,12 +352,13 @@ class TestCallerScopeAndPackGates:
         m25 = self._m25()
         stranger = make_user()
         scoped = m25._metrics(env(user=stranger.id))["open_orders"]
-        own = (
-            env["fix.service.order"]
-            .with_user(stranger)
-            .search_count([("state", "in", m25.OPEN_ORDER_STATES)])
-        )
-        assert scoped == own
+        # round 2 (decision 2): a plain user holds no service-order row at all -
+        # the register is refused and the tile withheld (None), never a count
+        with pytest.raises(AccessError):
+            env["fix.service.order"].with_user(stranger).search_count(
+                [("state", "in", m25.OPEN_ORDER_STATES)]
+            )
+        assert scoped is None
 
     _chain_seq = {"n": 0}
     _branch_cache = {}

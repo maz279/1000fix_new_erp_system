@@ -227,11 +227,18 @@ class AnalyticsApiController(http.Controller):
                 }
             }
         period = self._period(kwargs)
-        order_domain = period["domain"] if period else []
+        # int5 (decision 2): the aggregates are the analytics roles' charter
+        # (the gate above): read as the service, inside the caller's companies -
+        # the roles that read company-wide figures hold no service-order row
+        envc = getattr(request.env, "companies", None)
+        companies = [("company_id", "in", envc.ids)] if envc is not None else []
+        order_domain = (period["domain"] if period else []) + companies
         # Odoo 19: _read_group returns one tuple per group — the group values
         # in groupby order, then one value per aggregate (__count last here).
-        order_groups = request.env["fix.service.order"]._read_group(
-            order_domain, ["state"], ["__count"]
+        order_groups = (
+            request.env["fix.service.order"]
+            .sudo()
+            ._read_group(order_domain, ["state"], ["__count"])
         )
         by_state = {group[0]: group[-1] for group in order_groups}
         result = {
@@ -241,16 +248,22 @@ class AnalyticsApiController(http.Controller):
         }
         if dashboard in ("branch", "technician"):
             field = "branch_id" if dashboard == "branch" else "technician_id"
-            groups = request.env["fix.service.order"]._read_group(
-                order_domain, [field], ["__count"]
+            groups = (
+                request.env["fix.service.order"]
+                .sudo()
+                ._read_group(order_domain, [field], ["__count"])
             )
             result["breakdown"] = [
                 {"name": group[0].display_name if group[0] else "(unassigned)", "open": group[-1]}
                 for group in groups
             ]
         if dashboard == "warranty":
-            claim_groups = request.env["fix.warranty.claim"]._read_group(
-                period["domain"] if period else [], ["state"], ["__count"]
+            claim_groups = (
+                request.env["fix.warranty.claim"]
+                .sudo()
+                ._read_group(
+                    (period["domain"] if period else []) + companies, ["state"], ["__count"]
+                )
             )
             result["claims_by_state"] = {group[0]: group[-1] for group in claim_groups}
         if dashboard == "people":
@@ -282,8 +295,10 @@ class AnalyticsApiController(http.Controller):
             previous_total = None
             delta_pct = None
             if period and period.get("previous"):
-                previous_total = request.env["fix.service.order"].search_count(
-                    period["previous"]["_domain"]
+                previous_total = (
+                    request.env["fix.service.order"]
+                    .sudo()
+                    .search_count(period["previous"]["_domain"] + companies)
                 )
                 if previous_total:
                     delta_pct = round(

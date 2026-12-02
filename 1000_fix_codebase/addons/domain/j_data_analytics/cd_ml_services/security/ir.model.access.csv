@@ -47,3 +47,7 @@ access_fix_ml_m48_precision_user,fix.ml.m48.precision.user,model_fix_ml_m48_prec
 access_fix_ml_m48_precision_system,fix.ml.m48.precision.system,model_fix_ml_m48_precision,base.group_system,1,0,0,0
 access_fix_ml_inference_run_ml_data_scientist,fix.ml.inference.run ml data scientist,model_fix_ml_inference_run,cd_ml_services.group_ml_data_scientist,1,1,1,0
 access_fix_ml_inference_run_ml_model_owner,fix.ml.inference.run ml model owner,model_fix_ml_inference_run,cd_ml_services.group_ml_model_owner,1,1,1,0
+access_fix_ml_inference_run_ws_service_orders,fix.ml.inference.run service orders (runs a classifier from the page),model_fix_ml_inference_run,cd_rbac_ext.group_ws_service_orders,1,1,1,0
+access_fix_ml_inference_run_ws_front_desk,fix.ml.inference.run front desk (classifies the fault text at intake),model_fix_ml_inference_run,cd_rbac_ext.group_ws_front_desk,1,1,1,0
+access_fix_ml_inference_run_workshop_user,fix.ml.inference.run workshop user (fault classifier at the bench),model_fix_ml_inference_run,cd_workshop.group_fix_workshop_user,1,1,1,0
+access_fix_ml_inference_run_field_service_user,fix.ml.inference.run field technician (fault classifier on site),model_fix_ml_inference_run,cd_field_service.group_fix_field_service_user,1,1,1,0

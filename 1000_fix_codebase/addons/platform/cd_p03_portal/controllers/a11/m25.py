@@ -104,6 +104,10 @@ SURFACES = {
         "order": "raised_at desc, id desc",
         "limit": 200,
         "actions": {"action_acknowledge", "action_close"},
+        # int5 (decision 2): the routed recipient (named by login on the
+        # alert, not a user field) acts on it; the methods check who
+        # (_may_act: recipients, owner, escalation contact)
+        "actions_beyond_scope": {"action_acknowledge", "action_close"},
     },
     "fix.bi.embedded.surface": {
         "order": "host_module, host_screen",
@@ -164,6 +168,9 @@ def _is_company_wide(env):
 # (counted as nothing here, shown as None by _metrics), never an AccessError
 # that takes the whole dashboard down.
 _SERVICE_SOURCES = ("fix.service.order", "fix.estimate")
+# int5: the acl wave took the AR registers off base.group_user the same way;
+# their tiles are withheld (None) for a caller who may not read them
+_FINANCE_SOURCES = ("fix.ar.invoice", "fix.ar.receipt")
 
 
 class _Withheld:
@@ -178,6 +185,21 @@ class _Withheld:
     def mapped(self, name):
         return []
 
+    def filtered(self, func):
+        return self
+
+    def __len__(self):
+        return 0
+
+    def __iter__(self):
+        return iter(())
+
+    def _read_group(self, *args, **kwargs):
+        return []
+
+    def read_group(self, *args, **kwargs):
+        return []
+
 
 def _service_readable(env, model):
     return _is_company_wide(env) or env[model].has_access("read")
@@ -189,7 +211,7 @@ def _read(env, model):
     the caller's env, so the OU/company record rules apply (BRU-BID-02)."""
     if _is_company_wide(env):
         return env[model].sudo()
-    if model in _SERVICE_SOURCES and not env[model].has_access("read"):
+    if model in _SERVICE_SOURCES + _FINANCE_SOURCES and not env[model].has_access("read"):
         return _Withheld()
     return env[model]
 
@@ -1048,6 +1070,10 @@ def _metrics(env, as_of=None):
             m[key] = None
     if not _service_readable(env, "fix.estimate"):
         m["revenue_mtd"] = m["estimates_awaiting"] = None
+    if not _service_readable(env, "fix.ar.invoice"):
+        m["invoiced_mtd"] = m["invoiced_taxable_mtd"] = None
+    if not _service_readable(env, "fix.ar.receipt"):
+        m["collected_mtd"] = None
     return {k: (round(v, 2) if isinstance(v, float) else v) for k, v in m.items()}
 
 
