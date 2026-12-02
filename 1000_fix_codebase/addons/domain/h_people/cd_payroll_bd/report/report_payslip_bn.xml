@@ -27,9 +27,10 @@
                 <div class="article" t-att-data-oe-model="slip._name" t-att-data-oe-id="slip.id">
                     <!-- ERP readiness D5 (TR-07): the PDF engine had no Bengali
                          font and printed boxes for Bengali and the Taka sign. The
-                         repo's Noto Sans Bengali (OFL, static/fonts) is embedded;
-                         the stack falls back to Noto Sans Bengali, SolaimanLipi,
-                         Kalpurush, Nirmala UI and Vrinda where installed. -->
+                         repo's Lohit Bengali (round 3: its 'beng' tables shape reph
+                         and ya-phala in this engine) and Noto Sans Bengali (OFL,
+                         static/fonts) are embedded; the stack falls back to
+                         SolaimanLipi, Kalpurush, Nirmala UI and Vrinda. -->
                     <style t-out="slip._payslip_font_css()"/>
                     <div class="page fix-payslip-bn">
                         <p class="text-muted small">১০০০ ফিক্স সার্ভিসেস লিমিটেড / 1000 FiX Services Ltd. · মুদ্রা / Currency: বাংলাদেশি টাকা (৳)</p>

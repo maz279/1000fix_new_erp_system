@@ -112,13 +112,21 @@ TAXPAYER_CATEGORY_BN = {
     "disabled_third_gender": "প্রতিবন্ধী / তৃতীয় লিঙ্গ",
     "freedom_fighter": "গেজেটভুক্ত মুক্তিযোদ্ধা",
 }
+# Round-3 item 24 (owner: "try another font"): the PDF engine's old shaper
+# (wkhtmltopdf) applies the legacy 'beng' OpenType tables but not Noto's
+# 'bng2' ones, so with Noto reph and ya-phala came out decomposed (কমর্ী for
+# কর্মী). Lohit Bengali (OFL) carries 'beng' and is first in the stack, for
+# both weights (it has no bold face: the engine emboldens it); Noto stays
+# embedded as the fallback. (family, weight, file)
 PAYSLIP_FONT_FILES = (
-    ("normal", "cd_payroll_bd/static/fonts/NotoSansBengali-Regular.ttf"),
-    ("bold", "cd_payroll_bd/static/fonts/NotoSansBengali-Bold.ttf"),
+    ("FiX Lohit Bengali", "normal", "cd_payroll_bd/static/fonts/Lohit-Bengali.ttf"),
+    ("FiX Lohit Bengali", "bold", "cd_payroll_bd/static/fonts/Lohit-Bengali.ttf"),
+    ("FiX Noto Sans Bengali", "normal", "cd_payroll_bd/static/fonts/NotoSansBengali-Regular.ttf"),
+    ("FiX Noto Sans Bengali", "bold", "cd_payroll_bd/static/fonts/NotoSansBengali-Bold.ttf"),
 )
 PAYSLIP_FONT_STACK = (
-    "'FiX Noto Sans Bengali', 'Noto Sans Bengali', 'SolaimanLipi', 'Kalpurush', "
-    "'Nirmala UI', 'Vrinda', sans-serif"
+    "'FiX Lohit Bengali', 'Lohit Bengali', 'FiX Noto Sans Bengali', 'Noto Sans Bengali', "
+    "'SolaimanLipi', 'Kalpurush', 'Nirmala UI', 'Vrinda', sans-serif"
 )
 _PAYSLIP_FONT_CSS = []
 
@@ -128,13 +136,13 @@ def payslip_font_css() -> str:
     embedded font files (read-only repo assets)."""
     if not _PAYSLIP_FONT_CSS:
         rules = []
-        for weight, rel in PAYSLIP_FONT_FILES:
+        for family, weight, rel in PAYSLIP_FONT_FILES:
             with file_open(rel, "rb") as handle:
                 data = base64.b64encode(handle.read()).decode("ascii")
             rules.append(
-                "@font-face{font-family:'FiX Noto Sans Bengali';font-style:normal;"
+                "@font-face{font-family:'%s';font-style:normal;"
                 "font-weight:%s;src:url(data:font/ttf;base64,%s) format('truetype');}"
-                % (weight, data)
+                % (family, weight, data)
             )
         rules.append(
             ".fix-payslip-bn, .fix-payslip-bn *{font-family:%s !important;}" % PAYSLIP_FONT_STACK
@@ -2306,7 +2314,8 @@ class FixPayslip(models.Model):
 
     # ---- the Bengali payslip's typography and figures (ERP readiness D5) ----
     def _payslip_font_css(self):
-        """@font-face rules embedding the repo's Noto Sans Bengali (OFL) as
+        """@font-face rules embedding the repo's Lohit Bengali and Noto Sans
+        Bengali (OFL) as
         data URIs, and the payslip's font stack. Without a declared Bengali
         font the PDF engine printed boxes for Bengali and for the Taka sign."""
         return Markup(payslip_font_css())

@@ -20,6 +20,7 @@ import datetime
 import functools
 import html
 import logging
+import re
 
 import pytz
 
@@ -37,6 +38,35 @@ TZ = "Asia/Dhaka"
 FONT_STACK = (
     '"Segoe UI", "Noto Sans", "Noto Sans Bengali", "Nirmala UI", "Vrinda", Arial, sans-serif'
 )
+# Bengali runs are wrapped (_esc) in a span set in this stack: the engine's
+# font fallback does not walk the CSS list, so a Bengali glyph missing from
+# Segoe UI fell to the system's Noto Sans Bengali instead of the embedded font
+BENGALI_STACK = '"FiX Lohit Bengali", "Lohit Bengali", "Noto Sans Bengali", "Nirmala UI", "Vrinda"'
+_BENGALI_RUN = re.compile(r"[\u0980-\u09FF\u200C\u200D]+(?:\s+[\u0980-\u09FF\u200C\u200D]+)*")
+# Round-3 item 24: the Bengali in the workspace PDFs (M19 / M21 reports) is
+# drawn with the repo's Lohit Bengali (OFL, cd_payroll_bd/static/fonts),
+# embedded: its legacy 'beng' tables are the ones wkhtmltopdf's shaper
+# applies (reph, ya-phala). Latin text keeps Segoe UI / Noto Sans; Noto Sans
+# Bengali stays the fallback.
+BENGALI_FONT_FILE = "cd_payroll_bd/static/fonts/Lohit-Bengali.ttf"
+
+
+@functools.lru_cache(maxsize=1)
+def _bengali_font_face() -> str:
+    """@font-face rules for the embedded Bengali font ('' without the file)."""
+    try:
+        from odoo.tools.misc import file_open
+
+        with file_open(BENGALI_FONT_FILE, "rb") as handle:
+            data = base64.b64encode(handle.read()).decode("ascii")
+    except (OSError, ValueError):
+        _logger.info("report font %s not available; system fonts only", BENGALI_FONT_FILE)
+        return ""
+    return "".join(
+        "@font-face{font-family:'FiX Lohit Bengali';font-style:normal;font-weight:%s;"
+        "src:url(data:font/ttf;base64,%s) format('truetype');}" % (weight, data)
+        for weight in ("normal", "bold")
+    )
 
 
 @functools.lru_cache(maxsize=1)
@@ -51,7 +81,9 @@ def _logo_data_uri() -> str:
 
 
 def _esc(value) -> str:
-    return html.escape("" if value is None else str(value), quote=True)
+    text = html.escape("" if value is None else str(value), quote=True)
+    # round-3 item 24: Bengali is drawn in the embedded Lohit Bengali
+    return _BENGALI_RUN.sub(lambda m: '<span class="fix-bn">%s</span>' % m.group(0), text)
 
 
 def local_now(env=None) -> datetime.datetime:
@@ -115,12 +147,17 @@ def _zoom() -> float:
 
 
 def _base_css(landscape: bool) -> str:
-    return """
+    return (
+        _bengali_font_face()
+        + """
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 html { zoom: %(zoom)s; }
 body { font-family: %(font)s; color: %(ink)s; font-size: 9.5pt; line-height: 1.35; }
-""" % {"font": FONT_STACK, "ink": INK, "zoom": _zoom()}
+.fix-bn { font-family: %(bn)s; }
+"""
+        % {"font": FONT_STACK, "bn": BENGALI_STACK, "ink": INK, "zoom": _zoom()}
+    )
 
 
 def header_html(env) -> str:
