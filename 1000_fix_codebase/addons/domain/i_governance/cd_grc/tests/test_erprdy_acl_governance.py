@@ -18,17 +18,20 @@ import pytest
 from odoo.exceptions import AccessError
 
 CASES = [
+    # round-3 D5: the SoD tests, the risk register and the GRC SoD rules are
+    # no longer read by a plain employee
+    # (SVC3-2: and neither the device, warranty, history and components)
     # (model, plain employee keeps read, the rights base.group_user had (rwcu), a role group that works it)
-    ("fix.sod.test", True, "1110", "cd_rbac_ext.group_security_officer"),
+    ("fix.sod.test", False, "1110", "cd_rbac_ext.group_security_officer"),
     ("fix.jml.event", True, "1110", "hr.group_hr_user"),
     ("fix.jml.permission.line", True, "1100", "cd_rbac_ext.group_access_approver"),
-    ("fix.risk.register", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.risk.register", False, "1110", "cd_grc.group_grc_officer"),
     ("fix.control", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.compliance.framework", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.compliance.obligation", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.audit.finding", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.grc.control.test", True, "1110", "cd_grc.group_grc_officer"),
-    ("fix.grc.sod.rule", True, "1110", "cd_grc.group_grc_officer"),
+    ("fix.grc.sod.rule", False, "1110", "cd_grc.group_grc_officer"),
     ("fix.grc.licence", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.grc.policy", True, "1110", "cd_grc.group_grc_officer"),
     ("fix.grc.pdpa", True, "1110", "cd_grc.group_grc_officer"),
@@ -76,15 +79,15 @@ CASES = [
     ("fix.equipment.audit", True, "1110", "cd_equipment_register.group_equipment_custodian"),
     ("fix.equipment.audit.line", True, "1111", "cd_equipment_register.group_equipment_custodian"),
     ("fix.equipment.retirement", True, "1110", "cd_equipment_register.group_equipment_custodian"),
-    ("fix.device", True, "1110", "cd_device_registry.group_device_registry_user"),
-    ("fix.warranty", True, "1110", "cd_device_registry.group_device_registry_user"),
-    ("fix.device.history", True, "1010", "cd_device_registry.group_device_registry_user"),
+    ("fix.device", False, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.warranty", False, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.history", False, "1010", "cd_device_registry.group_device_registry_user"),
     ("fix.device.estate", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.pm", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.condition", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.identity", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.custody", True, "1110", "cd_device_registry.group_device_registry_user"),
-    ("fix.device.component", True, "1110", "cd_device_registry.group_device_registry_user"),
+    ("fix.device.component", False, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.bulk.load", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.label", True, "1110", "cd_device_registry.group_device_registry_user"),
     ("fix.device.accessory", True, "1110", "cd_device_registry.group_device_registry_user"),

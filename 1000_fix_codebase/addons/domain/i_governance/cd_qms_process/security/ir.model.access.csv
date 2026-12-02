@@ -80,3 +80,5 @@ access_fix_qms_checklist_r3_group_so_qc_inspector,fix.qms.checklist QC inspector
 access_fix_qms_checklist_item_r3_group_so_qc_inspector,fix.qms.checklist.item QC inspector (D5),model_fix_qms_checklist_item,cd_service_order.group_so_qc_inspector,1,1,1,1
 access_fix_qms_checklist_r3_group_so_supervisor,fix.qms.checklist service supervisor (D5: QC writes checklists),model_fix_qms_checklist,cd_service_order.group_so_supervisor,1,1,1,0
 access_fix_qms_checklist_item_r3_group_so_supervisor,fix.qms.checklist.item service supervisor (D5),model_fix_qms_checklist_item,cd_service_order.group_so_supervisor,1,1,1,1
+access_fix_qms_checklist_r3_group_qms_auditor,fix.qms.checklist QMS auditor (D5: QMS roles author checklists),model_fix_qms_checklist,cd_qms_process.group_qms_auditor,1,1,1,0
+access_fix_qms_checklist_item_r3_group_qms_auditor,fix.qms.checklist.item QMS auditor (D5),model_fix_qms_checklist_item,cd_qms_process.group_qms_auditor,1,1,1,1
