@@ -179,8 +179,33 @@ class FixLoyaltyAccount(models.Model):
         "Customer already has an active account in this loyalty programme.",
     )
 
+    def _fix_refuse_duplicate_enrolment(self, vals_list) -> None:
+        """Round-3 journeys CX3-4: a second enrolment of the same customer in
+        the same programme reached the database and came back as a raw
+        UniqueViolation. It is refused first, naming the existing account
+        (searched as the system: the officer may not see every account)."""
+        seen = set()
+        for vals in vals_list:
+            key = (vals.get("partner_id"), vals.get("program_id"))
+            if not all(key):
+                continue
+            existing = (
+                self.sudo()
+                .with_context(active_test=False)
+                .search([("partner_id", "=", key[0]), ("program_id", "=", key[1])], limit=1)
+            )
+            if existing or key in seen:
+                partner = self.env["res.partner"].sudo().browse(key[0])
+                raise UserError(
+                    "%s is already enrolled in this loyalty programme%s: open that account "
+                    "instead of enrolling the customer again."
+                    % (partner.display_name, " (%s)" % existing.name if existing else "")
+                )
+            seen.add(key)
+
     @api.model_create_multi
     def create(self, vals_list):
+        self._fix_refuse_duplicate_enrolment(vals_list)
         for vals in vals_list:
             if not vals.get("tier_id") and vals.get("program_id"):
                 # Assign lowest qualification tier initially
