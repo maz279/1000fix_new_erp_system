@@ -123,3 +123,6 @@ access_fix_assistant_dataset_dofa_tier_4,fix.assistant.dataset dofa tier 4,model
 access_fix_assistant_dataset_dofa_tier_5,fix.assistant.dataset dofa tier 5,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_cc_qa_agent_own,fix.cc.qa.evaluation agent (own scores: read and dispute),model_fix_cc_qa_evaluation,cd_contact_centre.group_cc_agent,1,1,0,0
 access_fix_cc_notif_template_agent,fix.cc.notif.template agent (marketing drafts; transactional guarded in code),model_fix_cc_notif_template,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_qa_calibration_agent,fix.cc.qa.calibration agent (an evaluator in the session),model_fix_cc_qa_calibration,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_cc_qa_calibration_line_agent,fix.cc.qa.calibration.line agent (enters their own calibration score; guarded in code),model_fix_cc_qa_calibration_line,cd_contact_centre.group_cc_agent,1,1,1,0
+access_fix_cc_qa_coaching_agent,fix.cc.qa.coaching agent (reads and acknowledges their own coaching),model_fix_cc_qa_coaching,cd_contact_centre.group_cc_agent,1,1,0,0

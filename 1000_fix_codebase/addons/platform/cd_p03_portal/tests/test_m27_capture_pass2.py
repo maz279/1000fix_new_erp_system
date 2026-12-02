@@ -236,6 +236,9 @@ def ou(odoo_env):
 def _user(env, ou, *xmlids):
     n = next(_SEQ)
     groups = [env.ref("base.group_user").id] + [env.ref(x).id for x in xmlids]
+    # ERP readiness ACL wave (decision 2): the suite's staff are contact-centre
+    # agents (the supervisors imply the agent role)
+    groups.append(env.ref("cd_contact_centre.group_cc_agent").id)
     user = (
         env["res.users"]
         .with_context(no_reset_password=True)
@@ -467,7 +470,9 @@ def test_an_inbound_sms_contact_is_logged(call, agent, ou):
 
 
 # page 6 -------------------------------------------------------------------
-def test_forecast_is_scored_against_the_contacts_that_arrived(call, odoo_env, agent, ou):
+def test_forecast_is_scored_against_the_contacts_that_arrived(
+    call, odoo_env, agent, supervisor, ou
+):
     day = date(2026, 11, 18)
     # 10:00-11:00 BST = 04:00-05:00 UTC
     for minute in (5, 40):
@@ -481,7 +486,7 @@ def test_forecast_is_scored_against_the_contacts_that_arrived(call, odoo_env, ag
         )
     res = _ok(
         call(
-            agent,
+            supervisor,  # ACL wave: the forecast is the supervisors'
             "model_write",
             model="fix.cc.contact.forecast",
             values={
@@ -537,7 +542,7 @@ def test_calibration_compares_evaluators_and_a_supervisor_closes_it(
     conv = _closed_conversation(odoo_env, ou, handler)
     res = _ok(
         call(
-            agent,
+            supervisor,  # ACL wave: a calibration session is opened by a supervisor
             "model_write",
             model="fix.cc.qa.calibration",
             values={
@@ -553,7 +558,7 @@ def test_calibration_compares_evaluators_and_a_supervisor_closes_it(
             },
         )
     )
-    session = agent["fix.cc.qa.calibration"].browse(res["id"])
+    session = supervisor["fix.cc.qa.calibration"].browse(res["id"])
     # an evaluator cannot enter a score in someone else's name
     with pytest.raises(Exception, match="own calibration score"), odoo_env.cr.savepoint():
         agent["fix.cc.qa.calibration.line"].create(
@@ -615,13 +620,15 @@ def test_coaching_tracks_improvement_and_is_acknowledged_by_the_agent(
             "evaluated_at": datetime(2026, 11, 10, 6, 0),
         }
     )
+    # ACL wave (decision 2): coaching is recorded by supervisors - one who
+    # tries to coach themselves is refused by the model
     self_coach = call(
-        agent,
+        supervisor,
         "model_write",
         model="fix.cc.qa.coaching",
         values={
-            "agent_id": agent.uid,
-            "coach_id": agent.uid,
+            "agent_id": supervisor.uid,
+            "coach_id": supervisor.uid,
             "focus_area": "Hold etiquette",
             "agreed_actions": "Ask before hold",
             "session_date": "2026-11-12",

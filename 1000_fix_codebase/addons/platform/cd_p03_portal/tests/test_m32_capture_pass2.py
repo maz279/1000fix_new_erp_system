@@ -163,7 +163,9 @@ def test_configuration_is_written_by_supervisors_not_every_employee():
         ref = "model_" + model.replace(".", "_")
         mine = [r for r in rows if r[2] == ref]
         user = [r for r in mine if r[3] == "base.group_user"]
-        assert user and all(r[4:8] == ["1", "0", "0", "0"] for r in user), model
+        # ACL wave (decision 2): a plain employee changes none of them (the
+        # read row may have left with the wave as well)
+        assert all(r[5:8] == ["0", "0", "0"] for r in user), model
         assert any(
             r[3] == "cd_contact_centre.group_cc_supervisor" and r[5] == "1" for r in mine
         ), model

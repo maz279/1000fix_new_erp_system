@@ -69,12 +69,13 @@ def _user(env, ou, *xmlids):
 
 @pytest.fixture
 def agent(odoo_env, ou):
-    return _user(odoo_env, ou)
+    # ERP readiness ACL wave (decision 2): the console agents hold the role
+    return _user(odoo_env, ou, "cd_contact_centre.group_cc_agent")
 
 
 @pytest.fixture
 def other_agent(odoo_env, ou):
-    return _user(odoo_env, ou)
+    return _user(odoo_env, ou, "cd_contact_centre.group_cc_agent")
 
 
 @pytest.fixture
