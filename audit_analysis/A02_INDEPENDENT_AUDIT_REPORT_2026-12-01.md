@@ -472,3 +472,35 @@ No model, ACL or gate code changed. Read-by-role (decision 2), inbox-only approv
 - **Not live yet:** it goes out with the release session's combined deploy.
 
 **The 15 other-area failures:** the release session's readiness wave already passes them (full regression at int3 cd0a030b). They fail on fix_test_a02g only because it lacks the wave's fixes.
+
+## 12. Deployed and verified live (2 Dec 2026)
+
+The release session's combined deploy (live-release at 162b34a7e, the ERP readiness wave) carries every A02 and A04 commit: 554a12f2d, 95c199aa7, 733f05406 and a2e5df30a are all ancestors of the live tip.
+
+| Module | fix_real | fix_dev |
+|---|---|---|
+| cd_p03_portal | 19.0.1.5.12 | 19.0.1.5.12 |
+| cd_workshop | 19.0.2.2.7 | 19.0.2.2.7 |
+| cd_subscription | 19.0.1.4.7 | 19.0.1.4.7 |
+| cd_msp_contract | 19.0.3.6.4 | 19.0.3.6.4 |
+
+**Live check (read-only, dev login, both ports): ALL OK.**
+- Ten lists are served with no dropped columns: data-case tool use and cost lines, the workshop job's labour fields, the cash shift and movement, the approval matrix, the subscription, the rate card, the workshop part line and the storefront order.
+- The web bundle on both ports contains `M57-band-exceptions`, `M57-form-band-exception`, `M20-dunning-evidence`, `M20-handoffs` and the M06 case-costing screens.
+
+**Two transient failures re-checked.** `test_f16_a_decrease_needs_no_notice` (cd_subscription) and `test_f8_the_cron_defers_a_month_with_pending_alerts` (cd_msp_contract) failed once in an earlier run. Re-run on 2 Dec, both pass (2/2). There is no code defect.
+
+**What is still open is owner data only, never fabricated.** Each gate fails closed until the data arrives:
+- the labour accounts;
+- the data-recovery rates;
+- the D26 rule rows;
+- `refund_cash_max`;
+- the no-shift grace;
+- role holders (M01-N4);
+- the order-OU switch (M01-N5);
+- `warranty_cogs` (M01-N8);
+- courier VAT, AIT and AP netting (M03-N4);
+- damage-claim recovery and logistics billing (M03-N6);
+- retiring consumers 287/288 (X-N3).
+
+M06-N5 is by design.
