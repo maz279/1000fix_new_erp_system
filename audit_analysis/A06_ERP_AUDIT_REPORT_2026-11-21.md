@@ -353,3 +353,51 @@ Re-verified 1 Dec, evening, at shared 45f705faa (the A02 lead's `fix/a02-preexis
 - Operations: at about 22:36 local the Docker VM restarted again. compose-postgres-1 restarted by itself
   (`unless-stopped`), but its data-directory fsync over all the test databases took about 9 min. Back
   at 22:46; the supervisors and 8069/8090 were unaffected (200). The import chunk was rerun after that.
+
+Final cross-check 2 Dec, at shared 162b34a7e (release wave `fix/erprdy-int3` landed and deployed by the
+release lead; live-release is at 162b34a7e, and fix_real/fix_dev module versions match the tree).
+Independent clean DB `fix_test_a06v4`, `-u all` rc 0 with 0 errors:
+
+| Chunk | Tests | Failed |
+|---|---|---|
+| A06 inv / imp / dp / req | 608 / 248 / 171 / 444 | 0 |
+| A06 ap / gl / p03 | 275 / 373 / 917 | 0 |
+| A02 | 876 | 1 (N12, test template only, see above) |
+| A02b | 1,406 | 0 |
+| A07 | 221 | 0 |
+
+All 12 cross-area tests from 30 Nov now pass (13 test IDs, checked one by one), including M17 trade-in
+x2 and M49 m49_61. A06 still passes after the wave made access role-based (decision 2). The only failure is
+`test_a02aud1_m01::test_n12`; fix_real and fix_dev have the gap-free sequence, and the failure comes from
+the `fix_test_erprdy_intfix` template.
+
+N12 shown to be a template artifact (2 Dec). Root cause: 98e86d927 (readiness wave, 30 Nov) moved
+cd_service_order from 19.0.2.4.1 to 19.0.2.4.2, and the template `fix_test_erprdy_intfix` was built from it
+that day (14:23 UTC). 166c9a265 (A02 audit, 1 Dec) then put the gap-free migration in folder 19.0.2.4.2,
+which a database already at 2.4.2 skips.
+Proof, on a private clone of the template:
+- I set cd_service_order back to 19.0.2.4.1.
+- `-u all` ran with rc 0 and 0 errors, and logged "SO sequence is gap-free from 602". The sequence is now
+  no_gap at 19.0.2.4.6.
+- `test_a02aud1_m01.py` passed 8/8, N12 included.
+fix_real and fix_dev are no_gap. Hardening (repeat the idempotent check in a later migration folder, or
+rebuild the template) is passed to the A02 owner and the release lead; it is not A06 code.
+
+N12 hardened (owner decision, 3 Dec), e7963874d: `cd_service_order/migrations/0.0.0/post-migrate.py`. Odoo
+runs it on any version increase; it applies the same idempotent gap-free switch and keeps the next number.
+There is no manifest bump, so it cannot collide with another branch's version (round 3 on fix/erprdy-int3
+moves the module to 2.4.7). New tests: `test_a06_n12_gap_free_guard.py` (3). Proof: an untouched template
+clone (standard at 2.4.2) upgraded with rc 0, the guard logged "gap-free from 602", and cd_service_order
+passed 425/0 with N12 included. Live (already no_gap) gets it as a no-op with the release lead's next
+deploy.
+
+A02 report reviewed, M11 item closed (3 Dec), 327932b9c. The A02 independent audit covers all seven
+modules with four auditors: 78 findings, 57 fixed, 6 partly fixed, 12 owner-only, 0 open, deployed on
+2 Dec. The owner accepted the owner-data list. Its only unaddressed code note was the M11 below-floor pass
+(AUD1, static). Probed with tests:
+- The suspected bypass does not exist: an unapproved line is refused even when saved together with an
+  approved one.
+- A real false refusal did exist: two approved lines at the same item and price saved in one write
+  shared one pass, so the second line was refused. The test was red on the old code.
+- Fix: passes are counted (`cd_rate_card/models/fix_price_service.py`). cd_rate_card 150/0;
+  cd_service_order, cd_quotation and cd_storefront 760/0. It goes live with round 3 (release lead).
