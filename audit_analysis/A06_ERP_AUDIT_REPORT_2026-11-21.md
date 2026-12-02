@@ -353,3 +353,20 @@ Re-verified 1 Dec, evening, at shared 45f705faa (the A02 lead's `fix/a02-preexis
 - Operations: at about 22:36 local the Docker VM restarted again. compose-postgres-1 restarted by itself
   (`unless-stopped`), but its data-directory fsync over all the test databases took about 9 min. Back
   at 22:46; the supervisors and 8069/8090 were unaffected (200). The import chunk was rerun after that.
+
+Final cross-check 2 Dec, at shared 162b34a7e (release wave `fix/erprdy-int3` landed and deployed by the
+release lead; live-release is at 162b34a7e, and fix_real/fix_dev module versions match the tree).
+Independent clean DB `fix_test_a06v4`, `-u all` rc 0 with 0 errors:
+
+| Chunk | Tests | Failed |
+|---|---|---|
+| A06 inv / imp / dp / req | 608 / 248 / 171 / 444 | 0 |
+| A06 ap / gl / p03 | 275 / 373 / 917 | 0 |
+| A02 | 876 | 1 (N12, test template only, see above) |
+| A02b | 1,406 | 0 |
+| A07 | 221 | 0 |
+
+All 12 cross-area tests from 30 Nov now pass (13 test IDs, checked one by one), including M17 trade-in
+x2 and M49 m49_61. A06 still passes after the wave made access role-based (decision 2). The only failure is
+`test_a02aud1_m01::test_n12`; fix_real and fix_dev have the gap-free sequence, and the failure comes from
+the `fix_test_erprdy_intfix` template.
