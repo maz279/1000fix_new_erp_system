@@ -382,3 +382,11 @@ Proof, on a private clone of the template:
 - `test_a02aud1_m01.py` passed 8/8, N12 included.
 fix_real and fix_dev are no_gap. Hardening (repeat the idempotent check in a later migration folder, or
 rebuild the template) is passed to the A02 owner and the release lead; it is not A06 code.
+
+N12 hardened (owner decision, 3 Dec), e7963874d: `cd_service_order/migrations/0.0.0/post-migrate.py`. Odoo
+runs it on any version increase; it applies the same idempotent gap-free switch and keeps the next number.
+There is no manifest bump, so it cannot collide with another branch's version (round 3 on fix/erprdy-int3
+moves the module to 2.4.7). New tests: `test_a06_n12_gap_free_guard.py` (3). Proof: an untouched template
+clone (standard at 2.4.2) upgraded with rc 0, the guard logged "gap-free from 602", and cd_service_order
+passed 425/0 with N12 included. Live (already no_gap) gets it as a no-op with the release lead's next
+deploy.
