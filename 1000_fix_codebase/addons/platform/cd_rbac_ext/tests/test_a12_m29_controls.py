@@ -113,7 +113,8 @@ def test_x1_requester_beneficiary_and_bystander_cannot_approve(odoo_env):
         env.cr.savepoint(),
     ):
         inbox_approve(req, beneficiary)
-    with pytest.raises(UserError, match="Access Approver"), env.cr.savepoint():
+    # round-3 D5: a bystander no longer even reads another's request
+    with pytest.raises(UserError, match="Access Approver|read' access"), env.cr.savepoint():
         inbox_approve(req, bystander)
     assert req.state == "submitted"
 

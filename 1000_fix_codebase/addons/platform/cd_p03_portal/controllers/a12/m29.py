@@ -847,9 +847,18 @@ def kpis(env):
             return 0
 
     users_active = _count("res.users", [("share", "=", False), ("active", "=", True)])
-    requests = env["fix.access.request"].search([])
-    sessions = env["fix.privileged.session"].search([])
-    tests = env["fix.sod.test"].search([])
+
+    def _rows(model, domain=None):
+        # round-3 D5: the SoD tests are the security roles' (a figure the
+        # caller may not read is withheld, never a crash of every tile)
+        try:
+            return env[model].search(domain or [])
+        except AccessError:
+            return env[model].browse()
+
+    requests = _rows("fix.access.request")
+    sessions = _rows("fix.privileged.session")
+    tests = _rows("fix.sod.test")
     vulns = env["fix.vulnerability"].search([("state", "=", "open"), ("severity", "=", "critical")])
     # M29-D5: the tile answers "which controls FAIL their latest run" — a
     # control that failed once and passed since must not inflate it forever

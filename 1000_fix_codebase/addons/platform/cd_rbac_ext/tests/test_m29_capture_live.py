@@ -113,7 +113,8 @@ CHIP_ACTORS = {
     "M29-form-request": "plain",
     "M29-form-campaign": "appr1",
     "M29-form-cert": "appr1",
-    "M29-form-sodtest": "plain",
+    # round-3 D5: the SoD test runs are the security officer's register
+    "M29-form-sodtest": "off1",
     "M29-form-sodcontrol": "sys",
     "M29-form-sodexception": "plain",
     "M29-form-sensitive": "sys",

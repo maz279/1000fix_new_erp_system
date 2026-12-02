@@ -1031,10 +1031,13 @@ def kpis(env):
     flags = env["fix.feature.flag"].search([])
     announcements = env["fix.platform.announcement"].search([("state", "=", "published")])
     today = datetime.date.today()
+    try:
+        # round-3 D5: the ladders are the approvers' and finance's to read
+        awaiting = env["fix.dofa.ladder"].search_count([("ruling_state", "=", "proposed")])
+    except AccessError:
+        awaiting = None
     return {
-        "dofa_awaiting_countersign": env["fix.dofa.ladder"].search_count(
-            [("ruling_state", "=", "proposed")]
-        ),
+        "dofa_awaiting_countersign": awaiting,
         "branches": len(branches),
         "branches_active": len(branches.filtered(lambda b: b.active)),
         "flags_on": len(flags.filtered(lambda f: f.enabled)),
