@@ -35,6 +35,12 @@ def _outbox_event(row, emitted_at):
     }
 
 
+def _raw_created(env, table, rec_id):
+    env.flush_all()
+    env.cr.execute("SELECT create_date FROM %s WHERE id = %%s" % table, [rec_id])
+    return env.cr.fetchone()[0]
+
+
 def _warranty_rows(env, device):
     return env["fix.event.outbox"].search(
         [
@@ -54,10 +60,11 @@ def test_a_claim_assembled_in_the_same_second_after_the_change_is_not_flagged(c,
     # the fixture registered the warranty, THEN assembled the claim, in one
     # transaction: both carry its start time; the wall clock had moved on
     # into the next second when the event was stamped
-    assert all(row.create_date == cl.create_date for row in rows)
+    created = _raw_created(env, "fix_warranty_claim", cl.id)
+    assert all(_raw_created(env, "fix_event_outbox", row.id) == created for row in rows)
     for row in rows:
         env["fix.warranty.claim"].consume_device_warranty_updated(
-            _outbox_event(row, cl.create_date + timedelta(seconds=1))
+            _outbox_event(row, created + timedelta(seconds=1))
         )
     cl.invalidate_recordset()
     assert not cl.device_recheck_required, cl.device_recheck_reason
@@ -67,15 +74,13 @@ def test_a_change_in_a_later_transaction_still_flags_it(c, claim):
     env = c.env
     cl = claim.claim
     row = _warranty_rows(env, claim.device)[-1:]
-    env.flush_all()
+    created = _raw_created(env, "fix_warranty_claim", cl.id)
     env.cr.execute(
         "UPDATE fix_event_outbox SET create_date = %s WHERE id = %s",
-        [cl.create_date + timedelta(milliseconds=300), row.id],
+        [created + timedelta(milliseconds=300), row.id],
     )
     row.invalidate_recordset(["create_date"])
-    flagged = env["fix.warranty.claim"].consume_device_warranty_updated(
-        _outbox_event(row, cl.create_date)
-    )
+    flagged = env["fix.warranty.claim"].consume_device_warranty_updated(_outbox_event(row, created))
     assert cl in flagged
     cl.invalidate_recordset()
     assert cl.device_recheck_required

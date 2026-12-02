@@ -39,13 +39,15 @@ def _event_time(env, event):
     emitting transaction's start at full precision: that is compared first."""
     event_id = (event or {}).get("event_id")
     if event_id:
-        row = (
-            env["fix.event.outbox"]
-            .sudo()
-            .search([("event_id", "=", str(event_id))], order="id", limit=1)
+        # read raw: the ORM cache and a domain value keep whole seconds only
+        env["fix.event.outbox"].flush_model(["create_date", "event_id"])
+        env.cr.execute(
+            "SELECT create_date FROM fix_event_outbox WHERE event_id = %s ORDER BY id LIMIT 1",
+            [str(event_id)],
         )
-        if row.create_date:
-            return row.create_date
+        row = env.cr.fetchone()
+        if row and row[0]:
+            return row[0]
     raw = ((event or {}).get("metadata") or {}).get("emitted_at")
     if not raw:
         return None
@@ -136,9 +138,16 @@ class FixWarrantyClaimBridge(models.Model):
         # strictly before: a claim created in the change's own transaction
         # (equal timestamps) was assembled against the device as changed
         emitted_at = _event_time(self.env, event)
-        if emitted_at:
-            domain.append(("create_date", "<", emitted_at))
         claims = self.sudo().search(domain)
+        if emitted_at and claims:
+            # compared in SQL at full precision (a domain value is cut to the
+            # second): only a claim created strictly before the change
+            self.env.cr.execute(
+                "SELECT id FROM fix_warranty_claim WHERE id = ANY(%s) AND create_date < %s",
+                [claims.ids, emitted_at],
+            )
+            before = {row[0] for row in self.env.cr.fetchall()}
+            claims = claims.filtered(lambda c: c.id in before)
         tag = "[%s]" % (event.get("event_id") or "")
         for claim in claims:
             if tag != "[]" and tag in (claim.device_recheck_reason or ""):
