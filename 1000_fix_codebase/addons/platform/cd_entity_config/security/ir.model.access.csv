@@ -99,3 +99,4 @@ access_fix_dofa_threshold_r3_group_account_manager,fix.dofa.threshold group_acco
 access_fix_dofa_threshold_r3_group_account_readonly,fix.dofa.threshold group_account_readonly (D5: finance reads the ladder),model_fix_dofa_threshold,account.group_account_readonly,1,0,0,0
 access_fix_dofa_ladder_r3_platform_admin,fix.dofa.ladder platform admin (D5: M30 administers the DOFA set-up),model_fix_dofa_ladder,cd_entity_config.group_platform_admin,1,0,0,0
 access_fix_dofa_threshold_r3_platform_admin,fix.dofa.threshold platform admin (D5: M30 administers the DOFA set-up),model_fix_dofa_threshold,cd_entity_config.group_platform_admin,1,0,0,0
+access_fix_mdm_duplicate_r3_admin_read,fix.mdm.duplicate administrator (D6: admins read every register),model_fix_mdm_duplicate,base.group_system,1,0,0,0

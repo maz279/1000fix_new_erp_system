@@ -8,6 +8,8 @@
 # decides what they see.
 import datetime
 
+from odoo.exceptions import AccessError
+
 SURFACES = {
     "fix.mdm.steward": {
         "order": "created_at desc, id desc",
@@ -591,7 +593,11 @@ def kpis(env):
     lists = env["fix.mdm.code.list"].search([("state", "=", "published")])
     entries = env["fix.mdm.code.entry"].search([])
     change_requests = env["fix.mdm.change.request"].search([])
-    candidates = env["fix.mdm.duplicate"].search([("decision", "=", "pending")])
+    try:
+        # round-3 D5: the duplicate pairs are the data stewards' to read
+        candidates = env["fix.mdm.duplicate"].search([("decision", "=", "pending")])
+    except AccessError:
+        candidates = env["fix.mdm.duplicate"].browse()
     return {
         "steward_open": len(reqs.filtered(lambda r: r.state in ("submitted", "in_review"))),
         "steward_total": len(reqs),
