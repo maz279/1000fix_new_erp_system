@@ -468,13 +468,15 @@ def test_m16_R13_code_created_requisition_is_submitted_not_approved(c):
     """B3's contract: a requisition created by code and submitted goes into the
     routed approval, never born approved. It states its cost centre and date like
     any other; only one M43 raises from a plan is exempt (cd_demand_plan's suite)."""
+    # round-3 SCM N-4: the clerk raises it for themselves
+    clerk2_emp = c.env["hr.employee"].create({"name": "A06M16T clerk2", "user_id": c.clerk2.id})
     r = (
         c.env["fix.requisition"]
         .with_user(c.clerk2)
         .create(
             {
                 "operating_unit_id": c.ou.id,
-                "requested_by": c.emp.id,
+                "requested_by": clerk2_emp.id,
                 "description": "Planned order",
                 "product_id": c.prod.id,
                 "qty": 1000,
@@ -671,7 +673,12 @@ def test_m16_P08_requester_or_buyer_cannot_receive(c):
         po_own.with_user(both).action_record_receipt({po_own.line_ids.id: 1})
     req_receiver = _user(c.env, "a06m16t_req_receiver", [GR])
     emp = c.env["hr.employee"].create({"name": "rr", "user_id": req_receiver.id})
-    po2 = _sent_po(c, requested_by=emp.id)
+    # round-3 SCM N-4: the receiver raises their own requisition
+    requester, c.requester = c.requester, req_receiver
+    try:
+        po2 = _sent_po(c, requested_by=emp.id)
+    finally:
+        c.requester = requester
     with pytest.raises(UserError, match="SOD-02"):
         po2.with_user(req_receiver).action_record_receipt({po2.line_ids.id: 1})
     with pytest.raises(UserError):

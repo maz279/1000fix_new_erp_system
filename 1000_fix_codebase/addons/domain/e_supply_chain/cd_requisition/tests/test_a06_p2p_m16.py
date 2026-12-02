@@ -290,12 +290,16 @@ def test_p22_close_cron_is_wired(c):
 def test_p07_requester_unit_branch_and_kind_are_pinned_after_submit(c):
     """Mutation: drop REQ_IDENTITY pinning -> the colleague repoints it."""
     r = _req(c)
-    r.with_user(c.requester).write({"requested_by": c.emp2.id})  # a draft is still open
-    r.with_user(c.requester).write({"requested_by": c.emp.id})
+    # round-3 SCM N-4: only a procurement role names another requester
+    r.with_user(c.buyer).write({"requested_by": c.emp2.id})  # a draft is still open
+    r.with_user(c.buyer).write({"requested_by": c.emp.id})
     r.with_user(c.requester).action_submit()
-    for vals in ({"requested_by": c.emp2.id}, {"purchase_kind": "service"}):
+    for user, vals in (
+        (c.buyer, {"requested_by": c.emp2.id}),
+        (c.requester, {"purchase_kind": "service"}),
+    ):
         with pytest.raises(UserError, match="fixed once it is submitted"), c.env.cr.savepoint():
-            r.with_user(c.requester).write(vals)
+            r.with_user(user).write(vals)
 
 
 # ----------------------------------------------------------------- P11
@@ -422,9 +426,10 @@ def test_p21_award_decider_does_not_approve_its_order(c):
 # ----------------------------------------------------------------- P37 / P38
 def test_p37_a_colleague_does_not_cancel_or_release_anothers_requisition(c):
     r = _req(c, 10000.0, urgency="emergency")
-    with pytest.raises(UserError, match="requester"), c.env.cr.savepoint():
+    # round-3 SCM N-3: the colleague no longer even reads it (AccessError)
+    with pytest.raises(UserError), c.env.cr.savepoint():
         r.with_user(c.colleague).action_cancel(reason="not needed")
-    with pytest.raises(UserError, match="requester"), c.env.cr.savepoint():
+    with pytest.raises(UserError), c.env.cr.savepoint():
         r.with_user(c.colleague).action_emergency_release(reason="Compressor dead on a running job")
     r.with_user(c.requester).action_cancel(reason="duplicate of another request")
     assert r.state == "cancelled"

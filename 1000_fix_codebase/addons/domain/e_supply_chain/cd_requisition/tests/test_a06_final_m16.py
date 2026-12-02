@@ -443,8 +443,16 @@ def test_b12_a_blocked_person_cannot_name_a_colleague_as_requester(c):
     req.sudo()._guarded().write({"emergency_deadline": fields.Datetime.now() - timedelta(hours=1)})
     c.env["fix.requisition"]._cron_emergency_posthoc()
     colleague = c.env["hr.employee"].create({"name": "A06F16 Colleague"})
-    other = _req(c, 1000.0, urgency="emergency", requested_by=colleague.id, product_id=c.prod2.id)
-    with pytest.raises(UserError, match="BRU-PRO-12"):
+    # round-3 SCM N-4: the requisition cannot even be raised in a colleague's
+    # name; one a buyer raised for the colleague is still not released by him
+    with pytest.raises(UserError, match="for yourself"), c.env.cr.savepoint():
+        _req(c, 1000.0, urgency="emergency", requested_by=colleague.id, product_id=c.prod2.id)
+    other = (
+        _req(c, 1000.0, urgency="emergency", product_id=c.prod2.id)
+        .with_user(c.buyer)
+        .copy({"requested_by": colleague.id})
+    )
+    with pytest.raises(UserError):
         other.with_user(c.requester).action_emergency_release(reason="Job 4473 stopped as well")
     assert other.state == "draft" and not other.emergency_state
 
