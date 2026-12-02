@@ -108,6 +108,9 @@ def c(odoo_env):
         "a07spine_clerk",
         "cd_device_registry.group_device_registry_user",
         "cd_equipment_register.group_equipment_custodian",
+        # round 2 (decision 2): routing a demand to a service order is the M01
+        # intake's, which the engineer works (svc2 took orders off base.group_user)
+        "cd_rbac_ext.group_ws_service_orders",
     )
     x.fm, x.fm2 = user("a07spine_fm", FM), user("a07spine_fm2", FM)
     x.officer = user("a07spine_officer", OFFICER)
