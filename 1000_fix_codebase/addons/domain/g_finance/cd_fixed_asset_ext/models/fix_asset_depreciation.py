@@ -166,7 +166,12 @@ class FixAssetDepreciationRun(models.Model):
                 raise UserError(self.env._("%s is already posted.", run.name))
             run._assert_period()
             run.sudo().line_ids.unlink()
-            assets = run._candidate_assets()
+            # Round-3 journeys RH-1: read as the caller, a company-wide run
+            # charged only the caller's operating units (8 of 23 due assets)
+            # and reported "N asset(s) charged" as if complete. After the role
+            # check above, the run covers every due asset of its scope as the
+            # system.
+            assets = run.sudo()._candidate_assets()
             same_month = Line.search(
                 [
                     ("asset_id", "in", assets.ids),
@@ -244,7 +249,10 @@ class FixAssetDepreciationRun(models.Model):
                 raise UserError(self.env._("%s has nothing to post.", run.name))
             run._assert_period()
             if run.book == "book":
-                run._post_book()
+                # RH-1: the entry carries every asset's own branch; posted as
+                # the system after the role check (the caller may hold only
+                # some of the branches)
+                run.sudo()._post_book()
             run._guarded().write({"state": "posted"})
         return True
 

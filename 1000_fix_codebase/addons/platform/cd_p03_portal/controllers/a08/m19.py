@@ -11,6 +11,8 @@
 import contextlib
 import datetime
 
+from odoo.exceptions import AccessError
+
 
 def _pack(title, cols, labels, rows, notes, totals=None, empty=None, filters=None):
     """Table-report payload shared by the M19/M20 packs. `filters` declares
@@ -793,6 +795,13 @@ def partner_statement(env, partner=None, date_from=None, date_to=None, **params)
     )
 
 
+_COMPANY_FINANCE = (
+    "account.group_account_readonly",
+    "account.group_account_user",
+    "account.group_account_manager",
+)
+
+
 def legacy_ar_control(env, **_params):
     """Legacy AR control-ledger reconciliation (2026-11-09 report, Part E
     lane 2): per branch, the archived legacy control-account lines vs what
@@ -801,9 +810,22 @@ def legacy_ar_control(env, **_params):
     design — the archives are the POS-clearing control history (credit -33.6M)
     while the take-on carries per-customer open balances (debit +152M) — and
     the report states that explicitly instead of hiding it."""
+    # Round-3 journeys RH-1: a company-wide control reconciliation. Read as
+    # the caller it crashed on the branch rule for accountants and finance
+    # managers holding some of the branches ("doesn't have 'read' access to:
+    # Branch"). The finance roles get the company-wide figure (read as the
+    # system, fenced to the company); anyone else a clean refusal.
+    if not env.su and not any(env.user.has_group(g) for g in _COMPANY_FINANCE):
+        raise AccessError(
+            "The legacy AR control reconciliation is a company-wide finance report: it is "
+            "for the accountants, finance managers and the read-only auditor."
+        )
     company = env.company
+    env = env(su=True)
     Batch = env["fix.legacy.ledger.batch"]
-    batches = Batch.search([("state", "=", "posted")], order="id desc")
+    batches = Batch.search(
+        [("state", "=", "posted"), ("company_id", "=", company.id)], order="id desc"
+    )
     rows = []
     posted_net = quarantined_net = 0.0
     window = ""

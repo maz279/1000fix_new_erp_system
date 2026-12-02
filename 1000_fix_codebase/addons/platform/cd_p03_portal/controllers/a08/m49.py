@@ -193,6 +193,13 @@ def _r(value):
     return round(value or 0.0, 2)
 
 
+_COMPANY_FINANCE = (
+    "account.group_account_readonly",
+    "account.group_account_user",
+    "account.group_account_manager",
+)
+
+
 def _assets(env):
     return env["fix.fixed.asset"].search(
         [("state", "in", ("active", "disposed")), ("company_id", "in", env.companies.ids)]
@@ -324,6 +331,12 @@ def dual_book(env, date_from=None, date_to=None, **_kw):
     df, dt = _window(date_from, date_to)
     after = dt + datetime.timedelta(days=1)
     rows = []
+    # Round-3 journeys RH-1: the dual book (the deferred-tax base) is a
+    # company-wide figure; read as the caller it showed only the caller's
+    # branches (664 of 1,130 assets). The finance roles read every asset of
+    # their companies (as the system, fenced to env.companies).
+    if not env.su and any(env.user.has_group(g) for g in _COMPANY_FINANCE):
+        env = env(su=True)
     for asset in _assets(env):
         lines = asset.depreciation_line_ids.filtered(
             lambda ln: ln.state == "posted" and _in(_month_end(ln.period_start), df, dt)
