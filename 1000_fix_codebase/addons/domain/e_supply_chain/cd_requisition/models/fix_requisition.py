@@ -541,8 +541,50 @@ class FixRequisition(models.Model):
             domain += alternatives[0]
         return self.sudo().search(domain).with_env(self.env)
 
+    # ---- requested by -------------------------------------------------------
+    def _fix_check_requested_by(self, employee_id) -> None:
+        """Round-3 journeys SCM N-4: a requester raised a requisition
+        "Requested By" another employee through /p03/model/write, so it read
+        (and was approved, split-checked and budgeted) as that employee's
+        demand. An employee raises requisitions for themselves; the
+        procurement roles raise them for anyone, and trusted code (M15
+        backorders, M43 plans) runs as the system."""
+        if not employee_id or self.env.su:
+            return
+        user = self.env.user
+        if user.has_group("base.group_system") or any(
+            user.has_group(g) for g in (GROUP_BUYER, GROUP_APPROVER, GROUP_MANAGER)
+        ):
+            return
+        employee = self.env["hr.employee"].sudo().browse(employee_id).exists()
+        if employee and employee.user_id != user:
+            raise UserError(
+                "You raise a requisition for yourself: %s is another employee. A buyer or "
+                "procurement manager raises one on someone else's behalf." % employee.name
+            )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        own = None
+        for vals in vals_list:
+            if not vals.get("requested_by") and not self.env.su:
+                # the P03 self-service screen sends no "Requested By": it is
+                # the caller (round 3: "Requested By is required")
+                if own is None:
+                    own = (
+                        self.env["hr.employee"]
+                        .sudo()
+                        .search([("user_id", "=", self.env.uid)], limit=1)
+                    )
+                if own:
+                    vals["requested_by"] = own.id
+            self._fix_check_requested_by(vals.get("requested_by"))
+        return super().create(vals_list)
+
     # ---- write: pinning ---------------------------------------------------
     def write(self, vals):
+        if "requested_by" in vals:
+            self._fix_check_requested_by(vals["requested_by"])
         touched = self.browse()
         pinned = set(self.REQ_PINNED) & set(vals)
         if pinned and not self._fix_guard_has_token():
