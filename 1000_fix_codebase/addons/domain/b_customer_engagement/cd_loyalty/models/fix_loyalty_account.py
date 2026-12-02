@@ -205,7 +205,6 @@ class FixLoyaltyAccount(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        self._fix_refuse_duplicate_enrolment(vals_list)
         for vals in vals_list:
             if not vals.get("tier_id") and vals.get("program_id"):
                 # Assign lowest qualification tier initially
@@ -223,6 +222,8 @@ class FixLoyaltyAccount(models.Model):
             Partner.browse(
                 {vals["partner_id"] for vals in vals_list if vals.get("partner_id")}
             )._fix_assert_party_usable_downstream("loyalty enrolment")
+        # after the party check: a blocked / merged party is refused as such
+        self._fix_refuse_duplicate_enrolment(vals_list)
         records = super().create(vals_list)
         for rec in records:
             publish(
