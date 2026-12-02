@@ -123,7 +123,7 @@ class FixSoApproval(models.Model):
         )
         if live:
             raise UserError("%s is already awaiting approval." % live.name)
-        amount = estimate.grand_total if kind == "manager_key" else order._fix_amount_due()
+        amount = estimate.grand_total if kind == "manager_key" else order._fix_gross_due()
         # A02 ERP audit M01-F2: the amount is the waiver's ceiling. A request
         # at BDT 0 (an e-waste / recycling intake with nothing to charge) is
         # still allowed, but it covers BDT 0 only: the order's basis lapses as
@@ -152,7 +152,7 @@ class FixSoApproval(models.Model):
             if req.kind == "manager_key":
                 target, current = req.estimate_id, req.estimate_id.grand_total
             else:
-                target, current = req.order_id, req.order_id._fix_amount_due()
+                target, current = req.order_id, req.order_id._fix_gross_due()
             if (current or 0.0) > (req.amount or 0.0) + 0.005:
                 raise UserError(
                     "%s was requested for BDT %.2f; it now stands at BDT %.2f. Request it "

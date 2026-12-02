@@ -299,12 +299,13 @@ class FixServiceOrderSettlementReceipts(models.Model):
             return 0.0
         return round(sum(float(line.line_total) for line in determination.lines), 2)
 
-    def _fix_amount_due(self) -> float:
-        """What the customer still pays to settle: the governing estimate and
-        the order's extra charges (D21/D22, VAT added), less the advances
-        already received on the order (A02 ERP audit M04-F7: a paid
-        diagnostic fee was charged again in the repair settlement)."""
-        due = super()._fix_amount_due()
+    def _fix_gross_due(self) -> float:
+        """What the customer pays to settle when no zero-charge basis covers
+        the order: the governing estimate and the order's extra charges
+        (D21/D22, VAT added), less the advances already received on the order
+        (A02 ERP audit M04-F7: a paid diagnostic fee was charged again in the
+        repair settlement). _fix_amount_due is 0 on a covered order (SVC3-1)."""
+        due = super()._fix_gross_due()
         if self.env.context.get("fix_amount_due_guard") is not _ESTIMATE_ONLY:
             if due > 0:
                 due = round(due + self._fix_extra_charges_due(), 2)

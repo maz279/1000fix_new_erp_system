@@ -1176,10 +1176,29 @@ class FixServiceOrder(models.Model):
         self.ensure_one()
         return []
 
-    def _fix_amount_due(self) -> float:
+    def _fix_gross_due(self) -> float:
+        """What the order's price comes to before any zero-charge basis: the
+        governing estimate (cd_billing_engine adds the extra charges and takes
+        off the advances). A goodwill / rework waiver is pinned at, and
+        checked against, this amount."""
         self.ensure_one()
         est = self._fix_governing_estimate()
         return max(est.grand_total, 0.0) if est else 0.0
+
+    def _fix_amount_due(self) -> float:
+        """What the customer still pays to settle the order.
+
+        Round-3 journeys SVC3-1: a covered order (warranty cover, AMC contract,
+        approved goodwill or rework) showed its whole estimate as due and the
+        counter took cash for it, while the order then closed as
+        covered_zero_charge with no invoice for that cash. A zero-charge basis
+        covers the whole order, its extra charges too (no line of it is
+        chargeable), so nothing is due on it."""
+        self.ensure_one()
+        due = self._fix_gross_due()
+        if due > 0.005 and self._fix_zero_charge_basis():
+            return 0.0
+        return due
 
     def _fix_zero_charge_basis(self) -> str:
         """Why this job is not charged to the customer, or '' if it is.
@@ -1218,11 +1237,11 @@ class FixServiceOrder(models.Model):
         self.ensure_one()
         due = None
         if self.is_goodwill and self.goodwill_approved_by:
-            due = self._fix_amount_due()
+            due = self._fix_gross_due()
             if due <= (self.goodwill_cost_attribution_bdt or 0.0) + 0.005:
                 return "goodwill approved by %s" % self.goodwill_approved_by.name
         if self.is_rework and self.rework_approved_by:
-            due = self._fix_amount_due() if due is None else due
+            due = self._fix_gross_due() if due is None else due
             if due <= (self.rework_approved_amount_bdt or 0.0) + 0.005:
                 return "rework confirmed by %s" % self.rework_approved_by.name
         return ""
@@ -3002,7 +3021,7 @@ class FixServiceOrder(models.Model):
                     "goodwill_approved_by": self.env.user.id,
                     "goodwill_approved_at": fields.Datetime.now(),
                     "goodwill_reason": reason.strip(),
-                    "goodwill_cost_attribution_bdt": order._fix_amount_due(),
+                    "goodwill_cost_attribution_bdt": order._fix_gross_due(),
                 }
             )
             order.message_post(
@@ -3029,7 +3048,7 @@ class FixServiceOrder(models.Model):
                     "rework_approved_at": fields.Datetime.now(),
                     "rework_reason": reason.strip(),
                     # M01-F2: the confirmation covers this amount, no more
-                    "rework_approved_amount_bdt": order._fix_amount_due(),
+                    "rework_approved_amount_bdt": order._fix_gross_due(),
                 }
             )
             order.message_post(

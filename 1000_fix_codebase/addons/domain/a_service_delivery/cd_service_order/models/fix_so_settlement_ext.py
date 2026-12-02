@@ -37,6 +37,14 @@ class FixServiceOrderSettlementRules(models.Model):
             amount = float(amount_bdt)
         except (TypeError, ValueError):
             raise UserError("Enter the amount received for order %s." % self.name) from None
+        basis = self._fix_zero_charge_basis()
+        if basis:
+            # round-3 journeys SVC3-1: the counter took the covered estimate in
+            # cash on an AMC order (the order then closed covered, uninvoiced)
+            raise UserError(
+                "Order %s is covered (%s): the customer owes nothing on it, so no payment is "
+                "taken. Hand the device over without collecting." % (self.name, basis)
+            )
         if self.payment_settlement_state == "settled" and self.settlement_verified:
             return self._fix_record_topup(amount, reference, source)
         if self.payment_settlement_state == "partial":
