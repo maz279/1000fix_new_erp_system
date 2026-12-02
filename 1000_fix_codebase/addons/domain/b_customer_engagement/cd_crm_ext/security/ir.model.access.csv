@@ -49,5 +49,7 @@ access_crm_lead_dofa_tier_2,crm.lead dofa tier 2,crm.model_crm_lead,cd_entity_co
 access_crm_lead_dofa_tier_3,crm.lead dofa tier 3,crm.model_crm_lead,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_crm_lead_dofa_tier_4,crm.lead dofa tier 4,crm.model_crm_lead,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_crm_lead_dofa_tier_5,crm.lead dofa tier 5,crm.model_crm_lead,cd_entity_config.group_dofa_tier_5,1,1,0,0
-access_fix_estimate_crm_salesman,fix.estimate crm salesman (lead quotes),cd_service_order.model_fix_estimate,sales_team.group_sale_salesman,1,0,0,0
+access_fix_estimate_crm_salesman,fix.estimate crm salesman (lead pre-sales estimates),cd_service_order.model_fix_estimate,sales_team.group_sale_salesman,1,1,1,0
 access_fix_service_order_cc_agent,fix.service.order contact centre agent (hotline dispatch / order status),cd_service_order.model_fix_service_order,cd_contact_centre.group_cc_agent,1,0,1,0
+access_fix_estimate_line_crm_salesman,fix.estimate.line crm salesman (lead pre-sales estimates),cd_service_order.model_fix_estimate_line,sales_team.group_sale_salesman,1,1,1,1
+access_fix_opportunity_team_salesman,fix.opportunity.team salesman (the owner builds the pursuit team; owner or manager only - checked in code),model_fix_opportunity_team,sales_team.group_sale_salesman,1,1,1,1

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness int5 (owner decision 2): svc2 took repair estimates off
+  base.group_user. A CRM salesman still raises and prices the PRE-SALES
+  estimate of their opportunity (action_raise_estimate, crm.lead.estimate_ids);
+  a user who is only a salesman changes estimates linked to a lead, never a
+  service order's repair estimate. The service roles act on every estimate.
+  Read is untouched. GLOBAL on purpose: a group rule would be OR-ed with the
+  generated operating-unit rule of base.group_user and narrow nothing.
+-->
+<odoo>
+    <record id="rule_fix_estimate_presales_salesman" model="ir.rule">
+        <field name="name">fix.estimate: a salesman changes pre-sales (lead) estimates only</field>
+        <field name="model_id" ref="cd_service_order.model_fix_estimate"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (not user.has_group('sales_team.group_sale_salesman') or user.has_group('cd_rbac_ext.group_ws_front_desk') or user.has_group('cd_rbac_ext.group_ws_service_orders') or user.has_group('cd_workshop.group_fix_workshop_user') or user.has_group('cd_front_desk.group_fd_branch_manager') or user.has_group('cd_front_desk.group_fd_cashier') or user.has_group('cd_front_desk.group_fd_queue_agent') or user.has_group('cd_msp_contract.group_msp_engineer') or user.has_group('cd_service_order.group_so_commercial_approver') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_qc_inspector') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_field_service.group_fix_field_service_user') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('base.group_system')) else [('lead_id', '!=', False)]</field>
+    </record>
+    <record id="rule_fix_estimate_line_presales_salesman" model="ir.rule">
+        <field name="name">fix.estimate.line: a salesman changes pre-sales (lead) estimate lines only</field>
+        <field name="model_id" ref="cd_service_order.model_fix_estimate_line"/>
+        <field name="perm_read" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (not user.has_group('sales_team.group_sale_salesman') or user.has_group('cd_rbac_ext.group_ws_front_desk') or user.has_group('cd_rbac_ext.group_ws_service_orders') or user.has_group('cd_workshop.group_fix_workshop_user') or user.has_group('cd_front_desk.group_fd_branch_manager') or user.has_group('cd_front_desk.group_fd_cashier') or user.has_group('cd_front_desk.group_fd_queue_agent') or user.has_group('cd_msp_contract.group_msp_engineer') or user.has_group('cd_service_order.group_so_commercial_approver') or user.has_group('cd_service_order.group_so_cashier') or user.has_group('cd_service_order.group_so_qc_inspector') or user.has_group('cd_service_order.group_so_supervisor') or user.has_group('cd_field_service.group_fix_field_service_user') or user.has_group('cd_entity_config.group_dofa_tier_1') or user.has_group('base.group_system')) else [('estimate_id.lead_id', '!=', False)]</field>
+    </record>
+</odoo>

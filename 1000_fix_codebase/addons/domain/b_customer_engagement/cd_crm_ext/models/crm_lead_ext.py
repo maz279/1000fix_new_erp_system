@@ -590,16 +590,23 @@ class CrmLeadExt(models.Model):
             if not branch:
                 raise ValidationError("Cannot convert: No branch is configured.")
 
-            order = self.env["fix.service.order"].create(
-                {
-                    "customer_id": lead.partner_id.id,
-                    "device_id": device.id,
-                    "branch_id": branch.id,
-                    "service_type": "walk_in",
-                    "fault_description": html2plaintext(lead.description or "").strip()
-                    or "Converted from CRM lead",
-                    "state": "intake",
-                }
+            # ERP readiness int5 (decision 2): the won-deal hand-off to M01 is
+            # a system step once the gates above passed - the seller holds no
+            # service-order row (svc2); the order records the seller as creator
+            order = (
+                self.env["fix.service.order"]
+                .sudo()
+                .create(
+                    {
+                        "customer_id": lead.partner_id.id,
+                        "device_id": device.id,
+                        "branch_id": branch.id,
+                        "service_type": "walk_in",
+                        "fault_description": html2plaintext(lead.description or "").strip()
+                        or "Converted from CRM lead",
+                        "state": "intake",
+                    }
+                )
             )
             lead._guarded().write({"converted_service_order_id": order.id})
             # The pre-sales estimate becomes the order's estimate: the work is
