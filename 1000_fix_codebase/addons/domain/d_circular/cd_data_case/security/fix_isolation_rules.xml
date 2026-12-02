@@ -35,6 +35,18 @@
         <field name="model_id" ref="model_fix_data_backup_test"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="rule_fix_data_case_cost_line_operating_unit" model="ir.rule">
+        <field name="name">fix.data.case.cost.line: allowed operating units (internal users)</field>
+        <field name="model_id" ref="model_fix_data_case_cost_line"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]</field>
+    </record>
+    <record id="rule_fix_data_case_tool_use_operating_unit" model="ir.rule">
+        <field name="name">fix.data.case.tool.use: allowed operating units (internal users)</field>
+        <field name="model_id" ref="model_fix_data_case_tool_use"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]</field>
+    </record>
     <record id="rule_fix_data_cleanroom_slot_company" model="ir.rule">
         <field name="name">fix.data.cleanroom.slot: allowed companies</field>
         <field name="model_id" ref="model_fix_data_cleanroom_slot"/>

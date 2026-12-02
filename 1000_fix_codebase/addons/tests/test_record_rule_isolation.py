@@ -63,7 +63,13 @@ def iso(odoo_env):
             # accounting groups; the isolation RULES are what is under test
             "group_ids": [
                 Command.set(
-                    [env.ref("base.group_user").id, env.ref("account.group_account_readonly").id]
+                    [
+                        env.ref("base.group_user").id,
+                        env.ref("account.group_account_readonly").id,
+                        # the sample HR model is read by the HR officers since
+                        # the ACL wave (decision 2)
+                        env.ref("hr.group_hr_user").id,
+                    ]
                 )
             ],
             "company_id": company.id,

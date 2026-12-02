@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ERP readiness int5 (owner decision 2): a contact-centre agent reads
+         and disputes only the QA scores of their own interactions; the
+         supervisors (who score and calibrate) read them all. -->
+    <record id="rule_fix_cc_qa_evaluation_agent_own" model="ir.rule">
+        <field name="name">fix.cc.qa.evaluation: an agent sees their own scores</field>
+        <field name="model_id" ref="model_fix_cc_qa_evaluation"/>
+        <field name="groups" eval="[(4, ref('cd_contact_centre.group_cc_agent'))]"/>
+        <field name="domain_force">[('agent_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_cc_qa_evaluation_supervisor_all" model="ir.rule">
+        <field name="name">fix.cc.qa.evaluation: supervisors see every score</field>
+        <field name="model_id" ref="model_fix_cc_qa_evaluation"/>
+        <field name="groups" eval="[(4, ref('cd_contact_centre.group_cc_supervisor'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+</odoo>
