@@ -179,23 +179,65 @@ def _owns_any(env, group_ids, models_):
     return bool(env.cr.fetchone())
 
 
+def _baseline_reads(env, model):
+    """True when the internal-user baseline itself reads `model` (a genuine
+    reference list, owner decision 2)."""
+    base = env.ref("base.group_user").sudo()
+    return _reads_any(env, [base.id, *base.all_implied_ids.ids], {model})
+
+
 def works_model(env, model):
-    """True when the caller holds a role that works `model` (see the header)."""
-    if is_admin(env):
-        return True
-    groups, models_ = working_group_ids(env), _siblings(model)
-    return _reads_any(env, groups, models_) or _owns_any(env, groups, models_)
+    """True when the caller holds a role that works `model` (see the header).
 
-
-def works_module(env, module):
-    """True when the caller holds a role that works workspace module `module`."""
+    Round-3 journeys D3: one read row anywhere in an AREA made a role work
+    every register of that area - field service users ran the M19 Partner
+    Ledger, DOFA tier-1 holders and branch managers listed the access
+    requests, SoD tests, the risk register, the duplicate pairs and the
+    employee list. A role works a register when one of its groups reads THAT
+    model (or is a role of the addon that defines it). A register the
+    baseline itself reads (a reference list) is still worked by the roles of
+    its area: its rows are no secret, and the area's screens lean on it."""
     if is_admin(env):
         return True
     groups = working_group_ids(env)
-    models_ = _module_models(module)
+    if not groups:
+        return False
+    own = frozenset({model})
+    if _reads_any(env, groups, own) or _owns_any(env, groups, own):
+        return True
+    if _baseline_reads(env, model):
+        models_ = _siblings(model)
+        return _reads_any(env, groups, models_) or _owns_any(env, groups, models_)
+    return False
+
+
+def _module_own_models(module):
+    """The models workspace module `module` itself serves (not its area's)."""
+    from ..models.fix_jml_event_permissions import module_catalogue
+
+    for code, _name, _area, models_ in module_catalogue():
+        if code == module:
+            return models_
+    return frozenset()
+
+
+def works_module(env, module):
+    """True when the caller holds a role that works workspace module `module`:
+    one of its groups reads (or owns) a register of THIS module (round-3 D3:
+    not merely one of its area). A module whose screens are all reports is
+    worked by the roles of its area."""
+    if is_admin(env):
+        return True
+    groups = working_group_ids(env)
+    if not groups:
+        return False
+    models_ = _module_own_models(module)
     if not models_:
-        # a module whose screens are all reports: any working role, never the baseline
-        return bool(groups)
+        # a module whose screens are all reports: the roles of its area
+        area = _module_models(module)
+        if not area:
+            return True
+        return _reads_any(env, groups, area) or _owns_any(env, groups, area)
     return _reads_any(env, groups, models_) or _owns_any(env, groups, models_)
 
 
