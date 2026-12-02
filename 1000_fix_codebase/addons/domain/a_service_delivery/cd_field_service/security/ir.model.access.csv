@@ -41,3 +41,5 @@ access_fix_warranty_r3_group_fix_field_service_user,fix.warranty group_fix_field
 access_fix_device_history_r3_group_fix_field_service_user,fix.device.history group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_fix_field_service_user,1,0,0,0
 access_fix_device_component_r3_group_fix_field_service_user,fix.device.component group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_fix_field_service_user,1,0,0,0
 access_fix_device_identifier_r3_group_fix_field_service_user,fix.device.identifier group_fix_field_service_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_field_service_user,1,0,0,0
+access_fix_field_order_fd_cashier,fix.field.order branch cashier (D1: accepts field cash),model_fix_field_order,cd_front_desk.group_fd_cashier,1,0,0,0
+access_fix_field_cash_recon_fd_cashier,fix.field.cash.recon branch cashier (D1: accepts field cash),model_fix_field_cash_recon,cd_front_desk.group_fd_cashier,1,0,0,0
