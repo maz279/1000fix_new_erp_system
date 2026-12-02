@@ -270,26 +270,32 @@ def own_domain(env, model, conf):
         ):
             leaves.append((name, "=", uid))
     employee_ids = None
-    for name in _OWNER_EMPLOYEE_FIELDS:
-        field = fields_.get(name)
-        if (
-            field
-            and field.type == "many2one"
+    # Round-3 regression (D2 / D3): every employee field names a person asked
+    # to act on the row (the employee, a handover's successor, a reviewer),
+    # and the line manager of the row's employee acts on it too (leave
+    # rejection, appraisal recall) - the record rules of the people data
+    # always allowed both; the read scope now does as well.
+    for name, field in sorted(fields_.items()):
+        if not (
+            field.type == "many2one"
             and field.comodel_name == "hr.employee"
             and field.store
             and not field.groups
         ):
-            if employee_ids is None:
-                # the caller's own employee rows, resolved as a service: a
-                # basic employee holds no read on the employee master
-                employee_ids = (
-                    env["hr.employee"]
-                    .sudo()
-                    .with_context(active_test=False)
-                    .search([("user_id", "=", uid)])
-                    .ids
-                )
-            leaves.append((name, "in", employee_ids))
+            continue
+        if employee_ids is None:
+            # the caller's own employee rows, resolved as a service: a
+            # basic employee holds no read on the employee master
+            employee_ids = (
+                env["hr.employee"]
+                .sudo()
+                .with_context(active_test=False)
+                .search([("user_id", "=", uid)])
+                .ids
+            )
+        leaves.append((name, "in", employee_ids))
+        if name in _OWNER_EMPLOYEE_FIELDS:
+            leaves.append((name + ".parent_id.user_id", "=", uid))
     if model == "hr.employee":
         leaves.append(("user_id", "=", uid))
     if not leaves:
