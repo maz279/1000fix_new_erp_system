@@ -390,3 +390,14 @@ moves the module to 2.4.7). New tests: `test_a06_n12_gap_free_guard.py` (3). Pro
 clone (standard at 2.4.2) upgraded with rc 0, the guard logged "gap-free from 602", and cd_service_order
 passed 425/0 with N12 included. Live (already no_gap) gets it as a no-op with the release lead's next
 deploy.
+
+A02 report reviewed, M11 item closed (3 Dec), 327932b9c. The A02 independent audit covers all seven
+modules with four auditors: 78 findings, 57 fixed, 6 partly fixed, 12 owner-only, 0 open, deployed on
+2 Dec. The owner accepted the owner-data list. Its only unaddressed code note was the M11 below-floor pass
+(AUD1, static). Probed with tests:
+- The suspected bypass does not exist: an unapproved line is refused even when saved together with an
+  approved one.
+- A real false refusal did exist: two approved lines at the same item and price saved in one write
+  shared one pass, so the second line was refused. The test was red on the old code.
+- Fix: passes are counted (`cd_rate_card/models/fix_price_service.py`). cd_rate_card 150/0;
+  cd_service_order, cd_quotation and cd_storefront 760/0. It goes live with round 3 (release lead).
