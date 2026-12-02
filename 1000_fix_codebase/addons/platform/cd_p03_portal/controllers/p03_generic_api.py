@@ -1215,17 +1215,13 @@ class P03GenericApiController(http.Controller):
             return True
         try:
             env[model].check_access("read")
-            if (conf or {}).get("rules") or (conf or {}).get("caller_scoped"):
-                # a surface read under the caller's own record rules (people
-                # data: own and direct reports' rows for a line manager) acts on
-                # exactly the rows those rules let the caller read
-                wanted = {int(i) for i in ids or ()}
-                found = (
-                    env[model]
-                    .with_context(active_test=False)
-                    .search_count([("id", "in", sorted(wanted))])
-                )
-                return found == len(wanted)
+            # Round-3 journeys D2: a "rules" / "caller_scoped" surface (every
+            # A09 surface, M17, A07, M06, M16) checked only the record rules
+            # here, while its list and form also apply the read scope - so the
+            # Documents panel listed and served another employee's and another
+            # customer's documents. Every surface now takes the form's decision
+            # (_in_read_scope searches as the caller: record rules, read scope
+            # and the company fence together).
             scope_domain, refused = read_scope.scope(env, model, conf)
             if refused:
                 return False
