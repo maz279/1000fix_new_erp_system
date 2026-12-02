@@ -837,8 +837,11 @@ def test_a12f_steward_walk_through_the_workspace(w):
 def test_a12f_e15_the_r39_role_alone_can_execute_the_merge(w):
     r39 = w.env.ref("cd_rbac_ext.role_r39").sudo().group_ids
     steward = _user(w.env, "f64.r39")
-    steward.sudo().write({"group_ids": [(6, 0, (r39 | w.env.ref("base.group_user")).ids)]})
-    assert not steward.has_group(CONTACTS)
+    granted = r39 | w.env.ref("base.group_user")
+    steward.sudo().write({"group_ids": [(6, 0, granted.ids)]})
+    # round-3 CX3-3: the steward role itself carries Contact Creation now; the
+    # user holds nothing beyond the R39 role, the baseline and what they imply
+    assert set(steward.sudo().all_group_ids.ids) <= set((granted | granted.all_implied_ids).ids)
     dup, _a, b = _dup(w)
     dup.with_user(w.steward_a).action_merge(justification="same person")
     merge = w.env["fix.party.merge"].browse(dup.party_merge_id)
