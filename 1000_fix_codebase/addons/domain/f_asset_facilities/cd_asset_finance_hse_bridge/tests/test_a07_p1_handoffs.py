@@ -931,6 +931,14 @@ def claim(c):
 
 
 def test_device_owner_or_warranty_change_puts_open_claims_on_recheck(c, claim):
+    # the claim was assembled in an earlier transaction than the change
+    # (round-3 SVC3-3: a change in the claim's own transaction is not after it)
+    c.env.flush_all()
+    c.env.cr.execute(
+        "UPDATE fix_warranty_claim SET create_date = create_date - interval '1 hour' WHERE id = %s",
+        [claim.claim.id],
+    )
+    claim.claim.invalidate_recordset(["create_date"])
     new_owner = c.env["res.partner"].create({"name": "A7 Bridge Second Owner"})
     claim.device.write({"owner_id": new_owner.id})
     _deliver(c, "consumer_device_transferred", "device.transferred", claim.device)

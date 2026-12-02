@@ -564,6 +564,8 @@ def scope(c):  # noqa: F811
 
 def _listed(ui, user, record):
     out = ui.records(user, model=record._name, cols=["id"], domain=[("id", "in", record.ids)])
+    if "not allowed to access" in (out.get("error") or ""):
+        return set()  # round-3 SVC3-2: no read on the register at all
     assert "error" not in out, out
     return {r["id"] for r in out["rows"]}
 
@@ -1109,4 +1111,7 @@ def test_the_agent_role_is_what_the_transfer_button_says(c, ui):  # noqa: F811
     clerk = _user(c.env, "m17_plain", c.ou)
     assert not clerk.has_group(AGENT)
     out = press(ui, clerk, d, "action_transfer_ownership", new_owner_id=c.buyer.id, reason="x")
-    assert not out["success"] and "Registry Agent" in out["error"]
+    # round-3 SVC3-2: a plain employee no longer even reads the device
+    assert not out["success"] and (
+        "Registry Agent" in out["error"] or "not available" in out["error"]
+    )

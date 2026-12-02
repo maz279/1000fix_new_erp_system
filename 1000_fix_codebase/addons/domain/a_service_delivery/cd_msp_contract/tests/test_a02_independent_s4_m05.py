@@ -87,9 +87,15 @@ def test_n4_a_plain_user_reads_no_m05_commercial_record(m5):
             plain_env[model].search([], limit=1)
     with pytest.raises(AccessError):
         plain_env["fix.msp.contract"].browse(m5.msp.id).read(["per_device_monthly"])
-    # the operational estate (alerts, assets) stays readable, and the contract
-    # behind an asset still shows by name (many2one names read as the system)
-    asset = plain_env["fix.monitored.asset"].browse(m5.asset.id).read(["msp_contract_id"])[0]
+    # round-3 SVC3-2 (owner decision 2): the monitored estate (alerts,
+    # assets) is the MSP roles' too; a plain user reads none of it
+    with pytest.raises(AccessError):
+        plain_env["fix.monitored.asset"].browse(m5.asset.id).read(["msp_contract_id"])
+    asset = (
+        m5.env(user=m5.eng.id, su=False)["fix.monitored.asset"]
+        .browse(m5.asset.id)
+        .read(["msp_contract_id"])[0]
+    )
     assert asset["msp_contract_id"][0] == m5.msp.id
     # every M05 role still reads the contract and its fee
     for user in (m5.eng, m5.cab, m5.cm, m5.fin):
