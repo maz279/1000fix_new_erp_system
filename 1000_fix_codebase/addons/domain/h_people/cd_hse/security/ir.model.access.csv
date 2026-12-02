@@ -55,3 +55,4 @@ access_fix_hse_permit_dofa_tier_2,fix.hse.permit dofa tier 2,model_fix_hse_permi
 access_fix_hse_permit_dofa_tier_3,fix.hse.permit dofa tier 3,model_fix_hse_permit,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_hse_permit_dofa_tier_4,fix.hse.permit dofa tier 4,model_fix_hse_permit,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_hse_permit_dofa_tier_5,fix.hse.permit dofa tier 5,model_fix_hse_permit,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_hse_notice_recipient_notifier,fix.hse.notice.recipient statutory notifier (r.69(1) notices),model_fix_hse_notice_recipient,cd_hse.group_statutory_notifier,1,1,1,0
