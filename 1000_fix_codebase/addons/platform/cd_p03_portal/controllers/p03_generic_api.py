@@ -406,6 +406,26 @@ def _choice_domain(env, comodel, domain):
     return list(domain)
 
 
+def _read_readable(records, cols):
+    """read(cols), dropping the columns the reader may not read.
+
+    Round-3 journeys D4: the Employee Directory of a branch manager, a DOFA
+    holder or the training officer failed as a whole ("no rights on field
+    version_id") because one column (job_title) computes from an HR-only
+    field. The rows are served without the unreadable columns instead."""
+    try:
+        return records.read(cols), cols
+    except AccessError:
+        readable = []
+        for col in cols:
+            try:
+                records[:1].read([col])
+            except AccessError:
+                continue
+            readable.append(col)
+        return records.read(readable), readable
+
+
 class P03GenericApiController(http.Controller):
     """Whitelisted generic reads + workflow actions for the A08 model screens."""
 
@@ -504,7 +524,7 @@ class P03GenericApiController(http.Controller):
             # reports) reads its cells as the caller too, as it always has
             caller_cells = conf.get("rules") or conf.get("caller_scoped")
             reader = records if caller_cells else records.sudo()
-            raw = reader.read(cols) if records else []
+            raw, cols = _read_readable(reader, cols) if records else ([], cols)
             rows = []
             for rec in raw:
                 row = {}
@@ -1341,7 +1361,14 @@ class P03GenericApiController(http.Controller):
     def _form_record(self, rec, out_fields):
         record = {"id": rec.id}
         for entry in out_fields:
-            value = rec[entry["name"]]
+            try:
+                value = rec[entry["name"]]
+            except AccessError:
+                # round-3 journeys D4: a column the caller may not read (the
+                # employee's job title computes from the HR-only contract
+                # version) is left empty, never failing the whole form
+                record[entry["name"]] = None
+                continue
             if entry["type"] == "attachment":
                 record[entry["name"]] = (
                     {
