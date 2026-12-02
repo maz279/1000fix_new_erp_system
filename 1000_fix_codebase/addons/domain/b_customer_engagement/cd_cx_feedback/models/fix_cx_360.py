@@ -62,8 +62,11 @@ class FixComplaintConversationLink(models.Model):
     def write(self, vals):
         result = super().write(vals)
         if vals.get("service_order_id"):
-            # the conversation a complaint came from was about this order too
-            convs = self.mapped("conversation_id").filtered(lambda c: not c.service_order_id)
+            # the conversation a complaint came from was about this order too.
+            # Round-3 journeys CX3-2: read as the system once the caller's
+            # write on the complaint went through (its role check): the CX
+            # officer works complaints, not the contact centre's conversations
+            convs = self.sudo().mapped("conversation_id").filtered(lambda c: not c.service_order_id)
             if convs:
                 convs.sudo().write({"service_order_id": vals["service_order_id"]})
         return result
