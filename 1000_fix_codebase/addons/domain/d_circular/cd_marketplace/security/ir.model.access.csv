@@ -30,3 +30,13 @@ access_fix_marketplace_job_evidence_portal,fix.marketplace.job.evidence portal,m
 access_fix_seller_review_operator,fix.seller.review operator,model_fix_seller_review,group_marketplace_operator,1,1,1,0
 access_fix_seller_review_portal,fix.seller.review portal,model_fix_seller_review,group_fix_marketplace_seller,1,0,0,0
 access_fix_trust_signal_operator,fix.trust.signal operator,model_fix_trust_signal,group_marketplace_operator,1,1,1,0
+access_fix_marketplace_chargeback_r3_fin_manager,fix.marketplace.chargeback finance manager (RH-2: reads what the accountant reads),model_fix_marketplace_chargeback,account.group_account_manager,1,0,0,0
+access_fix_marketplace_dispute_r3_fin_manager,fix.marketplace.dispute finance manager (RH-2: reads what the accountant reads),model_fix_marketplace_dispute,account.group_account_manager,1,0,0,0
+access_fix_marketplace_order_r3_fin_manager,fix.marketplace.order finance manager (RH-2: reads what the accountant reads),model_fix_marketplace_order,account.group_account_manager,1,0,0,0
+access_fix_marketplace_seller_r3_fin_manager,fix.marketplace.seller finance manager (RH-2: reads what the accountant reads),model_fix_marketplace_seller,account.group_account_manager,1,0,0,0
+access_fix_seller_quote_r3_fin_manager,fix.seller.quote finance manager (RH-2: reads what the accountant reads),model_fix_seller_quote,account.group_account_manager,1,0,0,0
+access_fix_marketplace_chargeback_r3_fin_readonly,fix.marketplace.chargeback finance readonly (RH-2: reads what the accountant reads),model_fix_marketplace_chargeback,account.group_account_readonly,1,0,0,0
+access_fix_marketplace_dispute_r3_fin_readonly,fix.marketplace.dispute finance readonly (RH-2: reads what the accountant reads),model_fix_marketplace_dispute,account.group_account_readonly,1,0,0,0
+access_fix_marketplace_order_r3_fin_readonly,fix.marketplace.order finance readonly (RH-2: reads what the accountant reads),model_fix_marketplace_order,account.group_account_readonly,1,0,0,0
+access_fix_marketplace_seller_r3_fin_readonly,fix.marketplace.seller finance readonly (RH-2: reads what the accountant reads),model_fix_marketplace_seller,account.group_account_readonly,1,0,0,0
+access_fix_seller_quote_r3_fin_readonly,fix.seller.quote finance readonly (RH-2: reads what the accountant reads),model_fix_seller_quote,account.group_account_readonly,1,0,0,0

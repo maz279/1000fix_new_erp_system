@@ -163,3 +163,5 @@ access_fix_device_identifier_r3_group_refurb_supervisor,fix.device.identifier gr
 access_fix_device_identifier_r3_group_tradein_provenance_officer,fix.device.identifier group_tradein_provenance_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_tradein_provenance_officer,1,0,0,0
 access_fix_device_identifier_r3_group_tradein_qa_inspector,fix.device.identifier group_tradein_qa_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_tradein_qa_inspector,1,0,0,0
 access_fix_device_identifier_r3_group_tradein_valuation_manager,fix.device.identifier group_tradein_valuation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_tradein_valuation_manager,1,0,0,0
+access_fix_refurb_ledger_r3_fin_manager,fix.refurb.ledger finance manager (RH-2: reads what the accountant reads),model_fix_refurb_ledger,account.group_account_manager,1,0,0,0
+access_fix_refurb_ledger_r3_fin_readonly,fix.refurb.ledger finance readonly (RH-2: reads what the accountant reads),model_fix_refurb_ledger,account.group_account_readonly,1,0,0,0

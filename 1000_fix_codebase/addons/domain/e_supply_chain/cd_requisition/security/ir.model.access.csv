@@ -79,3 +79,11 @@ access_fix_purchase_order_line_dofa_tier_4,fix.purchase.order.line dofa tier 4,m
 access_fix_purchase_order_line_dofa_tier_5,fix.purchase.order.line dofa tier 5,model_fix_purchase_order_line,cd_entity_config.group_dofa_tier_5,1,0,0,0
 access_fix_purchase_order_requester,fix.purchase.order requester (own requisitions),model_fix_purchase_order,base.group_user,1,0,0,0
 access_fix_purchase_order_line_requester,fix.purchase.order.line requester (own requisitions),model_fix_purchase_order_line,base.group_user,1,0,0,0
+access_fix_purchase_advance_r3_fin_manager,fix.purchase.advance finance manager (RH-2: reads what the accountant reads),model_fix_purchase_advance,account.group_account_manager,1,0,0,0
+access_fix_purchase_price_amendment_r3_fin_manager,fix.purchase.price.amendment finance manager (RH-2: reads what the accountant reads),model_fix_purchase_price_amendment,account.group_account_manager,1,0,0,0
+access_fix_purchase_proforma_r3_fin_manager,fix.purchase.proforma finance manager (RH-2: reads what the accountant reads),model_fix_purchase_proforma,account.group_account_manager,1,0,0,0
+access_fix_purchase_proforma_line_r3_fin_manager,fix.purchase.proforma.line finance manager (RH-2: reads what the accountant reads),model_fix_purchase_proforma_line,account.group_account_manager,1,0,0,0
+access_fix_purchase_advance_r3_fin_readonly,fix.purchase.advance finance readonly (RH-2: reads what the accountant reads),model_fix_purchase_advance,account.group_account_readonly,1,0,0,0
+access_fix_purchase_price_amendment_r3_fin_readonly,fix.purchase.price.amendment finance readonly (RH-2: reads what the accountant reads),model_fix_purchase_price_amendment,account.group_account_readonly,1,0,0,0
+access_fix_purchase_proforma_r3_fin_readonly,fix.purchase.proforma finance readonly (RH-2: reads what the accountant reads),model_fix_purchase_proforma,account.group_account_readonly,1,0,0,0
+access_fix_purchase_proforma_line_r3_fin_readonly,fix.purchase.proforma.line finance readonly (RH-2: reads what the accountant reads),model_fix_purchase_proforma_line,account.group_account_readonly,1,0,0,0

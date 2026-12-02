@@ -70,3 +70,4 @@ access_fix_asset_takeon_batch_manager,fix.asset.takeon.batch manager,model_fix_a
 access_fix_asset_takeon_line_readonly,fix.asset.takeon.line readonly,model_fix_asset_takeon_line,account.group_account_readonly,1,0,0,0
 access_fix_asset_takeon_line_user,fix.asset.takeon.line user,model_fix_asset_takeon_line,account.group_account_user,1,1,1,0
 access_fix_asset_takeon_line_manager,fix.asset.takeon.line manager,model_fix_asset_takeon_line,account.group_account_manager,1,1,1,1
+access_fix_asset_insurance_r3_fin_readonly,fix.asset.insurance finance readonly (RH-2: reads what the accountant reads),model_fix_asset_insurance,account.group_account_readonly,1,0,0,0

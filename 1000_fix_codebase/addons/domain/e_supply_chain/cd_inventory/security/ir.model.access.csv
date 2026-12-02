@@ -205,3 +205,13 @@ access_fix_warranty_r3_group_inventory_controller,fix.warranty group_inventory_c
 access_fix_device_history_r3_group_inventory_controller,fix.device.history group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,cd_wms_structure.group_inventory_controller,1,0,0,0
 access_fix_device_component_r3_group_inventory_controller,fix.device.component group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,cd_wms_structure.group_inventory_controller,1,0,0,0
 access_fix_device_identifier_r3_group_inventory_controller,fix.device.identifier group_inventory_controller (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_wms_structure.group_inventory_controller,1,0,0,0
+access_fix_inventory_valuation_suspense_r3_fin_manager,fix.inventory.valuation.suspense finance manager (RH-2: reads what the accountant reads),model_fix_inventory_valuation_suspense,account.group_account_manager,1,0,0,0
+access_fix_stock_count_r3_fin_manager,fix.stock.count finance manager (RH-2: reads what the accountant reads),model_fix_stock_count,account.group_account_manager,1,0,0,0
+access_fix_stock_count_line_r3_fin_manager,fix.stock.count.line finance manager (RH-2: reads what the accountant reads),model_fix_stock_count_line,account.group_account_manager,1,0,0,0
+access_fix_stock_move_log_r3_fin_manager,fix.stock.move.log finance manager (RH-2: reads what the accountant reads),model_fix_stock_move_log,account.group_account_manager,1,0,0,0
+access_fix_stock_onhand_r3_fin_manager,fix.stock.onhand finance manager (RH-2: reads what the accountant reads),model_fix_stock_onhand,account.group_account_manager,1,0,0,0
+access_fix_stock_quarantine_r3_fin_manager,fix.stock.quarantine finance manager (RH-2: reads what the accountant reads),model_fix_stock_quarantine,account.group_account_manager,1,0,0,0
+access_fix_stock_transfer_line_r3_fin_manager,fix.stock.transfer.line finance manager (RH-2: reads what the accountant reads),model_fix_stock_transfer_line,account.group_account_manager,1,0,0,0
+access_fix_inventory_valuation_suspense_r3_fin_readonly,fix.inventory.valuation.suspense finance readonly (RH-2: reads what the accountant reads),model_fix_inventory_valuation_suspense,account.group_account_readonly,1,0,0,0
+access_fix_stock_move_log_r3_fin_readonly,fix.stock.move.log finance readonly (RH-2: reads what the accountant reads),model_fix_stock_move_log,account.group_account_readonly,1,0,0,0
+access_fix_stock_onhand_r3_fin_readonly,fix.stock.onhand finance readonly (RH-2: reads what the accountant reads),model_fix_stock_onhand,account.group_account_readonly,1,0,0,0

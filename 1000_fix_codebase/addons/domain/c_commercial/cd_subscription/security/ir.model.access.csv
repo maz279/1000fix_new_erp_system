@@ -65,3 +65,5 @@ access_fix_subscription_dofa_tier_2,fix.subscription dofa tier 2,model_fix_subsc
 access_fix_subscription_dofa_tier_3,fix.subscription dofa tier 3,model_fix_subscription,cd_entity_config.group_dofa_tier_3,1,0,0,0
 access_fix_subscription_dofa_tier_4,fix.subscription dofa tier 4,model_fix_subscription,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_subscription_dofa_tier_5,fix.subscription dofa tier 5,model_fix_subscription,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_subscription_billing_run_r3_fin_readonly,fix.subscription.billing.run finance readonly (RH-2: reads what the accountant reads),model_fix_subscription_billing_run,account.group_account_readonly,1,0,0,0
+access_fix_subscription_billing_run_unit_r3_fin_readonly,fix.subscription.billing.run.unit finance readonly (RH-2: reads what the accountant reads),model_fix_subscription_billing_run_unit,account.group_account_readonly,1,0,0,0

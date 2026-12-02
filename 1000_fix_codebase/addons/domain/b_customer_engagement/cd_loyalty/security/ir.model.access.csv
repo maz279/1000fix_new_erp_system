@@ -124,3 +124,30 @@ access_fix_loyalty_wallet_txn_dofa_tier_4,fix.loyalty.wallet.txn dofa tier 4,mod
 access_fix_loyalty_wallet_txn_dofa_tier_5,fix.loyalty.wallet.txn dofa tier 5,model_fix_loyalty_wallet_txn,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_loyalty_campaign_hook_marketing_officer,fix.loyalty.campaign.hook marketing officer,model_fix_loyalty_campaign_hook,cd_campaign.group_marketing_officer,1,1,1,0
 access_fix_loyalty_campaign_hook_loyalty_officer,fix.loyalty.campaign.hook loyalty officer,model_fix_loyalty_campaign_hook,cd_loyalty.group_loyalty_officer,1,1,1,0
+access_fix_loyalty_account_r3_fin_manager,fix.loyalty.account finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_account,account.group_account_manager,1,0,0,0
+access_fix_loyalty_affiliation_member_r3_fin_manager,fix.loyalty.affiliation.member finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_affiliation_member,account.group_account_manager,1,0,0,0
+access_fix_loyalty_card_r3_fin_manager,fix.loyalty.card finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_card,account.group_account_manager,1,0,0,0
+access_fix_loyalty_event_receipt_r3_fin_manager,fix.loyalty.event.receipt finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_event_receipt,account.group_account_manager,1,0,0,0
+access_fix_loyalty_ledger_r3_fin_manager,fix.loyalty.ledger finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_ledger,account.group_account_manager,1,0,0,0
+access_fix_loyalty_membership_r3_fin_manager,fix.loyalty.membership finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_membership,account.group_account_manager,1,0,0,0
+access_fix_loyalty_redemption_stub_r3_fin_manager,fix.loyalty.redemption.stub finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_redemption_stub,account.group_account_manager,1,0,0,0
+access_fix_loyalty_referral_code_r3_fin_manager,fix.loyalty.referral.code finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_referral_code,account.group_account_manager,1,0,0,0
+access_fix_loyalty_referral_event_r3_fin_manager,fix.loyalty.referral.event finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_referral_event,account.group_account_manager,1,0,0,0
+access_fix_loyalty_voucher_r3_fin_manager,fix.loyalty.voucher finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_voucher,account.group_account_manager,1,0,0,0
+access_fix_loyalty_voucher_batch_r3_fin_manager,fix.loyalty.voucher.batch finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_voucher_batch,account.group_account_manager,1,0,0,0
+access_fix_loyalty_wallet_r3_fin_manager,fix.loyalty.wallet finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_wallet,account.group_account_manager,1,0,0,0
+access_fix_loyalty_wallet_txn_r3_fin_manager,fix.loyalty.wallet.txn finance manager (RH-2: reads what the accountant reads),model_fix_loyalty_wallet_txn,account.group_account_manager,1,0,0,0
+access_fix_loyalty_account_r3_fin_readonly,fix.loyalty.account finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_account,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_affiliation_member_r3_fin_readonly,fix.loyalty.affiliation.member finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_affiliation_member,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_card_r3_fin_readonly,fix.loyalty.card finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_card,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_event_receipt_r3_fin_readonly,fix.loyalty.event.receipt finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_event_receipt,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_ledger_r3_fin_readonly,fix.loyalty.ledger finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_ledger,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_liability_run_r3_fin_readonly,fix.loyalty.liability.run finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_liability_run,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_membership_r3_fin_readonly,fix.loyalty.membership finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_membership,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_redemption_stub_r3_fin_readonly,fix.loyalty.redemption.stub finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_redemption_stub,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_referral_code_r3_fin_readonly,fix.loyalty.referral.code finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_referral_code,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_referral_event_r3_fin_readonly,fix.loyalty.referral.event finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_referral_event,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_voucher_r3_fin_readonly,fix.loyalty.voucher finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_voucher,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_voucher_batch_r3_fin_readonly,fix.loyalty.voucher.batch finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_voucher_batch,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_wallet_r3_fin_readonly,fix.loyalty.wallet finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_wallet,account.group_account_readonly,1,0,0,0
+access_fix_loyalty_wallet_txn_r3_fin_readonly,fix.loyalty.wallet.txn finance readonly (RH-2: reads what the accountant reads),model_fix_loyalty_wallet_txn,account.group_account_readonly,1,0,0,0
