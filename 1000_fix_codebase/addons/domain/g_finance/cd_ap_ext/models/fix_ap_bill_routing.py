@@ -143,7 +143,9 @@ class FixVendorInvoiceApproval(models.Model):
                 )
             bill = rec.bill_id.with_env(rec.env)
             bill_decision_context(bill).action_approve()
-            rec._guarded().write({"state": "approved"})
+            # round-3 NEW-1: the routed decision is checked above; the level
+            # is stamped as the system (base.group_user no longer writes it)
+            rec.sudo()._guarded().write({"state": "approved"})
             bill.invalidate_recordset()
             if bill.sudo().approval_state == "to_approve":
                 requester = rec.sudo().approval_request_id.requested_by_id
@@ -156,7 +158,7 @@ class FixVendorInvoiceApproval(models.Model):
         the bill to Rejected as the system."""
         for rec in self:
             bill = rec.bill_id.with_env(rec.env)
-            rec._guarded().write({"state": "rejected"})
+            rec.sudo()._guarded().write({"state": "rejected"})
             if bill.sudo().approval_state != "to_approve":
                 continue
             if rec._approval_task():
@@ -169,7 +171,7 @@ class FixVendorInvoiceApproval(models.Model):
     def _fix_withdraw(self, reason):
         """The bill left this level (rejected, reset): the request is voided."""
         for rec in self.filtered(lambda r: r.state == "submitted"):
-            rec._guarded().write({"state": "void"})
+            rec.sudo()._guarded().write({"state": "void"})
             if rec.approval_state == "pending":
                 rec._approval_void(reason)
 

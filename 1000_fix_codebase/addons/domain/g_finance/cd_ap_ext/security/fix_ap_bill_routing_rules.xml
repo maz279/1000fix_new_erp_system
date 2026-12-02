@@ -11,11 +11,17 @@
         <field name="model_id" ref="model_fix_vendor_invoice_approval"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
+    <!-- Round-3 journeys NEW-1 (owner decision 2): as a base.group_user rule
+         this was OR-ed with the generated operating-unit rule of the same
+         group, so a plain employee read every level request of their units
+         (bill reference, gross, state). GLOBAL now, so it narrows: anyone
+         but the AP and finance roles sees only the requests routed to or
+         raised by them. -->
     <record id="rule_fix_vendor_invoice_approval_own" model="ir.rule">
-        <field name="name">fix.vendor.invoice.approval: routed to or raised by me</field>
+        <field name="name">fix.vendor.invoice.approval: routed to or raised by me (AP and finance: all)</field>
         <field name="model_id" ref="model_fix_vendor_invoice_approval"/>
-        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-        <field name="domain_force">['|', '|', ('create_uid', '=', user.id), ('approval_request_id.requested_by_id', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('account.group_account_readonly') or user.has_group('account.group_account_invoice') or user.has_group('account.group_account_user') or user.has_group('account.group_account_manager') or user.has_group('base.group_system')) else ['|', '|', ('create_uid', '=', user.id), ('approval_request_id.requested_by_id', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id)]</field>
     </record>
     <record id="rule_fix_vendor_invoice_approval_finance" model="ir.rule">
         <field name="name">fix.vendor.invoice.approval: AP and finance roles</field>
