@@ -11,7 +11,6 @@ access_fix_warranty_void_group_warranty_officer,fix.warranty.void group_warranty
 access_fix_protection_policy_clerk,fix.protection.policy clerk,model_fix_protection_policy,group_warranty_claims_clerk,1,1,1,0
 access_fix_protection_inspection_clerk,fix.protection.inspection clerk,model_fix_protection_inspection,group_warranty_claims_clerk,1,0,1,0
 access_fix_protection_claim_clerk,fix.protection.claim clerk,model_fix_protection_claim,group_warranty_claims_clerk,1,1,1,0
-access_fix_brand_claim_rule,fix.brand.claim.rule,model_fix_brand_claim_rule,base.group_user,1,0,0,0
 access_fix_brand_claim_rule_officer,fix.brand.claim.rule officer,model_fix_brand_claim_rule,group_warranty_claims_officer,1,1,1,0
 access_fix_warranty_claim_info_request_clerk,fix.warranty.claim.info.request clerk,model_fix_warranty_claim_info_request,group_warranty_claims_clerk,1,1,1,0
 access_fix_brand_remittance_clerk,fix.brand.remittance clerk,model_fix_brand_remittance,group_warranty_claims_clerk,1,1,1,0
@@ -97,3 +96,4 @@ access_fix_warranty_r3_group_warranty_claims_clerk,fix.warranty group_warranty_c
 access_fix_device_history_r3_group_warranty_claims_clerk,fix.device.history group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_history,group_warranty_claims_clerk,1,0,0,0
 access_fix_device_component_r3_group_warranty_claims_clerk,fix.device.component group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_component,group_warranty_claims_clerk,1,0,0,0
 access_fix_device_identifier_r3_group_warranty_claims_clerk,fix.device.identifier group_warranty_claims_clerk (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_warranty_claims_clerk,1,0,0,0
+access_fix_brand_claim_rule_r5_admin_read,fix.brand.claim.rule administrator (D6: admins read every register),model_fix_brand_claim_rule,base.group_system,1,0,0,0

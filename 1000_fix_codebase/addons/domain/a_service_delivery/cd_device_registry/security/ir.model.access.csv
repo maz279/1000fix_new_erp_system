@@ -1,29 +1,15 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_device_ownership,fix.device.ownership,model_fix_device_ownership,base.group_user,1,0,0,0
 access_fix_device_ownership_agent,fix.device.ownership agent,model_fix_device_ownership,group_device_registry_user,1,1,1,0
 access_fix_device_part_compatibility,fix.device.part.compatibility,model_fix_device_part_compatibility,base.group_user,1,0,0,0
 access_fix_device_part_compatibility_manager,fix.device.part.compatibility manager,model_fix_device_part_compatibility,group_device_branch_manager,1,1,1,1
 access_fix_device_estate,fix.device.estate,model_fix_device_estate,base.group_user,1,0,0,0
 access_fix_device_estate_manager,fix.device.estate manager,model_fix_device_estate,group_device_branch_manager,1,1,1,1
-access_fix_device_pm,fix.device.pm,model_fix_device_pm,base.group_user,1,0,0,0
 access_fix_device_pm_manager,fix.device.pm manager,model_fix_device_pm,group_device_branch_manager,1,1,1,1
-access_fix_device_condition,fix.device.condition,model_fix_device_condition,base.group_user,1,0,0,0
-access_fix_device_identity,fix.device.identity,model_fix_device_identity,base.group_user,1,0,0,0
-access_fix_device_custody,fix.device.custody,model_fix_device_custody,base.group_user,1,0,0,0
-access_fix_device_merge,fix.device.merge,model_fix_device_merge,base.group_user,1,0,0,0
-access_fix_device_bulk_load,fix.device.bulk.load,model_fix_device_bulk_load,base.group_user,1,0,0,0
 access_fix_device_bulk_load_manager,fix.device.bulk.load manager,model_fix_device_bulk_load,group_device_branch_manager,1,1,1,1
-access_fix_device_bulk_line,fix.device.bulk.line,model_fix_device_bulk_line,base.group_user,1,0,0,0
-access_fix_device_label,fix.device.label,model_fix_device_label,base.group_user,1,0,0,0
-access_fix_device_accessory,fix.device.accessory,model_fix_device_accessory,base.group_user,1,0,0,0
 access_fix_device_configuration,fix.device.configuration,model_fix_device_configuration,base.group_user,1,0,0,0
-access_fix_device_population_change,fix.device.population.change,model_fix_device_population_change,base.group_user,1,0,0,0
 access_fix_device_population_change_agent,fix.device.population.change agent,model_fix_device_population_change,group_device_registry_user,1,1,1,0
 access_fix_device_estate_node,fix.device.estate.node,model_fix_device_estate_node,base.group_user,1,0,0,0
 access_fix_device_estate_node_manager,fix.device.estate.node manager,model_fix_device_estate_node,group_device_branch_manager,1,1,1,1
-access_fix_device_estate_placement,fix.device.estate.placement,model_fix_device_estate_placement,base.group_user,1,0,0,0
-access_fix_device_eol_decision,fix.device.eol.decision,model_fix_device_eol_decision,base.group_user,1,0,0,0
-access_fix_device_quality_issue,fix.device.quality.issue,model_fix_device_quality_issue,base.group_user,1,0,0,0
 access_fix_device_device_registry_user,fix.device device registry user,model_fix_device,cd_device_registry.group_device_registry_user,1,1,1,0
 access_fix_device_ws_front_desk,fix.device ws front desk,model_fix_device,cd_rbac_ext.group_ws_front_desk,1,1,1,0
 access_fix_device_ws_service_orders,fix.device ws service orders,model_fix_device,cd_rbac_ext.group_ws_service_orders,1,1,1,0
@@ -146,3 +132,27 @@ access_fix_device_identifier_r3_group_dofa_tier_5,fix.device.identifier group_do
 access_fix_device_identifier_r3_group_ws_devices,fix.device.identifier group_ws_devices (SVC3-2: reads the device it works),model_fix_device_identifier,cd_rbac_ext.group_ws_devices,1,0,0,0
 access_fix_device_identifier_r3_group_ws_front_desk,fix.device.identifier group_ws_front_desk (SVC3-2: reads the device it works),model_fix_device_identifier,cd_rbac_ext.group_ws_front_desk,1,0,0,0
 access_fix_device_identifier_r3_group_ws_service_orders,fix.device.identifier group_ws_service_orders (SVC3-2: reads the device it works),model_fix_device_identifier,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_device_merge_r5_registry_user,fix.device.merge r5 registry user,model_fix_device_merge,cd_device_registry.group_device_registry_user,1,0,0,0
+access_fix_device_merge_r5_branch_manager,fix.device.merge r5 branch manager,model_fix_device_merge,group_device_branch_manager,1,0,0,0
+access_fix_device_merge_r5_ws_devices,fix.device.merge r5 ws devices,model_fix_device_merge,cd_rbac_ext.group_ws_devices,1,0,0,0
+access_fix_device_bulk_line_r5_registry_user,fix.device.bulk.line r5 registry user,model_fix_device_bulk_line,cd_device_registry.group_device_registry_user,1,0,0,0
+access_fix_device_bulk_line_r5_branch_manager,fix.device.bulk.line r5 branch manager,model_fix_device_bulk_line,group_device_branch_manager,1,0,0,0
+access_fix_device_bulk_line_r5_ws_devices,fix.device.bulk.line r5 ws devices,model_fix_device_bulk_line,cd_rbac_ext.group_ws_devices,1,0,0,0
+access_fix_device_ownership_r5_ws_devices,fix.device.ownership r5 ws devices,model_fix_device_ownership,cd_rbac_ext.group_ws_devices,1,0,0,0
+access_fix_device_ownership_r5_branch_manager,fix.device.ownership r5 branch manager,model_fix_device_ownership,group_device_branch_manager,1,0,0,0
+access_fix_device_population_change_r5_ws_devices,fix.device.population.change r5 ws devices,model_fix_device_population_change,cd_rbac_ext.group_ws_devices,1,0,0,0
+access_fix_device_population_change_r5_branch_manager,fix.device.population.change r5 branch manager,model_fix_device_population_change,group_device_branch_manager,1,0,0,0
+access_fix_device_accessory_r5_admin_read,fix.device.accessory administrator (D6: admins read every register),model_fix_device_accessory,base.group_system,1,0,0,0
+access_fix_device_bulk_line_r5_admin_read,fix.device.bulk.line administrator (D6: admins read every register),model_fix_device_bulk_line,base.group_system,1,0,0,0
+access_fix_device_bulk_load_r5_admin_read,fix.device.bulk.load administrator (D6: admins read every register),model_fix_device_bulk_load,base.group_system,1,0,0,0
+access_fix_device_condition_r5_admin_read,fix.device.condition administrator (D6: admins read every register),model_fix_device_condition,base.group_system,1,0,0,0
+access_fix_device_custody_r5_admin_read,fix.device.custody administrator (D6: admins read every register),model_fix_device_custody,base.group_system,1,0,0,0
+access_fix_device_eol_decision_r5_admin_read,fix.device.eol.decision administrator (D6: admins read every register),model_fix_device_eol_decision,base.group_system,1,0,0,0
+access_fix_device_estate_placement_r5_admin_read,fix.device.estate.placement administrator (D6: admins read every register),model_fix_device_estate_placement,base.group_system,1,0,0,0
+access_fix_device_identity_r5_admin_read,fix.device.identity administrator (D6: admins read every register),model_fix_device_identity,base.group_system,1,0,0,0
+access_fix_device_label_r5_admin_read,fix.device.label administrator (D6: admins read every register),model_fix_device_label,base.group_system,1,0,0,0
+access_fix_device_merge_r5_admin_read,fix.device.merge administrator (D6: admins read every register),model_fix_device_merge,base.group_system,1,0,0,0
+access_fix_device_ownership_r5_admin_read,fix.device.ownership administrator (D6: admins read every register),model_fix_device_ownership,base.group_system,1,0,0,0
+access_fix_device_pm_r5_admin_read,fix.device.pm administrator (D6: admins read every register),model_fix_device_pm,base.group_system,1,0,0,0
+access_fix_device_population_change_r5_admin_read,fix.device.population.change administrator (D6: admins read every register),model_fix_device_population_change,base.group_system,1,0,0,0
+access_fix_device_quality_issue_r5_admin_read,fix.device.quality.issue administrator (D6: admins read every register),model_fix_device_quality_issue,base.group_system,1,0,0,0

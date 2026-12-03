@@ -13,14 +13,10 @@ access_fix_msp_service_report,fix.msp.service.report cab,model_fix_msp_service_r
 access_fix_msp_service_report_cm,fix.msp.service.report change manager,model_fix_msp_service_report,group_msp_change_manager,1,0,0,0
 access_fix_msp_service_report_fin,fix.msp.service.report credit approver,model_fix_msp_service_report,group_msp_credit_approver,1,0,0,0
 access_fix_msp_service_report_eng,fix.msp.service.report engineer,model_fix_msp_service_report,group_msp_engineer,1,1,0,0
-access_fix_msp_runbook,fix.msp.runbook,model_fix_msp_runbook,base.group_user,1,0,0,0
 access_fix_msp_runbook_eng,fix.msp.runbook engineer,model_fix_msp_runbook,group_msp_engineer,1,1,1,1
-access_fix_msp_runbook_run,fix.msp.runbook.run,model_fix_msp_runbook_run,base.group_user,1,0,0,0
 access_fix_msp_runbook_run_eng,fix.msp.runbook.run engineer,model_fix_msp_runbook_run,group_msp_engineer,1,1,1,0
-access_fix_msp_patch_policy,fix.msp.patch.policy,model_fix_msp_patch_policy,base.group_user,1,0,0,0
 access_fix_msp_patch_policy_cab,fix.msp.patch.policy cab,model_fix_msp_patch_policy,group_msp_cab_member,1,1,1,1
 access_fix_msp_patch_policy_cm,fix.msp.patch.policy change manager,model_fix_msp_patch_policy,group_msp_change_manager,1,1,1,1
-access_fix_msp_patch_update,fix.msp.patch.update,model_fix_msp_patch_update,base.group_user,1,0,0,0
 access_fix_msp_patch_update_eng,fix.msp.patch.update engineer,model_fix_msp_patch_update,group_msp_engineer,1,1,1,0
 access_fix_msp_patch_update_cab,fix.msp.patch.update cab,model_fix_msp_patch_update,group_msp_cab_member,1,1,0,0
 access_fix_msp_patch_update_cm,fix.msp.patch.update change manager,model_fix_msp_patch_update,group_msp_change_manager,1,1,0,0
@@ -29,44 +25,29 @@ access_fix_msp_sla_credit_cm,fix.msp.sla.credit change manager,model_fix_msp_sla
 access_fix_msp_sla_credit_eng,fix.msp.sla.credit engineer,model_fix_msp_sla_credit,group_msp_engineer,1,1,1,0
 access_fix_msp_sla_credit_fin,fix.msp.sla.credit approver,model_fix_msp_sla_credit,group_msp_credit_approver,1,1,1,0
 access_fix_msp_sla_credit_dofa4,fix.msp.sla.credit dofa tier 4,model_fix_msp_sla_credit,cd_entity_config.group_dofa_tier_4,1,1,0,0
-access_fix_msp_oncall_shift,fix.msp.oncall.shift,model_fix_msp_oncall_shift,base.group_user,1,0,0,0
 access_fix_msp_oncall_shift_eng,fix.msp.oncall.shift engineer,model_fix_msp_oncall_shift,group_msp_engineer,1,1,1,0
 access_fix_msp_maintenance_window,fix.msp.maintenance.window,model_fix_msp_maintenance_window,base.group_user,1,0,0,0
 access_fix_msp_maintenance_window_cab,fix.msp.maintenance.window cab,model_fix_msp_maintenance_window,group_msp_cab_member,1,1,1,0
 access_fix_msp_maintenance_window_cm,fix.msp.maintenance.window change manager,model_fix_msp_maintenance_window,group_msp_change_manager,1,1,1,0
-access_fix_msp_change_record,fix.msp.change.record,model_fix_msp_change_record,base.group_user,1,0,0,0
 access_fix_msp_change_record_eng,fix.msp.change.record engineer,model_fix_msp_change_record,group_msp_engineer,1,1,1,0
 access_fix_msp_change_record_cab,fix.msp.change.record cab,model_fix_msp_change_record,group_msp_cab_member,1,1,0,0
 access_fix_msp_change_record_cm,fix.msp.change.record change manager,model_fix_msp_change_record,group_msp_change_manager,1,1,0,0
-access_fix_msp_alert_rule,fix.msp.alert.rule,model_fix_msp_alert_rule,base.group_user,1,0,0,0
 access_fix_msp_alert_rule_eng,fix.msp.alert.rule engineer,model_fix_msp_alert_rule,group_msp_engineer,1,1,1,0
-access_fix_msp_backup_job,fix.msp.backup.job,model_fix_msp_backup_job,base.group_user,1,0,0,0
 access_fix_msp_backup_job_eng,fix.msp.backup.job engineer,model_fix_msp_backup_job,group_msp_engineer,1,1,1,0
-access_fix_msp_client_contact,fix.msp.client.contact,model_fix_msp_client_contact,base.group_user,1,0,0,0
 access_fix_msp_client_contact_eng,fix.msp.client.contact engineer,model_fix_msp_client_contact,group_msp_engineer,1,1,1,0
-access_fix_msp_major_incident,fix.msp.major.incident,model_fix_msp_major_incident,base.group_user,1,0,0,0
 access_fix_msp_major_incident_eng,fix.msp.major.incident engineer,model_fix_msp_major_incident,group_msp_engineer,1,1,1,0
-access_fix_msp_service_review,fix.msp.service.review,model_fix_msp_service_review,base.group_user,1,0,0,0
 access_fix_msp_service_review_eng,fix.msp.service.review engineer,model_fix_msp_service_review,group_msp_engineer,1,1,1,0
-access_fix_msp_review_action,fix.msp.review.action,model_fix_msp_review_action,base.group_user,1,0,0,0
 access_fix_msp_review_action_eng,fix.msp.review.action engineer,model_fix_msp_review_action,group_msp_engineer,1,1,1,1
-access_fix_msp_cloud_subscription,fix.msp.cloud.subscription,model_fix_msp_cloud_subscription,base.group_user,1,0,0,0
 access_fix_msp_cloud_subscription_eng,fix.msp.cloud.subscription engineer,model_fix_msp_cloud_subscription,group_msp_engineer,1,1,1,0
-access_fix_msp_dr_plan,fix.msp.dr.plan,model_fix_msp_dr_plan,base.group_user,1,0,0,0
 access_fix_msp_dr_plan_eng,fix.msp.dr.plan engineer,model_fix_msp_dr_plan,group_msp_engineer,1,1,1,0
-access_fix_msp_dr_test,fix.msp.dr.test,model_fix_msp_dr_test,base.group_user,1,0,0,0
 access_fix_msp_dr_test_eng,fix.msp.dr.test engineer,model_fix_msp_dr_test,group_msp_engineer,1,1,1,0
-access_fix_msp_roadmap_item,fix.msp.roadmap.item,model_fix_msp_roadmap_item,base.group_user,1,0,0,0
 access_fix_msp_roadmap_item_eng,fix.msp.roadmap.item engineer,model_fix_msp_roadmap_item,group_msp_engineer,1,1,1,0
-access_fix_msp_onboarding,fix.msp.onboarding,model_fix_msp_onboarding,base.group_user,1,0,0,0
 access_fix_msp_onboarding_eng,fix.msp.onboarding engineer,model_fix_msp_onboarding,group_msp_engineer,1,1,1,0
-access_fix_msp_onboarding_step,fix.msp.onboarding.step,model_fix_msp_onboarding_step,base.group_user,1,0,0,0
 access_fix_msp_onboarding_step_eng,fix.msp.onboarding.step engineer,model_fix_msp_onboarding_step,group_msp_engineer,1,1,1,0
 access_fix_msp_terms_amendment,fix.msp.terms.amendment cab,model_fix_msp_terms_amendment,group_msp_cab_member,1,0,0,0
 access_fix_msp_terms_amendment_cm,fix.msp.terms.amendment change manager,model_fix_msp_terms_amendment,group_msp_change_manager,1,0,0,0
 access_fix_msp_terms_amendment_eng,fix.msp.terms.amendment engineer,model_fix_msp_terms_amendment,group_msp_engineer,1,0,0,0
 access_fix_msp_terms_amendment_fin,fix.msp.terms.amendment credit approver,model_fix_msp_terms_amendment,group_msp_credit_approver,1,0,0,0
-access_fix_msp_alert_pause,fix.msp.alert.pause,model_fix_msp_alert_pause,base.group_user,1,0,0,0
 access_fix_msp_contract_m08_manager,fix.msp.contract M08 contract manager,model_fix_msp_contract,cd_contract_core.group_contract_manager,1,0,0,0
 access_fix_msp_sla_credit_m08_manager,fix.msp.sla.credit M08 contract manager,model_fix_msp_sla_credit,cd_contract_core.group_contract_manager,1,0,0,0
 access_fix_contract_msp_engineer,fix.contract msp engineer,cd_contract_core.model_fix_contract,cd_msp_contract.group_msp_engineer,1,0,0,0
@@ -121,3 +102,27 @@ access_fix_monitored_asset_r3_group_msp_credit_approver,fix.monitored.asset grou
 access_fix_msp_alert_r3_group_msp_cab_member,fix.msp.alert group_msp_cab_member (SVC3-2: reads the device it works),model_fix_msp_alert,group_msp_cab_member,1,0,0,0
 access_fix_msp_alert_r3_group_msp_change_manager,fix.msp.alert group_msp_change_manager (SVC3-2: reads the device it works),model_fix_msp_alert,group_msp_change_manager,1,0,0,0
 access_fix_msp_alert_r3_group_msp_credit_approver,fix.msp.alert group_msp_credit_approver (SVC3-2: reads the device it works),model_fix_msp_alert,group_msp_credit_approver,1,0,0,0
+access_fix_msp_alert_pause_r5_engineer,fix.msp.alert.pause r5 engineer,model_fix_msp_alert_pause,group_msp_engineer,1,0,0,0
+access_fix_msp_alert_pause_r5_cab_member,fix.msp.alert.pause r5 cab member,model_fix_msp_alert_pause,group_msp_cab_member,1,0,0,0
+access_fix_msp_alert_pause_r5_change_manager,fix.msp.alert.pause r5 change manager,model_fix_msp_alert_pause,group_msp_change_manager,1,0,0,0
+access_fix_msp_alert_pause_r5_credit_approver,fix.msp.alert.pause r5 credit approver,model_fix_msp_alert_pause,group_msp_credit_approver,1,0,0,0
+access_fix_msp_patch_policy_r5_engineer,fix.msp.patch.policy r5 engineer (the policy a patch installs under),model_fix_msp_patch_policy,group_msp_engineer,1,0,0,0
+access_fix_msp_alert_pause_r5_admin_read,fix.msp.alert.pause administrator (D6: admins read every register),model_fix_msp_alert_pause,base.group_system,1,0,0,0
+access_fix_msp_alert_rule_r5_admin_read,fix.msp.alert.rule administrator (D6: admins read every register),model_fix_msp_alert_rule,base.group_system,1,0,0,0
+access_fix_msp_backup_job_r5_admin_read,fix.msp.backup.job administrator (D6: admins read every register),model_fix_msp_backup_job,base.group_system,1,0,0,0
+access_fix_msp_change_record_r5_admin_read,fix.msp.change.record administrator (D6: admins read every register),model_fix_msp_change_record,base.group_system,1,0,0,0
+access_fix_msp_client_contact_r5_admin_read,fix.msp.client.contact administrator (D6: admins read every register),model_fix_msp_client_contact,base.group_system,1,0,0,0
+access_fix_msp_cloud_subscription_r5_admin_read,fix.msp.cloud.subscription administrator (D6: admins read every register),model_fix_msp_cloud_subscription,base.group_system,1,0,0,0
+access_fix_msp_dr_plan_r5_admin_read,fix.msp.dr.plan administrator (D6: admins read every register),model_fix_msp_dr_plan,base.group_system,1,0,0,0
+access_fix_msp_dr_test_r5_admin_read,fix.msp.dr.test administrator (D6: admins read every register),model_fix_msp_dr_test,base.group_system,1,0,0,0
+access_fix_msp_major_incident_r5_admin_read,fix.msp.major.incident administrator (D6: admins read every register),model_fix_msp_major_incident,base.group_system,1,0,0,0
+access_fix_msp_onboarding_r5_admin_read,fix.msp.onboarding administrator (D6: admins read every register),model_fix_msp_onboarding,base.group_system,1,0,0,0
+access_fix_msp_onboarding_step_r5_admin_read,fix.msp.onboarding.step administrator (D6: admins read every register),model_fix_msp_onboarding_step,base.group_system,1,0,0,0
+access_fix_msp_oncall_shift_r5_admin_read,fix.msp.oncall.shift administrator (D6: admins read every register),model_fix_msp_oncall_shift,base.group_system,1,0,0,0
+access_fix_msp_patch_policy_r5_admin_read,fix.msp.patch.policy administrator (D6: admins read every register),model_fix_msp_patch_policy,base.group_system,1,0,0,0
+access_fix_msp_patch_update_r5_admin_read,fix.msp.patch.update administrator (D6: admins read every register),model_fix_msp_patch_update,base.group_system,1,0,0,0
+access_fix_msp_review_action_r5_admin_read,fix.msp.review.action administrator (D6: admins read every register),model_fix_msp_review_action,base.group_system,1,0,0,0
+access_fix_msp_roadmap_item_r5_admin_read,fix.msp.roadmap.item administrator (D6: admins read every register),model_fix_msp_roadmap_item,base.group_system,1,0,0,0
+access_fix_msp_runbook_r5_admin_read,fix.msp.runbook administrator (D6: admins read every register),model_fix_msp_runbook,base.group_system,1,0,0,0
+access_fix_msp_runbook_run_r5_admin_read,fix.msp.runbook.run administrator (D6: admins read every register),model_fix_msp_runbook_run,base.group_system,1,0,0,0
+access_fix_msp_service_review_r5_admin_read,fix.msp.service.review administrator (D6: admins read every register),model_fix_msp_service_review,base.group_system,1,0,0,0
