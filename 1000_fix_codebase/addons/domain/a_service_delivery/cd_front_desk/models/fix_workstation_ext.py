@@ -263,6 +263,9 @@ class FixCounterSale(models.Model):
     _description = "Counter Sale"
     # fix.approvable.mixin brings fix.guarded.mixin with it (A02 audit B1)
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "id desc"
 
     # A02 audit B1: a sale carries two approvals, one at a time: the price

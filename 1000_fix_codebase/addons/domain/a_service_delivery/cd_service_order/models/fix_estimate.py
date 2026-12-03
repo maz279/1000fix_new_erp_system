@@ -60,6 +60,9 @@ class FixEstimate(models.Model):
         "fix.dofa.mixin",
         "fix.commercial.document.mixin",
     ]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
 
     # A11 audit P2 (A02 area): the discount DOFA used to be decided by
     # whoever pressed Approve while holding the tier — no request, no named

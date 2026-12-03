@@ -133,6 +133,9 @@ class FixCashShift(models.Model):
     _description = "Cash Shift"
     # fix.approvable.mixin brings fix.guarded.mixin with it (A02 audit B1)
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "shift_date desc, branch_id"
 
     _approval_domain = "cash_variance"

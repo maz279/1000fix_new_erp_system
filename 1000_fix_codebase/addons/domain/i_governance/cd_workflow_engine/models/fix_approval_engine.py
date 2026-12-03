@@ -511,6 +511,10 @@ class FixApprovableMixin(models.AbstractModel):
     _approval_apply_method = None  # the record's own approve method
     _approval_group = None  # xmlid of the deciding group when there is no DOFA tier
     _approval_routed = False  # True: the approve method only runs from a task
+    # ERP readiness round 4: True lets the routed DOFA tier holder's inbox
+    # decision apply under the engine's authority (see _approval_engine_env),
+    # so the tier groups need no write access on the record itself.
+    _approval_tier_engine_applies = False
 
     approval_state = fields.Selection(
         APPROVAL_STATES, string="Approval", default="none", readonly=True, copy=False, index=True
@@ -607,6 +611,52 @@ class FixApprovableMixin(models.AbstractModel):
         if isinstance(task, BaseModel) and task._name == "fix.workflow.task":
             return task
         return self.env["fix.workflow.task"]
+
+    def _approval_engine_env(self):
+        """ERP readiness round 4 (approver edit rights): the record the inbox
+        decision applies to. For a model that opts in
+        (`_approval_tier_engine_applies`) and ONLY when the decision in
+        progress is the routed DOFA tier holder's - the deciding task is
+        pending, assigned to this user and bound to this record's pending
+        request, the request carries a tier and the deciding user (or the
+        absent approver a delegate acts for) holds that tier's group, and
+        neither of them requested, raised or last changed the amount - the
+        record comes back as the engine (sudo, the real user kept as env.user
+        and the task in context). The tier groups then need no write access
+        on the record: they decide from the inbox and never edit it directly.
+        Anyone else gets the record unchanged, in their own rights."""
+        if not self._approval_tier_engine_applies or len(self) != 1 or self.env.su:
+            return self
+        task = self._approval_task().sudo()
+        if not task or task.state != "pending":
+            return self
+        req = self.sudo().approval_request_id
+        if (
+            not req
+            or req.state != "pending"
+            or task.request_id != req
+            or task.res_model != self._name
+            or task.res_id != self.id
+            or (task.assigned_user_id or task.assigned_to_id.user_id) != self.env.user
+            or not req.tier
+        ):
+            return self
+        xmlid = TIER_GROUP.get(req.tier)
+        decider = task.on_behalf_of_id or self.env.user
+        if not xmlid or not decider.has_group(xmlid):
+            return self
+        conflicted = (
+            req.requested_by_id
+            | req.record_creator_id
+            | req.amount_changed_by_id
+            | self.sudo().create_uid
+        )
+        if conflicted & (self.env.user | task.on_behalf_of_id):
+            raise UserError(
+                "Segregation of duties: you requested, raised or changed %s and cannot decide "
+                "its approval." % req.res_name
+            )
+        return self.sudo()
 
     def _approval_authority_user(self):
         """Whose authority covers this decision: the absent approver when a
@@ -1964,6 +2014,10 @@ class FixWorkflowTask(models.Model):
                 record = record.with_context(
                     **{TASK_KEY: task, DECISION_COMMENT_KEY: (comment or "").strip()}
                 )
+                # round 4: the routed tier holder's decision applies as the
+                # engine, never through a write grant on the record
+                if hasattr(record, "_approval_engine_env"):
+                    record = record._approval_engine_env()
                 if req._completed_by(task):
                     record._approval_apply()
                 else:
@@ -1984,6 +2038,12 @@ class FixWorkflowTask(models.Model):
             req = task.request_id.sudo()
             if req and not (comment or "").strip():
                 raise UserError("State why this approval is rejected.")
+            # round 4: judged while the task and request are still pending
+            record = req._record(self.env) if req else None
+            if record:
+                record = record.with_context(**{TASK_KEY: task})
+                if hasattr(record, "_approval_engine_env"):
+                    record = record._approval_engine_env()
             task._decide("rejected", comment)
             if req:
                 req.with_user(self.env.user)._finish(
@@ -1994,9 +2054,8 @@ class FixWorkflowTask(models.Model):
                     comment=comment,
                     record_state="rejected",
                 )
-                record = req._record(self.env)
                 if record:
-                    record.with_context(**{TASK_KEY: task})._approval_on_rejected(comment)
+                    record._approval_on_rejected(comment)
                     # A11 audit E4 (M63-3): a rejected request leaves no stamp.
                     record.sudo()._approval_clear_stamp("rejected in %s" % req.name)
         return self._handed_back_notice(handed)

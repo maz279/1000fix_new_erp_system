@@ -181,6 +181,9 @@ class FixWorkshopJob(models.Model):
     # fix.dofa.mixin brings fix.guarded.mixin (A1) and the DOFA approval used
     # by the BER / scrap write-off (A02 audit M31-9).
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.dofa.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "priority desc, create_date desc"
 
     # A02 audit B1: the BER write-off is decided from the approver's M63

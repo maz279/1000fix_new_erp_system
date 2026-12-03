@@ -99,35 +99,19 @@ access_fix_escalation_event_so_qc,fix.escalation.event so_qc,model_fix_escalatio
 access_fix_escalation_event_so_supervisor,fix.escalation.event so_supervisor,model_fix_escalation_event,group_so_supervisor,1,1,0,0
 access_fix_escalation_event_so_commercial,fix.escalation.event so_commercial,model_fix_escalation_event,group_so_commercial_approver,1,1,0,0
 access_fix_escalation_event_finance,fix.escalation.event finance,model_fix_escalation_event,account.group_account_invoice,1,0,0,0
-access_fix_service_order_dofa_approver,fix.service.order dofa_approver,model_fix_service_order,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_service_order_dofa_approver,fix.service.order dofa_approver,model_fix_service_order,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_work_order_dofa_approver,fix.work.order dofa_approver,model_fix_work_order,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_work_order_part_dofa_approver,fix.work.order.part dofa_approver,model_fix_work_order_part,cd_entity_config.group_dofa_tier_1,1,0,0,0
-access_fix_estimate_dofa_approver,fix.estimate dofa_approver,model_fix_estimate,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_estimate_dofa_approver,fix.estimate dofa_approver,model_fix_estimate,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_estimate_line_dofa_approver,fix.estimate.line dofa_approver,model_fix_estimate_line,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_qc_checklist_dofa_approver,fix.qc.checklist dofa_approver,model_fix_qc_checklist,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_qc_item_dofa_approver,fix.qc.item dofa_approver,model_fix_qc_item,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_service_order_fault_dofa_approver,fix.service.order.fault dofa_approver,model_fix_service_order_fault,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_sla_kpi_instance_dofa_approver,fix.sla.kpi.instance dofa_approver,model_fix_sla_kpi_instance,cd_entity_config.group_dofa_tier_1,1,0,0,0
-access_fix_so_approval_dofa_approver,fix.so.approval dofa_approver,model_fix_so_approval,cd_entity_config.group_dofa_tier_1,1,1,0,0
-access_fix_so_part_exemption_dofa_approver,fix.so.part.exemption dofa_approver,model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_1,1,1,0,0
+access_fix_so_approval_dofa_approver,fix.so.approval dofa_approver,model_fix_so_approval,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_so_part_exemption_dofa_approver,fix.so.part.exemption dofa_approver,model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_escalation_event_dofa_approver,fix.escalation.event dofa_approver,model_fix_escalation_event,cd_entity_config.group_dofa_tier_1,1,0,0,0
 access_fix_service_order_finance_manager,fix.service.order finance manager (credit release),model_fix_service_order,account.group_account_manager,1,1,0,0
-access_fix_estimate_dofa_tier_2_routed,fix.estimate dofa tier 2 (routed approver),model_fix_estimate,cd_entity_config.group_dofa_tier_2,1,1,0,0
-access_fix_estimate_dofa_tier_3_routed,fix.estimate dofa tier 3 (routed approver),model_fix_estimate,cd_entity_config.group_dofa_tier_3,1,1,0,0
-access_fix_estimate_dofa_tier_4_routed,fix.estimate dofa tier 4 (routed approver),model_fix_estimate,cd_entity_config.group_dofa_tier_4,1,1,0,0
-access_fix_estimate_dofa_tier_5_routed,fix.estimate dofa tier 5 (routed approver),model_fix_estimate,cd_entity_config.group_dofa_tier_5,1,1,0,0
-access_fix_service_order_dofa_tier_2_routed,fix.service.order dofa tier 2 (routed approver),model_fix_service_order,cd_entity_config.group_dofa_tier_2,1,1,0,0
-access_fix_service_order_dofa_tier_3_routed,fix.service.order dofa tier 3 (routed approver),model_fix_service_order,cd_entity_config.group_dofa_tier_3,1,1,0,0
-access_fix_service_order_dofa_tier_4_routed,fix.service.order dofa tier 4 (routed approver),model_fix_service_order,cd_entity_config.group_dofa_tier_4,1,1,0,0
-access_fix_service_order_dofa_tier_5_routed,fix.service.order dofa tier 5 (routed approver),model_fix_service_order,cd_entity_config.group_dofa_tier_5,1,1,0,0
-access_fix_so_approval_dofa_tier_2_routed,fix.so.approval dofa tier 2 (routed approver),model_fix_so_approval,cd_entity_config.group_dofa_tier_2,1,1,0,0
-access_fix_so_approval_dofa_tier_3_routed,fix.so.approval dofa tier 3 (routed approver),model_fix_so_approval,cd_entity_config.group_dofa_tier_3,1,1,0,0
-access_fix_so_approval_dofa_tier_4_routed,fix.so.approval dofa tier 4 (routed approver),model_fix_so_approval,cd_entity_config.group_dofa_tier_4,1,1,0,0
-access_fix_so_approval_dofa_tier_5_routed,fix.so.approval dofa tier 5 (routed approver),model_fix_so_approval,cd_entity_config.group_dofa_tier_5,1,1,0,0
-access_fix_so_part_exemption_dofa_tier_2_routed,fix.so.part.exemption dofa tier 2 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_2,1,1,0,0
-access_fix_so_part_exemption_dofa_tier_3_routed,fix.so.part.exemption dofa tier 3 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_3,1,1,0,0
-access_fix_so_part_exemption_dofa_tier_4_routed,fix.so.part.exemption dofa tier 4 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_4,1,1,0,0
-access_fix_so_part_exemption_dofa_tier_5_routed,fix.so.part.exemption dofa tier 5 (routed approver),model_fix_so_part_exemption,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_device_r3_group_so_cashier,fix.device group_so_cashier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_cashier,1,0,0,0
 access_fix_device_r3_group_so_commercial_approver,fix.device group_so_commercial_approver (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_commercial_approver,1,0,0,0
 access_fix_device_r3_group_so_qc_inspector,fix.device group_so_qc_inspector (SVC3-2: reads the device it works),cd_device_registry.model_fix_device,group_so_qc_inspector,1,0,0,0

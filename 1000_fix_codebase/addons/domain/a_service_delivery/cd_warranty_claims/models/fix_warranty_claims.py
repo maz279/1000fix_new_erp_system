@@ -175,6 +175,9 @@ class FixWarrantyClaim(models.Model):
     _name = "fix.warranty.claim"
     _description = "Warranty Claim"
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "created_at desc, id desc"
     # Odoo 19 dropped the legacy constraint tuple list;
     # models.Constraint attributes (migrated by tooling/scripts/migrate-sql-constraints.py)

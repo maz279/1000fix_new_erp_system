@@ -277,6 +277,9 @@ class FixServiceOrder(models.Model):
     # (fix.approvable.mixin, which brings fix.guarded.mixin). The goodwill and
     # rework approvals route through fix.so.approval (A02 audit B1).
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "create_date desc"
 
     _approval_domain = "service_order_entitlement"

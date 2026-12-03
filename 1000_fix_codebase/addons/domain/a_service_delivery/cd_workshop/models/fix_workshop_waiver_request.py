@@ -29,6 +29,9 @@ class FixWorkshopWaiverRequest(models.Model):
     _name = "fix.workshop.waiver.request"
     _description = "Workshop Certification Waiver Request"
     _inherit = ["mail.thread", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "id desc"
 
     _approval_domain = "workshop_cert_waiver"

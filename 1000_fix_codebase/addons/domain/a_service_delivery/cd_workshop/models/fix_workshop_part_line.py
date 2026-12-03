@@ -51,6 +51,9 @@ class FixWorkshopPartLine(models.Model):
     # used for a part beyond the approved estimate (A02 audit B1; the rules
     # are in fix_workshop_part_line_p1p2.py)
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.dofa.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "job_id, id"
 
     def _fix_guarded_fields(self) -> set:

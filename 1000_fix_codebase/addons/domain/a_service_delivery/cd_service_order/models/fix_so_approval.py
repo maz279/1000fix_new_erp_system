@@ -46,6 +46,9 @@ class FixSoApproval(models.Model):
     _name = "fix.so.approval"
     _description = "M01 Approval Request"
     _inherit = ["mail.thread", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "id desc"
 
     _approval_domain = "service_order_approval"

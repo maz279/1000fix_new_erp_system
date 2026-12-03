@@ -723,6 +723,9 @@ class FixProtectionClaimBand(models.Model):
     # the approvable mixin FIRST (it sits in front of the guard mixin; the other
     # order gives Python no consistent method order - see fix.dofa.mixin)
     _inherit = ["fix.approvable.mixin", "fix.protection.claim"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
 
     # FR-WTY-030: above a value band the decision is routed through M63 at
     # the band's DOFA tier; below every band (and with no band configured)

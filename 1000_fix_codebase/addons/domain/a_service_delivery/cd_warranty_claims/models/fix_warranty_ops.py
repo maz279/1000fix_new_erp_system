@@ -28,6 +28,9 @@ class FixWarrantyTransfer(models.Model):
     # ERP readiness (owner decision 4, 30 Nov 2026): the Warranty Officer's
     # approval is a routed M63 request; fix.approvable.mixin brings the guard.
     _inherit = ["mail.thread", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
 
     _approval_domain = "warranty_transfer"
     _approval_apply_method = "action_approve"

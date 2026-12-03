@@ -46,6 +46,9 @@ class FixCashMovement(models.Model):
     # DOFA ladder for it. fix.dofa.mixin carries fix.approvable.mixin (the M63
     # engine's extension) and fix.guarded.mixin.
     _inherit = ["mail.thread", "fix.dofa.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "id desc"
 
     _approval_domain = "cash_movement"

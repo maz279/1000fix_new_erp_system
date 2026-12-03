@@ -41,6 +41,9 @@ class FixWalkinIntake(models.Model):
     _description = "Walk-in Intake"
     # fix.approvable.mixin brings fix.guarded.mixin with it (A02 audit M04-P2)
     _inherit = ["mail.thread", "mail.activity.mixin", "fix.approvable.mixin"]
+    # ERP readiness round 4: the routed DOFA tier holder decides from the
+    # inbox under the engine's authority; the tier groups only read it.
+    _approval_tier_engine_applies = True
     _order = "create_date desc"
 
     # A02 audit M04-P2: a fee waiver is approved from the manager's inbox
