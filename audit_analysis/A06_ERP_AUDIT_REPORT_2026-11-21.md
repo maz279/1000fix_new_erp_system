@@ -410,3 +410,17 @@ guard e7963874d and the M11 pass fix 327932b9c. Verified read-only:
   cd_inventory, cd_import_order, cd_demand_plan, cd_vendor_portal, cd_device_registry and
   cd_fixed_asset_ext match the code. 0 module operations are pending.
 - The SO sequence is no_gap on both databases (next 941 and 1026), unchanged by the guard as expected.
+
+Full run at the live code, 3 Dec. Clean DB `fix_test_a06v5`, cloned from `fix_test_erprdy_int12` and
+upgraded to 4a7d87a22 (`-u all` rc 0, 0 errors). Every A02, A07 and A06 test group passes: 5,582 tests,
+0 failures.
+
+| Group | Tests | Failed |
+|---|---|---|
+| A02: service order, workshop, field service | 880 | 0 |
+| A02: front desk, MSP, warranty, device registry, consignment, data case, subscription | 1,430 | 0 |
+| A07: asset bridge, fixed assets | 226 | 0 |
+| A06: inventory/WMS, import, demand plan, requisition/vendor | 608 / 250 / 171 / 448 | 0 |
+| A06: AP, GL, workspace screens | 279 / 373 / 917 | 0 |
+
+This includes the round-3 role changes (plain users no longer read requisitions, devices and MSP).
