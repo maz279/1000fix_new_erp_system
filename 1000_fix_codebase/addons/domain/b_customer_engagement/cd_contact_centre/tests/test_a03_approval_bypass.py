@@ -272,7 +272,7 @@ class TestApprovalCoversWhatWasApproved:
         assert camp.budget_approved
         camp.with_user(maker).write({"budget": 5000000.0})
         assert not camp.budget_approved and not camp.dofa_approved
-        with pytest.raises(UserError, match="Launch blocked.*Tier 4"):
+        with pytest.raises(UserError, match=r"Launch blocked.*Tier 4"):
             camp.with_user(maker).action_launch()
 
     def test_campaign_tiers_follow_the_ladder_in_force(self, env, make_user):
@@ -655,13 +655,18 @@ class TestDiscountApproval:
         assert seller not in assigned(estimate)  # never routed to themselves
         task = inbox_task(estimate, director)
         assert task, "the Tier-4 director received no inbox task"
-        # blanked after the request, the decision still refuses
-        estimate.with_user(director).dofa_justification = False
+        # blanked after the request (by the seller who works the estimate: the
+        # Tier-4 director reads it and decides from the inbox, never edits it -
+        # ERP readiness round 4), the decision still refuses
+        estimate.with_user(seller).dofa_justification = False
         with pytest.raises(ValidationError, match="justification"), env.cr.savepoint():
             task.with_user(director).action_approve()
         estimate.with_user(
-            director
+            seller
         ).dofa_justification = "Corporate account retention, signed off by sales head."
+        # the director may not edit the estimate directly
+        with pytest.raises(AccessError), env.cr.savepoint():
+            estimate.with_user(director).dofa_justification = "typed by the approver"
         task.with_user(director).action_approve()
         assert estimate.dofa_approved_by == director
         assert estimate.dofa_approved_amount == 40.0
