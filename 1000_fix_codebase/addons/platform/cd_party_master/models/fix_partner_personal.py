@@ -25,6 +25,7 @@
 from odoo import api, models
 from odoo.addons.mail.tools.discuss import Store
 from odoo.fields import Domain
+from odoo.tools import SQL
 
 PERSONAL_FIELDS = frozenset(
     {
@@ -219,6 +220,42 @@ class ResPartnerPersonalFields(models.Model):
         if self._fix_reads_personal():
             return super()._get_mention_suggestions_domain(search)
         return Domain("name", "ilike", search) & Domain("active", "=", True)
+
+    # ---- discuss: the channel-invite search ---------------------------------
+    # Round 4: mail's invite search matched partners by name OR e-mail for
+    # every user, so typing part of an address listed the users whose e-mail
+    # holds it, to someone who may not read e-mails. A non-reader searches by
+    # name only, as the picker and the mention search above already do. The
+    # rest of mail's invite rules are kept as written there.
+    @api.readonly
+    @api.model
+    def _search_for_channel_invite(self, store: Store, search_term, channel_id=None, limit=30):
+        if self._fix_reads_personal():
+            return super()._search_for_channel_invite(store, search_term, channel_id, limit)
+        domain = Domain.AND(
+            [
+                Domain("name", "ilike", search_term),
+                Domain("id", "!=", self.env.user.partner_id.id),
+                Domain("active", "=", True),
+                Domain("user_ids", "!=", False),
+                Domain("user_ids.active", "=", True),
+                Domain("user_ids.share", "=", False),
+            ]
+        )
+        channel = self.env["discuss.channel"]
+        if channel_id:
+            channel = self.env["discuss.channel"].search([("id", "=", int(channel_id))])
+            domain &= Domain("channel_ids", "not in", channel.id)
+            if channel.group_public_id:
+                domain &= Domain("user_ids.all_group_ids", "in", channel.group_public_id.id)
+        query = self._search(domain, limit=limit)
+        query.order = SQL('LOWER(%s), "res_partner"."id"', self._field_to_sql(self._table, "name"))
+        selectable_partners = self.env["res.partner"].browse(query)
+        selectable_partners._search_for_channel_invite_to_store(store, channel)
+        return {
+            "count": self.env["res.partner"].search_count(domain),
+            "partner_ids": selectable_partners.ids,
+        }
 
 
 class MailNotificationPersonalFields(models.Model):
