@@ -286,7 +286,16 @@ def ar_open_items(env, company, as_of=None):
         ("state", "not in", ("draft", "cancelled")),
     ]
     if as_of:
-        inv_domain.append(("invoice_date", "<=", as_of))
+        # round 4 (fin3 ASOF-CANCEL): an invoice cancelled AFTER as_of was
+        # still open on it
+        inv_domain = [
+            ("company_id", "=", company.id),
+            ("state", "!=", "draft"),
+            "|",
+            ("state", "!=", "cancelled"),
+            ("cancelled_date", ">", as_of),
+            ("invoice_date", "<=", as_of),
+        ]
     for inv in env["fix.ar.invoice"].sudo().search(inv_domain):
         # round-2 N2: as of a past day, at the residual of that day
         amount = round(inv._raw_residual_as_of(as_of), 2)
@@ -309,8 +318,18 @@ def ar_open_items(env, company, as_of=None):
         ("posted_move_id", "!=", False),
     ]
     if as_of:
-        # round-2 N2: a receipt applied AFTER as_of was still unapplied then
-        rcp_domain.append(("receipt_date", "<=", as_of))
+        # round-2 N2: a receipt applied AFTER as_of was still unapplied then;
+        # round 4: a receipt reversed AFTER as_of was still live then
+        rcp_domain = [
+            ("company_id", "=", company.id),
+            ("posted_move_id", "!=", False),
+            "|",
+            ("state", "=", "confirmed"),
+            "&",
+            ("state", "=", "reversed"),
+            ("reversed_date", ">", as_of),
+            ("receipt_date", "<=", as_of),
+        ]
     else:
         rcp_domain.append(("unapplied_amount", ">", 0.005))
     for rcp in env["fix.ar.receipt"].sudo().search(rcp_domain):
@@ -745,6 +764,9 @@ class FixArReceipt(models.Model):
     posted_move_id = fields.Many2one("account.move", readonly=True, copy=False)
     gl_note = fields.Char(readonly=True, copy=False)
     reversal_reason = fields.Char(readonly=True)
+    # ERP readiness round 4 (fin3 ASOF-CANCEL): the day the reversal posted.
+    # An as-of view of a day before it still holds the receipt unapplied.
+    reversed_date = fields.Date(string="Reversed On", readonly=True, copy=False, index=True)
 
     RECEIPT_GUARDED = {
         "state",
@@ -752,6 +774,7 @@ class FixArReceipt(models.Model):
         "posted_move_id",
         "gl_note",
         "reversal_reason",
+        "reversed_date",
     }
     # Frozen once the receipt is confirmed: its GL entry carries them
     # (A08 M20-4: the amount was raised to 11,500 after a 1,000 posting).
@@ -833,10 +856,17 @@ class FixArReceipt(models.Model):
         self.ensure_one()
         if not as_of:
             return self.unapplied_amount
-        if self.state == "reversed":
+        if self.state == "reversed" and not self._fix_live_on(as_of):
             return 0.0
         applied = sum(a.amount for a in self.allocation_ids if a._fix_effective_date() <= as_of)
         return self.amount - applied
+
+    def _fix_live_on(self, as_of) -> bool:
+        """Round 4: a receipt reversed AFTER `as_of` was live on it."""
+        self.ensure_one()
+        if self.state == "confirmed":
+            return True
+        return self.state == "reversed" and bool(self.reversed_date) and self.reversed_date > as_of
 
     @api.depends("amount", "allocation_ids.amount", "state")
     def _compute_allocation(self):
@@ -1075,11 +1105,11 @@ class FixArReceipt(models.Model):
                 raise UserError("Receipt has allocations — remove them before reversing")
             if not (reason or "").strip():
                 raise UserError("A reversal reason is required (FR-ARB-027)")
-            note = None
+            note, mirror = None, None
             if rec.posted_move_id:
                 ar = _ar_account(rec.env, rec.company_id, "ar")
                 if ar:
-                    _mirror, note = _post_ar_move(
+                    mirror, note = _post_ar_move(
                         rec.env,
                         rec.company_id,
                         # X5-10: the Dhaka business day, not UTC "today"
@@ -1107,6 +1137,7 @@ class FixArReceipt(models.Model):
                 {
                     "state": "reversed",
                     "reversal_reason": reason[:500],
+                    "reversed_date": mirror.date if mirror else _dhaka_today(),
                     "gl_note": note or rec.gl_note,
                 }
             )

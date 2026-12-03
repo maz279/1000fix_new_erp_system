@@ -268,6 +268,9 @@ class FixArInvoice(models.Model):
         "res.users", string="Cancellation Approved By", readonly=True, copy=False
     )
     cancel_reason = fields.Char(string="Cancellation Reason", readonly=True, copy=False)
+    # ERP readiness round 4 (fin3 ASOF-CANCEL): the day the cancellation
+    # posted. An as-of view of a day before it still holds the invoice open.
+    cancelled_date = fields.Date(string="Cancelled On", readonly=True, copy=False, index=True)
     revenue_account_id = fields.Many2one(
         "account.account",
         string="Credit Account (system invoice)",
@@ -330,6 +333,7 @@ class FixArInvoice(models.Model):
         "issued_by_id",
         "cancelled_by_id",
         "cancel_reason",
+        "cancelled_date",
         "revenue_account_id",
     }
     # Frozen once the invoice is issued (Mushak 6.3 and GL carry them).
@@ -920,6 +924,7 @@ class FixArInvoice(models.Model):
         from .fix_ar_engine import _ar_account, _ar_invoice_journal
 
         for inv in self:
+            cancel_move = None
             if inv.state not in ("draft", "issued"):
                 raise UserError("Only draft/issued invoices can be cancelled")
             if (
@@ -959,7 +964,7 @@ class FixArInvoice(models.Model):
                 debits.append(("vat_output", vat, vat_credit, False))
                 # no 0.00 line; an unconfigured account still refuses the posting
                 debits = [d for d in debits if not d[1] or round(d[2], 2)]
-                inv._post_reversal_gl(
+                cancel_move = inv._post_reversal_gl(
                     "CANCEL INV %s — %s" % (inv.name, reason),
                     debits,
                     [("ar", ar, inv.total_payable, inv.customer_id.id)],
@@ -971,6 +976,9 @@ class FixArInvoice(models.Model):
                     "state": "cancelled",
                     "cancel_reason": reason[:500],
                     "cancelled_by_id": self.env.uid,
+                    "cancelled_date": cancel_move.date
+                    if cancel_move
+                    else dhaka_date(fields.Datetime.now()),
                 }
             )
             publish(
