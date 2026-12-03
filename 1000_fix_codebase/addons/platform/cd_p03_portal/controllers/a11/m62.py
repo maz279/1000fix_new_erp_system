@@ -15,7 +15,7 @@ import datetime
 
 from odoo.exceptions import AccessError
 
-from .m25 import _bi_domain, _read
+from .m25 import _bi_domain, _read, _service_readable
 
 # A11 audit S2 (M62-13): the fields /p03/model/write accepts on each M62
 # surface — exactly what the M62 workspace forms (static/src/a11/m62.js)
@@ -654,25 +654,41 @@ def kpis(env):
     None is honest and renders "—": no measured test yet, no pipeline ever
     succeeded, no entities to cover, or a register the caller may not read.
     """
+    # ERP readiness round 4: the run log, the quality rules and tests and the
+    # retention policies are read by the roles that work them (the Data
+    # Governance Officers; company-wide BI readers read everything). A tile
+    # over a register the caller may not read is withheld (None, "—"), never
+    # an AccessError that takes the page down and never a sudo count.
+    can_runs = _service_readable(env, "fix.data.run")
+    can_quality = _service_readable(env, "fix.data.quality.rule") and _service_readable(
+        env, "fix.data.quality.test"
+    )
+    can_cost = _service_readable(env, "fix.data.retention.policy")
     pipelines = _read(env, "fix.data.pipeline").search(
         _bi_domain(env, "fix.data.pipeline", [("state", "=", "active")])
     )
-    runs = _read(env, "fix.data.run").search(_bi_domain(env, "fix.data.run", []))
-    tests = _read(env, "fix.data.quality.test").search(_bi_domain(env, "fix.data.quality.test", []))
+    runs = (
+        _read(env, "fix.data.run").search(_bi_domain(env, "fix.data.run", [])) if can_runs else None
+    )
+    tests = (
+        _read(env, "fix.data.quality.test").search(_bi_domain(env, "fix.data.quality.test", []))
+        if can_quality
+        else None
+    )
     incidents = _read(env, "fix.data.incident").search(_bi_domain(env, "fix.data.incident", []))
     contracts = _read(env, "fix.data.contract").search(
         _bi_domain(env, "fix.data.contract", [("state", "=", "active")])
     )
     _definitions, certified = _published_metric_definitions(env)
 
-    quality_rows = _quality_rows(env)
+    quality_rows = _quality_rows(env) if can_quality else []
     measured = sum(row["measured"] for row in quality_rows)
     measured_passed = sum(row["passed"] for row in quality_rows)
     # The OLDEST last success = the biggest age among the pipelines that have
     # ever succeeded; None ("never") when none has.
     ages = [row["age_min"] for row in _freshness_rows(env) if isinstance(row["age_min"], int)]
     entities, _lineage, covered = _lineage_counts(env)
-    _cost, cost_total = _cost_rows(env)
+    _cost, cost_total = _cost_rows(env) if can_cost else (None, None)
     # Only a contract whose invariants hold is active: state 'active' AND the
     # producer signature (the seeded unsigned rows are not active contracts).
     signed_contracts = contracts.filtered(lambda c: c.producer_signed_by)
@@ -696,10 +712,16 @@ def kpis(env):
                     and r.started_at >= datetime.datetime.now() - datetime.timedelta(hours=24)
                 )
             )
-        ),
-        "runs_failed": len(runs.filtered(lambda r: r.state == "failed")),
-        "quality_tests": len(tests),
-        "quality_failures": len(tests.filtered(lambda t: not t.passed)),
+        )
+        if runs is not None
+        else None,
+        "runs_failed": len(runs.filtered(lambda r: r.state == "failed"))
+        if runs is not None
+        else None,
+        "quality_tests": len(tests) if tests is not None else None,
+        "quality_failures": len(tests.filtered(lambda t: not t.passed))
+        if tests is not None
+        else None,
         "incidents_open": len(incidents.filtered(lambda i: i.state == "open")),
         "contracts_active": len(signed_contracts),
         "metrics_published": len(certified),

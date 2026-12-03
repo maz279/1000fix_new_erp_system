@@ -986,7 +986,8 @@ def test_m62_50_measured_bank_and_the_registry_are_separate(c):
 
     for code in ("MET-SLA-ATTAIN", "MET-AR-OVERDUE", "MET-WIP-AGE"):
         publish(c, metric(c, suffix=code))
-    uenv = c.env(user=c.plain.id)
+    # round 4: the registry is worked by the Data Governance Officer
+    uenv = c.env(user=c.gov.id)
     before = M25._metrics(uenv)
     registry_before = M.kpis(uenv)["metrics_published"]
     assert registry_before >= 3
@@ -1015,12 +1016,12 @@ def test_m62_51_m62_kpis_are_the_callers_read(c):
             }
         )  # born draft, company B
     activate(c, contract(c, suffix="A"))  # company A's one active contract
-    uenv = c.env(user=c.plain.id)
+    uenv = c.env(user=c.gov.id)  # round 4: the role that works the registry
     visible = uenv["fix.data.contract"].search_count([("state", "=", "active")])
     own = (
         c.env["fix.data.contract"]
         .sudo()
-        .search_count([("state", "=", "active"), ("company_id", "in", c.plain.company_ids.ids)])
+        .search_count([("state", "=", "active"), ("company_id", "in", c.gov.company_ids.ids)])
     )
     assert c.env["fix.data.contract"].sudo().search_count([("company_id", "=", co_b.id)]) == 3
     assert visible == own, "record rules already differ from the caller's companies"
@@ -1032,7 +1033,7 @@ def test_m62_52_quality_failures_kpi_counts_failures_not_good_loads(c):
     healthy loads must not raise the 'Quality Failures' tile."""
     from odoo.addons.cd_p03_portal.controllers.a11 import m62 as M
 
-    uenv = c.env(user=c.plain.id)
+    uenv = c.env(user=c.gov.id)  # round 4: the role that works the registry
     before = M.kpis(uenv)["quality_failures"]
     for _ in range(10):
         dqtest(c, observed_value=99.0)
@@ -1124,7 +1125,9 @@ def _m62(module=None):
 
 
 def _kpis(c, user=None):
-    return _m62().kpis(c.env(user=(user or c.plain).id))
+    # round 4: the tiles are read by the role that works the registry (the
+    # Data Governance Officer); a plain employee's governance tiles are None
+    return _m62().kpis(c.env(user=(user or c.gov).id))
 
 
 def _lineage_table(env, name="KPI lineage"):
@@ -1211,7 +1214,7 @@ def test_m62_60_unmeasurable_tiles_are_none_never_zero(c):
     """No measured test, no successful run, no entity to cover: "—", not 0.
     (Read as a company with no M62 rows, so nothing of company A leaks in.)"""
     co_b = c.env["res.company"].create({"name": "A11M62 KPI Company B"})
-    user_b = _user(c.env, "a11m62_kpi_b", company=co_b)
+    user_b = _user(c.env, "a11m62_kpi_b", extra_groups=(OFFICER,), company=co_b)
     k = _kpis(c, user_b)
     assert k["certified_metrics"] == 0
     assert k["quality_tests_passing"] is None
@@ -1238,7 +1241,7 @@ def test_m62_61_freshness_lag_is_the_oldest_last_success(c):
     k = _kpis(c)
     row = next(
         row
-        for row in _m62().freshness_sla(c.env(user=c.plain.id))["rows"]
+        for row in _m62().freshness_sla(c.env(user=c.gov.id))["rows"]
         if row["pipeline"] == "A11M62-PL"
     )
     assert k["freshness_lag"] == row["age_min"]
@@ -1256,7 +1259,7 @@ def test_m62_62_lineage_coverage_is_edges_over_all_entities(c):
     assert _kpis(c)["lineage_coverage_pct"] == 100.0
     c.env["fix.data.entity"].create({"name": "KPI unlinked"})
     assert _kpis(c)["lineage_coverage_pct"] == 66.7
-    pack = _m62().lineage_coverage(c.env(user=c.plain.id))
+    pack = _m62().lineage_coverage(c.env(user=c.gov.id))
     assert pack["title"].startswith("Lineage Coverage — 2 of 3")
 
 
@@ -1275,7 +1278,7 @@ def test_m62_63_warehouse_cost_is_the_sum_of_active_policies(c):
                 "storage_cost_per_gb": rate,
             }
         )
-    pack = _m62().cost_per_domain(c.env(user=c.plain.id))
+    pack = _m62().cost_per_domain(c.env(user=c.gov.id))
     assert _kpis(c)["warehouse_cost_mtd"] == pack["totals"]["monthly_cost"] == 3840.0
 
 
@@ -1305,7 +1308,7 @@ def test_m62_65_scorecard_names_measured_and_says_why_not(c):
                 "threshold": threshold,
             }
         ).action_measure()
-    pack = _m62().quality_scorecard(c.env(user=c.plain.id))
+    pack = _m62().quality_scorecard(c.env(user=c.gov.id))
     assert {"measured", "manual", "reason"} <= set(pack["cols"])
     row = {r["entity"]: r for r in pack["rows"]}["KPI scorecard"]
     assert (row["rules"], row["tested"], row["measured"], row["manual"]) == (2, 2, 2, 0)
@@ -1325,7 +1328,7 @@ def test_m62_65_scorecard_names_measured_and_says_why_not(c):
             "threshold": 95.0,
         }
     )
-    pack = _m62().quality_scorecard(c.env(user=c.plain.id))
+    pack = _m62().quality_scorecard(c.env(user=c.gov.id))
     rows = {r["entity"]: r for r in pack["rows"]}
     # the fixture entity maps to no model; the new one maps to a table but its
     # rule names no column — each states its own reason, neither looks green
@@ -1399,7 +1402,30 @@ def test_m62_68_pii_is_none_when_the_caller_may_not_read_the_register(c):
         acl.unlink()
         c.env.flush_all()
         c.env.registry.clear_cache()
-        assert _kpis(c)["pii_columns_masked"] is None
+        assert _kpis(c, c.plain)["pii_columns_masked"] is None
     finally:
         # the rollback restores the ACL row; the registry cache must re-read it
         c.env.registry.clear_cache()
+
+
+def test_m62_69_governance_tiles_are_withheld_from_a_non_reader(c):
+    """Round 4 (owner decision 2): the run log, the quality rules / tests and
+    the retention policies are read by the Data Governance Officers only. A
+    caller without read gets their tiles withheld (None) - never an
+    AccessError, never a sudo count - while the officer reads them."""
+    dqtest(c, observed_value=10.0)
+    run(c, rows_read=1, rows_written=1)
+    k = _kpis(c, c.plain)
+    for tile in (
+        "quality_tests_passing",
+        "warehouse_cost_mtd",
+        "runs_24h",
+        "runs_failed",
+        "quality_tests",
+        "quality_failures",
+    ):
+        assert k[tile] is None, tile
+    k = _kpis(c, c.gov)
+    assert k["quality_tests"] >= 1 and k["quality_failures"] >= 1
+    assert k["runs_24h"] is not None and k["runs_failed"] is not None
+    assert k["warehouse_cost_mtd"] is not None
