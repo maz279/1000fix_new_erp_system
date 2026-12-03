@@ -5,7 +5,6 @@ access_fix_knowledge_media,fix.knowledge.media,model_fix_knowledge_media,base.gr
 access_fix_knowledge_bulletin,fix.knowledge.bulletin,model_fix_knowledge_bulletin,base.group_user,1,0,0,0
 access_fix_knowledge_bulletin_recipient,fix.knowledge.bulletin.recipient,model_fix_knowledge_bulletin_recipient,base.group_user,1,1,1,0
 access_fix_knowledge_review_user,fix.knowledge.review user,model_fix_knowledge_review,base.group_user,1,0,0,0
-access_fix_knowledge_capture_user,fix.knowledge.capture user,model_fix_knowledge_capture,base.group_user,1,0,0,0
 access_fix_knowledge_article_version_user,fix.knowledge.article.version user,model_fix_knowledge_article_version,base.group_user,1,0,0,0
 access_fix_knowledge_tree_node_user,fix.knowledge.tree.node user,model_fix_knowledge_tree_node,base.group_user,1,0,0,0
 access_fix_knowledge_library_user,fix.knowledge.library user,model_fix_knowledge_library,base.group_user,1,0,0,0
