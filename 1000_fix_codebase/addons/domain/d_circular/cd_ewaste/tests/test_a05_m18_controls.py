@@ -375,7 +375,9 @@ def test_kpis_and_reports_stay_in_the_users_company(m):
         {"company_id": co_b.id, "period": "2026-01", "due_date": m.today}
     )
     m.env["fix.esg.metric"].compute_period(m.today.strftime("%Y-%m"), co_b)
-    user_b = make_user(env, "clerk_b", company=co_b)
+    # round 4: the other company's counter clerk (the role that works the
+    # e-waste intake and its KPI page), not a plain employee
+    user_b = make_user(env, "clerk_b", ["cd_rbac_ext.group_ws_front_desk"], company=co_b)
     assert other.with_user(user_b).weight_kg == 150.0
     # the clerk's figures do not move by a single kilogram
     assert surf.kpis(cenv) == before_k
