@@ -1,10 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_pipeline,fix.pipeline,model_fix_pipeline,base.group_user,1,0,0,0
-access_fix_crm_sequence,fix.crm.sequence,model_fix_crm_sequence,base.group_user,1,0,0,0
 access_fix_crm_sequence_step,fix.crm.sequence.step,model_fix_crm_sequence_step,base.group_user,1,0,0,0
-access_fix_crm_score_model,fix.crm.score.model,model_fix_crm_score_model,base.group_user,1,0,0,0
-access_fix_crm_score_factor,fix.crm.score.factor,model_fix_crm_score_factor,base.group_user,1,0,0,0
-access_fix_opportunity_team,fix.opportunity.team,model_fix_opportunity_team,base.group_user,1,0,0,0
 access_fix_sales_quota_manager,fix.sales.quota manager,model_fix_sales_quota,sales_team.group_sale_manager,1,1,1,1
 access_fix_account_eligibility_manager,fix.account.eligibility manager,model_fix_account_eligibility,sales_team.group_sale_manager,1,1,1,0
 access_crm_lead_sale_salesman,crm.lead sale salesman,crm.model_crm_lead,sales_team.group_sale_salesman,1,1,1,0
