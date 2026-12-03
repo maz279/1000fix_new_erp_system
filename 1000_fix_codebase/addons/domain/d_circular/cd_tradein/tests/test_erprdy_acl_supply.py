@@ -104,12 +104,14 @@ CASES = [
     ("fix.refurb.writeoff", True, "1110", "cd_tradein.group_tradein_valuation_manager"),
     ("fix.refurb.markdown", True, "1110", "cd_tradein.group_tradein_valuation_manager"),
     ("fix.ewaste.collection", True, "1110", "cd_ewaste.group_ewaste_dispatcher"),
-    ("fix.ewaste.event", True, "1110", "cd_ewaste.group_ewaste_dispatcher"),
+    # round 4 (3 Dec 2026): the e-waste event, corporate disposal and donation
+    # registers moved to the e-waste roles
+    ("fix.ewaste.event", False, "1110", "cd_ewaste.group_ewaste_dispatcher"),
     ("fix.ewaste.collection.point", True, "1110", "cd_ewaste.group_ewaste_dispatcher"),
     ("fix.ewaste.collection.point.limit", True, "1111", "cd_ewaste.group_ewaste_dispatcher"),
-    ("fix.ewaste.corporate.disposal", True, "1110", "cd_ewaste.group_ewaste_dispatcher"),
-    ("fix.ewaste.corporate.disposal.line", True, "1111", "cd_ewaste.group_ewaste_dispatcher"),
-    ("fix.ewaste.donation", True, "1110", "cd_ewaste.group_ewaste_dispatcher"),
+    ("fix.ewaste.corporate.disposal", False, "1110", "cd_ewaste.group_ewaste_dispatcher"),
+    ("fix.ewaste.corporate.disposal.line", False, "1111", "cd_ewaste.group_ewaste_dispatcher"),
+    ("fix.ewaste.donation", False, "1110", "cd_ewaste.group_ewaste_dispatcher"),
     ("fix.data.wipe.request", True, "1110", "cd_data_case.group_data_recovery_operator"),
     ("fix.rental.reservation", True, "1110", "cd_rental_asset.group_rental_fleet_manager"),
     ("fix.rental.damage", True, "1110", "cd_rental_asset.group_rental_fleet_manager"),
