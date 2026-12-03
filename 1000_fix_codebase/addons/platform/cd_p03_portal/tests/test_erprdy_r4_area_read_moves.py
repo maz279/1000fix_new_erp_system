@@ -1,5 +1,5 @@
 # ERP readiness round 4 (3 Dec 2026), owner decision 2: read scope is
-# role-based. The base.group_user READ rows of 98 area-data registers (one
+# role-based. The base.group_user READ rows of 97 area-data registers (one
 # area's transactional, register, log or money records) were dropped; the
 # roles that work each register carry their own rows. The full
 # classification of the base.group_user read rows (reference / area data /
@@ -16,7 +16,6 @@ from odoo.exceptions import AccessError
 _SEQ = itertools.count(1)
 
 MOVED = [
-    ("fix.bi.alert.instance", "base.group_system"),
     ("fix.bi.alert.subscription", "cd_bi_reporting.group_bi_author"),
     ("fix.bi.dashboard", "cd_bi_reporting.group_bi_author"),
     ("fix.bi.distribution.schedule", "cd_bi_reporting.group_bi_author"),

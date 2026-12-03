@@ -27,9 +27,12 @@ access_fix_bi_report_definition_author,fix.bi.report.definition.author,model_fix
 access_fix_bi_report_definition_certifier,fix.bi.report.definition.certifier,model_fix_bi_report_definition,group_bi_certifier,1,1,0,0
 access_fix_bi_report_definition_system,fix.bi.report.definition.system,model_fix_bi_report_definition,base.group_system,1,1,1,1
 access_fix_bi_report_run_system,fix.bi.report.run.system,model_fix_bi_report_run,base.group_system,1,1,1,1
+access_fix_bi_report_run_author,fix.bi.report.run author,model_fix_bi_report_run,group_bi_author,1,0,0,0
+access_fix_bi_report_run_certifier,fix.bi.report.run steward,model_fix_bi_report_run,group_bi_certifier,1,0,0,0
 access_fix_bi_exploration_user,fix.bi.exploration.user,model_fix_bi_exploration,base.group_user,1,0,0,0
 access_fix_bi_exploration_author,fix.bi.exploration.author,model_fix_bi_exploration,group_bi_author,1,1,1,1
 access_fix_bi_exploration_system,fix.bi.exploration.system,model_fix_bi_exploration,base.group_system,1,1,1,1
+access_fix_bi_alert_instance_user,fix.bi.alert.instance.user,model_fix_bi_alert_instance,base.group_user,1,0,0,0
 access_fix_bi_alert_instance_system,fix.bi.alert.instance.system,model_fix_bi_alert_instance,base.group_system,1,1,1,1
 access_fix_bi_embedded_surface_user,fix.bi.embedded.surface.user,model_fix_bi_embedded_surface,base.group_user,1,0,0,0
 access_fix_bi_embedded_surface_author,fix.bi.embedded.surface.author,model_fix_bi_embedded_surface,group_bi_author,1,1,1,0

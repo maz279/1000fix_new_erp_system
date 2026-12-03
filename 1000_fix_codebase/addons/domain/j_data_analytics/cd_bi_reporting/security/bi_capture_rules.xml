@@ -18,4 +18,24 @@
         <field name="groups" eval="[(4, ref('group_bi_certifier'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
     </record>
+    <!-- ERP readiness round 4 (self-service read scope): a raised alert is
+         read by the people it is routed to (recipients, the threshold owner,
+         the escalation contact); the BI authors, stewards and company-wide
+         readers who work M25 read them all. -->
+    <record id="rule_fix_bi_alert_instance_routed" model="ir.rule">
+        <field name="name">fix.bi.alert.instance: the people it is routed to</field>
+        <field name="model_id" ref="model_fix_bi_alert_instance"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">['|', '|', '|', ('alert_id.owner_id', '=', user.id), ('escalated_to_id', '=', user.id), ('alert_id.escalate_to_id', '=', user.id), ('routed_to', 'ilike', user.login)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+    <record id="rule_fix_bi_alert_instance_bi_roles" model="ir.rule">
+        <field name="name">fix.bi.alert.instance: the BI roles read all</field>
+        <field name="model_id" ref="model_fix_bi_alert_instance"/>
+        <field name="groups" eval="[(4, ref('group_bi_author')), (4, ref('group_bi_certifier')), (4, ref('group_bi_company_wide')), (4, ref('base.group_system'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
 </odoo>

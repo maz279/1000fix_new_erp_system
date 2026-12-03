@@ -866,7 +866,10 @@ class FixBiAlertInstance(models.Model):
         user = self.env.user
         if self.env.su:
             return True
-        if user in (self.alert_id.owner_id, self.escalated_to_id, self.alert_id.escalate_to_id):
+        # round 4: the alert definition is the BI roles' register; who it is
+        # routed to is read as the system (a recipient need not read it)
+        alert = self.sudo().alert_id
+        if user in (alert.owner_id, self.sudo().escalated_to_id, alert.escalate_to_id):
             return True
         mails = {m.strip().lower() for m in (self.routed_to or "").split(",") if m.strip()}
         return bool(mails & {(user.login or "").lower(), (user.email or "").lower()})
