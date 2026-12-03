@@ -49,5 +49,25 @@
             <field name="comment">Treasury + IT security authority that puts a payment gateway live or moves it sandbox-to-live through the M63 approval route (P1-4). Ships EMPTY (S7-B7).</field>
         </record>
 
+        <!-- ERP readiness round 4 (self-service read scope): an employee reads
+             only their own announcement acknowledgements; the platform admins
+             read them all (the announcement's counters read them as the system). -->
+        <record id="rule_fix_platform_announcement_ack_own" model="ir.rule">
+            <field name="name">fix.platform.announcement.ack: own acknowledgements</field>
+            <field name="model_id" ref="model_fix_platform_announcement_ack"/>
+            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="domain_force">[('user_id', '=', user.id)]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+        <record id="rule_fix_platform_announcement_ack_admin" model="ir.rule">
+            <field name="name">fix.platform.announcement.ack: platform admins read all</field>
+            <field name="model_id" ref="model_fix_platform_announcement_ack"/>
+            <field name="groups" eval="[(4, ref('cd_entity_config.group_platform_admin')), (4, ref('base.group_system'))]"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+        </record>
+
     </data>
 </odoo>
