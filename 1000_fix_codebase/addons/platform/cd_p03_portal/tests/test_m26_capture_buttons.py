@@ -347,8 +347,12 @@ def test_who_may_capture_the_evidence():
             if ",model_%s," % model.replace(".", "_") in r
         }
 
-    for model in ("fix.ml.fallback.test", "fix.ml.drift.observation", "fix.ml.ai.risk"):
-        assert rows(model)["base.group_user"] == ["1", "0", "0", "0"], model
+    # round 4 (3 Dec 2026): fallback tests and AI risks are read by the ML
+    # roles that work them, no longer by every employee
+    assert rows("fix.ml.drift.observation")["base.group_user"] == ["1", "0", "0", "0"]
+    for model in ("fix.ml.fallback.test", "fix.ml.ai.risk"):
+        assert "base.group_user" not in rows(model), model
+        assert rows(model)["group_ml_data_scientist"][0] == "1", model
     assert rows("fix.ml.fallback.test")["group_ml_model_owner"][2] == "1"
     assert rows("fix.ml.drift.observation")["group_ml_data_scientist"][2] == "1"
     assert rows("fix.ml.ai.risk")["group_ml_model_owner"][:3] == ["1", "1", "1"]

@@ -324,7 +324,7 @@ def test_each_page_captures_every_record_it_covers(m61, no):
     if not wanted:
         assert sub["create"] is None and not [f for f in sub["forms"] if f["opens"]], sub
         return
-    own, *others = wanted
+    own, *_others = wanted
     assert sub["create"] == own, "page %s + New opens %s" % (no, sub["create"])
     chips = {f["id"] for f in sub["forms"] if f["opens"]} | {sub["create"]}
     missing = [form for form in wanted if form not in chips]
@@ -514,8 +514,10 @@ def test_new_models_are_secured():
     assert 'ref="model_fix_knowledge_offline_set"' in own
     user = {r[2]: r[4:8] for r in rows if r[3] == "base.group_user"}
     # evidence is never deleted; versions are never typed; feedback is kept as given
+    # round 4 (3 Dec 2026): a capture is read by the knowledge roles only
+    assert "model_fix_knowledge_capture" not in user
+    assert any(r[2] == "model_fix_knowledge_capture" and r[4] == "1" for r in rows)
     for xmlid in (
-        "model_fix_knowledge_capture",
         "model_fix_knowledge_review",
         "model_fix_knowledge_feedback",
         "model_fix_knowledge_article_version",
