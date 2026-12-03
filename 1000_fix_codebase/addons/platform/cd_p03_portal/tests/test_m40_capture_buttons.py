@@ -464,7 +464,26 @@ def test_list_columns_exist_on_their_models(m40):
         assert not missing, (sid, missing)
 
 
-ROLE_READ_ONLY = ("fix.franchise.royalty", "fix.mdf.fund", "fix.mdf.claim")
+ROLE_READ_ONLY = (
+    "fix.franchise.royalty",
+    "fix.mdf.fund",
+    "fix.mdf.claim",
+    # ERP readiness round 4 (3 Dec 2026): the channel area's registers are
+    # read by the channel roles that work them, not by every employee
+    "fix.partner.programme",
+    "fix.partner.contact.role",
+    "fix.partner.onboarding",
+    "fix.partner.enablement",
+    "fix.brand.obligation",
+    "fix.brand.audit",
+    "fix.partner.engagement",
+    "fix.alliance.scheme",
+    "fix.alliance.eligibility.check",
+    "fix.referral.link",
+    "fix.partner.lead",
+    "fix.reseller.allocation",
+    "fix.franchise.territory",
+)
 
 
 def test_new_models_are_secured():
@@ -478,9 +497,11 @@ def test_new_models_are_secured():
         assert all(r[-1].strip() == "0" for r in rows), model
         plain = [r for r in rows if r[3] == "base.group_user"]
         if model in ROLE_READ_ONLY:
-            # ERP readiness, owner decision 2: the partner money registers are
-            # read by the channel and finance roles, not by every employee
+            # ERP readiness, owner decision 2: the partner money registers (and,
+            # since round 4, the channel registers) are read by the channel
+            # and finance roles, not by every employee - and some role reads
             assert not plain, model
+            assert any(r[4] == "1" for r in rows), model
             continue
         assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
     for model in COMPANY_RULED:
