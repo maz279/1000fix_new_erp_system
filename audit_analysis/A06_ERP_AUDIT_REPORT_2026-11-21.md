@@ -401,3 +401,12 @@ modules with four auditors: 78 findings, 57 fixed, 6 partly fixed, 12 owner-only
   shared one pass, so the second line was refused. The test was red on the old code.
 - Fix: passes are counted (`cd_rate_card/models/fix_price_service.py`). cd_rate_card 150/0;
   cd_service_order, cd_quotation and cd_storefront 760/0. It goes live with round 3 (release lead).
+
+Live, 3 Dec 12:45 local. The release lead deployed round 3: live-release at 4a7d87a22, which contains the N12
+guard e7963874d and the M11 pass fix 327932b9c. Verified read-only:
+- 8069 and 8090 restarted at 12:45 from live-release, with no registry failure, and `/web/login` returns
+  200 on both.
+- On fix_real and fix_dev, the versions of cd_service_order 19.0.2.4.7, cd_rate_card, cd_requisition,
+  cd_inventory, cd_import_order, cd_demand_plan, cd_vendor_portal, cd_device_registry and
+  cd_fixed_asset_ext match the code. 0 module operations are pending.
+- The SO sequence is no_gap on both databases (next 941 and 1026), unchanged by the guard as expected.
