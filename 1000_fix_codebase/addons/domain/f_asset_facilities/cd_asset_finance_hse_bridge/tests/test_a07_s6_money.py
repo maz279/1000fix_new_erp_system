@@ -20,6 +20,7 @@ from odoo.addons.cd_fixed_asset_ext.models.fix_lease import (
     lease_present_value,
     lease_present_value_vector,
 )
+from odoo.addons.cd_fixed_asset_ext.tests.month_end_helpers import running_month_closed
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -515,8 +516,10 @@ def test_lease_books_on_its_branch_and_activation_needs_one(m):
     assert dep and set(_ou(m, dep.line_ids)) == {m.ou2}
 
 
-def test_depreciation_posts_on_each_assets_own_branch(m):
+def test_depreciation_posts_on_each_assets_own_branch(m, monkeypatch):
     """FIN-01: one run, two branches, two dimensions; no branch is refused."""
+    # round 4 "Month-end only": the running month posts after its last business day
+    running_month_closed(monkeypatch, m.env)
     Asset = m.env["fix.fixed.asset"]._guarded()
     period = month_start(m.today)
     a1 = Asset.create(
@@ -783,8 +786,10 @@ def test_disposal_takes_the_sources_asset_and_a_vehicle_needs_the_cfo(m):
     assert disposal._dofa_current_tier() == "tier_4"
 
 
-def test_transfer_moves_cost_and_depreciation_between_branches(m):
+def test_transfer_moves_cost_and_depreciation_between_branches(m, monkeypatch):
     """FIN-13: the acknowledged transfer reclassifies the GL balances."""
+    # round 4 "Month-end only": the running month posts after its last business day
+    running_month_closed(monkeypatch, m.env)
     asset = (
         m.env["fix.fixed.asset"]
         ._guarded()

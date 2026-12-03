@@ -23,6 +23,7 @@ from odoo.exceptions import UserError, ValidationError
 
 from ..models.fix_lease import lease_present_value
 from .conftest import balance, make_user
+from .month_end_helpers import running_month_closed
 
 TIER = "cd_entity_config.group_dofa_tier_%d"
 
@@ -438,11 +439,13 @@ class TestLease:
             lines[0].action_post()
         assert lease.liability_balance == lines[0].closing
 
-    def test_post_due_posts_up_to_this_month(self, m49):
+    def test_post_due_posts_up_to_this_month(self, m49, monkeypatch):
         # see the note on context_today in test_fixed_asset_orm.py
         today = fields.Date.context_today(m49["env"].user) if "env" in m49 else fields.Date.today()
         lease = self._lease(m49, commencement_date=date(today.year, today.month, 1), term_months=6)
         lease.action_activate()
+        # round 4: the running month is due once its last business day has passed
+        running_month_closed(monkeypatch, m49["env"])
         lease.action_post_due()
         assert lease.schedule_line_ids.filtered(lambda ln: ln.state == "posted").mapped(
             "sequence"

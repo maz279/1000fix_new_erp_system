@@ -518,8 +518,12 @@ class FixLease(models.Model):
         return True
 
     def action_post_due(self):
-        """Post every schedule month up to the current (Dhaka) month, in order."""
-        today = month_start(dhaka_today(self.env))
+        """Post every schedule month due, in order: up to the latest month whose
+        depreciation may post (round 4 "Month-end only": the running month once
+        its last business day has passed, else the month before)."""
+        from .fix_asset_depreciation import latest_postable_month
+
+        today = latest_postable_month(self.env)
         for rec in self:
             if rec.state != "active":
                 raise UserError(self.env._("Only active leases post monthly entries."))

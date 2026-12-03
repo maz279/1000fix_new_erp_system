@@ -3,11 +3,12 @@
 # period gate, the authority ladders, and the single fail-closed journal-entry
 # writer every M49 posting goes through (M19's post_with_dimensions).
 import logging
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from dateutil.relativedelta import relativedelta
 from odoo import fields
+from odoo.addons.cd_tax_engine_bd.models.return_logic import FIXED_HOLIDAYS, WEEKEND_WEEKDAYS
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -85,6 +86,43 @@ def dhaka_today(env) -> date:
     """The business day (Asia/Dhaka), whatever the user's or the cron user's
     time zone (A07 D4: the cron user runs on Europe/Brussels)."""
     return fields.Date.context_today(env["res.users"].with_context(tz="Asia/Dhaka"))
+
+
+def last_business_day(env, period: date) -> date:
+    """The last Dhaka business day of the month of `period`: the month end
+    stepped back over the Friday/Saturday weekend, the fixed national holidays
+    and the holidays on the company-wide working calendars (calendars of one
+    branch close only that branch)."""
+    first, day = month_start(period), month_end(period)
+    rows = (
+        env["fix.working.calendar.holiday"]
+        .sudo()
+        .search(
+            [
+                ("calendar_id.branch_id", "=", False),
+                ("calendar_id.active", "=", True),
+                ("date_from", "<=", day),
+                ("date_to", ">=", first),
+            ]
+        )
+    )
+    closed = set()
+    for row in rows:
+        cur = max(row.date_from, first)
+        while cur <= min(row.date_to, day):
+            closed.add(cur)
+            cur += timedelta(days=1)
+    while day > first and (
+        day.weekday() in WEEKEND_WEEKDAYS or day in closed or (day.month, day.day) in FIXED_HOLIDAYS
+    ):
+        day -= timedelta(days=1)
+    return day
+
+
+def first_posting_day(env, period: date) -> date:
+    """Owner decision "Month-end only": a month's depreciation posts only
+    after its last Dhaka business day has passed."""
+    return last_business_day(env, period) + timedelta(days=1)
 
 
 def float_param(env, key):

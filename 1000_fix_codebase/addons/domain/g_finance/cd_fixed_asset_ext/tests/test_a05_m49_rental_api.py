@@ -23,6 +23,8 @@ from odoo.addons.cd_fixed_asset_ext.tests.test_a08_m49_controls import (
 from odoo.addons.cd_fixed_asset_ext.tests.test_a08_m49_operability import relay
 from odoo.exceptions import UserError, ValidationError
 
+from .month_end_helpers import running_month_closed
+
 pytestmark = [pytest.mark.financial]
 
 
@@ -150,7 +152,10 @@ def test_m18_14_collection_carries_device_weight_and_material(c):  # noqa: F811
 
 
 # ------------------------------------------------------------------ FIN-15
-def test_fin15_capitalise_from_source_registers_and_catches_up_depreciation(c):  # noqa: F811
+def test_fin15_capitalise_from_source_registers_and_catches_up_depreciation(
+    c,  # noqa: F811
+    monkeypatch,
+):
     today = c.today
     purchase = (today - relativedelta(months=3)).replace(day=10)
     unit = c.env["res.partner"].create({"name": "A05S4 fleet unit"})
@@ -185,6 +190,9 @@ def test_fin15_capitalise_from_source_registers_and_catches_up_depreciation(c): 
     # the company's month run is still prepared (the scoped catch-up run of
     # this month is not the month run) and charges this month once
     other = seam_asset(c, gross=12000.0, purchase=date(today.year, today.month, 1), life=12)
+    # round 4: the job prepares the running month once its last business day
+    # has passed (before that, the month before)
+    running_month_closed(monkeypatch, c.env)
     prepared = c.env["fix.asset.depreciation.run"]._cron_prepare_monthly_runs()
     book_runs = prepared.filtered(lambda r: r.company_id == c.co and r.book == "book")
     charged = book_runs.line_ids.mapped("asset_id")

@@ -15,15 +15,24 @@
 # state and entries are guarded, lines are written by the run only and never
 # change once posted, future months and closed periods are refused, and a
 # month is held only by a POSTED line.
+#
+# ERP readiness round 4 (owner decision "Month-end only"): a month posts only
+# after its last Dhaka business day has passed. A finance manager may post
+# earlier with a written reason, kept on the run (reason, who, when, chatter);
+# everyone else is refused with the first allowed day. The monthly job
+# prepares the latest month that may post, never the running one early.
 from collections import defaultdict
 
+from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .fix_asset_common import (
+    MANAGER_GROUP,
     USER_GROUP,
     assert_period_open,
     dhaka_today,
+    first_posting_day,
     month_end,
     month_start,
     post_entry,
@@ -32,6 +41,19 @@ from .fix_asset_common import (
 )
 
 BOOKS = [("book", "Accounting Book (IAS 16)"), ("tax", "Tax Book (ITA 2023)")]
+# a caller that posts a run for its own reasons (Accrue Month, a lease month)
+# hands the finance manager's written reason for an early posting this way
+EARLY_REASON_CTX = "fix_depreciation_early_reason"
+
+
+def latest_postable_month(env, today=None):
+    """The latest month whose depreciation may post today: the running
+    month once its last business day has passed, else the month before."""
+    today = today or dhaka_today(env)
+    period = month_start(today)
+    if today < first_posting_day(env, period):
+        period = month_start(period - relativedelta(months=1))
+    return period
 
 
 def tax_depreciation_rate(env, code, on_date, company):
@@ -71,7 +93,7 @@ class FixAssetDepreciationRun(models.Model):
     period_start = fields.Date(
         string="Period (Month)",
         required=True,
-        default=lambda self: month_start(dhaka_today(self.env)),
+        default=lambda self: latest_postable_month(self.env),
         tracking=True,
     )
     asset_ids = fields.Many2many(
@@ -91,20 +113,51 @@ class FixAssetDepreciationRun(models.Model):
     asset_count = fields.Integer(string="Assets Charged", compute="_compute_total", store=True)
     move_ids = fields.Many2many("account.move", string="Journal Entries", readonly=True, copy=False)
     note = fields.Text(string="Run Notes", readonly=True)
+    early_post_reason = fields.Text(
+        string="Early Posting Reason",
+        tracking=True,
+        copy=False,
+        help="Month-end only: a month posts after its last business day. A finance manager "
+        "who must post earlier writes the reason here before posting.",
+    )
+    early_post_by_id = fields.Many2one(
+        "res.users", string="Posted Early By", readonly=True, copy=False
+    )
+    early_post_at = fields.Datetime(string="Posted Early On", readonly=True, copy=False)
 
     def _fix_guarded_fields(self) -> set:
-        return super()._fix_guarded_fields() | {"state", "move_ids", "note"}
+        return super()._fix_guarded_fields() | {
+            "state",
+            "move_ids",
+            "note",
+            "early_post_by_id",
+            "early_post_at",
+        }
 
     def _fix_form_locked_fields(self) -> set:
         locked = super()._fix_form_locked_fields()
         if self and self.state == "posted":
-            locked |= {"book", "period_start", "asset_ids", "operating_unit_id", "company_id"}
+            locked |= {
+                "book",
+                "period_start",
+                "asset_ids",
+                "operating_unit_id",
+                "company_id",
+                "early_post_reason",
+            }
         return locked
 
     def write(self, vals):
         if self and not self._fix_guard_open():
             posted = self.filtered(lambda r: r.state == "posted")
-            scope = {"book", "period_start", "asset_ids", "operating_unit_id", "company_id"}
+            scope = {
+                "book",
+                "period_start",
+                "asset_ids",
+                "operating_unit_id",
+                "company_id",
+                "early_post_reason",
+            }
             if posted and set(vals) & scope:
                 raise UserError(self.env._("A posted depreciation run cannot change."))
         return super().write(vals)
@@ -248,6 +301,7 @@ class FixAssetDepreciationRun(models.Model):
             if not run.line_ids:
                 raise UserError(self.env._("%s has nothing to post.", run.name))
             run._assert_period()
+            run._assert_month_ended()
             if run.book == "book":
                 # RH-1: the entry carries every asset's own branch; posted as
                 # the system after the role check (the caller may hold only
@@ -255,6 +309,53 @@ class FixAssetDepreciationRun(models.Model):
                 run.sudo()._post_book()
             run._guarded().write({"state": "posted"})
         return True
+
+    def _assert_month_ended(self):
+        """Owner decision "Month-end only" (ERP readiness round 4). The month
+        charged is the latest month of the run's lines (a capitalisation
+        catch-up run of the running month charges only closed months). Before
+        that month's last business day has passed, only a finance manager
+        posts, and only with a written reason, which is logged on the run."""
+        self.ensure_one()
+        month = max(self.line_ids.mapped("period_start") or [self.period_start])
+        allowed = first_posting_day(self.env, month)
+        if dhaka_today(self.env) >= allowed:
+            return
+        user = self.env.user
+        if not user.has_group(MANAGER_GROUP):
+            raise UserError(
+                self.env._(
+                    "Depreciation posts at month end only: %(month)s may post from %(day)s, after "
+                    "its last business day. A finance manager may post it earlier with a written "
+                    "reason.",
+                    month=month.strftime("%Y-%m"),
+                    day=allowed.strftime("%d %b %Y"),
+                )
+            )
+        reason = (self.env.context.get(EARLY_REASON_CTX) or self.early_post_reason or "").strip()
+        if len(reason) < 10:
+            raise UserError(
+                self.env._(
+                    "%(month)s may post from %(day)s. To post it earlier write the reason "
+                    "(at least 10 characters) in Early Posting Reason.",
+                    month=month.strftime("%Y-%m"),
+                    day=allowed.strftime("%d %b %Y"),
+                )
+            )
+        now = fields.Datetime.now()
+        if reason != (self.early_post_reason or "").strip():
+            self.write({"early_post_reason": reason})
+        self._guarded().write({"early_post_by_id": user.id, "early_post_at": now})
+        self.sudo().message_post(
+            body=self.env._(
+                "Posted before month end by %(user)s on %(when)s (allowed from %(day)s). "
+                "Reason: %(reason)s",
+                user=user.name,
+                when=fields.Datetime.to_string(now),
+                day=allowed.strftime("%d %b %Y"),
+                reason=reason,
+            )
+        )
 
     def _post_book(self):
         """A07 FIN-01 (2026-11-20): the charge is posted on each asset's own
@@ -320,8 +421,9 @@ class FixAssetDepreciationRun(models.Model):
         for company in self.env["res.company"].sudo().search([]):
             if not Asset.search_count([("company_id", "=", company.id), ("state", "=", "active")]):
                 continue
-            today = fields.Date.context_today(self.with_context(tz="Asia/Dhaka"))
-            period = month_start(today)
+            # Round 4 "Month-end only": the latest month that may post, so
+            # the job never prepares the running month before it ends
+            period = latest_postable_month(self.env)
             Run = self.sudo().with_company(company)
             for book, _label in BOOKS:
                 if Run.search_count(

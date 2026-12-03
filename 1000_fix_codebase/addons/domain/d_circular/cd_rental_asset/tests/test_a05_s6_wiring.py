@@ -19,6 +19,7 @@ from datetime import timedelta
 import pytest
 from dateutil.relativedelta import relativedelta
 from odoo.addons.cd_fixed_asset_ext.models.fix_asset_common import PARAM_RESALE_STOCK
+from odoo.addons.cd_fixed_asset_ext.tests.month_end_helpers import running_month_closed
 from odoo.addons.cd_fixed_asset_ext.tests.test_a08_m49_controls import (
     Ctx,
     _approve,
@@ -329,8 +330,10 @@ def test_three_month_rental_invoice_defers_the_hire_and_releases_it_by_day(c):
 
 
 # ============================================================ 1c / 1d retirement
-def test_book_value_is_m49s_when_the_unit_is_capitalised(c):
+def test_book_value_is_m49s_when_the_unit_is_capitalised(c, monkeypatch):
     m = _m49(c)
+    # round 4 "Month-end only": the running month posts after its last business day
+    running_month_closed(monkeypatch, c.env)
     fa = _fleet_asset(c, m)
     straight = c.asset.sudo().net_book_value
     assert c.asset.sudo()._book_value() == fa._fix_book_value() == 36000.0
@@ -398,8 +401,10 @@ def test_retire_to_intake_carrying_value_equals_the_stock_debit(c):
     assert fa.state == "disposed" and c.asset.sudo()._book_value() == 0.0
 
 
-def test_disposal_posting_another_value_than_the_intake_is_refused(c):
+def test_disposal_posting_another_value_than_the_intake_is_refused(c, monkeypatch):
     m = _m49(c)
+    # round 4 "Month-end only": the running month posts after its last business day
+    running_month_closed(monkeypatch, c.env)
     fa = _fleet_asset(c, m)
     ret = _retire(c, "resale")
     disposal = ret.disposal_id.sudo()

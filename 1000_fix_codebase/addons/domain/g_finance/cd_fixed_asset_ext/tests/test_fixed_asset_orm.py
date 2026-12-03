@@ -19,6 +19,7 @@ from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 
 from .conftest import balance, fixture_ou
+from .month_end_helpers import running_month_closed
 
 pytestmark = [pytest.mark.financial]
 
@@ -143,7 +144,7 @@ class TestFixedAsset:
         (event,) = _events(env, "asset.capitalized", asset.id)
         assert event["gross"] == 120000.0 and event["move_id"] == asset.acquisition_move_id.id
 
-    def test_accrue_month_posts_gl_and_is_idempotent(self, m49):
+    def test_accrue_month_posts_gl_and_is_idempotent(self, m49, monkeypatch):
         """Defect fixed: the accrual only published an event — no GL entry
         and no protection against a second accrual in the same month."""
         env, acc = m49["env"], m49["accounts"]
@@ -156,6 +157,8 @@ class TestFixedAsset:
         with pytest.raises(UserError, match="Only ACTIVE assets accrue"), env.cr.savepoint():
             asset.action_accrue_month()
         asset.action_activate()
+        # round 4: the running month posts once its last business day has passed
+        running_month_closed(monkeypatch, env)
         asset.action_accrue_month()
         line = asset.depreciation_line_ids
         assert (line.book, line.period_start, line.amount, line.state) == (

@@ -29,6 +29,8 @@ from odoo.addons.cd_gl_ext.tests.routing_helpers import (
 from odoo.addons.cd_workflow_engine.tests.approval_helpers import approve_via_inbox, assigned
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .month_end_helpers import running_month_closed
+
 REFUSED = (UserError, ValidationError, AccessError)
 ACC = "account.group_account_user"
 MGR = "account.group_account_manager"
@@ -855,11 +857,13 @@ def test_m49_60_lease_state_forged_refused(c):
     _refused(lease.with_user(c.acc1).write, {"state": "active"}, match="cannot be set directly")
 
 
-def test_m49_61_future_lease_months_refused(c):
+def test_m49_61_future_lease_months_refused(c, monkeypatch):
     # commences this Dhaka month: only its first month is due, the rest are future
     this_month = datetime.now(ZoneInfo("Asia/Dhaka")).date().replace(day=1)
     lease = _lease(c, commencement_date=this_month)
     lease.with_user(c.acc1).action_activate()
+    # round 4: the running month posts once its last business day has passed
+    running_month_closed(monkeypatch, c.env)
     _refused(lease.schedule_line_ids.with_user(c.acc1).action_post, match="not yet reached")
     lease.with_user(c.acc1).action_post_due()  # the due month only
     posted = lease.schedule_line_ids.filtered(lambda ln: ln.state == "posted")

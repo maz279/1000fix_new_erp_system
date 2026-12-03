@@ -15,6 +15,7 @@ import subprocess
 from unittest import mock
 
 import pytest
+from odoo.addons.cd_fixed_asset_ext.tests.month_end_helpers import running_month_closed
 from odoo.addons.cd_gl_ext.tests.routing_helpers import (
     approve_routed,
 )
@@ -424,8 +425,11 @@ class FakeRequest:
         self.env = env
 
 
-def test_generic_endpoints_serve_m49(m49_data):
+def test_generic_endpoints_serve_m49(m49_data, monkeypatch):
     env = m49_data["env"]
+    # round 4 "Month-end only": Accrue Month posts the running month once its
+    # last business day has passed
+    running_month_closed(monkeypatch, env)
     with mock.patch.object(api, "request", FakeRequest(env)):
         ctrl = api.P03GenericApiController()
         res = ctrl.model_records(
