@@ -375,7 +375,11 @@ def test_new_models_are_secured():
         # any employee reports a defect (spec §13 R10-R12/R16); the rest is
         # the Fleet Officer's, and a plain employee only reads it
         want = ["1", "1", "1", "0"] if model == "fix.vehicle.defect" else ["1", "0", "0", "0"]
-        assert plain and plain[0][4:8] == want, model
+        if not plain:
+            # ERP readiness round 5 (4 Dec 2026): or read by the roles that work it only
+            assert any(r[4] == "1" for r in rows), model
+        else:
+            assert plain[0][4:8] == want, model
 
 
 def test_the_new_file_loads_after_the_models_it_extends():

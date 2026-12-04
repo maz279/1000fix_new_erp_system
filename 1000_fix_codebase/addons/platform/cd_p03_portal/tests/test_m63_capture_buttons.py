@@ -422,7 +422,9 @@ def test_new_models_are_secured():
         # nobody deletes one; a plain user only reads
         assert all(r[-1].strip() == "0" for r in rows), "%s: nobody deletes" % model
         plain = [r for r in rows if r[3] == "base.group_user"]
-        assert plain and all(r[5:8] == ["0", "0", "0"] for r in plain), plain
+        # ERP readiness round 5 (4 Dec 2026): or read by the roles that work it only
+        assert all(r[5:8] == ["0", "0", "0"] for r in plain), plain
+        assert any(r[4] == "1" for r in rows), model
     # a simulation and an intervention are evidence: nobody writes one
     for model in ("fix_rule_simulation", "fix_workflow_intervention"):
         rows = [r.split(",") for r in acl.splitlines() if ",model_%s," % model in r]

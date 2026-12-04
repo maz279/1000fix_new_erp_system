@@ -352,7 +352,9 @@ def test_new_models_are_secured():
         # nobody may delete; a plain employee only reads
         assert all(r[-1].strip() == "0" for r in rows), model
         plain = [r for r in rows if r[3] == "base.group_user"]
-        assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
+        # ERP readiness round 5 (4 Dec 2026): or read by the roles that work it only
+        assert not plain or plain[0][4:8] == ["1", "0", "0", "0"], model
+        assert any(r[4] == "1" for r in rows), model
         assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
 
 

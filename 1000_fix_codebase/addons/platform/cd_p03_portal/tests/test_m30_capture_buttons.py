@@ -436,7 +436,9 @@ def test_new_models_have_access_rows_and_company_rules():
         assert ",%s,cd_entity_config.group_platform_admin," % ref in acl, model
         assert 'ref="%s"' % ref in rules, model
         users = [line for line in acl.splitlines() if ",%s,base.group_user," % ref in line]
-        if model in NEW_MODELS:
+        # round 5 (4 Dec 2026): change freezes and runbooks are the platform
+        # administrators' registers, no longer read by every user
+        if model in NEW_MODELS or model in ("fix.change.freeze", "fix.runbook"):
             assert not users, "%s is readable by every user" % model
         else:
             assert users and users[0].strip().endswith(",1,0,0,0"), model

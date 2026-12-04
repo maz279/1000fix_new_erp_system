@@ -349,7 +349,8 @@ def test_who_may_capture_the_evidence():
 
     # round 4 (3 Dec 2026): fallback tests and AI risks are read by the ML
     # roles that work them, no longer by every employee
-    assert rows("fix.ml.drift.observation")["base.group_user"] == ["1", "0", "0", "0"]
+    # round 5 (4 Dec 2026): drift observations are read by the ML roles too
+    assert "base.group_user" not in rows("fix.ml.drift.observation")
     for model in ("fix.ml.fallback.test", "fix.ml.ai.risk"):
         assert "base.group_user" not in rows(model), model
         assert rows(model)["group_ml_data_scientist"][0] == "1", model

@@ -191,9 +191,13 @@ def test_access_rows_and_isolation_rules_are_declared():
     for model in [*NEW, "fix.cc.qa.calibration.line"]:
         assert by_model.get("model_" + model.replace(".", "_")), model
     # configuration is the supervisor's: agents read it only
-    for model in ("fix_cc_oncall_rota", "fix_cc_notif_throttle"):
+    for model in ("fix_cc_notif_throttle",):
         user = [r for r in by_model["model_" + model] if r["group_id:id"] == "base.group_user"]
         assert user and user[0]["perm_write"] == "0" and user[0]["perm_create"] == "0", model
+    # round 5 (4 Dec 2026): the on-call rota is the supervisors' register
+    rota = by_model["model_fix_cc_oncall_rota"]
+    assert not [r for r in rota if r["group_id:id"] == "base.group_user"]
+    assert [r for r in rota if r["group_id:id"] == SUPERVISOR and r["perm_read"] == "1"]
     rules = (CC / "security" / "fix_isolation_rules.xml").read_text(encoding="utf-8")
     for model in NEW:
         assert 'ref="model_%s"' % model.replace(".", "_") in rules, model

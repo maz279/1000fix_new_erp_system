@@ -439,7 +439,11 @@ def test_new_models_are_secured():
             assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
             continue
         want = ["1", "1", "1", "0"] if model in branch_records else ["1", "0", "0", "0"]
-        assert plain and plain[0][4:8] == want, model
+        if not plain:
+            # ERP readiness round 5 (4 Dec 2026): or read by the roles that work it only
+            assert any(r[4] == "1" for r in rows), model
+        else:
+            assert plain[0][4:8] == want, model
         if model != "fix.site.type.profile":  # a profile is estate-wide
             assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
 

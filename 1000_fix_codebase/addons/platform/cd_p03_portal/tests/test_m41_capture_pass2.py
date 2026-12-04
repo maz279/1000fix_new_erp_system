@@ -264,7 +264,9 @@ def test_new_registers_are_served_and_secured(model):
     if model == "fix.wms.rf.journal":  # scan payloads: supervisors and IT only
         assert not plain, "a plain employee reads the RF journal"
     else:
-        assert plain and plain[0][4:8] == ["1", "0", "0", "0"], model
+        # ERP readiness round 5 (4 Dec 2026): or read by the roles that work it only
+        assert not plain or plain[0][4:8] == ["1", "0", "0", "0"], model
+        assert any(r[4] == "1" for r in rows), model
     if model != "fix.wms.handling.unit.line":  # an open unit's content line may be removed
         assert all(r[-1].strip() == "0" for r in rows), "%s may be deleted" % model
     assert 'ref="%s"' % xmlid in rules, "%s has no company rule" % model
