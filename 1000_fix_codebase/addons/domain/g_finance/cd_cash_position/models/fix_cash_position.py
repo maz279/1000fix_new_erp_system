@@ -676,11 +676,19 @@ class FixPaymentExecution(models.Model):
                 # naming of the paying wallet on a payroll MFS execution
                 # that left with none configured — treasury records which
                 # wallet the provider paid from, before Confirm Bank.
+                # round 6 (PPL4 NEW-2): also the paying BANK journal a payroll
+                # BEFTN file was sent with none matching its originating
+                # account ("Set it and press Confirm Bank"), and by the
+                # finance manager too (account manager does not imply the
+                # accountant group in Odoo 19)
                 first_wallet = (
                     changed == ["journal_id"]
                     and pay.payroll_released
                     and not pay.journal_id
-                    and self.env.user.has_group(GROUP_ACCOUNTANT)
+                    and (
+                        self.env.user.has_group(GROUP_ACCOUNTANT)
+                        or self.env.user.has_group("account.group_account_manager")
+                    )
                 )
                 if (
                     pay.state not in ("pending", "prepared")
@@ -1456,6 +1464,12 @@ class FixPaymentExecution(models.Model):
                 "releaser %s." % (self.name, self.sent_by_id.name)
             )
 
+    def _fix_clearing_lines(self, debit, amount):
+        """The debit side of the payment entry: one line on the payee. The
+        payroll treasury bridge splits it per employee."""
+        self.ensure_one()
+        return [(debit, "Payment %s" % self.name, amount, 0.0, self.partner_id)]
+
     def _confirm_executed(self, source, statement_line=None, reference=None, entry_date=None):
         """The bank confirmed the debit: post Dr liability / Cr bank for the
         RELEASED amount and publish payment.executed (exactly once).
@@ -1474,7 +1488,13 @@ class FixPaymentExecution(models.Model):
                 "%s is '%s': only a sent payment is confirmed." % (self.name, self.state)
             )
         if source == "payroll_return":
-            trusted = self.env.su or self.env.user.has_group(GROUP_ACCOUNTANT)
+            # round 6 (PPL4 NEW-2): the finance manager confirms too (account
+            # manager does not imply the accountant group in Odoo 19)
+            trusted = (
+                self.env.su
+                or self.env.user.has_group(GROUP_ACCOUNTANT)
+                or self.env.user.has_group("account.group_account_manager")
+            )
             if not (self.payroll_released and trusted and (reference or "").strip()):
                 raise UserError(
                     "The payroll return confirmation runs only from the imported return "
@@ -1515,7 +1535,9 @@ class FixPaymentExecution(models.Model):
                 entry_date or fields.Date.context_today(self),
                 "PAY %s — %s" % (self.name, self.payee),
                 [
-                    (debit, "Payment %s" % self.name, amount, 0.0, self.partner_id),
+                    # round 6 (PPL4 NEW-3): a payroll payment clears the net
+                    # payable per EMPLOYEE (the partner each payslip credited)
+                    *self._fix_clearing_lines(debit, amount),
                     (bank, "Paid %s" % self.payee, 0.0, amount, self.partner_id),
                 ],
                 source="treasury",

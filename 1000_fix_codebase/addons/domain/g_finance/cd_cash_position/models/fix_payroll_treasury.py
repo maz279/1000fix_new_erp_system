@@ -200,6 +200,48 @@ class FixPaymentExecutionPayroll(models.Model):
             return self.env["account.account"]
         return company.sudo().payroll_net_payable_account_id
 
+    def _fix_clearing_lines(self, debit, amount):
+        """Round 6 (PPL4 NEW-3): the payroll accrual credits the net salary
+        payable once per EMPLOYEE (ERP readiness D9); a single partnerless
+        debit on confirmation left every employee's payable open beside a
+        partnerless debit. The clearing debit is split by the employees the
+        source run credited, when they add up to what the bank paid (a
+        return-netted or re-issued file keeps one line)."""
+        lines = super()._fix_clearing_lines(debit, amount)
+        if not self.payroll_released or not debit:
+            return lines
+        doc = self._payroll_clearing_source()
+        move = doc.gl_move_id if doc and "gl_move_id" in doc._fields else None
+        if not move or move.state != "posted":
+            return lines
+        by_partner = {}
+        for line in move.line_ids.filtered(
+            lambda ln: ln.account_id == debit and ln.partner_id and ln.credit > 0
+        ):
+            by_partner[line.partner_id] = by_partner.get(line.partner_id, 0.0) + line.credit
+        if not by_partner or abs(sum(by_partner.values()) - amount) > 0.005:
+            return lines
+        return [
+            (debit, "Payment %s - %s" % (self.name, partner.name), round(value, 2), 0.0, partner)
+            for partner, value in sorted(by_partner.items(), key=lambda kv: kv[0].id)
+        ]
+
+    def _payroll_clearing_source(self):
+        """The run whose accrual this payroll payment clears (period, off-cycle
+        or bonus run), or None (a re-issue, a file without one)."""
+        self.ensure_one()
+        if self.source_model not in ("fix.beftn.batch", "fix.mfs.disbursement"):
+            return None
+        if self.source_model not in self.env:
+            return None
+        doc = self.env[self.source_model].sudo().browse(self.source_id).exists()
+        if not doc or ("reissue_return_id" in doc._fields and doc.reissue_return_id):
+            return None
+        for fname in ("period_id", "offcycle_id", "bonus_run_id"):
+            if fname in doc._fields and doc[fname]:
+                return doc[fname]
+        return None
+
     def _payroll_bank_journal(self, company, account_no):
         """The company bank journal whose account is the file's originating
         account; empty when none or several match (never guessed)."""
