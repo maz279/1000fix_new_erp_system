@@ -715,15 +715,22 @@ class FixCodSettlement(models.Model):
 
     @api.model
     def _open_cod_orders(self, rider, company):
-        """Delivered COD orders of this rider not yet in a live settlement."""
-        orders = self.env["fix.storefront.order"].search(
-            [
-                ("company_id", "=", company.id),
-                ("payment_rail", "=", "cod"),
-                ("state", "not in", ("cancelled", "draft")),
-                ("carrier_consignment_id.rider_id", "=", rider.id),
-                ("carrier_consignment_id.state", "=", "delivered"),
-            ]
+        """Delivered COD orders of this rider not yet in a live settlement.
+        ERP readiness round 5: storefront orders are read by the storefront
+        roles only; the settlement's own access (the treasury roles) is the
+        check, the order lookup is a system read."""
+        orders = (
+            self.env["fix.storefront.order"]
+            .sudo()
+            .search(
+                [
+                    ("company_id", "=", company.id),
+                    ("payment_rail", "=", "cod"),
+                    ("state", "not in", ("cancelled", "draft")),
+                    ("carrier_consignment_id.rider_id", "=", rider.id),
+                    ("carrier_consignment_id.state", "=", "delivered"),
+                ]
+            )
         )
         settled = self.search(
             [("company_id", "=", company.id), ("state", "!=", "disputed")]

@@ -814,8 +814,11 @@ def test_deployment_wiring(w):
     ):
         sub = Consumer.search([("event_type", "=", etype), ("model", "=", model)])
         assert sub and sub.method == method and hasattr(env[model], method)
-    assert env.ref("cd_partner.access_fix_referral").perm_write is False
-    assert env.ref("cd_partner.access_fix_referral").perm_create is False
+    # ERP readiness round 5: the referral register left base.group_user (read
+    # by the channel and referral roles); no role writes it by hand either
+    assert not env.ref("cd_partner.access_fix_referral", raise_if_not_found=False)
+    officer_row = env.ref("cd_partner.access_fix_referral_officer")
+    assert officer_row.perm_read and not officer_row.perm_unlink
     from odoo.addons.cd_p03_portal.controllers.a04 import m40
 
     assert "action_raise_invoice" in m40.SURFACES["fix.franchise.royalty"]["actions"]

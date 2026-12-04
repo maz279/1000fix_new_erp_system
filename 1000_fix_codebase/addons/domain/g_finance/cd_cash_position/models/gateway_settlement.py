@@ -561,13 +561,20 @@ class FixGatewaySettlementLine(models.Model):
                 if self.batch_id.provider in ("bkash", "nagad", "rocket", "upay", "sslcommerz")
                 else [("payment_rail", "!=", "cod")]
             )
-            orders = self.env["fix.storefront.order"].search(
-                [
-                    ("company_id", "=", company.id),
-                    ("payment_ref", "=ilike", trx),
-                    ("state", "in", ("paid", "dispatched", "delivered")),
-                    *rail_domain,
-                ]
+            # Round 5: storefront orders are storefront-role data; matching a
+            # gateway line to its order is a system read after the batch's
+            # own access check.
+            orders = (
+                self.env["fix.storefront.order"]
+                .sudo()
+                .search(
+                    [
+                        ("company_id", "=", company.id),
+                        ("payment_ref", "=ilike", trx),
+                        ("state", "in", ("paid", "dispatched", "delivered")),
+                        *rail_domain,
+                    ]
+                )
             )
             return [("fix.storefront.order", o.id, o.name, o.total_amount) for o in orders]
         return []

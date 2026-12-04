@@ -54,7 +54,7 @@ def live_cod_orders(env, company, exclude=None):
     """Storefront orders already counted by a live COD settlement of the
     company: a rider settlement or a courier remittance that is not disputed.
     `exclude` is the settlement / remittance asking (it does not count)."""
-    orders = env["fix.storefront.order"]
+    orders = env["fix.storefront.order"].sudo()  # round 5: system read
     for model in ("fix.cod.settlement", "fix.courier.remittance"):
         if model not in env:
             continue

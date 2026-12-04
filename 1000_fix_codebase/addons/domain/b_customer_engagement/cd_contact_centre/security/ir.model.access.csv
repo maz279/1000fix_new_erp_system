@@ -8,7 +8,6 @@ access_fix_cc_routing,fix.cc.routing.rule,model_fix_cc_routing_rule,base.group_u
 access_fix_cc_ivr,fix.cc.ivr.flow,model_fix_cc_ivr_flow,base.group_user,1,0,0,0
 access_fix_cc_template,fix.cc.notif.template,model_fix_cc_notif_template,base.group_user,1,0,0,0
 access_fix_cc_qa_supervisor,fix.cc.qa.evaluation supervisor,model_fix_cc_qa_evaluation,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_wfm,fix.cc.wfm.shift,model_fix_cc_wfm_shift,base.group_user,1,0,0,0
 access_fix_assistant_dialogue_sup,fix.assistant.dialogue supervisor,model_fix_assistant_dialogue,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_assistant_dialogue_sys,fix.assistant.dialogue system,model_fix_assistant_dialogue,base.group_system,1,1,1,1
 access_fix_assistant_rag,fix.assistant.rag.source,model_fix_assistant_rag_source,base.group_user,1,0,0,0
@@ -16,13 +15,10 @@ access_fix_assistant_rag_sup,fix.assistant.rag.source supervisor,model_fix_assis
 access_fix_assistant_rag_sys,fix.assistant.rag.source system,model_fix_assistant_rag_source,base.group_system,1,1,1,1
 access_fix_assistant_guardrail,fix.assistant.guardrail,model_fix_assistant_guardrail,base.group_user,1,0,0,0
 access_fix_assistant_guardrail_sup,fix.assistant.guardrail supervisor,model_fix_assistant_guardrail,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_assistant_dataset,fix.assistant.dataset,model_fix_assistant_dataset,base.group_user,1,0,0,0
 access_fix_assistant_dataset_mgr,fix.assistant.dataset manager,model_fix_assistant_dataset,cd_entity_config.group_dofa_tier_3,1,1,1,1
-access_fix_notif_provider,fix.notif.provider,model_fix_notif_provider,base.group_user,1,0,0,0
 access_fix_notif_provider_mgr,fix.notif.provider manager,model_fix_notif_provider,cd_entity_config.group_dofa_tier_2,1,1,1,1
 access_fix_cc_presence_status,fix.cc.presence.status,model_fix_cc_presence_status,base.group_user,1,0,0,0
 access_fix_cc_capacity_profile,fix.cc.capacity.profile,model_fix_cc_capacity_profile,base.group_user,1,0,0,0
-access_fix_cc_capacity_assignment,fix.cc.capacity.assignment,model_fix_cc_capacity_assignment,base.group_user,1,0,0,0
 access_fix_routing_workstream,fix.routing.workstream,model_fix_routing_workstream,base.group_user,1,0,0,0
 access_fix_routing_ruleset,fix.routing.ruleset,model_fix_routing_ruleset,base.group_user,1,0,0,0
 access_fix_routing_bullseye_ring,fix.routing.bullseye.ring,model_fix_routing_bullseye_ring,base.group_user,1,0,0,0
@@ -36,11 +32,9 @@ access_fix_cc_qa_criterion,fix.cc.qa.criterion,model_fix_cc_qa_criterion,base.gr
 access_fix_assistant_intent_candidate_sup,fix.assistant.intent.candidate supervisor,model_fix_assistant_intent_candidate,cd_contact_centre.group_cc_supervisor,1,1,0,0
 access_fix_assistant_intent_candidate_sys,fix.assistant.intent.candidate system,model_fix_assistant_intent_candidate,base.group_system,1,1,1,1
 access_fix_assistant_intent_candidate_mgr,fix.assistant.intent.candidate manager,model_fix_assistant_intent_candidate,cd_entity_config.group_dofa_tier_3,1,1,1,1
-access_fix_assistant_llm_provider,fix.assistant.llm.provider,model_fix_assistant_llm_provider,base.group_user,1,0,0,0
 access_fix_assistant_llm_provider_mgr,fix.assistant.llm.provider manager,model_fix_assistant_llm_provider,cd_entity_config.group_dofa_tier_3,1,1,1,1
 access_fix_assistant_entity,fix.assistant.entity,model_fix_assistant_entity,base.group_user,1,0,0,0
 access_fix_assistant_entity_sup,fix.assistant.entity supervisor,model_fix_assistant_entity,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_assistant_action_authority,fix.assistant.action.authority,model_fix_assistant_action_authority,base.group_user,1,0,0,0
 access_fix_assistant_action_authority_sup,fix.assistant.action.authority supervisor,model_fix_assistant_action_authority,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_assistant_handoff_trigger,fix.assistant.handoff.trigger,model_fix_assistant_handoff_trigger,base.group_user,1,0,0,0
 access_fix_assistant_handoff_trigger_sup,fix.assistant.handoff.trigger supervisor,model_fix_assistant_handoff_trigger,cd_contact_centre.group_cc_supervisor,1,1,1,1
@@ -49,9 +43,7 @@ access_fix_assistant_entity_sys,fix.assistant.entity system,model_fix_assistant_
 access_fix_assistant_action_authority_sys,fix.assistant.action.authority system,model_fix_assistant_action_authority,base.group_system,1,1,1,1
 access_fix_assistant_handoff_trigger_sys,fix.assistant.handoff.trigger system,model_fix_assistant_handoff_trigger,base.group_system,1,1,1,1
 access_fix_cc_callback_sup,fix.cc.callback supervisor,model_fix_cc_callback,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_oncall_rota,fix.cc.oncall.rota,model_fix_cc_oncall_rota,base.group_user,1,0,0,0
 access_fix_cc_oncall_rota_sup,fix.cc.oncall.rota supervisor,model_fix_cc_oncall_rota,cd_contact_centre.group_cc_supervisor,1,1,1,1
-access_fix_cc_contact_forecast,fix.cc.contact.forecast,model_fix_cc_contact_forecast,base.group_user,1,0,0,0
 access_fix_cc_contact_forecast_sup,fix.cc.contact.forecast supervisor,model_fix_cc_contact_forecast,cd_contact_centre.group_cc_supervisor,1,1,1,1
 access_fix_cc_notif_throttle,fix.cc.notif.throttle,model_fix_cc_notif_throttle,base.group_user,1,0,0,0
 access_fix_cc_notif_throttle_sup,fix.cc.notif.throttle supervisor,model_fix_cc_notif_throttle,cd_contact_centre.group_cc_supervisor,1,1,1,1
@@ -141,3 +133,11 @@ access_fix_cc_agent_state_r3_admin_read,fix.cc.agent.state administrator (D6: ad
 access_fix_cc_agent_state_log_r3_admin_read,fix.cc.agent.state.log administrator (D6: admins read every register),model_fix_cc_agent_state_log,base.group_system,1,0,0,0
 access_fix_routing_workitem_r3_admin_read,fix.routing.workitem administrator (D6: admins read every register),model_fix_routing_workitem,base.group_system,1,0,0,0
 access_fix_conversation_r3_admin_read,fix.conversation administrator (D6: admins read every register),model_fix_conversation,base.group_system,1,0,0,0
+access_fix_assistant_action_authority_r5_agent,fix.assistant.action.authority r5 cc agent (reads what the assistant may do on their console),model_fix_assistant_action_authority,cd_contact_centre.group_cc_agent,1,0,0,0
+access_fix_assistant_dataset_r5_admin_read,fix.assistant.dataset administrator (D6: admins read every register),model_fix_assistant_dataset,base.group_system,1,0,0,0
+access_fix_assistant_llm_provider_r5_admin_read,fix.assistant.llm.provider administrator (D6: admins read every register),model_fix_assistant_llm_provider,base.group_system,1,0,0,0
+access_fix_cc_capacity_assignment_r5_admin_read,fix.cc.capacity.assignment administrator (D6: admins read every register),model_fix_cc_capacity_assignment,base.group_system,1,0,0,0
+access_fix_cc_contact_forecast_r5_admin_read,fix.cc.contact.forecast administrator (D6: admins read every register),model_fix_cc_contact_forecast,base.group_system,1,0,0,0
+access_fix_cc_oncall_rota_r5_admin_read,fix.cc.oncall.rota administrator (D6: admins read every register),model_fix_cc_oncall_rota,base.group_system,1,0,0,0
+access_fix_cc_wfm_shift_r5_admin_read,fix.cc.wfm.shift administrator (D6: admins read every register),model_fix_cc_wfm_shift,base.group_system,1,0,0,0
+access_fix_notif_provider_r5_admin_read,fix.notif.provider administrator (D6: admins read every register),model_fix_notif_provider,base.group_system,1,0,0,0

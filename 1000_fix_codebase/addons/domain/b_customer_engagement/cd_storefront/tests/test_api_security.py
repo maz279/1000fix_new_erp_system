@@ -43,7 +43,22 @@ def world(odoo_env):
     bob = users.create(
         {"name": "Bob", "login": "bob@sec.test", "group_ids": [Command.set([portal.id])]}
     )
-    staff = users.create({"name": "Staff", "login": "staff@sec.test"})
+    # ERP readiness round 5: internal staff who act for a customer hold the
+    # assisted-sales role (storefront orders are no longer read by every user)
+    staff = users.create(
+        {
+            "name": "Staff",
+            "login": "staff@sec.test",
+            "group_ids": [
+                Command.set(
+                    [
+                        env.ref("base.group_user").id,
+                        env.ref("cd_storefront.group_fix_storefront_assisted_sales").id,
+                    ]
+                )
+            ],
+        }
+    )
     product = env["product.template"].create(
         {"name": "Sec Charger", "list_price": 100.0, "sale_ok": True}
     )

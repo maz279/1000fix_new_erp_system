@@ -136,15 +136,21 @@ def _events(w, etype, rec):
 
 
 # ============================================================ partner
-def test_a_plain_user_reads_but_cannot_create_or_onboard(w):
+def test_a_plain_user_neither_reads_nor_creates_nor_onboards(w):
+    """ERP readiness round 5 (owner decision 2): the channel partner register
+    is read by the channel roles, the Tier-3 deciders, the rebate approvers
+    and billing - a plain employee is refused it altogether."""
     with pytest.raises(REFUSED), w.env.cr.savepoint():
         _partner(w, user=w.clerk)
     p = _partner(w)
-    assert p.with_user(w.clerk).read(["masked_phone", "masked_nid"])
+    with pytest.raises(AccessError), w.env.cr.savepoint():
+        p.with_user(w.clerk).read(["masked_phone", "masked_nid"])
     with pytest.raises(REFUSED), w.env.cr.savepoint():
         p.with_user(w.clerk).write({"state": "onboarded"})
-    with pytest.raises(UserError, match="Channel Manager"), w.env.cr.savepoint():
+    with pytest.raises(REFUSED), w.env.cr.savepoint():
         p.with_user(w.clerk).action_onboard()
+    # the channel officer still reads it (masked)
+    assert p.with_user(w.officer).read(["masked_phone", "masked_nid"])
 
 
 @pytest.mark.parametrize(

@@ -152,7 +152,9 @@ def test_f5_terms_and_client_approval_need_a_role_and_another_person(w):
     cart = _cart(w)
     cart.sudo().write({"terms_method": "checkbox"})
     plain = _mk(w.env, "a4b4_plain2")
-    with pytest.raises(UserError, match="role"), w.env.cr.savepoint():
+    # round 5: a plain employee no longer reads carts at all (refused at the
+    # read, before the role check)
+    with pytest.raises((UserError, AccessError)), w.env.cr.savepoint():
         cart.with_user(plain).action_record_terms()
     with pytest.raises(UserError, match="captured cart"), w.env.cr.savepoint():
         cart.with_user(w.clerk).action_record_terms()
@@ -291,7 +293,9 @@ class TestDeployment:
                 ]
             )
         )
-        assert acl and not any(acl.mapped("perm_create")) and not any(acl.mapped("perm_write"))
+        # ERP readiness round 5 (owner decision 2): base.group_user holds no row
+        # on carts any more - the assisted-sales role (and the portal) work them
+        assert not acl
         from odoo.addons.cd_p03_portal.controllers.a04 import m38
 
         acts = m38.SURFACES["fix.storefront.order"]["actions"]

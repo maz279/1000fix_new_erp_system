@@ -1,15 +1,9 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_storefront_cart,fix.storefront.cart,model_fix_storefront_cart,base.group_user,1,0,0,0
-access_fix_storefront_cart_line,fix.storefront.cart.line,model_fix_storefront_cart_line,base.group_user,1,0,0,0
-access_fix_storefront_order,fix.storefront.order,model_fix_storefront_order,base.group_user,1,0,0,0
-access_fix_storefront_order_line,fix.storefront.order.line,model_fix_storefront_order_line,base.group_user,1,0,0,0
-access_fix_storefront_return,fix.storefront.return,model_fix_storefront_return,base.group_user,1,0,0,0
 access_fix_storefront_cart_portal,fix.storefront.cart,model_fix_storefront_cart,base.group_portal,1,0,0,0
 access_fix_storefront_cart_line_portal,fix.storefront.cart.line,model_fix_storefront_cart_line,base.group_portal,1,0,0,0
 access_fix_storefront_order_portal,fix.storefront.order,model_fix_storefront_order,base.group_portal,1,0,0,0
 access_fix_storefront_order_line_portal,fix.storefront.order.line,model_fix_storefront_order_line,base.group_portal,1,0,0,0
 access_fix_storefront_return_portal,fix.storefront.return,model_fix_storefront_return,base.group_portal,1,0,0,0
-access_fix_storefront_rma,fix.storefront.rma,model_fix_storefront_rma,base.group_user,1,0,0,0
 access_fix_storefront_slot,fix.storefront.slot,model_fix_storefront_slot,base.group_user,1,0,0,0
 access_fix_storefront_order_operator,fix.storefront.order operator,model_fix_storefront_order,group_fix_storefront_operator,1,1,0,0
 access_fix_storefront_return_operator,fix.storefront.return operator,model_fix_storefront_return,group_fix_storefront_operator,1,1,1,0
@@ -24,25 +18,17 @@ access_fix_storefront_content_user,fix.storefront.content user,model_fix_storefr
 access_fix_storefront_content_merchandiser,fix.storefront.content merchandiser,model_fix_storefront_content,group_fix_storefront_merchandiser,1,1,1,0
 access_fix_storefront_collection_user,fix.storefront.collection user,model_fix_storefront_collection,base.group_user,1,0,0,0
 access_fix_storefront_collection_merchandiser,fix.storefront.collection merchandiser,model_fix_storefront_collection,group_fix_storefront_merchandiser,1,1,1,0
-access_fix_storefront_cod_rule_user,fix.storefront.cod.rule user,model_fix_storefront_cod_rule,base.group_user,1,0,0,0
 access_fix_storefront_cod_rule_payment,fix.storefront.cod.rule payment,model_fix_storefront_cod_rule,group_fix_storefront_payment_officer,1,1,1,0
-access_fix_stock_exposure_policy_user,fix.stock.exposure.policy user,model_fix_stock_exposure_policy,base.group_user,1,0,0,0
 access_fix_stock_exposure_policy_operator,fix.stock.exposure.policy operator,model_fix_stock_exposure_policy,group_fix_storefront_operator,1,1,1,0
 access_fix_storefront_return_policy_user,fix.storefront.return.policy user,model_fix_storefront_return_policy,base.group_user,1,0,0,0
 access_fix_storefront_return_policy_operator,fix.storefront.return.policy operator,model_fix_storefront_return_policy,group_fix_storefront_operator,1,1,1,0
-access_fix_storefront_corporate_account_user,fix.storefront.corporate.account user,model_fix_storefront_corporate_account,base.group_user,1,0,0,0
 access_fix_storefront_corporate_account_operator,fix.storefront.corporate.account operator,model_fix_storefront_corporate_account,group_fix_storefront_operator,1,1,1,0
-access_fix_storefront_order_change_user,fix.storefront.order.change user,model_fix_storefront_order_change,base.group_user,1,0,0,0
 access_fix_storefront_order_change_operator,fix.storefront.order.change operator,model_fix_storefront_order_change,group_fix_storefront_operator,1,1,1,0
-access_fix_storefront_recovery_attempt_user,fix.storefront.recovery.attempt user,model_fix_storefront_recovery_attempt,base.group_user,1,0,0,0
-access_fix_storefront_service_booking_user,fix.storefront.service.booking user,model_fix_storefront_service_booking,base.group_user,1,0,0,0
 access_fix_storefront_service_booking_operator,fix.storefront.service.booking operator,model_fix_storefront_service_booking,group_fix_storefront_operator,1,1,1,0
 access_fix_storefront_cart_assisted,fix.storefront.cart assisted,model_fix_storefront_cart,group_fix_storefront_assisted_sales,1,1,1,0
 access_fix_storefront_cart_line_assisted,fix.storefront.cart.line assisted,model_fix_storefront_cart_line,group_fix_storefront_assisted_sales,1,1,1,1
-access_fix_storefront_return_line,fix.storefront.return.line,model_fix_storefront_return_line,base.group_user,1,0,0,0
 access_fix_storefront_return_line_portal,fix.storefront.return.line portal,model_fix_storefront_return_line,base.group_portal,1,0,0,0
 access_fix_storefront_return_line_operator,fix.storefront.return.line operator,model_fix_storefront_return_line,group_fix_storefront_operator,1,1,1,1
-access_fix_storefront_promotion_use,fix.storefront.promotion.use,model_fix_storefront_promotion_use,base.group_user,1,0,0,0
 access_fix_storefront_order_change_fix_storefront_manager,fix.storefront.order.change fix storefront manager,model_fix_storefront_order_change,cd_storefront.group_fix_storefront_manager,1,0,1,0
 access_fix_storefront_recovery_attempt_fix_storefront_operator,fix.storefront.recovery.attempt fix storefront operator,model_fix_storefront_recovery_attempt,cd_storefront.group_fix_storefront_operator,1,1,1,0
 access_fix_storefront_recovery_attempt_fix_storefront_manager,fix.storefront.recovery.attempt fix storefront manager,model_fix_storefront_recovery_attempt,cd_storefront.group_fix_storefront_manager,1,1,1,0
@@ -65,3 +51,30 @@ access_fix_device_component_r3_group_fix_storefront_operator,fix.device.componen
 access_fix_device_identifier_r3_group_fix_storefront_assisted_sales,fix.device.identifier group_fix_storefront_assisted_sales (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_storefront_assisted_sales,1,0,0,0
 access_fix_device_identifier_r3_group_fix_storefront_manager,fix.device.identifier group_fix_storefront_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_storefront_manager,1,0,0,0
 access_fix_device_identifier_r3_group_fix_storefront_operator,fix.device.identifier group_fix_storefront_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_storefront_operator,1,0,0,0
+access_fix_storefront_order_r5_assisted,fix.storefront.order r5 assisted sales,model_fix_storefront_order,group_fix_storefront_assisted_sales,1,0,0,0
+access_fix_storefront_order_r5_refund_approver,fix.storefront.order r5 refund approver,model_fix_storefront_order,group_fix_storefront_refund_approver,1,0,0,0
+access_fix_storefront_order_line_r5_operator,fix.storefront.order.line r5 operator,model_fix_storefront_order_line,group_fix_storefront_operator,1,0,0,0
+access_fix_storefront_order_line_r5_payment,fix.storefront.order.line r5 payment officer,model_fix_storefront_order_line,group_fix_storefront_payment_officer,1,0,0,0
+access_fix_storefront_order_line_r5_refund_approver,fix.storefront.order.line r5 refund approver,model_fix_storefront_order_line,group_fix_storefront_refund_approver,1,0,0,0
+access_fix_storefront_order_line_r5_assisted,fix.storefront.order.line r5 assisted sales,model_fix_storefront_order_line,group_fix_storefront_assisted_sales,1,0,0,0
+access_fix_storefront_promotion_use_r5_operator,fix.storefront.promotion.use r5 operator,model_fix_storefront_promotion_use,group_fix_storefront_operator,1,0,0,0
+access_fix_storefront_promotion_use_r5_payment,fix.storefront.promotion.use r5 payment officer,model_fix_storefront_promotion_use,group_fix_storefront_payment_officer,1,0,0,0
+access_fix_storefront_promotion_use_r5_merchandiser,fix.storefront.promotion.use r5 merchandiser,model_fix_storefront_promotion_use,group_fix_storefront_merchandiser,1,0,0,0
+access_fix_storefront_return_line_r5_refund_approver,fix.storefront.return.line r5 refund approver,model_fix_storefront_return_line,group_fix_storefront_refund_approver,1,0,0,0
+access_fix_storefront_return_line_r5_payment,fix.storefront.return.line r5 payment officer,model_fix_storefront_return_line,group_fix_storefront_payment_officer,1,0,0,0
+access_fix_storefront_cart_r5_operator,fix.storefront.cart r5 operator (records terms and the client's approval),model_fix_storefront_cart,group_fix_storefront_operator,1,0,0,0
+access_fix_storefront_cart_line_r5_operator,fix.storefront.cart.line r5 operator,model_fix_storefront_cart_line,group_fix_storefront_operator,1,0,0,0
+access_fix_stock_exposure_policy_r5_admin_read,fix.stock.exposure.policy administrator (D6: admins read every register),model_fix_stock_exposure_policy,base.group_system,1,0,0,0
+access_fix_storefront_cart_r5_admin_read,fix.storefront.cart administrator (D6: admins read every register),model_fix_storefront_cart,base.group_system,1,0,0,0
+access_fix_storefront_cart_line_r5_admin_read,fix.storefront.cart.line administrator (D6: admins read every register),model_fix_storefront_cart_line,base.group_system,1,0,0,0
+access_fix_storefront_cod_rule_r5_admin_read,fix.storefront.cod.rule administrator (D6: admins read every register),model_fix_storefront_cod_rule,base.group_system,1,0,0,0
+access_fix_storefront_corporate_account_r5_admin_read,fix.storefront.corporate.account administrator (D6: admins read every register),model_fix_storefront_corporate_account,base.group_system,1,0,0,0
+access_fix_storefront_order_r5_admin_read,fix.storefront.order administrator (D6: admins read every register),model_fix_storefront_order,base.group_system,1,0,0,0
+access_fix_storefront_order_change_r5_admin_read,fix.storefront.order.change administrator (D6: admins read every register),model_fix_storefront_order_change,base.group_system,1,0,0,0
+access_fix_storefront_order_line_r5_admin_read,fix.storefront.order.line administrator (D6: admins read every register),model_fix_storefront_order_line,base.group_system,1,0,0,0
+access_fix_storefront_promotion_use_r5_admin_read,fix.storefront.promotion.use administrator (D6: admins read every register),model_fix_storefront_promotion_use,base.group_system,1,0,0,0
+access_fix_storefront_recovery_attempt_r5_admin_read,fix.storefront.recovery.attempt administrator (D6: admins read every register),model_fix_storefront_recovery_attempt,base.group_system,1,0,0,0
+access_fix_storefront_return_r5_admin_read,fix.storefront.return administrator (D6: admins read every register),model_fix_storefront_return,base.group_system,1,0,0,0
+access_fix_storefront_return_line_r5_admin_read,fix.storefront.return.line administrator (D6: admins read every register),model_fix_storefront_return_line,base.group_system,1,0,0,0
+access_fix_storefront_rma_r5_admin_read,fix.storefront.rma administrator (D6: admins read every register),model_fix_storefront_rma,base.group_system,1,0,0,0
+access_fix_storefront_service_booking_r5_admin_read,fix.storefront.service.booking administrator (D6: admins read every register),model_fix_storefront_service_booking,base.group_system,1,0,0,0

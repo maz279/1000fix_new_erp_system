@@ -1,5 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_campaign,fix.campaign,model_fix_campaign,base.group_user,1,0,0,0
 access_fix_campaign_journey,fix.campaign.journey,model_fix_campaign_journey,base.group_user,1,0,0,0
 access_fix_campaign_trigger,fix.campaign.trigger,model_fix_campaign_trigger,base.group_user,1,0,0,0
 access_fix_campaign_ad,fix.campaign.ad,model_fix_campaign_ad,base.group_user,1,0,0,0
@@ -51,3 +50,4 @@ access_fix_attribution_result_marketing_officer,fix.attribution.result marketing
 access_fix_campaign_capacity_check_capacity_override,fix.campaign.capacity.check capacity override,model_fix_campaign_capacity_check,cd_campaign.group_capacity_override,1,1,0,0
 access_fix_notif_delivery_marketing_officer,fix.notif.delivery marketing officer,cd_contact_centre.model_fix_notif_delivery,cd_campaign.group_marketing_officer,1,0,0,0
 access_fix_notif_delivery_marketing_manager,fix.notif.delivery marketing manager,cd_contact_centre.model_fix_notif_delivery,cd_campaign.group_marketing_manager,1,0,0,0
+access_fix_campaign_r5_admin_read,fix.campaign administrator (D6: admins read every register),model_fix_campaign,base.group_system,1,0,0,0

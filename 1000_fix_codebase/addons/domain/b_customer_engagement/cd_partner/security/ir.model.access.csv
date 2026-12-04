@@ -1,14 +1,10 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_partner,fix.partner,model_fix_partner,base.group_user,1,0,0,0
-access_fix_referral,fix.referral,model_fix_referral,base.group_user,1,0,0,0
 access_fix_partner_portal,fix.partner,model_fix_partner,group_fix_partner_portal,1,0,0,0
 access_fix_referral_portal,fix.referral,model_fix_referral,group_fix_partner_portal,1,0,0,0
-access_fix_partner_authorisation,fix.partner.authorisation,model_fix_partner_authorisation,base.group_user,1,0,0,0
 access_fix_partner_rebate_read_officer,fix.partner.rebate read officer,model_fix_partner_rebate,group_fix_channel_officer,1,0,0,0
 access_fix_partner_rebate_read_kyc,fix.partner.rebate read kyc,model_fix_partner_rebate,group_fix_channel_kyc_officer,1,0,0,0
 access_fix_partner_rebate_read_rebapprover,fix.partner.rebate read rebapprover,model_fix_partner_rebate,group_fix_rebate_approver,1,0,0,0
 access_fix_partner_rebate_read_finance,fix.partner.rebate read finance,model_fix_partner_rebate,account.group_account_invoice,1,0,0,0
-access_fix_partner_conflict,fix.partner.conflict,model_fix_partner_conflict,base.group_user,1,0,0,0
 access_fix_partner_officer,fix.partner officer,model_fix_partner,group_fix_channel_officer,1,1,1,0
 access_fix_partner_authorisation_officer,fix.partner.authorisation officer,model_fix_partner_authorisation,group_fix_channel_officer,1,1,1,0
 access_fix_partner_deal_officer,fix.partner.deal officer,model_fix_partner_deal,group_fix_channel_officer,1,1,1,0
@@ -65,3 +61,13 @@ access_fix_partner_rate_change_tier3,fix.partner.rate.change tier 3,model_fix_pa
 access_fix_partner_conflict_fix_channel_manager,fix.partner.conflict fix channel manager,model_fix_partner_conflict,cd_partner.group_fix_channel_manager,1,1,1,0
 access_fix_campaign_channel_officer,fix.campaign channel officer,cd_campaign.model_fix_campaign,cd_partner.group_fix_channel_officer,1,1,0,0
 access_fix_campaign_channel_manager,fix.campaign channel manager,cd_campaign.model_fix_campaign,cd_partner.group_fix_channel_manager,1,1,0,0
+access_fix_partner_r5_dofa_tier_3,fix.partner r5 dofa tier 3 (conflict ruling / erasure),model_fix_partner,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_partner_r5_rebate_approver,fix.partner r5 rebate approver,model_fix_partner,group_fix_rebate_approver,1,0,0,0
+access_fix_partner_r5_referral_manager,fix.partner r5 referral manager,model_fix_partner,group_fix_referral_manager,1,0,0,0
+access_fix_partner_r5_billing,fix.partner r5 billing (rebate payout),model_fix_partner,account.group_account_invoice,1,0,0,0
+access_fix_partner_conflict_r5_dofa_tier_3,fix.partner.conflict r5 dofa tier 3 (ruling),model_fix_partner_conflict,cd_entity_config.group_dofa_tier_3,1,0,0,0
+access_fix_partner_r5_admin_read,fix.partner administrator (D6: admins read every register),model_fix_partner,base.group_system,1,0,0,0
+access_fix_partner_authorisation_r5_admin_read,fix.partner.authorisation administrator (D6: admins read every register),model_fix_partner_authorisation,base.group_system,1,0,0,0
+access_fix_partner_conflict_r5_admin_read,fix.partner.conflict administrator (D6: admins read every register),model_fix_partner_conflict,base.group_system,1,0,0,0
+access_fix_referral_r5_admin_read,fix.referral administrator (D6: admins read every register),model_fix_referral,base.group_system,1,0,0,0
+access_fix_referral_r5_accountant,fix.referral r5 accountant (accrues the referral commission),model_fix_referral,account.group_account_user,1,0,0,0

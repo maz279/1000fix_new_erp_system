@@ -528,14 +528,19 @@ def cod_report(env, date_from=None, date_to=None, **_kw):
             details.append(finish(row, r, r.journal_id.default_account_id))
 
     # delivered COD not yet in any live settlement or remittance: held by the
-    # rider, else by the courier that carried it (one owner per order)
-    orders = env["fix.storefront.order"].search(
-        [
-            ("company_id", "=", company.id),
-            ("payment_rail", "=", "cod"),
-            ("state", "not in", ("cancelled", "draft")),
-            ("carrier_consignment_id.state", "=", "delivered"),
-        ]
+    # rider, else by the courier that carried it (one owner per order).
+    # Round 5: a system read - the report's own gate is the check.
+    orders = (
+        env["fix.storefront.order"]
+        .sudo()
+        .search(
+            [
+                ("company_id", "=", company.id),
+                ("payment_rail", "=", "cod"),
+                ("state", "not in", ("cancelled", "draft")),
+                ("carrier_consignment_id.state", "=", "delivered"),
+            ]
+        )
     )
     held = defaultdict(lambda: [0, 0.0])
     for o in orders - live_cod_orders(env, company):

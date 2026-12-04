@@ -513,7 +513,13 @@ class TestDeployment:
             .sudo()
             .search([("model_id.model", "=", "fix.storefront.return.line")])
         )
-        assert acl.filtered(lambda a: a.group_id == env.ref("base.group_user") and a.perm_read)
+        # ERP readiness round 5: the return lines are read by the storefront
+        # roles (operator, refund approver, payment officer), not base.group_user
+        assert not acl.filtered(lambda a: a.group_id == env.ref("base.group_user"))
+        assert acl.filtered(
+            lambda a: a.group_id == env.ref("cd_storefront.group_fix_storefront_operator")
+            and a.perm_read
+        )
         assert not acl.filtered(
             lambda a: a.group_id == env.ref("base.group_portal") and a.perm_write
         )

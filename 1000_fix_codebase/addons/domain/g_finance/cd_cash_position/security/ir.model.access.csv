@@ -108,3 +108,9 @@ access_fix_payment_execution_dofa_tier_3,fix.payment.execution dofa tier 3,model
 access_fix_payment_execution_dofa_tier_4,fix.payment.execution dofa tier 4,model_fix_payment_execution,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_payment_execution_dofa_tier_5,fix.payment.execution dofa tier 5,model_fix_payment_execution,cd_entity_config.group_dofa_tier_5,1,0,0,0
 access_fix_payment_execution_fd_cashier,fix.payment.execution fd cashier,model_fix_payment_execution,cd_front_desk.group_fd_cashier,1,0,0,0
+access_fix_storefront_order_r5_accountant,fix.storefront.order r5 accountant (COD settlement and courier remittance),cd_storefront.model_fix_storefront_order,account.group_account_user,1,0,0,0
+access_fix_storefront_order_r5_account_readonly,fix.storefront.order r5 finance read-only,cd_storefront.model_fix_storefront_order,account.group_account_readonly,1,0,0,0
+access_fix_consignment_r5_accountant,fix.consignment r5 accountant (COD legs of a remittance),cd_consignment.model_fix_consignment,account.group_account_user,1,0,0,0
+access_fix_consignment_r5_account_readonly,fix.consignment r5 finance read-only,cd_consignment.model_fix_consignment,account.group_account_readonly,1,0,0,0
+access_fix_storefront_order_r5_account_manager,fix.storefront.order r5 accounting administrator (settles COD and remittances),cd_storefront.model_fix_storefront_order,account.group_account_manager,1,0,0,0
+access_fix_consignment_r5_account_manager,fix.consignment r5 accounting administrator (COD legs of a remittance),cd_consignment.model_fix_consignment,account.group_account_manager,1,0,0,0
