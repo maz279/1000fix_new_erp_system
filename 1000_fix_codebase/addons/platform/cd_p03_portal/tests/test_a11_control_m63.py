@@ -272,7 +272,10 @@ def test_m63_07_cannot_decide_someone_elses_task(c, p03):
     rec.with_user(c.clerk).action_request_approval()
     task = task_of(rec, c.t1)
     for user in (c.p, c.t1b, c.clerk):
-        with pytest.raises(UserError, match="assignee"):
+        # round 6: a user with no part in the approval no longer reads the
+        # task at all (AccessError); one who reads it is refused as a
+        # non-assignee
+        with pytest.raises(UserError, match="assignee|access"):
             task.with_user(user).action_approve()
     # P03 action path, as the plain user
     res = p03.action(model="fix.workflow.task", ids=[task.id], method="action_approve")

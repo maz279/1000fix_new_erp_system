@@ -83,6 +83,6 @@ def test_the_requester_and_a_reader_of_the_record_see_its_tasks(w):
 
 
 def test_an_approver_or_auditor_role_reads_every_task(w):
-    for user in (w.finance, _user(w.env, "cd_entity_config.group_dofa_tier_1")):
+    for user in (w.finance, _user(w.env, "cd_qms_process.group_qms_auditor")):
         found = w.env["fix.workflow.task"].with_user(user).search([])
         assert _task_ids(w) <= set(found.ids)

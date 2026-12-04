@@ -199,7 +199,7 @@ def test_a_reader_of_the_record_keeps_the_approval_panel(w):
 
 
 def test_an_approver_or_auditor_role_reads_every_request(w):
-    for user in (w.finance, _user(w.env, "cd_entity_config.group_dofa_tier_1")):
+    for user in (w.finance, _user(w.env, "cd_qms_process.group_qms_auditor")):
         assert _search(w.env, "fix.approval.request", user, [("id", "=", w.req.id)]) == w.req
         assert w.history.with_user(user).read(["amount"])
 

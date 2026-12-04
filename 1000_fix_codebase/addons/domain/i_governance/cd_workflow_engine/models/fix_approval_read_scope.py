@@ -21,12 +21,16 @@ from odoo.exceptions import AccessError
 from odoo.fields import Domain
 from odoo.tools import SQL
 
+from .fix_approval_engine import TIER_GROUP, TIER_ORDER
+
+# Round 6 (owner decision "own tier + branch"): the DOFA tiers no longer read
+# every request company-wide - 68 tier-1 holders read all payroll, settlement
+# and leave approvals. A tier holder reads a request routed at or below their
+# tier on a record of one of their operating units (`_approval_tier_scope`).
 APPROVAL_READ_ALL_GROUPS = (
     "base.group_system",
     "cd_workflow_engine.group_doa_administrator",
     "cd_entity_config.group_platform_admin",
-    # every DOFA tier (tiers 2-5 imply tier 1)
-    "cd_entity_config.group_dofa_tier_1",
     # finance
     "account.group_account_manager",
     # compliance
@@ -87,7 +91,95 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
             except AccessError:
                 continue
             domain |= Domain("res_model", "=", model_name) & Domain("res_id", "any!", readable)
+        tiered = self._approval_tier_scope()
+        if tiered is not None:
+            domain |= tiered
         return domain
+
+    @api.model
+    def _approval_user_tier(self):
+        """The highest DOFA tier the current user holds, or None."""
+        groups = self.env.user.sudo().all_group_ids
+        best = None
+        for tier in TIER_ORDER:
+            group = TIER_GROUP.get(tier) and self.env.ref(
+                TIER_GROUP[tier], raise_if_not_found=False
+            )
+            if group and group in groups:
+                best = tier
+        return best
+
+    @api.model
+    def _approval_head_office_units(self):
+        """{company id: head-office operating unit} - the unit of a record
+        that carries no operating unit (payroll, a company-wide settlement):
+        the company's head-office branch (cd_gl_ext.default_branch_code)."""
+        Branch = self.env.get("fix.branch")
+        if Branch is None or "operating_unit_id" not in Branch._fields:
+            return {}
+        code = (
+            self.env["ir.config_parameter"].sudo().get_param("cd_gl_ext.default_branch_code")
+            or "HO"
+        )
+        out = {}
+        for branch in Branch.sudo().with_context(active_test=False).search([("code", "=", code)]):
+            if branch.operating_unit_id and branch.company_id:
+                out.setdefault(branch.company_id.id, branch.operating_unit_id.id)
+        return out
+
+    @api.model
+    def _approval_tier_scope(self):
+        """Owner decision "own tier + branch" (round 6): a DOFA tier holder
+        reads a request routed at or below their tier whose record belongs to
+        one of their operating units (a record without a unit belongs to its
+        company's head office). None when the user holds no tier."""
+        tier = self._approval_user_tier()
+        user = self.env.user.sudo()
+        units = user.operating_unit_ids.ids if "operating_unit_ids" in user._fields else []
+        if not tier or not units:
+            return None
+        allowed = TIER_ORDER[: TIER_ORDER.index(tier) + 1]
+        at_tier = Domain("tier", "in", allowed) | Domain("tier", "=", False)
+        head_office = self._approval_head_office_units()
+        ho_companies = [c for c, ou in head_office.items() if ou in units]
+        Request = self.env["fix.approval.request"].sudo()
+        query = Request._search(at_tier)
+        query.order = None
+        self.env.cr.execute(
+            query.select(SQL("DISTINCT %s", SQL.identifier(query.table, "res_model")))
+        )
+        by_record = Domain.FALSE
+        for (model_name,) in self.env.cr.fetchall():
+            Model = self.env.get(model_name)
+            if Model is None or Model._abstract:
+                continue
+            Model = Model.sudo().with_context(active_test=False)
+            ou_field = Model._fields.get("operating_unit_id")
+            branch_field = Model._fields.get("branch_id")
+            path = None
+            if ou_field is not None and ou_field.comodel_name == "operating.unit":
+                path = "operating_unit_id"
+            elif branch_field is not None and branch_field.comodel_name == "fix.branch":
+                path = "branch_id.operating_unit_id"
+            in_model = Domain("res_model", "=", model_name)
+            if path is None:
+                # no unit on the record at all: its company's head office
+                if ho_companies:
+                    by_record |= in_model & Domain("company_id", "in", ho_companies)
+                continue
+            try:
+                local = Model._search([(path, "in", units)])
+                unitless = Model._search([(path, "=", False)])
+            except (ValueError, KeyError):
+                continue
+            by_record |= in_model & Domain("res_id", "any!", local)
+            if ho_companies:
+                by_record |= (
+                    in_model
+                    & Domain("res_id", "any!", unitless)
+                    & Domain("company_id", "in", ho_companies)
+                )
+        return at_tier & by_record
 
     def _approval_scope_check(self, operation, result):
         """Shared `_check_access` tail: the rows of self outside the scope."""
