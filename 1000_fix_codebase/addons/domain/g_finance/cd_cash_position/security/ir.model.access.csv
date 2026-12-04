@@ -114,3 +114,6 @@ access_fix_consignment_r5_accountant,fix.consignment r5 accountant (COD legs of 
 access_fix_consignment_r5_account_readonly,fix.consignment r5 finance read-only,cd_consignment.model_fix_consignment,account.group_account_readonly,1,0,0,0
 access_fix_storefront_order_r5_account_manager,fix.storefront.order r5 accounting administrator (settles COD and remittances),cd_storefront.model_fix_storefront_order,account.group_account_manager,1,0,0,0
 access_fix_consignment_r5_account_manager,fix.consignment r5 accounting administrator (COD legs of a remittance),cd_consignment.model_fix_consignment,account.group_account_manager,1,0,0,0
+access_fix_courier_partner_r5_accountant,fix.courier.partner r5 accountant (the courier of a remittance),cd_consignment.model_fix_courier_partner,account.group_account_user,1,0,0,0
+access_fix_courier_partner_r5_account_readonly,fix.courier.partner r5 finance read-only,cd_consignment.model_fix_courier_partner,account.group_account_readonly,1,0,0,0
+access_fix_courier_partner_r5_account_manager,fix.courier.partner r5 accounting administrator (settles courier remittances),cd_consignment.model_fix_courier_partner,account.group_account_manager,1,0,0,0

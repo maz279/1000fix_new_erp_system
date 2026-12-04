@@ -71,3 +71,4 @@ access_fix_partner_authorisation_r5_admin_read,fix.partner.authorisation adminis
 access_fix_partner_conflict_r5_admin_read,fix.partner.conflict administrator (D6: admins read every register),model_fix_partner_conflict,base.group_system,1,0,0,0
 access_fix_referral_r5_admin_read,fix.referral administrator (D6: admins read every register),model_fix_referral,base.group_system,1,0,0,0
 access_fix_referral_r5_accountant,fix.referral r5 accountant (accrues the referral commission),model_fix_referral,account.group_account_user,1,0,0,0
+access_fix_referral_r5_account_manager,fix.referral r5 accounting administrator (reviews the referral commission),model_fix_referral,account.group_account_manager,1,0,0,0
