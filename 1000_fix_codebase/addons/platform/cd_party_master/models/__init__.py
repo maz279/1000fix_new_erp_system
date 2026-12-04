@@ -29,3 +29,4 @@ from . import (
 # load after them, so it is imported on its own, last.
 from . import fix_party_capture2
 from . import fix_partner_personal  # int5 E: personal fields by role
+from . import fix_partner_bank_guard  # round 6: bank numbers by role
