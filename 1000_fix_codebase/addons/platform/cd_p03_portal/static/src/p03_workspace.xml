@@ -4751,6 +4751,22 @@
                                     <input type="text" t-model="state.formData.model" t-att-placeholder='t("e.g. Latitude 5420")'/>
                                 </label>
                                 <label class="fld">
+                                    <span><t t-esc='t("Device Type (a new model is registered as this)")'/></span>
+                                    <select t-model="state.formData.device_type">
+                                        <option value=""><t t-esc='t("— from the model master —")'/></option>
+                                        <option value="smartphone"><t t-esc='t("Smartphone")'/></option>
+                                        <option value="tablet"><t t-esc='t("Tablet")'/></option>
+                                        <option value="laptop"><t t-esc='t("Laptop")'/></option>
+                                        <option value="desktop"><t t-esc='t("Desktop")'/></option>
+                                        <option value="tv"><t t-esc='t("Television")'/></option>
+                                        <option value="appliance_washer"><t t-esc='t("Washing Machine")'/></option>
+                                        <option value="appliance_fridge"><t t-esc='t("Refrigerator")'/></option>
+                                        <option value="appliance_ac"><t t-esc='t("Air Conditioner")'/></option>
+                                        <option value="appliance_microwave"><t t-esc='t("Microwave")'/></option>
+                                        <option value="other"><t t-esc='t("Other")'/></option>
+                                    </select>
+                                </label>
+                                <label class="fld">
                                     <span><t t-esc='t("Serial / Service Tag Number *")'/></span>
                                     <input type="text" t-model="state.formData.serial" t-att-placeholder='t("Device serial or service tag")' required="required"/>
                                 </label>

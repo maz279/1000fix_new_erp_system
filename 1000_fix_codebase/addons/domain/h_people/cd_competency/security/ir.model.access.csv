@@ -79,3 +79,5 @@ access_fix_training_plan_dofa_tier_2,fix.training.plan dofa tier 2,model_fix_tra
 access_fix_training_plan_dofa_tier_3,fix.training.plan dofa tier 3,model_fix_training_plan,cd_entity_config.group_dofa_tier_3,1,0,0,0
 access_fix_training_plan_dofa_tier_4,fix.training.plan dofa tier 4,model_fix_training_plan,cd_entity_config.group_dofa_tier_4,1,0,0,0
 access_fix_training_plan_dofa_tier_5,fix.training.plan dofa tier 5,model_fix_training_plan,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_training_enrollment_r6_ess_own,fix.training.enrollment employee own (round 6; rule_fix_training_enrollment_r6_own),model_fix_training_enrollment,base.group_user,1,0,0,0
+access_fix_certification_r6_ess_own,fix.certification employee own (round 6; rule_fix_certification_r6_own),model_fix_certification,base.group_user,1,0,0,0

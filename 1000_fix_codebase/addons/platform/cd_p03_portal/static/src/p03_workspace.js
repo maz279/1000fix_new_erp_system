@@ -5993,6 +5993,7 @@ export class P03Workspace extends Component {
                 branch_name: fd.branch_name,
                 brand: fd.brand,
                 model: fd.model,
+                device_type: fd.device_type || "",
                 serial: fd.serial,
                 fault_description: fd.fault_description,
                 priority: fd.priority,

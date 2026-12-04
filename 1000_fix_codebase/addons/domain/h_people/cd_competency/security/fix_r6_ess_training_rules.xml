@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ERP readiness round 6 (PPL4 NEW-4): an ESS user could not read their own
+     training enrolment or certification (AccessError on the self-service
+     screens). base.group_user now reads both registers through
+     ir.model.access.csv, and these GLOBAL rules keep it to the employee's
+     OWN rows; the roles that work the registers (HR, training, certification
+     verifier, dispatch override, the people-data readers, administrators)
+     read every row as before. Read only: nothing here lets an employee write. -->
+<odoo>
+    <record id="rule_fix_training_enrollment_r6_own" model="ir.rule">
+        <field name="name">fix.training.enrollment: an employee reads their own (round 6)</field>
+        <field name="model_id" ref="model_fix_training_enrollment"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">['|', ('employee_id.user_id', '=', user.id), (1 if (user.fix_reads_all_people() or user.has_group('base.group_system') or user.has_group('hr.group_hr_user') or user.has_group('cd_competency.group_training') or user.has_group('cd_competency.group_certification_verifier') or user.has_group('cd_competency.group_dispatch_override')) else 0, '=', 1)]</field>
+    </record>
+    <record id="rule_fix_certification_r6_own" model="ir.rule">
+        <field name="name">fix.certification: an employee reads their own (round 6)</field>
+        <field name="model_id" ref="model_fix_certification"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">['|', ('employee_id.user_id', '=', user.id), (1 if (user.fix_reads_all_people() or user.has_group('base.group_system') or user.has_group('hr.group_hr_user') or user.has_group('cd_competency.group_training') or user.has_group('cd_competency.group_certification_verifier') or user.has_group('cd_competency.group_dispatch_override')) else 0, '=', 1)]</field>
+    </record>
+</odoo>

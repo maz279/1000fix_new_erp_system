@@ -85,6 +85,34 @@ _ENTITLEMENT_TO_CATEGORY = {
 }
 
 
+# Round 6 (P3): a desk-registered model was always typed "laptop". The
+# intake form names the type; a free-text category or the model name is
+# mapped when it does not; laptop only when nothing says otherwise.
+_DEVICE_TYPE_WORDS = (
+    ("appliance_washer", ("washing", "washer")),
+    ("appliance_fridge", ("fridge", "refrigerator", "freezer")),
+    ("appliance_ac", ("air condition", "air-condition", " ac ", "split ac", "aircon")),
+    ("appliance_microwave", ("microwave", "oven")),
+    ("tv", ("television", " tv", "led tv", "smart tv")),
+    ("tablet", ("tablet", "ipad", " tab ")),
+    ("smartphone", ("phone", "mobile", "iphone", "galaxy", "redmi", "pixel")),
+    ("desktop", ("desktop", "all-in-one", "imac", " pc")),
+    ("laptop", ("laptop", "notebook", "macbook", "thinkpad", "latitude")),
+)
+
+
+def _intake_device_type(env, device_type, category=None, model_name=None):
+    allowed = dict(env["fix.device.model"]._fields["device_type"].selection)
+    wanted = (device_type or "").strip().lower()
+    if wanted in allowed:
+        return wanted
+    text = " %s %s " % ((category or "").lower(), (model_name or "").lower())
+    for key, words in _DEVICE_TYPE_WORDS:
+        if key in allowed and any(word in text for word in words):
+            return key
+    return "laptop"
+
+
 def _utc_midnight(env, day: date) -> datetime:
     """Naive-UTC instant of LOCAL midnight starting `day`.
 
@@ -614,7 +642,11 @@ class P03ServiceOrderApiController(http.Controller):
                             {
                                 "name": model_name,
                                 "brand_id": brand.id,
-                                "device_type": "laptop",
+                                # round 6: the intake form's device type (else
+                                # a category mapping); laptop only when unknown
+                                "device_type": _intake_device_type(
+                                    env, kw.get("device_type"), kw.get("category"), model_name
+                                ),
                             }
                         )
                     )

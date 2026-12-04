@@ -731,20 +731,30 @@ def asset_takeon_reconciliation(env, date_from=None, date_to=None, **_kw):
     batches = env["fix.asset.takeon.batch"].search(
         [("company_id", "in", env.companies.ids)], order="id desc"
     )
+    # Round 6 (P3): a batch spans every branch, and a one-OU accountant got a
+    # raw AccessError reading the other branches' lines and entries. Each
+    # row now counts only the lines and entries the caller may read (their
+    # own operating units); a batch with none of theirs is left out.
+    Line = env["fix.asset.takeon.line"]
+    Move = env["account.move"]
     for batch in batches:
-        posted_lines = batch.line_ids.filtered(lambda ln: ln.state == "posted")
+        lines = Line.search([("batch_id", "=", batch.id)])
+        if not lines:
+            continue
+        posted_lines = lines.filtered(lambda ln: ln.state == "posted")
+        entries = Move.search([("id", "in", batch.sudo().move_ids.ids)])
         rows.append(
             {
                 "batch": batch.name,
                 "state": batch.state,
-                "rows": batch.line_count,
-                "posted": batch.posted_count,
-                "quarantined": batch.quarantined_count,
-                "source_cost": _r(batch.total_cost),
-                "source_accum": _r(batch.total_accum),
+                "rows": len(lines),
+                "posted": len(posted_lines),
+                "quarantined": len(lines.filtered(lambda ln: ln.state == "quarantined")),
+                "source_cost": _r(sum(lines.mapped("cost"))),
+                "source_accum": _r(sum(lines.mapped("accum_depreciation"))),
                 "posted_cost": _r(sum(posted_lines.mapped("cost"))),
                 "posted_accum": _r(sum(posted_lines.mapped("accum_depreciation"))),
-                "entries": ", ".join(batch.move_ids.mapped("name")),
+                "entries": ", ".join(entries.mapped("name")),
             }
         )
     cols = [
