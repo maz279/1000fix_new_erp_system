@@ -24,6 +24,22 @@
         <field name="groups" eval="[(4, ref('base.group_user'))]"/>
         <field name="domain_force">['|', ('to_location_id.operating_unit_id', 'in', operating_unit_ids), ('to_location_id.branch_id.operating_unit_id', 'in', operating_unit_ids)]</field>
     </record>
+    <!-- Round 6 (SCM4-1): the SENDING operating unit. The generated OU rule
+         of fix.stock.transfer was dropped by the generator (7377b9105)
+         because the receiving rule above names operating units, so a
+         single-OU storekeeper could neither create nor dispatch a transfer
+         to another unit, and the sending unit's controller could not open
+         it. It lives here, in a file the generator does not own; the
+         generator skips a model whose hand-written rules name operating
+         units, so it never regenerates (or drops) this one. Rules of one
+         group are OR-ed: sender OR receiver. Guarded by
+         test_erprdy_r6_inter_ou_transfer.py. -->
+    <record id="rule_fix_stock_transfer_sending_operating_unit" model="ir.rule">
+        <field name="name">fix.stock.transfer: sending operating unit (internal users)</field>
+        <field name="model_id" ref="model_fix_stock_transfer"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">['|', ('operating_unit_id', '=', False), ('operating_unit_id', 'in', operating_unit_ids)]</field>
+    </record>
     <record id="rule_fix_stock_van_recon_line_company" model="ir.rule">
         <field name="name">fix.stock.van.recon.line: allowed companies</field>
         <field name="model_id" ref="model_fix_stock_van_recon_line"/>
