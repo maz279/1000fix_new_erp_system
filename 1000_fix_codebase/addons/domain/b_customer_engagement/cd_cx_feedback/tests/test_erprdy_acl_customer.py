@@ -132,7 +132,8 @@ CASES = [
     ("fix.party.merge", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.party.quality", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.rights.request", False, "1110", "cd_party_master.group_party_data_steward"),
-    ("fix.segment", True, "1110", "cd_party_master.group_party_data_steward"),
+    # round 6 (CX4 residue): a marketing / party register now
+    ("fix.segment", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.segment.membership", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.bd.address", True, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.dedup.job", False, "1110", "cd_party_master.group_party_data_steward"),
@@ -145,14 +146,18 @@ CASES = [
     ("fix.party.contact.role", False, "1110", "cd_party_master.group_party_data_steward"),
     ("fix.campaign", False, "1110", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.response", False, "1110", "cd_campaign.group_marketing_manager"),
-    ("fix.campaign.journey", True, "1111", "cd_campaign.group_marketing_manager"),
-    ("fix.campaign.trigger", True, "1111", "cd_campaign.group_marketing_manager"),
+    # round 6 (CX4 residue): a marketing / party register now
+    ("fix.campaign.journey", False, "1111", "cd_campaign.group_marketing_manager"),
+    # round 6 (CX4 residue): a marketing / party register now
+    ("fix.campaign.trigger", False, "1111", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.offer", False, "1111", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.creative", False, "1111", "cd_campaign.group_marketing_manager"),
-    ("fix.campaign.ad", True, "1111", "cd_campaign.group_marketing_manager"),
+    # round 6 (CX4 residue): a marketing / party register now
+    ("fix.campaign.ad", False, "1111", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.experiment", False, "1111", "cd_campaign.group_marketing_manager"),
     ("fix.dnd.registry", False, "1000", "cd_campaign.group_marketing_manager"),
-    ("fix.campaign.journey.step", True, "1111", "cd_campaign.group_marketing_manager"),
+    # round 6 (CX4 residue): a marketing / party register now
+    ("fix.campaign.journey.step", False, "1111", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.journey.member", False, "1110", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.touch", False, "1000", "cd_campaign.group_marketing_manager"),
     ("fix.campaign.spend", False, "1110", "cd_campaign.group_marketing_manager"),
