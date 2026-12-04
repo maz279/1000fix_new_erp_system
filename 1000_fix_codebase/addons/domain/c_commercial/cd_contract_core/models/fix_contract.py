@@ -806,8 +806,12 @@ class FixContract(models.Model):
         rate in force on the start date; 0.0 when no confirmed rate exists
         (the amount cannot be checked, though the certificate still can)."""
         self.ensure_one()
-        row = self.env["fix.stamp.duty.schedule"].rate_for(
-            self.stamp_act_article, on_date=self.date_start, company=self.company_id
+        # ERP readiness round 5: the rate table is Finance's register; the
+        # lookup is a system read after this contract's own access check.
+        row = (
+            self.env["fix.stamp.duty.schedule"]
+            .sudo()
+            .rate_for(self.stamp_act_article, on_date=self.date_start, company=self.company_id)
         )
         if not row:
             return 0.0
@@ -849,7 +853,7 @@ class FixContract(models.Model):
         # effective-dated configuration (fix.stamp.duty.schedule) that Finance
         # maintains; when no row covers the instrument the answer is
         # "chargeable", so an unmaintained table never waives duty.
-        Schedule = self.env["fix.stamp.duty.schedule"]
+        Schedule = self.env["fix.stamp.duty.schedule"].sudo()  # round 5: system read
         if not Schedule.is_chargeable(
             self.stamp_act_article,
             self.annual_value,

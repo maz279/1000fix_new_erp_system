@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness round 5 (owner decision 2): a price explanation is the
+  engine's record of how a price it quoted was reached (BRU-PRC-02). It is a
+  self-service row: whoever asked for the price reads its explanation (and
+  reconstructs it); the pricing officers and the administrator read every
+  one. GLOBAL and READ only (a base.group_user group rule would be OR-ed with
+  the operating-unit rule and narrow nothing).
+-->
+<odoo>
+    <record id="rule_fix_price_explanation_r5_requester_read" model="ir.rule">
+        <field name="name">fix.price.explanation: the requester reads it; pricing officers read all</field>
+        <field name="model_id" ref="model_fix_price_explanation"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rate_card.group_pricing_officer') or user.has_group('base.group_system')) else [('create_uid', '=', user.id)]</field>
+    </record>
+</odoo>
