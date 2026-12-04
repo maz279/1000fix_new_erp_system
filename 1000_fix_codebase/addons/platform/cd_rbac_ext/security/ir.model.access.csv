@@ -28,7 +28,7 @@ access_fix_security_audit_system,fix.security.audit.system,model_fix_security_au
 access_fix_security_incident,fix.security.incident,model_fix_security_incident,base.group_user,1,0,1,0
 access_fix_security_incident_officer,fix.security.incident.officer,model_fix_security_incident,cd_rbac_ext.group_security_officer,1,1,1,0
 access_fix_security_incident_system,fix.security.incident.system,model_fix_security_incident,base.group_system,1,1,1,0
-access_fix_sod_mitigation,fix.sod.mitigation access approver (round 6: off base.group_user),model_fix_sod_mitigation,cd_rbac_ext.group_access_approver,1,1,1,0
+access_fix_sod_mitigation,fix.sod.mitigation,model_fix_sod_mitigation,base.group_user,1,1,1,0
 access_fix_sod_mitigation_system,fix.sod.mitigation.system,model_fix_sod_mitigation,base.group_system,1,1,1,1
 access_fix_vulnerability,fix.vulnerability,model_fix_vulnerability,base.group_user,1,0,1,0
 access_fix_vulnerability_officer,fix.vulnerability.officer,model_fix_vulnerability,cd_rbac_ext.group_security_officer,1,1,1,0
@@ -73,3 +73,4 @@ access_fix_access_certification_campaign_r5_admin_read,fix.access.certification.
 access_fix_jml_event_r5_admin_read,fix.jml.event administrator (D6: admins read every register),model_fix_jml_event,base.group_system,1,0,0,0
 access_fix_sod_mitigation_r6_security_auditor,fix.sod.mitigation security auditor (round 6),model_fix_sod_mitigation,cd_rbac_ext.group_security_auditor,1,0,0,0
 access_fix_sod_test_r6_admin_read,fix.sod.test administrator (round 6 D6: admins read every register),model_fix_sod_test,base.group_system,1,0,0,0
+access_fix_sod_mitigation_r6_access_approver,fix.sod.mitigation access approver (round 6),model_fix_sod_mitigation,cd_rbac_ext.group_access_approver,1,1,1,0

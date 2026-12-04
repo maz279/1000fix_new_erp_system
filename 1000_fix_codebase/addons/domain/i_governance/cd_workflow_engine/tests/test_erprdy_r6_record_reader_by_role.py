@@ -2,11 +2,14 @@
 base.group_user, and through round 5's "reader of the record" clause that
 opened its approval requests and history to every employee.
 
-The mitigation register moves to the access approver, security officer /
-auditor, GRC officer and QMS auditor roles. And in general the record-reader
-clause counts only a reader who reads the record through a ROLE ACL - a
-register every employee reads (a reference list such as the partner book, a
-self-service row) no longer exposes its approvals to everyone.
+An employee still ASKS for an exception (the ACL wave's self-service row),
+but now READS only the exceptions they asked for or that cover them, and the
+ones whose approval task is theirs; the access approver, security officer /
+auditor, SoD exception approver, GRC officer and QMS / external auditors
+read every row. And in general the record-reader clause counts only a reader
+who reads the record through a ROLE ACL - a register every employee reads (a
+reference list such as the partner book, a self-service row) no longer
+exposes its approvals to everyone.
 """
 
 import itertools
@@ -88,9 +91,14 @@ def test_the_sod_mitigation_register_and_its_approvals_are_for_its_roles(odoo_en
             }
         )
     )
-    assert not env["fix.sod.mitigation"].with_user(plain).has_access("read")
+    # a colleague with no part in it reads neither the exception nor its approval
+    assert not env["fix.sod.mitigation"].with_user(plain).search([("id", "=", mitigation.id)])
+    with pytest.raises(AccessError):
+        mitigation.with_user(plain).read(["reason"])
     req = _request(env, mitigation, requester)
     assert not env["fix.approval.request"].with_user(plain).search([("id", "=", req.id)])
+    # the covered user (the requester here) reads their own
+    assert mitigation.with_user(requester).read(["reason"])
     for user in (approver, auditor):
         assert mitigation.with_user(user).read(["reason"])
         assert env["fix.approval.request"].with_user(user).search([("id", "=", req.id)])

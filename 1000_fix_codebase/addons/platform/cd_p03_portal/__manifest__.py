@@ -6,7 +6,7 @@
 # four persona role centers (A1).
 {
     "name": "P03 Admin Operations Portal",
-    "version": "19.0.1.5.13",
+    "version": "19.0.1.5.14",
     "category": "Platform/Portal",
     "author": "1000FiX Services Ltd",
     "license": "LGPL-3",
@@ -23,6 +23,8 @@
     ],
     "data": [
         "security/ir.model.access.csv",
+        # round 6 (PLAT4-2): SoD exceptions read by their roles and people
+        "security/fix_r6_sod_mitigation_read_rules.xml",
         "views/p03_menus.xml",
         "views/p03_actions.xml",
         "views/p03_service_order_details.xml",
