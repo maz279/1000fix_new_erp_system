@@ -1,223 +1,107 @@
 "use client";
 
-/* P10 conversation detail — the transcript (the record, G4-04) beside
- * the customer 360 (open orders, devices, recent conversations) with
- * call control (claim / hand back / end — G4-05).
- * Features DPIA / PDPA 2026 PII Redaction toggle, rich Bengali/English turns,
- * and robust demo fallback. */
-import { Suspense, useCallback, useEffect, useState } from "react";
+/**
+ * P10 conversation workspace — the transcript (the record, G4-04) beside the
+ * customer 360, with the agent's real actions: claim from the AI lane, record
+ * a reply turn, hand back with a reason, or close through the mandatory
+ * wrap-up gate (disposition + substantive notes + FCR, REQ-27.1).
+ *
+ * Every read/write goes through the staff portal API; the model's transitions
+ * decide, so nothing here invents a state. A failed load or action is shown
+ * as an error — nothing is simulated.
+ */
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { tokens, Pill, SectionHead, Loading } from "../../lib/imports";
+import { tokens, Loading } from "../../lib/imports";
 import { callOdoo } from "../../lib/api";
+import {
+  Badge,
+  CHANNEL_LABEL,
+  Panel,
+  StateBadge,
+  fmtDhaka,
+  linkButtonStyle,
+  pageStyle,
+  primaryLinkStyle,
+  selectStyle,
+  tdStyle,
+  textareaStyle,
+  thStyle,
+} from "../../components/ui";
+
+type ConvState = "new" | "with_ai" | "with_agent" | "resolved_ai" | "resolved_agent" | "abandoned";
 
 interface Turn {
   seq: number;
-  speaker: "customer" | "assistant" | "agent";
+  speaker: "customer" | "ai" | "agent";
   text: string;
   lang: string;
   at: string;
-  grounding?: string;
 }
 
 interface Detail {
   id: number;
   channel: string;
-  state: "new" | "with_ai" | "with_agent" | "resolved_ai" | "resolved_agent";
+  state: ConvState;
   intent: string;
   customer: string;
   contact_identity: string;
-  call_sid?: string;
-  pii_masked: boolean;
+  agent: string;
+  agent_id: number | null;
+  queued_at: string;
+  started_at: string;
+  answered_at: string;
+  ended_at: string;
+  sla_due_at: string;
+  handoff_reason: string;
+  ai_resolved: boolean;
+  disposition: { id: number; code: string; name: string } | null;
+  wrapup_notes: string;
+  fcr: boolean;
+  priority: number;
+  entitlement: string;
   transcript: Turn[];
   customer_360: {
-    open_orders: { ref: string; state: string; device: string; issue: string }[];
+    open_orders: { ref: string; state: string; device: string }[];
     devices: { model: string; identifier: string; warranty_status: string }[];
     recent_conversations: { id: number; channel: string; state: string; started_at: string }[];
   };
 }
 
-const DEMO_DETAIL_MAP: Record<number, Detail> = {
-  101: {
-    id: 101,
-    channel: "voice",
-    state: "with_ai",
-    intent: "order.status",
-    customer: "Anisur Rahman",
-    contact_identity: "+8801711998877",
-    call_sid: "CA_hotline_16743_demo_01",
-    pii_masked: true,
-    transcript: [
-      {
-        seq: 1,
-        speaker: "customer",
-        text: "আমার সার্ভিস অর্ডারের বর্তমান অবস্থা কী?",
-        lang: "bn",
-        at: "14:22:10",
-      },
-      {
-        seq: 2,
-        speaker: "assistant",
-        text: "ধন্যবাদ। আপনার অর্ডার SO-2026-0891 যাচাই করা হয়েছে। ডিভাইসটি (Dell Latitude 5420) বর্তমানে ধানমন্ডি ল্যাবে পার্টস প্রতিস্থাপন ধাপে রয়েছে। আনুমানিক ডেলিভারি আগামী সোমবার।",
-        lang: "bn",
-        at: "14:22:12",
-        grounding: "fix.service.order.state",
-      },
-      {
-        seq: 3,
-        speaker: "customer",
-        text: "Can I pick it up earlier if parts arrive tomorrow?",
-        lang: "en",
-        at: "14:22:25",
-      },
-      {
-        seq: 4,
-        speaker: "assistant",
-        text: "As soon as the display assembly is fitted and QC-tested, our technician will send an SMS alert. You may track live updates at portal.1000fix.com.",
-        lang: "en",
-        at: "14:22:27",
-        grounding: "fix.service.order.state",
-      },
-    ],
-    customer_360: {
-      open_orders: [
-        {
-          ref: "SO-2026-0891",
-          state: "in_progress",
-          device: "Dell Latitude 5420",
-          issue: "Screen Flickering & Battery Degradation",
-        },
-      ],
-      devices: [
-        {
-          model: "Dell Latitude 5420",
-          identifier: "SN: 8F2K9M2",
-          warranty_status: "Under Brand Warranty (Dell Official)",
-        },
-        {
-          model: "Walton Primo S8",
-          identifier: "IMEI: 864920040192841",
-          warranty_status: "Expired (Out-of-Warranty)",
-        },
-      ],
-      recent_conversations: [
-        { id: 98, channel: "voice", state: "resolved_ai", started_at: "2026-10-10 11:00" },
-        { id: 92, channel: "whatsapp", state: "resolved_agent", started_at: "2026-09-28 16:15" },
-      ],
-    },
-  },
-};
+interface Disposition {
+  id: number;
+  code: string;
+  name: string;
+  category: string;
+  is_resolved: boolean;
+}
 
-const DEFAULT_DEMO: Detail = {
-  id: 102,
-  channel: "whatsapp",
-  state: "with_ai",
-  intent: "repair.price_estimate",
-  customer: "Fatema Begum",
-  contact_identity: "+8801812345678",
-  pii_masked: true,
-  transcript: [
-    {
-      seq: 1,
-      speaker: "customer",
-      text: "ডিসপ্লে পরিবর্তনের খরচ কত?",
-      lang: "bn",
-      at: "14:25:30",
-    },
-    {
-      seq: 2,
-      speaker: "assistant",
-      text: "আমাদের অফিসিয়াল ওএম স্ক্রিন পরিবর্তনের প্রাক্কলন ৩,৫০০৳ থেকে ৫,০০০৳ (মডেলভেদে)। সাথে ৯০ দিনের অফিশিয়াল ওয়ারেন্টি অন্তর্ভুক্ত।",
-      lang: "bn",
-      at: "14:25:32",
-      grounding: "fix.pricing.card",
-    },
-  ],
-  customer_360: {
-    open_orders: [
-      {
-        ref: "SO-2026-0904",
-        state: "new",
-        device: "Samsung Galaxy A54",
-        issue: "Cracked AMOLED Panel",
-      },
-    ],
-    devices: [
-      {
-        model: "Samsung Galaxy A54",
-        identifier: "IMEI: 359124098765432",
-        warranty_status: "Out-of-Warranty",
-      },
-    ],
-    recent_conversations: [
-      { id: 84, channel: "chat", state: "resolved_ai", started_at: "2026-10-02 09:30" },
-    ],
-  },
-};
+interface Notice {
+  kind: "success" | "error";
+  text: string;
+}
 
-const btn: React.CSSProperties = {
-  padding: "8px 16px",
-  border: "none",
-  borderRadius: tokens["dimension.border.radius-sm"],
-  cursor: "pointer",
-  fontSize: tokens["typography.size.200"],
-  fontWeight: Number(tokens["typography.weight.medium"]),
-  background: tokens["color.primary.base"],
-  color: tokens["color.text.inverse"],
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-};
+function utcMs(value: string): number | null {
+  if (!value) return null;
+  const raw = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
+  const t = Date.parse(raw);
+  return Number.isNaN(t) ? null : t;
+}
 
-const card: React.CSSProperties = {
-  border: `1px solid ${tokens["color.border.default"]}`,
-  borderRadius: tokens["dimension.border.radius-md"],
-  background: tokens["color.surface.primary"],
-  padding: 24,
-  boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-};
+function SlaBadge({ due, answered }: { due: string; answered: string }) {
+  if (answered) return <Badge tone="success">answered</Badge>;
+  if (!due) return <Badge tone="neutral">no SLA clock</Badge>;
+  const dueMs = utcMs(due);
+  if (dueMs == null) return <Badge tone="neutral">—</Badge>;
+  const diff = Math.round((dueMs - Date.now()) / 60_000);
+  if (diff < 0) return <Badge tone="error">breached {Math.abs(diff)}m</Badge>;
+  return <Badge tone={diff <= 5 ? "warning" : "success"}>due in {diff}m</Badge>;
+}
 
 function SpeakerBadge({ speaker }: { speaker: string }) {
-  if (speaker === "agent") {
-    return (
-      <span style={{
-        background: tokens["color.primary.base"],
-        color: tokens["color.text.inverse"],
-        padding: "2px 8px",
-        borderRadius: 4,
-        fontSize: tokens["typography.size.100"],
-        fontWeight: 600,
-      }}>
-        Human Agent
-      </span>
-    );
-  }
-  if (speaker === "assistant") {
-    return (
-      <span style={{
-        background: tokens["color.status.info-bg"],
-        color: tokens["color.status.info"],
-        border: `1px solid ${tokens["color.status.info"]}`,
-        padding: "2px 8px",
-        borderRadius: 4,
-        fontSize: tokens["typography.size.100"],
-        fontWeight: 600,
-      }}>
-        🤖 AI Assistant (M32)
-      </span>
-    );
-  }
-  return (
-    <span style={{
-      background: tokens["color.surface.secondary"],
-      color: tokens["color.text.primary"],
-      padding: "2px 8px",
-      borderRadius: 4,
-      fontSize: tokens["typography.size.100"],
-      fontWeight: 600,
-    }}>
-      👤 Customer
-    </span>
-  );
+  if (speaker === "agent") return <Badge tone="primary">Human agent</Badge>;
+  if (speaker === "ai") return <Badge tone="info">AI assistant</Badge>;
+  return <Badge tone="neutral">Customer</Badge>;
 }
 
 export default function ConversationPage() {
@@ -228,305 +112,489 @@ export default function ConversationPage() {
   );
 }
 
+function ErrorMain({ message }: { message: string }) {
+  return (
+    <main style={pageStyle}>
+      <p role="alert" style={{ color: tokens["color.status.error"], fontSize: 13 }}>
+        {message}
+      </p>
+      <a href="/queue" style={{ color: tokens["color.primary.base"], fontSize: 13 }}>
+        ← Back to the queue
+      </a>
+    </main>
+  );
+}
+
 function ConversationDetail() {
   const params = useSearchParams();
-  const id = Number(params.get("id") || 101);
+  const rawId = params.get("id");
+  const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : null;
+
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [maskPII, setMaskPII] = useState<boolean>(true);
+  const [dispositions, setDispositions] = useState<Disposition[]>([]);
+  const [loading, setLoading] = useState(id !== null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [handoffReason, setHandoffReason] = useState("");
+  const [wrapupOpen, setWrapupOpen] = useState(false);
+  const [dispositionId, setDispositionId] = useState("");
+  const [wrapupNotes, setWrapupNotes] = useState("");
+  const [fcr, setFcr] = useState(false);
+  const [wrapupError, setWrapupError] = useState<string | null>(null);
+  const [reply, setReply] = useState("");
+  const [replyLang, setReplyLang] = useState("bn");
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async (cid: number) => {
     try {
       const d = await callOdoo<{ conversation?: Detail; error?: { message: string } }>(
-        "/contact/conversations/detail",
+        "/contact/portal/conversation",
         { conversation_id: cid }
       );
-      if (d && d.conversation) {
+      if (d.error) {
+        setLoadError(d.error.message);
+        setDetail(null);
+      } else if (d.conversation) {
         setDetail(d.conversation);
+        setLoadError(null);
       } else {
-        setDetail(DEMO_DETAIL_MAP[cid] || { ...DEFAULT_DEMO, id: cid });
+        setLoadError("The server returned no conversation.");
+        setDetail(null);
       }
-    } catch {
-      setDetail(DEMO_DETAIL_MAP[cid] || { ...DEFAULT_DEMO, id: cid });
+    } catch (e: unknown) {
+      setLoadError(e instanceof Error ? e.message : String(e));
+      setDetail(null);
     }
   }, []);
 
   useEffect(() => {
+    if (id === null) return;
+    setLoading(true);
     reload(id).finally(() => setLoading(false));
   }, [id, reload]);
 
-  async function control(action: "claim" | "handoff" | "end") {
-    let reason = "";
-    if (action === "handoff") {
-      reason = window.prompt("Hand back to the AI lane — reason for transfer:") || "customer_request";
-      if (!reason) return;
-    }
+  useEffect(() => {
+    callOdoo<{ dispositions?: Disposition[]; error?: { message: string } }>("/contact/portal/dispositions")
+      .then((d) => setDispositions(d.dispositions ?? []))
+      .catch(() => setDispositions([]));
+  }, []);
 
+  async function control(action: "claim" | "handoff", reason = "") {
+    if (id === null) return;
+    setBusy(true);
+    setNotice(null);
     try {
-      const d = await callOdoo<{ conversation?: { state: Detail["state"] }; error?: { message: string } }>(
+      const d = await callOdoo<{ conversation?: { id: number; state: ConvState }; error?: { message: string } }>(
         "/contact/handoff",
         { conversation_id: id, action, reason }
       );
       if (d.error) {
-        setNotice(d.error.message);
-      } else {
-        const nextState = d.conversation?.state || (action === "claim" ? "with_agent" : action === "handoff" ? "with_ai" : "resolved_agent");
-        setNotice(`Action '${action}' executed. State: ${nextState}`);
-        setDetail((prev) => (prev ? { ...prev, state: nextState } : null));
+        setNotice({ kind: "error", text: `Could not ${action} this conversation: ${d.error.message}` });
+        return;
       }
-    } catch {
-      const nextState = action === "claim" ? "with_agent" : action === "handoff" ? "with_ai" : "resolved_agent";
-      setNotice(`Demo Action '${action}' executed. State: ${nextState}`);
-      setDetail((prev) => (prev ? { ...prev, state: nextState } : null));
+      setNotice({ kind: "success", text: `Done — conversation is now ${d.conversation?.state ?? "updated"}.` });
+      setHandoffOpen(false);
+      setHandoffReason("");
+      await reload(id);
+    } catch (e: unknown) {
+      setNotice({ kind: "error", text: `Could not ${action} this conversation: ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (loading) return <Loading />;
-  if (!detail) return <p style={{ padding: 32 }}>Conversation not found.</p>;
+  async function submitHandoff(e: React.FormEvent) {
+    e.preventDefault();
+    const reason = handoffReason.trim();
+    if (!reason) return;
+    await control("handoff", reason);
+  }
 
-  const displayPhone = maskPII && detail.contact_identity.startsWith("+880")
-    ? detail.contact_identity.slice(0, 6) + "****" + detail.contact_identity.slice(-4)
-    : detail.contact_identity;
+  async function submitReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (id === null || !reply.trim()) return;
+    setBusy(true);
+    setReplyError(null);
+    try {
+      const d = await callOdoo<{
+        turn?: Turn;
+        conversation?: { id: number; state: ConvState };
+        error?: { message: string };
+      }>("/contact/portal/reply", { conversation_id: id, text: reply.trim(), lang: replyLang });
+      if (d.error) throw new Error(d.error.message);
+      if (d.turn) {
+        setDetail((prev) => (prev ? { ...prev, transcript: [...prev.transcript, d.turn as Turn] } : prev));
+      }
+      setReply("");
+      setNotice({ kind: "success", text: "Reply recorded on the transcript." });
+      window.setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
+    } catch (err) {
+      setReplyError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitWrapup(e: React.FormEvent) {
+    e.preventDefault();
+    if (id === null || !dispositionId || wrapupNotes.trim().length < 20) return;
+    setBusy(true);
+    setWrapupError(null);
+    try {
+      const d = await callOdoo<{
+        conversation?: { id: number; state: ConvState; disposition: string; fcr: boolean };
+        error?: { message: string };
+      }>("/contact/portal/wrapup", {
+        conversation_id: id,
+        disposition_id: Number(dispositionId),
+        wrapup_notes: wrapupNotes.trim(),
+        fcr,
+      });
+      if (d.error) throw new Error(d.error.message);
+      setNotice({ kind: "success", text: `Conversation closed — ${d.conversation?.state ?? "resolved"}.` });
+      setWrapupOpen(false);
+      await reload(id);
+    } catch (err) {
+      setWrapupError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (id === null) return <ErrorMain message="No conversation selected — open one from the queue." />;
+  if (loading) return <Loading />;
+  if (loadError || !detail) {
+    return <ErrorMain message={`Failed to load conversation #${id}: ${loadError ?? "not found"}`} />;
+  }
+
+  const { open_orders, devices, recent_conversations } = detail.customer_360;
+  const active = ["new", "with_ai", "with_agent"].includes(detail.state);
 
   return (
-    <main style={{ padding: "32px 40px", maxWidth: 1400, margin: "0 auto" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
+    <main style={pageStyle}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16, marginBottom: 18 }}>
         <div>
-          <SectionHead
-            title={detail.customer || "(Caller Identity)"}
-            note={`Conversation #${detail.id} · Channel: ${detail.channel.toUpperCase()} · Intent: ${detail.intent || "—"} (G4-04: The Transcript IS the System of Record)`}
-          />
-          <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 4 }}>
-            <span style={{ fontSize: tokens["typography.size.200"], color: tokens["color.text.secondary"] }}>
-              Caller: <strong>{displayPhone}</strong>
-            </span>
-            {detail.call_sid && (
-              <span style={{
-                fontSize: tokens["typography.size.100"],
-                background: tokens["color.surface.secondary"],
-                padding: "2px 8px",
-                borderRadius: 4,
-              }}>
-                Call SID: {detail.call_sid}
-              </span>
-            )}
-            <Pill state={detail.state} />
+          <a href="/queue" style={{ fontSize: 12, color: tokens["color.text.secondary"], textDecoration: "none" }}>
+            ← Queue
+          </a>
+          <h1 style={{ margin: "6px 0 6px", fontSize: tokens["typography.size.500"], color: tokens["color.text.primary"] }}>
+            {detail.customer || "(Unidentified caller)"}
+          </h1>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12.5, color: tokens["color.text.secondary"] }}>
+            <span>Conversation #{detail.id}</span>
+            <span>· {CHANNEL_LABEL[detail.channel] ?? detail.channel}</span>
+            <span>· {detail.contact_identity || "no identity"}</span>
+            <StateBadge state={detail.state} />
+            <SlaBadge due={detail.sla_due_at} answered={detail.answered_at} />
+            {detail.priority > 0 && <Badge tone={detail.priority >= 3 ? "error" : "info"}>P{detail.priority}</Badge>}
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          {/* DPIA PII Redaction toggle */}
-          <button
-            onClick={() => setMaskPII(!maskPII)}
-            aria-label="Toggle PDPA 2026 PII redaction"
-            style={{
-              ...btn,
-              background: maskPII ? tokens["color.surface.secondary"] : tokens["color.status.warning-bg"],
-              color: maskPII ? tokens["color.text.primary"] : tokens["color.status.warning"],
-              border: `1px solid ${tokens["color.border.default"]}`,
-            }}
-          >
-            {maskPII ? "🔒 PDPA 2026 Masked" : "🔓 Unmasked View"}
-          </button>
-
-          {/* Call Controls */}
-          {detail.state !== "with_agent" && detail.state !== "resolved_agent" && (
-            <button
-              style={btn}
-              onClick={() => control("claim")}
-              aria-label="Claim conversation from AI assistant"
-            >
-              Claim to Agent
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {(detail.state === "new" || detail.state === "with_ai") && (
+            <button type="button" style={primaryLinkStyle} disabled={busy} onClick={() => void control("claim")}>
+              Claim to agent
             </button>
           )}
-
           {detail.state === "with_agent" && (
             <>
-              <button
-                style={{
-                  ...btn,
-                  background: tokens["color.surface.secondary"],
-                  color: tokens["color.text.primary"],
-                  border: `1px solid ${tokens["color.border.default"]}`,
-                }}
-                onClick={() => control("handoff")}
-                aria-label="Hand conversation back to AI assistant"
-              >
+              <button type="button" style={linkButtonStyle} disabled={busy} onClick={() => setHandoffOpen(true)}>
                 ↩ Hand back to AI
               </button>
               <button
-                style={{
-                  ...btn,
-                  background: tokens["color.status.success-bg"],
-                  color: tokens["color.status.success"],
-                  border: `1px solid ${tokens["color.status.success"]}`,
+                type="button"
+                style={{ ...primaryLinkStyle, background: tokens["color.status.success"], border: "none", cursor: busy ? "wait" : "pointer" }}
+                disabled={busy}
+                onClick={() => {
+                  setWrapupOpen(true);
+                  setWrapupError(null);
                 }}
-                onClick={() => control("end")}
-                aria-label="End conversation and mark resolved"
               >
-                ✓ End Conversation
+                ✓ Wrap up &amp; close
               </button>
             </>
           )}
         </div>
       </div>
 
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        <Badge tone="info">Intent: {detail.intent || "unclassified"}</Badge>
+        <Badge tone="neutral">Agent: {detail.agent || "unclaimed"}</Badge>
+        {detail.handoff_reason && <Badge tone="warning">Handoff: {detail.handoff_reason}</Badge>}
+        {detail.entitlement && <Badge tone="neutral">Entitlement: {detail.entitlement}</Badge>}
+        {detail.ai_resolved && <Badge tone="success">AI-resolved</Badge>}
+      </div>
+
       {notice && (
         <div
-          role="status"
-          aria-live="polite"
-          style={{
-            padding: "12px 18px",
-            margin: "20px 0",
-            borderRadius: tokens["dimension.border.radius-sm"],
-            background: tokens["color.status.info-bg"],
-            color: tokens["color.status.info"],
-            fontSize: tokens["typography.size.200"],
-            border: `1px solid ${tokens["color.border.default"]}`,
-          }}
+          role={notice.kind === "error" ? "alert" : "status"}
+          style={{ marginBottom: 12, padding: "8px 12px", borderRadius: tokens["dimension.border.radius-sm"], background: notice.kind === "error" ? tokens["color.status.error-bg"] : tokens["color.status.success-bg"], color: notice.kind === "error" ? tokens["color.status.error"] : tokens["color.status.success"], fontSize: 12.5 }}
         >
-          {notice}
+          {notice.text}
         </div>
       )}
 
-      {/* Main 2-column layout: Transcript (Left 60%) + Customer 360 (Right 40%) */}
-      <div style={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 24, marginTop: 24, alignItems: "start" }}>
-        {/* Left Column: Omnichannel Live Transcript */}
-        <section style={card} aria-label="Conversation Transcript Record">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${tokens["color.border.default"]}`, paddingBottom: 12, marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: tokens["typography.size.300"], fontWeight: 600 }}>
-              Live Conversation Transcript
-            </h2>
-            <span style={{ fontSize: tokens["typography.size.100"], color: tokens["color.text.secondary"] }}>
-              {detail.transcript.length} turns recorded · System of Record
-            </span>
+      {detail.state === "with_agent" && handoffOpen && (
+        <form onSubmit={submitHandoff} style={{ marginBottom: 14, padding: 14, border: `1px solid ${tokens["color.border.default"]}`, borderRadius: tokens["dimension.border.radius-md"], background: tokens["color.surface.primary"], display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <div style={{ flex: "1 1 320px" }}>
+            <label htmlFor="handoff-reason" style={{ display: "block", marginBottom: 4, fontSize: 12, fontWeight: 600 }}>
+              Reason for handing back to the AI lane (recorded on the conversation)
+            </label>
+            <input
+              id="handoff-reason"
+              type="text"
+              required
+              autoFocus
+              value={handoffReason}
+              onChange={(e) => setHandoffReason(e.target.value)}
+              style={{ ...selectStyle, width: "100%", boxSizing: "border-box" }}
+            />
           </div>
+          <button type="submit" style={primaryLinkStyle} disabled={busy || !handoffReason.trim()}>
+            Hand back
+          </button>
+          <button type="button" style={linkButtonStyle} disabled={busy} onClick={() => { setHandoffOpen(false); setHandoffReason(""); }}>
+            Cancel
+          </button>
+        </form>
+      )}
 
-          <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 14 }}>
-            {detail.transcript.map((t) => (
-              <li
-                key={t.seq}
-                style={{
-                  padding: "14px 18px",
-                  borderRadius: tokens["dimension.border.radius-sm"],
-                  background: t.speaker === "assistant" ? "rgba(14, 165, 233, 0.05)" : tokens["color.surface.canvas"],
-                  border: `1px solid ${t.speaker === "assistant" ? "rgba(14, 165, 233, 0.2)" : tokens["color.border.default"]}`,
-                }}
+      {detail.state === "with_agent" && wrapupOpen && (
+        <Panel title="Wrap-up — closes the conversation">
+          <form onSubmit={submitWrapup} style={{ padding: 16, display: "grid", gap: 12 }}>
+            <p style={{ margin: 0, fontSize: 12, color: tokens["color.text.secondary"] }}>
+              A conversation cannot close without a disposition, notes of at least 20 characters, and the FCR
+              answer (REQ-27.1). Voice calls also need a verified recording digest on the call record.
+            </p>
+            <div>
+              <label htmlFor="wrapup-disposition" style={{ display: "block", marginBottom: 4, fontSize: 12, fontWeight: 600 }}>
+                Disposition (required)
+              </label>
+              <select
+                id="wrapup-disposition"
+                required
+                value={dispositionId}
+                onChange={(e) => setDispositionId(e.target.value)}
+                style={{ ...selectStyle, minWidth: 320 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <SpeakerBadge speaker={t.speaker} />
-                    <span style={{ fontSize: tokens["typography.size.100"], color: tokens["color.text.secondary"] }}>
-                      Turn #{t.seq}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: tokens["typography.size.100"], color: tokens["color.text.secondary"] }}>
-                    {t.at} · {t.lang.toUpperCase()}
+                <option value="">Select a disposition code…</option>
+                {dispositions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.code} — {d.name}
+                  </option>
+                ))}
+              </select>
+              {dispositions.length === 0 && (
+                <span style={{ marginLeft: 10, fontSize: 11.5, color: tokens["color.status.warning"] }}>
+                  No active disposition codes — ask a supervisor to configure the register.
+                </span>
+              )}
+            </div>
+            <div>
+              <label htmlFor="wrapup-notes" style={{ display: "block", marginBottom: 4, fontSize: 12, fontWeight: 600 }}>
+                Wrap-up notes (required, 20+ characters)
+              </label>
+              <textarea
+                id="wrapup-notes"
+                required
+                value={wrapupNotes}
+                onChange={(e) => setWrapupNotes(e.target.value)}
+                placeholder="What was agreed? What is the next step?"
+                style={textareaStyle}
+              />
+              <span style={{ fontSize: 11.5, color: wrapupNotes.trim().length < 20 ? tokens["color.status.warning"] : tokens["color.text.secondary"] }}>
+                {wrapupNotes.trim().length} / 20 minimum
+              </span>
+            </div>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
+              <input type="checkbox" checked={fcr} onChange={(e) => setFcr(e.target.checked)} />
+              First-contact resolution (FCR)
+            </label>
+            {wrapupError && (
+              <p role="alert" style={{ margin: 0, padding: "8px 12px", borderRadius: tokens["dimension.border.radius-sm"], background: tokens["color.status.error-bg"], color: tokens["color.status.error"], fontSize: 12.5 }}>
+                {wrapupError}
+              </p>
+            )}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="submit"
+                style={{ ...primaryLinkStyle, border: "none", cursor: busy ? "wait" : "pointer", opacity: busy || dispositionId === "" || wrapupNotes.trim().length < 20 ? 0.6 : 1 }}
+                disabled={busy || dispositionId === "" || wrapupNotes.trim().length < 20}
+              >
+                {busy ? "Closing…" : "Close conversation"}
+              </button>
+              <button type="button" style={linkButtonStyle} disabled={busy} onClick={() => setWrapupOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Panel>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 20, alignItems: "start", marginTop: 16 }}>
+        <Panel title="Conversation transcript" actions={<span style={{ fontSize: 11.5, color: tokens["color.text.secondary"] }}>{detail.transcript.length} turns</span>}>
+          <div style={{ padding: 16 }}>
+            {detail.transcript.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 12.5, color: tokens["color.text.secondary"] }}>No turns recorded yet.</p>
+            ) : (
+              <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12 }}>
+                {detail.transcript.map((t) => (
+                  <li
+                    key={t.seq}
+                    style={{
+                      padding: 12,
+                      borderRadius: tokens["dimension.border.radius-sm"],
+                      background: t.speaker === "ai" ? tokens["color.status.info-bg"] : t.speaker === "agent" ? tokens["color.status.success-bg"] : tokens["color.surface.canvas"],
+                      border: `1px solid ${tokens["color.border.default"]}`,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, gap: 8 }}>
+                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <SpeakerBadge speaker={t.speaker} />
+                        <span style={{ fontSize: 11, color: tokens["color.text.secondary"] }}>Turn #{t.seq}</span>
+                      </div>
+                      <span style={{ fontSize: 11, color: tokens["color.text.secondary"] }}>
+                        {fmtDhaka(t.at)}{t.lang ? ` · ${t.lang.toUpperCase()}` : ""}
+                      </span>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{t.text}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div ref={endRef} />
+
+            {detail.state === "with_agent" ? (
+              <form onSubmit={submitReply} style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${tokens["color.border.default"]}` }}>
+                <label htmlFor="reply-text" style={{ display: "block", marginBottom: 4, fontSize: 12, fontWeight: 600 }}>
+                  Agent reply
+                </label>
+                <textarea
+                  id="reply-text"
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      void submitReply(e);
+                    }
+                  }}
+                  placeholder="Type the reply. Ctrl/Cmd+Enter records it."
+                  style={textareaStyle}
+                />
+                <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
+                  <select value={replyLang} onChange={(e) => setReplyLang(e.target.value)} aria-label="Reply language" style={selectStyle}>
+                    <option value="bn">বাংলা</option>
+                    <option value="en">English</option>
+                  </select>
+                  <button type="submit" style={{ ...primaryLinkStyle, border: "none", cursor: busy || !reply.trim() ? "not-allowed" : "pointer", opacity: busy || !reply.trim() ? 0.6 : 1 }} disabled={busy || !reply.trim()}>
+                    {busy ? "Recording…" : "Record reply"}
+                  </button>
+                  <span style={{ fontSize: 11, color: tokens["color.text.secondary"] }}>
+                    {reply.length} chars · recorded as an agent turn on the transcript (the system of record)
                   </span>
                 </div>
-
-                <p style={{ margin: "6px 0 0", fontSize: tokens["typography.size.200"], lineHeight: 1.5, color: tokens["color.text.primary"] }}>
-                  {t.text}
-                </p>
-
-                {t.grounding && (
-                  <div style={{ marginTop: 8, fontSize: tokens["typography.size.100"], color: tokens["color.status.info"] }}>
-                    ↳ Grounded ERP Source: <code>{t.grounding}</code>
-                  </div>
+                {replyError && (
+                  <p role="alert" style={{ margin: "8px 0 0", fontSize: 12.5, color: tokens["color.status.error"] }}>
+                    {replyError}
+                  </p>
                 )}
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {/* Right Column: Customer 360 Information */}
-        <section style={{ display: "grid", gap: 20 }} aria-label="Customer 360 Panel">
-          {/* Open Orders */}
-          <div style={card}>
-            <h3 style={{ margin: "0 0 12px", fontSize: tokens["typography.size.300"], fontWeight: 600 }}>
-              Open Service Orders
-            </h3>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
-              {detail.customer_360.open_orders.map((o) => (
-                <li
-                  key={o.ref}
-                  style={{
-                    padding: 12,
-                    background: tokens["color.surface.canvas"],
-                    borderRadius: tokens["dimension.border.radius-sm"],
-                    border: `1px solid ${tokens["color.border.default"]}`,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ fontSize: tokens["typography.size.200"] }}>{o.ref}</strong>
-                    <Pill state={o.state} />
-                  </div>
-                  <div style={{ fontSize: tokens["typography.size.200"], marginTop: 4 }}>{o.device}</div>
-                  <div style={{ fontSize: tokens["typography.size.100"], color: tokens["color.text.secondary"], marginTop: 2 }}>
-                    Issue: {o.issue}
-                  </div>
-                </li>
-              ))}
-            </ul>
+              </form>
+            ) : active ? (
+              <p style={{ margin: "14px 0 0", fontSize: 12, color: tokens["color.text.secondary"] }}>
+                Claim the conversation from the {detail.state === "with_ai" ? "AI lane" : "queue"} to reply.
+              </p>
+            ) : null}
           </div>
+        </Panel>
 
-          {/* Registered Devices */}
-          <div style={card}>
-            <h3 style={{ margin: "0 0 12px", fontSize: tokens["typography.size.300"], fontWeight: 600 }}>
-              Registered Customer Devices
-            </h3>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
-              {detail.customer_360.devices.map((d, i) => (
-                <li
-                  key={i}
-                  style={{
-                    padding: 12,
-                    background: tokens["color.surface.canvas"],
-                    borderRadius: tokens["dimension.border.radius-sm"],
-                    border: `1px solid ${tokens["color.border.default"]}`,
-                  }}
-                >
-                  <div style={{ fontWeight: 600, fontSize: tokens["typography.size.200"] }}>{d.model}</div>
-                  <div style={{ fontSize: tokens["typography.size.100"], color: tokens["color.text.secondary"], marginTop: 2 }}>
-                    {d.identifier}
-                  </div>
-                  <div style={{ fontSize: tokens["typography.size.100"], color: tokens["color.status.success"], marginTop: 4, fontWeight: 500 }}>
-                    {d.warranty_status}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <section style={{ display: "grid", gap: 16 }} aria-label="Customer 360 and wrap-up record">
+          {!active && (
+            <Panel title="Wrap-up record">
+              <div style={{ padding: 16, display: "grid", gap: 8, fontSize: 12.5 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                  <span style={{ color: tokens["color.text.secondary"] }}>Disposition</span>
+                  <strong>{detail.disposition ? `${detail.disposition.code} — ${detail.disposition.name}` : "—"}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                  <span style={{ color: tokens["color.text.secondary"] }}>FCR</span>
+                  <strong>{detail.fcr ? "Yes" : "No"}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                  <span style={{ color: tokens["color.text.secondary"] }}>Closed</span>
+                  <strong>{detail.ended_at ? fmtDhaka(detail.ended_at) : "—"}</strong>
+                </div>
+                <p style={{ margin: "4px 0 0", color: tokens["color.text.secondary"], lineHeight: 1.5 }}>
+                  {detail.wrapup_notes || "No wrap-up notes on record."}
+                </p>
+              </div>
+            </Panel>
+          )}
 
-          {/* Past Interventions */}
-          <div style={card}>
-            <h3 style={{ margin: "0 0 12px", fontSize: tokens["typography.size.300"], fontWeight: 600 }}>
-              Recent Contact History
-            </h3>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
-              {detail.customer_360.recent_conversations.map((c) => (
-                <li
-                  key={c.id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    fontSize: tokens["typography.size.200"],
-                    padding: "6px 0",
-                    borderBottom: `1px solid ${tokens["color.border.default"]}`,
-                  }}
-                >
-                  <span>
-                    #{c.id} via <strong>{c.channel.toUpperCase()}</strong>
-                  </span>
-                  <span style={{ fontSize: tokens["typography.size.100"], color: tokens["color.text.secondary"] }}>
-                    {c.started_at} ({c.state})
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <Panel title="Service orders">
+            <div style={{ padding: 16 }}>
+              {open_orders.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 12.5, color: tokens["color.text.secondary"] }}>No service orders for this customer.</p>
+              ) : (
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr><th style={thStyle}>Order</th><th style={thStyle}>State</th><th style={thStyle}>Device</th></tr>
+                  </thead>
+                  <tbody>
+                    {open_orders.map((o) => (
+                      <tr key={o.ref}>
+                        <td style={{ ...tdStyle, fontWeight: 600 }}>{o.ref}</td>
+                        <td style={tdStyle}><StateBadge state={o.state} /></td>
+                        <td style={tdStyle}>{o.device || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="Registered devices">
+            <div style={{ padding: 16 }}>
+              {devices.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 12.5, color: tokens["color.text.secondary"] }}>No registered devices.</p>
+              ) : (
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+                  {devices.map((d, i) => (
+                    <li key={`${d.identifier}-${i}`} style={{ padding: 10, background: tokens["color.surface.canvas"], borderRadius: tokens["dimension.border.radius-sm"], border: `1px solid ${tokens["color.border.default"]}` }}>
+                      <div style={{ fontWeight: 600, fontSize: 12.5 }}>{d.model || "(unknown model)"}</div>
+                      <div style={{ fontSize: 11, color: tokens["color.text.secondary"] }}>{d.identifier}</div>
+                      <div style={{ fontSize: 11, color: tokens["color.text.secondary"], marginTop: 2 }}>Warranty: {d.warranty_status}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="Recent contact history">
+            <div style={{ padding: 16 }}>
+              {recent_conversations.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 12.5, color: tokens["color.text.secondary"] }}>No other conversations on record.</p>
+              ) : (
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>
+                  {recent_conversations.map((c) => (
+                    <li key={c.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", fontSize: 12, padding: "6px 0", borderTop: `1px solid ${tokens["color.border.default"]}` }}>
+                      <a href={`/conversation?id=${c.id}`} style={{ color: tokens["color.primary.base"] }}>
+                        #{c.id} · {c.channel}
+                      </a>
+                      <span style={{ fontSize: 11, color: tokens["color.text.secondary"] }}>
+                        {fmtDhaka(c.started_at)} ({c.state})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Panel>
         </section>
       </div>
     </main>
