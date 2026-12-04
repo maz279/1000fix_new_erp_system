@@ -379,9 +379,17 @@ def test_the_bank_confirmation_posts_payable_to_bank_once_and_payroll_never_touc
     )
     move = pay.move_id
     assert move.state == "posted"
-    assert sorted((ln.account_id, ln.debit, ln.credit) for ln in move.line_ids) == sorted(
-        [(w.payable, batch.total_amount, 0.0), (bank_acc, 0.0, batch.total_amount)]
+    # round 6 (PPL4 NEW-3): the payable is cleared per EMPLOYEE (each one's
+    # partner), the bank credited once
+    payable_lines = move.line_ids.filtered(lambda ln: ln.account_id == w.payable)
+    bank_lines = move.line_ids.filtered(lambda ln: ln.account_id == bank_acc)
+    assert round(sum(payable_lines.mapped("debit")), 2) == batch.total_amount
+    assert not sum(payable_lines.mapped("credit"))
+    assert payable_lines.mapped("partner_id") == (
+        w.karim.work_contact_id | w.nasrin.work_contact_id
     )
+    assert [(ln.debit, ln.credit) for ln in bank_lines] == [(0.0, batch.total_amount)]
+    assert len(move.line_ids) == len(payable_lines) + len(bank_lines)
     # the bank is credited once, by treasury; the net payable is cleared to 0
     assert lines_on(w, bank_acc).mapped("move_id") == move
     assert balance(w, bank_acc) == -batch.total_amount
