@@ -77,3 +77,7 @@ access_fix_device_component_r3_group_fix_workshop_user,fix.device.component grou
 access_fix_device_identifier_r3_group_equipment_custodian,fix.device.identifier group_equipment_custodian (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,cd_equipment_register.group_equipment_custodian,1,0,0,0
 access_fix_device_identifier_r3_group_fix_workshop_manager,fix.device.identifier group_fix_workshop_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_workshop_manager,1,0,0,0
 access_fix_device_identifier_r3_group_fix_workshop_user,fix.device.identifier group_fix_workshop_user (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_fix_workshop_user,1,0,0,0
+access_fix_stock_consumption_r5_workshop_user,fix.stock.consumption r5 workshop technician (the job's part issues),cd_inventory.model_fix_stock_consumption,group_fix_workshop_user,1,0,0,0
+access_fix_stock_consumption_r5_workshop_manager,fix.stock.consumption r5 workshop supervisor (unwinds a cancelled job's issues),cd_inventory.model_fix_stock_consumption,group_fix_workshop_manager,1,0,0,0
+access_fix_stock_reservation_r5_workshop_user,fix.stock.reservation r5 workshop technician (the job's part holds),cd_inventory.model_fix_stock_reservation,group_fix_workshop_user,1,0,0,0
+access_fix_stock_reservation_r5_workshop_manager,fix.stock.reservation r5 workshop supervisor,cd_inventory.model_fix_stock_reservation,group_fix_workshop_manager,1,0,0,0

@@ -1105,6 +1105,16 @@ ROLE_READ_ONLY = {
     "fix.stock.count",
     "fix.stock.count.line",
     "fix.stock.quarantine",
+    # ERP readiness round 5 (owner decision 2): the stock registers moved off
+    # base.group_user to the warehouse roles that work them
+    "fix.stock.consumption",
+    "fix.stock.receipt",
+    "fix.stock.receipt.line",
+    "fix.stock.transfer",
+    "fix.stock.van.recon",
+    "fix.stock.rtv",
+    "fix.reorder.rule",
+    "fix.stock.class.change",
 }
 M15_MODELS = [
     "fix.spare.part",

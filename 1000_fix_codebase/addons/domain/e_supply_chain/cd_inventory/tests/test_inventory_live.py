@@ -709,7 +709,9 @@ def test_a_clerk_cannot_type_a_graded_unit_sold(ctx, graded):
     EVERY state - the price is the M14 pricing approval's, never typed, even
     on the shelf - and a unit is born only from its trade-in's Resale Ready,
     so a hand-typed one is refused for that reason first."""
-    clerk = _stock_user(ctx.env, "gst-clerk")
+    # ERP readiness round 5: the graded units are read by the stock roles, so
+    # the clerk is a storekeeper - the guards, not the read, refuse him
+    clerk = _stock_user(ctx.env, "gst-clerk", "cd_wms_structure.group_storekeeper")
     stock = graded.make()
     with pytest.raises(UserError, match="cannot be set directly"), ctx.env.cr.savepoint():
         stock.with_user(clerk).write({"state": "sold", "resale_price": 1.0})
