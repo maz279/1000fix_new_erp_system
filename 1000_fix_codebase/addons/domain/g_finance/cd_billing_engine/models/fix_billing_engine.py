@@ -1343,7 +1343,11 @@ class FixArInvoice(models.Model):
                 {
                     "invoice_ref": "AR/%s" % inv.id,
                     "invoice_no": inv.name,
-                    "mushak_no": mushak.mushak_no,
+                    "mushak_no": mushak.mushak_no or False,
+                    # Round 6 (SVC4 NEW-3): a 0-VAT OEM reimbursement carries
+                    # no Mushak 6.3 (service audit D7); the register consumer
+                    # reads this instead of inserting a row with no number
+                    "mushak_63": bool(mushak),
                     "invoice_date": str(inv.invoice_date),
                     "supplier_name": company.name,
                     "supplier_bin": self._company_bin(company),

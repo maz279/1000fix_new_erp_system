@@ -25,6 +25,7 @@
 #   M51-9  posted native account.move sales invoices never reached the
 #          register: _fix_register_from_invoice(move) registers them, and the
 #          9.1 preparation sweeps the period's posted invoices through it.
+import logging
 import re
 from decimal import Decimal
 from typing import Any
@@ -35,6 +36,8 @@ from odoo.exceptions import UserError, ValidationError
 from libs.py.fix_events import publish  # FF-28
 
 from . import return_logic, tax_logic
+
+_logger = logging.getLogger(__name__)
 
 BIN_RE = re.compile(r"^\d{13}$")
 FINANCE_GROUPS = (
@@ -973,6 +976,24 @@ class FixMushakRegister(models.Model):
         existing = Register.search([("source_event_id", "=", event_id)])
         if existing:
             return existing
+        # Round 6 (SVC4 NEW-3): an invoice issued with no Mushak 6.3 (a 0-VAT
+        # OEM reimbursement, service audit D7) has nothing for the 6.3
+        # register; an invoice.created with no number otherwise is refused
+        # with its reason (dead-lettered by the relay), never an INSERT that
+        # dies on the NOT NULL column on every relay pass.
+        if not payload.get("mushak_no"):
+            if payload.get("mushak_63") is False or self._fix_invoice_has_no_mushak_63(event):
+                _logger.info(
+                    "invoice.created %s (%s): no Mushak 6.3 issued - nothing to register.",
+                    event_id,
+                    payload.get("invoice_no") or payload.get("invoice_ref"),
+                )
+                return Register
+            raise ValidationError(
+                "invoice.created %s (%s) carries no Mushak 6.3 number: the VAT register "
+                "row cannot be written. Re-issue the invoice's Mushak or correct the event."
+                % (event_id, payload.get("invoice_no") or payload.get("invoice_ref") or "?")
+            )
         # The billing engine writes the row in the SAME transaction as the
         # event (T08); a rebuild/replay meets that row by its Mushak number.
         # Adopt it instead of colliding with the (mushak_no, company) key.
@@ -1006,6 +1027,18 @@ class FixMushakRegister(models.Model):
                 "operating_unit_id": payload.get("operating_unit_id"),
             }
         )
+
+    @api.model
+    def _fix_invoice_has_no_mushak_63(self, event) -> bool:
+        """An event published before round 6 has no `mushak_63` flag: the
+        invoice itself says whether it was issued without a 6.3 (read by
+        name: M20 depends on this module, not the reverse)."""
+        Invoice = self.env.get("fix.ar.invoice")
+        if Invoice is None or event.get("aggregate") not in (None, "fix.ar.invoice"):
+            return False
+        inv = Invoice.sudo().browse(event.get("aggregate_id") or 0).exists()
+        check = getattr(inv, "_fix_no_mushak_63", None)
+        return bool(inv and check and not inv.mushak_id and check())
 
     def action_rebuild_from_events(self, from_timestamp: str | None = None) -> int:
         """T04 proof: the register rebuilds from the event stream alone —
