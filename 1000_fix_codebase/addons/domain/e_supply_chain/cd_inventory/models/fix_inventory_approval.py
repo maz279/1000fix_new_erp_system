@@ -268,10 +268,15 @@ class FixInventoryRoutedApprovalMixin(models.AbstractModel):
     def _approval_resolve(self, rule, tier):
         # Every coded approver role of the document (spec section 13), never a
         # group read from the user-writable rule book (A11 audit M63-2).
-        users = self.env["res.users"]
+        # Round 6 (SCM4-2): the holders of ANY approver role at the document's
+        # unit(s); company-wide only when no role has a holder there. Per
+        # group, a role with no local holder fell back company-wide on its
+        # own, so a transfer went to 42 branch approvers across the country.
+        everyone = self.env["res.users"]
         for group in self._approval_authority_groups():
-            users |= self._approval_holders(group)
-        return self._approval_substitutes(users)
+            everyone |= self._approval_holders(group)
+        local = self._approval_local(everyone)
+        return self._approval_substitutes(local or everyone)
 
     def _approval_excluded(self):
         return (super()._approval_excluded() | self.sudo()._inv_excluded_users()).sudo()

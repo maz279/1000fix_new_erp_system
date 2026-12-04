@@ -1294,6 +1294,13 @@ class FixStockTransfer(models.Model):
         # spec section 13: R06 approves transfers
         return (*super()._inv_approver_groups(), APPROVER_BRANCH_GROUP)
 
+    def _approval_units(self):
+        """Round 6 (SCM4-1/2): the approvers of either end decide a transfer:
+        the sending unit and the receiving location's unit."""
+        units = super()._approval_units()
+        dest = self.sudo().to_location_id
+        return units | dest.operating_unit_id | dest.branch_id.operating_unit_id
+
     def _inv_excluded_users(self):
         # who dispatched or received a short transfer never closes it
         return super()._inv_excluded_users() | self.dispatched_by_id | self.received_by_id

@@ -764,12 +764,57 @@ class FixApprovableMixin(models.AbstractModel):
         users = group.sudo().all_user_ids.filtered(
             lambda u: u.active and not u.share and company in u.company_ids
         )
-        ou = self.operating_unit_id if "operating_unit_id" in self._fields else None
-        if ou and "operating_unit_ids" in users._fields:
-            # The record's own unit first; if no holder sits there, the company's.
-            local = users.filtered(lambda u: ou in u.operating_unit_ids)
-            users = local or users
-        return users - self._approval_excluded()
+        # The record's own unit first; if no holder sits there, the company's.
+        local = self._approval_local(users)
+        return (local or users) - self._approval_excluded()
+
+    # ---- the record's operating unit (round 6, SVC4 NEW-4 / SCM4-2) -------
+    def _approval_units(self):
+        """The operating unit(s) whose holders decide this record: its own
+        unit, else its branch's, else (a company-level record) the company's
+        head-office unit. A model may add units (a stock transfer: sender
+        and receiver)."""
+        self.ensure_one()
+        rec = self.sudo()
+        Unit = self.env["operating.unit"].sudo()
+        field = rec._fields.get("operating_unit_id")
+        if field is not None and field.comodel_name == "operating.unit" and rec.operating_unit_id:
+            return rec.operating_unit_id
+        field = rec._fields.get("branch_id")
+        if (
+            field is not None
+            and field.comodel_name == "fix.branch"
+            and "operating_unit_id" in rec.branch_id._fields
+            and rec.branch_id.operating_unit_id
+        ):
+            return rec.branch_id.operating_unit_id
+        company = rec.company_id if "company_id" in rec._fields else self.env.company
+        head_office = self.env["fix.approval.request"]._approval_head_office_units()
+        return Unit.browse(head_office.get(company.id)) if company else Unit
+
+    def _approval_local(self, users):
+        """The users whose OWN (assigned) units include one of the record's
+        units - never an operating-unit manager's "every unit"."""
+        units = self._approval_units()
+        if not units or "assigned_operating_unit_ids" not in users._fields:
+            return users.browse()
+        return users.filtered(lambda u: u.sudo().assigned_operating_unit_ids & units)
+
+    def _approval_higher_tier_holders(self, users, tier):
+        """No holder of `tier` sits at the record's unit: the lowest higher
+        tier among `users` (company-wide holders of the tier group, which
+        implies the tiers below) - a director, never another branch's peer."""
+        if tier not in TIER_ORDER:
+            return users.browse()
+        for higher in TIER_ORDER[TIER_ORDER.index(tier) + 1 :]:
+            group = self.env.ref(TIER_GROUP[higher], raise_if_not_found=False)
+            if not group:
+                continue
+            candidates = users & group.sudo().all_user_ids
+            exact = self._approval_lowest_competent(candidates, higher)
+            if exact:
+                return exact
+        return users.browse()
 
     def _approval_substitutes(self, users, excluded=None):
         """[(assignee, on_behalf_of or None)] after today's valid substitutions
@@ -805,7 +850,15 @@ class FixApprovableMixin(models.AbstractModel):
         group = self._approval_group_for(rule, tier)
         users = self._approval_holders(group)
         if tier and group and group == self._approval_authority_group(tier):
-            users = self._approval_lowest_competent(users, tier)
+            if self._approval_units() and not self._approval_local(users):
+                # Round 6 (SVC4 NEW-4): nobody of this tier at the record's
+                # unit - the next tier up company-wide, not every branch's
+                # manager; the same tier company-wide only if none exists
+                users = self._approval_higher_tier_holders(users, tier) or (
+                    self._approval_lowest_competent(users, tier)
+                )
+            else:
+                users = self._approval_lowest_competent(users, tier)
         return self._approval_substitutes(users)
 
     def approval_simulate(self):
@@ -1241,7 +1294,24 @@ class FixApprovalRequest(models.Model):
             tasks |= task
             if behalf:
                 self._log("requested", user=behalf, comment="routed to delegate %s" % user.name)
+        self._note_routed_outside_unit(record, tasks)
         return tasks
+
+    def _note_routed_outside_unit(self, record, tasks):
+        """Round 6: when no approver sits at the record's unit, the tasks say
+        so (the routing fell back beyond the branch)."""
+        if not (record and tasks and hasattr(record, "_approval_units")):
+            return
+        units = record._approval_units()
+        assignees = tasks.mapped("assigned_user_id")
+        if not units or any(u.sudo().assigned_operating_unit_ids & units for u in assignees):
+            return
+        note = "No approver of this request sits at %s: it is routed beyond the unit, to %s." % (
+            ", ".join(units.mapped("name")),
+            ", ".join(assignees.mapped("name")),
+        )
+        for task in tasks:
+            task.message_post(body=note)
 
     def _log(self, event, user=None, task=None, comment=None):
         self.ensure_one()
