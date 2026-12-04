@@ -602,6 +602,11 @@ class FixFixedAsset(models.Model):
     def _mark_disposed(self, on_date, move=None):
         for rec in self:
             rec._guarded().write({"state": "disposed", "disposal_date": on_date})
+            # Round 6 (FIN4 NEW-FIN4-1): the asset leaves every computed
+            # (unposted) depreciation run, so a later posting of that run
+            # never charges a derecognised asset
+            runs = rec.sudo().depreciation_line_ids.filtered(lambda ln: ln.state != "posted").run_id
+            runs._drop_undepreciable_lines()
             publish(
                 self.env,
                 "asset.disposed",

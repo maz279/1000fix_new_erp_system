@@ -301,6 +301,19 @@ class FixAssetDepreciationRun(models.Model):
             if not run.line_ids:
                 raise UserError(self.env._("%s has nothing to post.", run.name))
             run._assert_period()
+            # Round 6 (FIN4 NEW-FIN4-1): a run computed before an asset was
+            # disposed of (or fully depreciated by another posted run) still
+            # carried its line; posting it charged a derecognised asset and
+            # the register no longer equalled the GL.
+            run._drop_undepreciable_lines()
+            if not run.line_ids:
+                raise UserError(
+                    self.env._(
+                        "%s has nothing left to post: every asset in it was disposed of or is "
+                        "fully depreciated since it was computed.",
+                        run.name,
+                    )
+                )
             run._assert_month_ended()
             if run.book == "book":
                 # RH-1: the entry carries every asset's own branch; posted as
@@ -309,6 +322,43 @@ class FixAssetDepreciationRun(models.Model):
                 run.sudo()._post_book()
             run._guarded().write({"state": "posted"})
         return True
+
+    def _undepreciable_lines(self):
+        """The lines of the run whose asset can no longer be charged: no
+        longer in service (disposed of, sold, written off, lease ended) or
+        already fully depreciated by POSTED lines."""
+        self.ensure_one()
+
+        def gone(line):
+            asset = line.asset_id
+            if asset.state != "active":
+                return True
+            if line.book == "book":
+                return asset._book_amount(line.period_start) <= 0.0
+            posted = sum(asset._posted_lines("tax").mapped("amount"))
+            return round(asset.gross - posted, 2) <= 0.0
+
+        return self.line_ids.filtered(gone)
+
+    def _drop_undepreciable_lines(self):
+        """Remove (and note on the run) the lines of assets no longer
+        depreciable since the run was computed. Unposted runs only."""
+        for run in self:
+            if run.state == "posted":
+                continue
+            stale = run.sudo()._undepreciable_lines()
+            if not stale:
+                continue
+            codes = ", ".join(stale.mapped("asset_id.display_name"))
+            stale.unlink()
+            note = self.env._(
+                "%(n)s line(s) removed before posting (asset disposed of or fully depreciated "
+                "since computed): %(codes)s.",
+                n=len(stale),
+                codes=codes,
+            )
+            run._guarded().write({"note": "\n".join(filter(None, [run.note, note]))})
+            run.sudo().message_post(body=note)
 
     def _assert_month_ended(self):
         """Owner decision "Month-end only" (ERP readiness round 4). The month
