@@ -16,7 +16,7 @@
     <record id="group_fix_workshop_qc_inspector" model="res.groups">
         <field name="name">Workshop QC Inspector</field>
         <field name="privilege_id" ref="privilege_fix_workshop"/>
-        <field name="implied_ids" eval="[(4, ref('group_fix_workshop_user'))]"/>
+        <field name="implied_ids" eval="[(4, ref('group_fix_workshop_user')), (4, ref('cd_service_order.group_so_qc_inspector'))]"/>
         <field name="comment">Runs the independent QC inspection of workshop jobs (pass / fail). Never on a job he repaired.</field>
     </record>
 
