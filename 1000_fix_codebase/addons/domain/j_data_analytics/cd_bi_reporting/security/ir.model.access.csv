@@ -1,7 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_bi_sync_config_user,fix.bi.sync.config.user,model_fix_bi_sync_config,base.group_user,1,0,0,0
 access_fix_bi_sync_config_system,fix.bi.sync.config.system,model_fix_bi_sync_config,base.group_system,1,1,1,1
-access_fix_bi_sync_log_user,fix.bi.sync.log.user,model_fix_bi_sync_log,base.group_user,1,0,0,0
 access_fix_bi_sync_log_system,fix.bi.sync.log.system,model_fix_bi_sync_log,base.group_system,1,1,1,1
 access_fix_bi_dashboard_system,fix.bi.dashboard.system,model_fix_bi_dashboard,base.group_system,1,1,1,1
 access_fix_bi_schedule_system,fix.bi.distribution.schedule.system,model_fix_bi_distribution_schedule,base.group_system,1,1,1,1
@@ -18,7 +17,6 @@ access_fix_bi_export_log_system,fix.bi.export.log.system,model_fix_bi_export_log
 access_fix_bi_manual_pack_author,fix.bi.manual.pack.author,model_fix_bi_manual_pack,group_bi_author,1,1,1,0
 access_fix_bi_manual_pack_certifier,fix.bi.manual.pack.certifier,model_fix_bi_manual_pack,group_bi_certifier,1,1,0,0
 access_fix_bi_manual_pack_system,fix.bi.manual.pack.system,model_fix_bi_manual_pack,base.group_system,1,1,1,1
-access_fix_bi_annotation_user,fix.bi.annotation.user,model_fix_bi_annotation,base.group_user,1,0,0,0
 access_fix_bi_annotation_author,fix.bi.annotation.author,model_fix_bi_annotation,group_bi_author,1,1,1,0
 access_fix_bi_annotation_certifier,fix.bi.annotation.certifier,model_fix_bi_annotation,group_bi_certifier,1,1,1,0
 access_fix_bi_annotation_system,fix.bi.annotation.system,model_fix_bi_annotation,base.group_system,1,1,1,1
@@ -34,12 +32,13 @@ access_fix_bi_exploration_author,fix.bi.exploration.author,model_fix_bi_explorat
 access_fix_bi_exploration_system,fix.bi.exploration.system,model_fix_bi_exploration,base.group_system,1,1,1,1
 access_fix_bi_alert_instance_user,fix.bi.alert.instance.user,model_fix_bi_alert_instance,base.group_user,1,0,0,0
 access_fix_bi_alert_instance_system,fix.bi.alert.instance.system,model_fix_bi_alert_instance,base.group_system,1,1,1,1
-access_fix_bi_embedded_surface_user,fix.bi.embedded.surface.user,model_fix_bi_embedded_surface,base.group_user,1,0,0,0
 access_fix_bi_embedded_surface_author,fix.bi.embedded.surface.author,model_fix_bi_embedded_surface,group_bi_author,1,1,1,0
 access_fix_bi_embedded_surface_certifier,fix.bi.embedded.surface.certifier,model_fix_bi_embedded_surface,group_bi_certifier,1,1,0,0
 access_fix_bi_embedded_surface_system,fix.bi.embedded.surface.system,model_fix_bi_embedded_surface,base.group_system,1,1,1,1
 access_fix_bi_embed_token_system,fix.bi.embed.token.system,model_fix_bi_embed_token,base.group_system,1,0,0,0
 access_fix_bi_content_usage_certifier,fix.bi.content.usage.certifier,model_fix_bi_content_usage,group_bi_certifier,1,0,0,0
 access_fix_bi_content_usage_system,fix.bi.content.usage.system,model_fix_bi_content_usage,base.group_system,1,0,0,0
-access_fix_bi_pricing_fact_user,fix.bi.pricing.fact.user,model_fix_bi_pricing_fact,base.group_user,1,0,0,0
 access_fix_bi_pricing_fact_system,fix.bi.pricing.fact.system,model_fix_bi_pricing_fact,base.group_system,1,0,0,0
+access_fix_bi_pricing_fact_r5_author,fix.bi.pricing.fact r5 bi author,model_fix_bi_pricing_fact,group_bi_author,1,0,0,0
+access_fix_bi_pricing_fact_r5_finance,fix.bi.pricing.fact r5 bi finance,model_fix_bi_pricing_fact,group_bi_finance,1,0,0,0
+access_fix_bi_annotation_r5_operator,fix.bi.annotation r5 bi operator,model_fix_bi_annotation,group_bi_operator,1,0,0,0

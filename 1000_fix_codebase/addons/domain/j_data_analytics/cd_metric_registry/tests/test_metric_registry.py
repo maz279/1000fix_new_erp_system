@@ -400,7 +400,8 @@ class TestContractLifecycle:
     ):
         c = self._contract(env, officer)
         stranger = make_user()
-        with pytest.raises(UserError, match="producer signatory"), env.cr.savepoint():
+        # round 5: a stranger does not even read the contract (signatory rule)
+        with pytest.raises((UserError, AccessError)), env.cr.savepoint():
             c.with_user(stranger).action_producer_sign()
         c.with_user(officer).action_producer_sign()
         assert c.producer_signed_by == officer

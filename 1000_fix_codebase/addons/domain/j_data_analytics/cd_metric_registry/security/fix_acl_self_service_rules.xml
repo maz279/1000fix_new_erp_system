@@ -15,4 +15,20 @@
         <field name="perm_read" eval="False"/>
         <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_metric_registry.group_data_governance_officer') or user.has_group('base.group_system')) else ['|', ('create_uid', '=', user.id), ('owner_id', '=', user.id)]</field>
     </record>
+
+    <!-- ERP readiness round 5 (owner decision 2, read scope): a data contract
+         is co-signed by its named producer signatory, who often holds no data
+         governance role, so the contract is a self-service row: the
+         signatory (or raiser) reads it; the Data Governance Officers, the
+         company-wide BI readers and the administrator read every one.
+         GLOBAL and READ only. -->
+    <record id="rule_fix_data_contract_r5_signatory_read" model="ir.rule">
+        <field name="name">fix.data.contract: its producer signatory (or raiser) reads it; data governance reads all</field>
+        <field name="model_id" ref="model_fix_data_contract"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_metric_registry.group_data_governance_officer') or user.has_group('base.group_system')) else ['|', ('producer_signatory_id', '=', user.id), ('create_uid', '=', user.id)]</field>
+    </record>
 </odoo>

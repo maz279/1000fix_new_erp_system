@@ -618,12 +618,17 @@ class TestEmbeddedSurface:
             env, author, audience_group_id=finance_group.id, context_binding="record"
         )
         surface.with_user(steward).action_activate()
+        # ERP readiness round 5: the placement register is read by the BI
+        # roles; /p03/bi/embed/token reads it with sudo and checks the viewer
+        # (kept as env.user) against the audience - as below
         with pytest.raises(AccessError, match="audience"):
-            surface.with_user(make_user())._issue_token(record_ref="fix.service.order,1")
+            surface.with_user(make_user()).sudo()._issue_token(record_ref="fix.service.order,1")
         reader = make_user(FINANCE)
         with pytest.raises(UserError, match="record in context"):
-            surface.with_user(reader)._issue_token()
-        assert surface.with_user(reader)._issue_token(record_ref="fix.service.order,1")["token"]
+            surface.with_user(reader).sudo()._issue_token()
+        assert (
+            surface.with_user(reader).sudo()._issue_token(record_ref="fix.service.order,1")["token"]
+        )
         portal_surface = _surface(
             env,
             author,
@@ -634,7 +639,7 @@ class TestEmbeddedSurface:
         )
         portal_surface.with_user(steward).action_activate()
         with pytest.raises(AccessError):
-            portal_surface.with_user(reader)._issue_token()
+            portal_surface.with_user(reader).sudo()._issue_token()
         customer = make_user(share=True)
         # as /p03/bi/embed/token does: the placement is read with sudo, the
         # viewer stays the customer and is checked against the audience

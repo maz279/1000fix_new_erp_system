@@ -136,9 +136,13 @@ def test_roles_exist_imply_each_other_and_admin_keeps_access(c):
         assert group.privilege_id == env.ref("cd_stream_registry.privilege_iot")
 
 
-def test_plain_user_reads_but_configures_nothing(c):
+def test_plain_user_neither_reads_nor_configures(c):
     env, clerk = c.env, c.clerk
-    assert env["fix.iot.stream"].with_user(clerk).search_count([("id", "=", c.stream.id)]) == 1
+    # ERP readiness round 5 (owner decision 2): the stream register is the IoT
+    # roles' - a plain employee is refused it
+    assert refused(
+        env, lambda: env["fix.iot.stream"].with_user(clerk).search_count([("id", "=", c.stream.id)])
+    )
     for model, vals in (
         ("fix.iot.stream", {"device_id": c.device.id, "metric": "temperature"}),
         ("fix.iot.adapter", {"name": "P1M48 rogue", "auth_mode": "token"}),

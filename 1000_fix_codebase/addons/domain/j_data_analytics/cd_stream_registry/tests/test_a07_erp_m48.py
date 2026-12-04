@@ -549,7 +549,13 @@ def test_m48_23_location_readings_are_for_the_iot_roles(c):
     reading, _a = stream.ingest(23.7)
     T = env["fix.iot.telemetry"]
     assert reading.sudo().is_location
-    assert not T.with_user(c.clerk).search_count([("id", "=", reading.id)])
+    # round 5: telemetry is the IoT roles' register - the clerk is refused it
+    # outright (or, holding another role, sees no location reading)
+    try:
+        seen = T.with_user(c.clerk).search_count([("id", "=", reading.id)])
+    except AccessError:
+        seen = 0
+    assert not seen
     assert T.with_user(c.operator).search_count([("id", "=", reading.id)]) == 1
 
 

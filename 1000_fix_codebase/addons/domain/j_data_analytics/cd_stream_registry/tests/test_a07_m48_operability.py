@@ -881,7 +881,10 @@ def test_preventive_wo_needs_the_role_and_the_confidence(c, ui):
     c.user(DIRECTOR)
     good = pred(c)
     res = ui.action(c.clerk, **call, ids=[good.id])
-    assert not res["success"] and "IoT Operator" in res["error"]
+    # round 5: the clerk does not even read the prediction register any more
+    assert not res["success"] and (
+        "IoT Operator" in res["error"] or "not available" in res["error"]
+    )
     assert not good.work_order_created
     weak = pred(c, confidence=0.05)
     res = ui.action(c.operator, **call, ids=[weak.id])

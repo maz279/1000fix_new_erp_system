@@ -550,7 +550,10 @@ def test_08_a_file_batch_goes_through_the_live_ingest_gates(c, ui, js):
         "batch_filename": "export.csv",
         "source_ref": "EXP-1",
     }
-    assert_refused(save(ui, c.clerk, js, "M48-form-file-batch", changes=batch_vals))
+    # ERP readiness round 5: the file batch register is the IoT roles' - the
+    # clerk is refused the form itself
+    out = ui.form(c.clerk, model="fix.iot.file.batch", fields=cfg_fields(js, "M48-form-file-batch"))
+    assert out.get("error"), out
     bid = new_id(save(ui, c.admin, js, "M48-form-file-batch", changes=batch_vals))
     out = ui.action(
         c.admin, model="fix.iot.file.batch", ids=[bid], method="action_process", kwargs={}

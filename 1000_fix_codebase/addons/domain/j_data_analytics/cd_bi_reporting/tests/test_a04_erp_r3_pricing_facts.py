@@ -129,8 +129,11 @@ def test_a_promotion_start_is_one_pricing_fact_and_counts_in_the_snapshot(b):
         fact.write({"discount_value": 1.0})
     with pytest.raises(UserError, match="append-only"), b.env.cr.savepoint():
         fact.unlink()
-    # an internal user of the company reads it (fresh env: no prefetch)
-    assert b.env(user=b.plain.id)[FACT].browse(fact.id).reference == promo.code
+    # ERP readiness round 5: the pricing facts are read by the BI roles (BI
+    # author, BI finance) and the administrator - no longer by every internal
+    # user (fresh env: no prefetch)
+    with pytest.raises(AccessError), b.env.cr.savepoint():
+        b.env(user=b.plain.id)[FACT].browse(fact.id).reference
     with pytest.raises(AccessError), b.env.cr.savepoint():
         b.env(user=b.plain.id)[FACT].create(
             {

@@ -1,41 +1,24 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_iot_device,fix.iot.device,model_fix_iot_device,base.group_user,1,0,0,0
 access_fix_iot_device_admin,fix.iot.device admin,model_fix_iot_device,group_iot_admin,1,1,1,0
 access_fix_iot_device_manager,fix.iot.device manager,model_fix_iot_device,group_iot_manager,1,1,1,1
-access_fix_iot_telemetry,fix.iot.telemetry,model_fix_iot_telemetry,base.group_user,1,0,0,0
-access_fix_iot_alert,fix.iot.alert,model_fix_iot_alert,base.group_user,1,0,0,0
 access_fix_iot_alert_operator,fix.iot.alert operator,model_fix_iot_alert,group_iot_operator,1,1,0,0
 access_fix_iot_alert_admin,fix.iot.alert admin,model_fix_iot_alert,group_iot_admin,1,1,1,0
-access_fix_predictive_maintenance,fix.predictive.maintenance,model_fix_predictive_maintenance,base.group_user,1,0,0,0
 access_fix_predictive_maintenance_manager,fix.predictive.maintenance manager,model_fix_predictive_maintenance,group_iot_manager,1,1,1,1
-access_fix_iot_stream,fix.iot.stream,model_fix_iot_stream,base.group_user,1,0,0,0
 access_fix_iot_stream_admin,fix.iot.stream admin,model_fix_iot_stream,group_iot_admin,1,1,1,0
 access_fix_iot_stream_manager,fix.iot.stream manager,model_fix_iot_stream,group_iot_manager,1,1,1,1
-access_fix_iot_adapter,fix.iot.adapter,model_fix_iot_adapter,base.group_user,1,0,0,0
 access_fix_iot_adapter_admin,fix.iot.adapter admin,model_fix_iot_adapter,group_iot_admin,1,1,1,0
 access_fix_iot_adapter_manager,fix.iot.adapter manager,model_fix_iot_adapter,group_iot_manager,1,1,1,1
-access_fix_iot_rule,fix.iot.rule,model_fix_iot_rule,base.group_user,1,0,0,0
 access_fix_iot_rule_admin,fix.iot.rule admin,model_fix_iot_rule,group_iot_admin,1,1,1,0
 access_fix_iot_rule_manager,fix.iot.rule manager,model_fix_iot_rule,group_iot_manager,1,1,1,1
-access_fix_iot_downsample,fix.iot.downsample,model_fix_iot_downsample,base.group_user,1,0,0,0
 access_fix_iot_downsample_manager,fix.iot.downsample manager,model_fix_iot_downsample,group_iot_manager,1,1,1,1
-access_fix_iot_action,fix.iot.action,model_fix_iot_action,base.group_user,1,0,0,0
 access_fix_iot_action_manager,fix.iot.action manager,model_fix_iot_action,group_iot_manager,1,1,1,1
-access_fix_iot_consent,fix.iot.consent,model_fix_iot_consent,base.group_user,1,0,0,0
-access_fix_iot_retention_change,fix.iot.retention.change,model_fix_iot_retention_change,base.group_user,1,0,0,0
-access_fix_iot_gap,fix.iot.gap,model_fix_iot_gap,base.group_user,1,0,0,0
-access_fix_iot_telemetry_rollup,fix.iot.telemetry.rollup,model_fix_iot_telemetry_rollup,base.group_user,1,0,0,0
 access_fix_iot_signal,fix.iot.signal,model_fix_iot_signal,base.group_user,1,0,0,0
 access_fix_iot_signal_admin,fix.iot.signal admin,model_fix_iot_signal,group_iot_admin,1,1,1,0
 access_fix_iot_monitoring_scope,fix.iot.monitoring.scope,model_fix_iot_monitoring_scope,base.group_user,1,0,0,0
 access_fix_iot_monitoring_scope_admin,fix.iot.monitoring.scope admin,model_fix_iot_monitoring_scope,group_iot_admin,1,1,1,0
-access_fix_iot_health,fix.iot.health,model_fix_iot_health,base.group_user,1,0,0,0
-access_fix_iot_file_batch,fix.iot.file.batch,model_fix_iot_file_batch,base.group_user,1,0,0,0
 access_fix_iot_file_batch_admin,fix.iot.file.batch admin,model_fix_iot_file_batch,group_iot_admin,1,1,1,1
 access_fix_iot_maintenance_window,fix.iot.maintenance.window,model_fix_iot_maintenance_window,base.group_user,1,0,0,0
 access_fix_iot_maintenance_window_operator,fix.iot.maintenance.window operator,model_fix_iot_maintenance_window,group_iot_operator,1,1,1,0
-access_fix_iot_action_part,fix.iot.action.part,model_fix_iot_action_part,base.group_user,1,0,0,0
-access_fix_iot_telemetry_aggregate,fix.iot.telemetry.aggregate,model_fix_iot_telemetry_aggregate,base.group_user,1,0,0,0
 access_fix_predictive_maintenance_iot_operator,fix.predictive.maintenance iot operator,model_fix_predictive_maintenance,cd_stream_registry.group_iot_operator,1,1,1,0
 access_fix_predictive_maintenance_iot_admin,fix.predictive.maintenance iot admin,model_fix_predictive_maintenance,cd_stream_registry.group_iot_admin,1,1,1,0
 access_fix_iot_downsample_iot_operator,fix.iot.downsample iot operator,model_fix_iot_downsample,cd_stream_registry.group_iot_operator,1,1,1,0
@@ -61,3 +44,46 @@ access_fix_iot_retention_change_dofa_tier_4,fix.iot.retention.change dofa tier 4
 access_fix_iot_retention_change_dofa_tier_5,fix.iot.retention.change dofa tier 5,model_fix_iot_retention_change,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_iot_consent_ws_service_orders,fix.iot.consent ws service orders,model_fix_iot_consent,cd_rbac_ext.group_ws_service_orders,1,1,1,0
 access_fix_iot_retention_change_iot_operator,fix.iot.retention.change iot operator (requests an activation / retention change),model_fix_iot_retention_change,cd_stream_registry.group_iot_operator,1,1,1,0
+access_fix_iot_gap_r5_iot_admin,fix.iot.gap r5 iot_admin,model_fix_iot_gap,group_iot_admin,1,0,0,0
+access_fix_iot_gap_r5_iot_manager,fix.iot.gap r5 iot_manager,model_fix_iot_gap,group_iot_manager,1,0,0,0
+access_fix_iot_gap_r5_iot_operator,fix.iot.gap r5 iot_operator,model_fix_iot_gap,group_iot_operator,1,0,0,0
+access_fix_iot_health_r5_iot_admin,fix.iot.health r5 iot_admin,model_fix_iot_health,group_iot_admin,1,0,0,0
+access_fix_iot_health_r5_iot_manager,fix.iot.health r5 iot_manager,model_fix_iot_health,group_iot_manager,1,0,0,0
+access_fix_iot_health_r5_iot_operator,fix.iot.health r5 iot_operator,model_fix_iot_health,group_iot_operator,1,0,0,0
+access_fix_iot_telemetry_r5_iot_admin,fix.iot.telemetry r5 iot_admin,model_fix_iot_telemetry,group_iot_admin,1,0,0,0
+access_fix_iot_telemetry_r5_iot_manager,fix.iot.telemetry r5 iot_manager,model_fix_iot_telemetry,group_iot_manager,1,0,0,0
+access_fix_iot_telemetry_r5_iot_operator,fix.iot.telemetry r5 iot_operator,model_fix_iot_telemetry,group_iot_operator,1,0,0,0
+access_fix_iot_telemetry_aggregate_r5_iot_admin,fix.iot.telemetry.aggregate r5 iot_admin,model_fix_iot_telemetry_aggregate,group_iot_admin,1,0,0,0
+access_fix_iot_telemetry_aggregate_r5_iot_manager,fix.iot.telemetry.aggregate r5 iot_manager,model_fix_iot_telemetry_aggregate,group_iot_manager,1,0,0,0
+access_fix_iot_telemetry_aggregate_r5_iot_operator,fix.iot.telemetry.aggregate r5 iot_operator,model_fix_iot_telemetry_aggregate,group_iot_operator,1,0,0,0
+access_fix_iot_telemetry_rollup_r5_iot_admin,fix.iot.telemetry.rollup r5 iot_admin,model_fix_iot_telemetry_rollup,group_iot_admin,1,0,0,0
+access_fix_iot_telemetry_rollup_r5_iot_manager,fix.iot.telemetry.rollup r5 iot_manager,model_fix_iot_telemetry_rollup,group_iot_manager,1,0,0,0
+access_fix_iot_telemetry_rollup_r5_iot_operator,fix.iot.telemetry.rollup r5 iot_operator,model_fix_iot_telemetry_rollup,group_iot_operator,1,0,0,0
+access_fix_iot_device_r5_consent_officer,fix.iot.device r5 consent officer (binds the consent subject),model_fix_iot_device,group_iot_consent_officer,1,0,0,0
+access_fix_iot_stream_r5_consent_officer,fix.iot.stream r5 consent officer (the consent gate),model_fix_iot_stream,group_iot_consent_officer,1,0,0,0
+access_fix_iot_device_r5_iot_operator,fix.iot.device r5 iot operator,model_fix_iot_device,group_iot_operator,1,0,0,0
+access_fix_iot_stream_r5_iot_operator,fix.iot.stream r5 iot operator,model_fix_iot_stream,group_iot_operator,1,0,0,0
+access_fix_iot_rule_r5_iot_operator,fix.iot.rule r5 iot operator,model_fix_iot_rule,group_iot_operator,1,0,0,0
+access_fix_iot_adapter_r5_iot_operator,fix.iot.adapter r5 iot operator,model_fix_iot_adapter,group_iot_operator,1,0,0,0
+access_fix_iot_file_batch_r5_iot_operator,fix.iot.file.batch r5 iot operator,model_fix_iot_file_batch,group_iot_operator,1,0,0,0
+access_fix_iot_alert_r5_iot_manager,fix.iot.alert r5 iot manager,model_fix_iot_alert,group_iot_manager,1,0,0,0
+access_fix_iot_action_part_r5_iot_manager,fix.iot.action.part r5 iot manager,model_fix_iot_action_part,group_iot_manager,1,0,0,0
+access_fix_iot_file_batch_r5_iot_manager,fix.iot.file.batch r5 iot manager,model_fix_iot_file_batch,group_iot_manager,1,0,0,0
+access_fix_predictive_maintenance_r5_dofa_tier_1,fix.predictive.maintenance r5 dofa tiers (decide the IoT action it raised),model_fix_predictive_maintenance,cd_entity_config.group_dofa_tier_1,1,0,0,0
+access_fix_iot_action_r5_admin_read,fix.iot.action administrator (D6: admins read every register),model_fix_iot_action,base.group_system,1,0,0,0
+access_fix_iot_action_part_r5_admin_read,fix.iot.action.part administrator (D6: admins read every register),model_fix_iot_action_part,base.group_system,1,0,0,0
+access_fix_iot_adapter_r5_admin_read,fix.iot.adapter administrator (D6: admins read every register),model_fix_iot_adapter,base.group_system,1,0,0,0
+access_fix_iot_alert_r5_admin_read,fix.iot.alert administrator (D6: admins read every register),model_fix_iot_alert,base.group_system,1,0,0,0
+access_fix_iot_consent_r5_admin_read,fix.iot.consent administrator (D6: admins read every register),model_fix_iot_consent,base.group_system,1,0,0,0
+access_fix_iot_device_r5_admin_read,fix.iot.device administrator (D6: admins read every register),model_fix_iot_device,base.group_system,1,0,0,0
+access_fix_iot_downsample_r5_admin_read,fix.iot.downsample administrator (D6: admins read every register),model_fix_iot_downsample,base.group_system,1,0,0,0
+access_fix_iot_file_batch_r5_admin_read,fix.iot.file.batch administrator (D6: admins read every register),model_fix_iot_file_batch,base.group_system,1,0,0,0
+access_fix_iot_gap_r5_admin_read,fix.iot.gap administrator (D6: admins read every register),model_fix_iot_gap,base.group_system,1,0,0,0
+access_fix_iot_health_r5_admin_read,fix.iot.health administrator (D6: admins read every register),model_fix_iot_health,base.group_system,1,0,0,0
+access_fix_iot_retention_change_r5_admin_read,fix.iot.retention.change administrator (D6: admins read every register),model_fix_iot_retention_change,base.group_system,1,0,0,0
+access_fix_iot_rule_r5_admin_read,fix.iot.rule administrator (D6: admins read every register),model_fix_iot_rule,base.group_system,1,0,0,0
+access_fix_iot_stream_r5_admin_read,fix.iot.stream administrator (D6: admins read every register),model_fix_iot_stream,base.group_system,1,0,0,0
+access_fix_iot_telemetry_r5_admin_read,fix.iot.telemetry administrator (D6: admins read every register),model_fix_iot_telemetry,base.group_system,1,0,0,0
+access_fix_iot_telemetry_aggregate_r5_admin_read,fix.iot.telemetry.aggregate administrator (D6: admins read every register),model_fix_iot_telemetry_aggregate,base.group_system,1,0,0,0
+access_fix_iot_telemetry_rollup_r5_admin_read,fix.iot.telemetry.rollup administrator (D6: admins read every register),model_fix_iot_telemetry_rollup,base.group_system,1,0,0,0
+access_fix_predictive_maintenance_r5_admin_read,fix.predictive.maintenance administrator (D6: admins read every register),model_fix_predictive_maintenance,base.group_system,1,0,0,0

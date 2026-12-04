@@ -480,6 +480,9 @@ def test_a_stream_activates_only_on_a_bound_device(c):
 def test_the_six_models_are_fenced_to_the_users_companies(c):
     other = c.env["res.company"].create({"name": f"L48 Other Co {TAG}"})
     outsider = c.user(ADMIN, CONSENT, company=other)
+    # ERP readiness round 5: the IoT registers are read by the IoT roles, so
+    # the in-company reader holds the same roles as the outsider
+    inside = c.user(ADMIN, CONSENT)
     r = c.env["fix.iot.rule"].create({"stream_id": c.stream.id, "threshold": 3.0})
     cn = consent(c, c.officer)
     ds = c.env["fix.iot.downsample"].create({"stream_id": c.stream.id})
@@ -487,7 +490,7 @@ def test_the_six_models_are_fenced_to_the_users_companies(c):
     for rec in (c.stream, r, cn, ds, a):
         assert rec.company_id == c.device.company_id
         assert not c.env[rec._name].with_user(outsider).search_count([("id", "=", rec.id)]), rec
-        assert c.env[rec._name].with_user(c.clerk).search_count([("id", "=", rec.id)]) == 1
+        assert c.env[rec._name].with_user(inside).search_count([("id", "=", rec.id)]) == 1
     shared = c.env["fix.iot.adapter"].create({"name": f"L48 Shared {TAG}"})
     assert c.env["fix.iot.adapter"].with_user(outsider).search_count([("id", "=", shared.id)])
 
