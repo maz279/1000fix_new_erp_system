@@ -50,10 +50,15 @@ def _gate(env):
     )
 
 
-def test_a_plain_employee_reads_but_cannot_change_a_qc_gate(odoo_env):
+def test_a_plain_employee_neither_reads_nor_changes_a_qc_gate(odoo_env):
+    """ERP readiness round 5 (owner decision 2): the gate register is the
+    Quality Manager's; the workshop bench and the order's Ready gate read it
+    as a system step (fix.service.order._m23_release_gates), so a plain
+    employee no longer reads it at all."""
     gate = _gate(odoo_env)
     plain = _user(odoo_env, "plain")
-    assert gate.with_user(plain).read(["blocking", "mandatory_checklist_id"])
+    with pytest.raises(AccessError):
+        gate.with_user(plain).read(["blocking", "mandatory_checklist_id"])
     with pytest.raises(AccessError):
         gate.with_user(plain).write({"blocking": False})
     with pytest.raises(AccessError):

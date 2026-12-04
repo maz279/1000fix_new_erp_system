@@ -7,7 +7,7 @@ import json
 from datetime import date
 
 import pytest
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 
 def _events(env, event_type, aggregate_id):
@@ -331,12 +331,13 @@ class TestRegisterControls:
             (checklist, "action_publish"),
             (gate, "action_retire"),
         ):
-            with (
-                pytest.raises(UserError, match="changes only through its workflow"),
-                env.cr.savepoint(),
-            ):
+            # ERP readiness round 5: the QC gate register is read by the
+            # Quality Manager only - the clerk is refused at the read already
+            guard = "not allowed to" if rec == gate else "changes only through its workflow"
+            role = "Only the Quality Manager"
+            with pytest.raises((UserError, AccessError), match=guard), env.cr.savepoint():
                 rec.with_user(clerk).write({"state": "retired"})
-            with pytest.raises(UserError, match="Only the Quality Manager"), env.cr.savepoint():
+            with pytest.raises((UserError, AccessError), match=role), env.cr.savepoint():
                 getattr(rec.with_user(clerk), action)()
         checklist.with_user(qm).action_publish()
         assert checklist.state == "published"

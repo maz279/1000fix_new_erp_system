@@ -39,4 +39,18 @@
         <field name="groups" eval="[(4, ref('cd_itsm.group_itsm_agent'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
     </record>
+
+    <!-- ERP readiness round 5 (owner decision 2): a stage gate is read by the
+         reviewer named on it (or who raised it); the service desk and the PPM
+         roles read every gate. GLOBAL, READ only (the operating-unit rule of
+         base.group_user would OR away a group rule). -->
+    <record id="rule_fix_project_gate_r5_named_read" model="ir.rule">
+        <field name="name">fix.project.gate: the named reviewer (or raiser) reads it; ITSM / PPM roles read all</field>
+        <field name="model_id" ref="model_fix_project_gate"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_itsm.group_itsm_agent') or user.has_group('cd_ppm.group_ppm_project_manager') or user.has_group('cd_ppm.group_ppm_sponsor') or user.has_group('base.group_system')) else ['|', ('reviewer_id.user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
+    </record>
 </odoo>

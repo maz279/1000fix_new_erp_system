@@ -115,7 +115,9 @@ def test_an_obligation_is_born_unassessed_and_scores_zero(odoo_env):
 
 def test_the_assessment_is_the_officers_act_not_a_typed_field(odoo_env):
     ob = _obligation(odoo_env)
-    clerk = _user(odoo_env, "Assess Clerk")
+    # ERP readiness round 5: the obligation register is read by the GRC roles
+    # only; the clerk reads it as a control tester (no Compliance Officer)
+    clerk = _user(odoo_env, "Assess Clerk", ("cd_grc.group_grc_control_tester",))
     officer = _user(odoo_env, "Assess Officer", ("cd_grc.group_grc_officer",))
     with (
         pytest.raises(UserError, match="changes only through its workflow"),

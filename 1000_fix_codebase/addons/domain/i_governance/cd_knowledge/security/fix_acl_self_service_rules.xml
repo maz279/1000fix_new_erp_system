@@ -22,4 +22,20 @@
         <field name="perm_read" eval="False"/>
         <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_knowledge.group_knowledge_publisher') or user.has_group('base.group_system')) else ['|', ('employee_id.user_id', '=', user.id), ('create_uid', '=', user.id)]</field>
     </record>
+
+    <!-- ERP readiness round 5 (owner decision 2, read scope): a review request
+         is a self-service row. The knowledge roles read every review; anyone
+         else - the named reviewer, the requester, and the Quality Manager the
+         safety sign-off is routed to (a task of its M63 request; the QM role
+         lives in cd_qms_process, outside this module's closure) - reads the
+         reviews they are on. GLOBAL and READ only. -->
+    <record id="rule_fix_knowledge_review_r5_named_read" model="ir.rule">
+        <field name="name">fix.knowledge.review: the people on the review read it; knowledge roles read all</field>
+        <field name="model_id" ref="model_fix_knowledge_review"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_knowledge.group_knowledge_publisher') or user.has_group('cd_knowledge.group_knowledge_author') or user.has_group('base.group_system')) else ['|', '|', '|', ('reviewer_id', '=', user.id), ('requested_by_id', '=', user.id), ('create_uid', '=', user.id), ('approval_request_id.task_ids.assigned_user_id', '=', user.id)]</field>
+    </record>
 </odoo>

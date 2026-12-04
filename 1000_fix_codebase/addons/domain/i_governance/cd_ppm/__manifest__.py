@@ -5,7 +5,7 @@
     "description": """
 CD-M67-01 (P10) — Project, Program & Portfolio Management.
 """,
-    "version": "19.0.0.3.1",
+    "version": "19.0.0.3.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Project, Program & Portfolio Management",
@@ -28,6 +28,8 @@ CD-M67-01 (P10) — Project, Program & Portfolio Management.
         # A12: roles first so the ACL rows below can reference them.
         "security/fix_ppm_a12_groups.xml",
         "security/ir.model.access.csv",
+        # ERP readiness round 5: tasks are read by their assignee (self-service).
+        "security/fix_ppm_r5_read_rules.xml",
         "data/ppm_ops_sequences.xml",
         "data/fix_ppm_a12_sequences.xml",
         "data/fix_ppm_a12_crons.xml",

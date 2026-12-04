@@ -387,7 +387,7 @@ def test_r4_every_js_button_is_whitelisted():
     )
 
 
-def test_x5_m67_kpis_count_real_invoices(env, plain):
+def test_x5_m67_kpis_count_real_invoices(env, plain, pm_user):
     from odoo.addons.cd_p03_portal.controllers.a12 import m67 as m67_ctrl
 
     env.company.partner_id.vat = "1234567890123"
@@ -414,7 +414,11 @@ def test_x5_m67_kpis_count_real_invoices(env, plain):
     if not journals:
         pytest.skip("no sale journal configured on the company")
     line.action_mark_invoiced()
-    caller = env(user=plain)  # Environment.__call__: the portal's caller env
+    # ERP readiness round 5: the billing register is read by the roles that
+    # work it - the project manager reads the tiles; a plain employee gets the
+    # billing tile withheld (None), never an AccessError
+    assert m67_ctrl.kpis(env(user=plain))["billings_invoiced"] is None
+    caller = env(user=pm_user)  # Environment.__call__: the portal's caller env
     kpis = m67_ctrl.kpis(caller)
     invoiced = caller["fix.project.billing"].search_count([("invoice_id", "!=", False)])
     assert kpis["billings_invoiced"] == invoiced

@@ -433,8 +433,10 @@ def test_q3_certification_belongs_to_the_quality_manager(w):
     rec = Cert.with_user(w.qm).create(
         {"name": "ISO 9001 surveillance", "audit_type": "surveillance"}
     )
-    # the clerk reads the certificate record but cannot type on it
-    assert Cert.with_user(w.clerk).search([("id", "=", rec.id)]).name == rec.name
+    # round 5: the certification register is the Quality Manager's - the
+    # clerk neither reads nor types on it
+    with pytest.raises(AccessError):
+        Cert.with_user(w.clerk).search([("id", "=", rec.id)])
     with pytest.raises(AccessError):
         rec.with_user(w.clerk).write({"notes": "typed"})
     with pytest.raises(UserError, match=GUARD):

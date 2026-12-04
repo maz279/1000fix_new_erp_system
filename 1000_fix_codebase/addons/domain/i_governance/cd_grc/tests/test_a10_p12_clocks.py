@@ -83,7 +83,18 @@ def test_licence_clock_computes_expiry(c):
             {
                 "name": "A10 P12 Clerk",
                 "login": "a10p12.clerk@a10.test",
-                "group_ids": [(6, 0, [c.env.ref("base.group_user").id])],
+                # ERP readiness round 5: the licence register is read by the
+                # GRC roles only; the clerk reads it as a control tester
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            c.env.ref("base.group_user").id,
+                            c.env.ref("cd_grc.group_grc_control_tester").id,
+                        ],
+                    )
+                ],
             }
         )
     )

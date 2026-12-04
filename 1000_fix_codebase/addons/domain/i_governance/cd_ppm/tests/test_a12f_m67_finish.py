@@ -616,12 +616,15 @@ def test_a12f_f7_billing_status_works_for_roles_without_account_access(linked):
     line = _invoiced(w)
     w.env.flush_all()
     w.env.invalidate_all()
-    for user in (w.pm, w.sponsor, w.plain):
+    # ERP readiness round 5: the billing register is read by the project
+    # manager, the sponsor and billing - no longer by a plain employee
+    assert not w.env["fix.project.billing"].with_user(w.plain).has_access("read")
+    for user in (w.pm, w.sponsor):
         out = m67.billing_status(w.env(user=user.id))
         row = next(r for r in out["rows"] if r["billing"] == line.name)
         assert row["real_invoice"] == "Yes"
         assert line.sudo().invoice_id.name in row["invoice"]
-    for user in (w.pm, w.sponsor, w.plain):
+    for user in (w.pm, w.sponsor):
         records = Api(w.env, user).records("fix.project.billing", ["name", "invoice_id", "state"])
         assert not records.get("error"), records
 
