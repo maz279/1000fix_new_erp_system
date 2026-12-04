@@ -1,9 +1,9 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_campaign_journey,fix.campaign.journey,model_fix_campaign_journey,base.group_user,1,0,0,0
-access_fix_campaign_trigger,fix.campaign.trigger,model_fix_campaign_trigger,base.group_user,1,0,0,0
-access_fix_campaign_ad,fix.campaign.ad,model_fix_campaign_ad,base.group_user,1,0,0,0
+access_fix_campaign_journey,fix.campaign.journey administrator (round 6: off base.group_user - marketing roles),model_fix_campaign_journey,base.group_system,1,0,0,0
+access_fix_campaign_trigger,fix.campaign.trigger administrator (round 6: off base.group_user - marketing roles),model_fix_campaign_trigger,base.group_system,1,0,0,0
+access_fix_campaign_ad,fix.campaign.ad administrator (round 6: off base.group_user - marketing roles),model_fix_campaign_ad,base.group_system,1,0,0,0
 access_fix_dnd_registry_mgr,fix.dnd.registry manager,model_fix_dnd_registry,cd_entity_config.group_dofa_tier_2,1,1,1,1
-access_fix_campaign_journey_step,fix.campaign.journey.step,model_fix_campaign_journey_step,base.group_user,1,0,0,0
+access_fix_campaign_journey_step,fix.campaign.journey.step administrator (round 6: off base.group_user - marketing roles),model_fix_campaign_journey_step,base.group_system,1,0,0,0
 access_fix_attribution_model_mgr,fix.attribution.model manager,model_fix_attribution_model,cd_campaign.group_marketing_manager,1,1,1,1
 access_fix_campaign_programme_mgr,fix.campaign.programme manager,model_fix_campaign_programme,cd_campaign.group_marketing_manager,1,1,1,1
 access_fix_campaign_marketing_manager,fix.campaign marketing manager,model_fix_campaign,cd_campaign.group_marketing_manager,1,1,1,0
@@ -51,3 +51,4 @@ access_fix_campaign_capacity_check_capacity_override,fix.campaign.capacity.check
 access_fix_notif_delivery_marketing_officer,fix.notif.delivery marketing officer,cd_contact_centre.model_fix_notif_delivery,cd_campaign.group_marketing_officer,1,0,0,0
 access_fix_notif_delivery_marketing_manager,fix.notif.delivery marketing manager,cd_contact_centre.model_fix_notif_delivery,cd_campaign.group_marketing_manager,1,0,0,0
 access_fix_campaign_r5_admin_read,fix.campaign administrator (D6: admins read every register),model_fix_campaign,base.group_system,1,0,0,0
+access_fix_segment_r6_marketing_officer,fix.segment marketing officer (round 6),cd_party_master.model_fix_segment,group_marketing_officer,1,0,0,0

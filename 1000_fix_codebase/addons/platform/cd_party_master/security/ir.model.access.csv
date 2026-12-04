@@ -1,7 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_dedup_rule,fix.dedup.rule,model_fix_dedup_rule,base.group_user,1,0,0,0
 access_fix_transparency_notice,fix.transparency.notice,model_fix_transparency_notice,base.group_user,1,0,0,0
-access_fix_segment,fix.segment,model_fix_segment,base.group_user,1,0,0,0
+access_fix_segment,fix.segment administrator (round 6: off base.group_user - marketing and party roles),model_fix_segment,base.group_system,1,0,0,0
 access_fix_bd_address_party,fix.bd.address party use,cd_entity_config.model_fix_bd_address,base.group_user,1,0,0,0
 access_fix_dedup_job_mgr,fix.dedup.job manager,model_fix_dedup_job,cd_entity_config.group_dofa_tier_2,1,1,1,1
 access_fix_party_import_batch_loader,fix.party.import.batch loader,model_fix_party_import_batch,cd_party_master.group_party_registration_admin,1,1,1,1
@@ -122,3 +122,4 @@ access_fix_party_quality_r3_admin_read,fix.party.quality administrator (D6: admi
 access_fix_processing_record_r3_admin_read,fix.processing.record administrator (D6: admins read every register),model_fix_processing_record,base.group_system,1,0,0,0
 access_fix_registration_approval_r3_admin_read,fix.registration.approval administrator (D6: admins read every register),model_fix_registration_approval,base.group_system,1,0,0,0
 access_fix_segment_membership_r3_admin_read,fix.segment.membership administrator (D6: admins read every register),model_fix_segment_membership,base.group_system,1,0,0,0
+access_fix_segment_r6_ws_party_master,fix.segment party master workspace (round 6),model_fix_segment,cd_rbac_ext.group_ws_party_master,1,0,0,0
