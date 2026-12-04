@@ -42,6 +42,19 @@ APPROVAL_READ_ALL_GROUPS = (
 )
 
 
+# Round 6 (PLAT4-2): groups that are capabilities, not roles (the P03 read
+# scope's _NOT_A_ROLE): holding one does not make a user a reader "by role".
+CAPABILITY_GROUPS = (
+    "base.group_partner_manager",
+    "base.group_allow_export",
+    "base.group_multi_company",
+    "base.group_multi_currency",
+    "base.group_no_one",
+    "base.group_sanitize_override",
+    "base.group_private_addresses",
+)
+
+
 class FixApprovalReadScopeMixin(models.AbstractModel):
     _name = "fix.approval.read.scope.mixin"
     _description = "Approval read scope (round 5)"
@@ -86,6 +99,10 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
             Model = self.env.get(model_name)
             if Model is None or Model._abstract or not Model.browse().has_access("read"):
                 continue
+            # Round 6 (PLAT4-2): a register every employee reads (a reference
+            # list, a self-service row) does not open its approvals to everyone
+            if not self._approval_reads_model_by_role(model_name):
+                continue
             try:
                 readable = Model.with_context(active_test=False)._search([])
             except AccessError:
@@ -95,6 +112,32 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
         if tiered is not None:
             domain |= tiered
         return domain
+
+    @api.model
+    def _approval_reads_model_by_role(self, model_name) -> bool:
+        """The user reads `model_name` through an ACL row of a group beyond
+        base.group_user (and what it implies): a role, not the read every
+        employee has of a reference list or self-service register."""
+        base = self.env.ref("base.group_user")
+        everyone = set((base | base.sudo().all_implied_ids).ids)
+        # capabilities every internal user may carry are not roles
+        for xmlid in CAPABILITY_GROUPS:
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group:
+                everyone.add(group.id)
+        roles = [g for g in self.env.user.sudo().all_group_ids.ids if g not in everyone]
+        if not roles:
+            return False
+        self.env.cr.execute(
+            SQL(
+                """SELECT 1 FROM ir_model_access a JOIN ir_model m ON m.id = a.model_id
+                    WHERE m.model = %s AND a.active AND a.perm_read AND a.group_id = ANY(%s)
+                    LIMIT 1""",
+                model_name,
+                roles,
+            )
+        )
+        return bool(self.env.cr.fetchone())
 
     @api.model
     def _approval_user_tier(self):

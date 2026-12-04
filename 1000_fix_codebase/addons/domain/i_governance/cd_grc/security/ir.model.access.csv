@@ -94,3 +94,5 @@ access_fix_grc_control_test_r5_admin_read,fix.grc.control.test administrator (D6
 access_fix_grc_ip_asset_r5_admin_read,fix.grc.ip.asset administrator (D6: admins read every register),model_fix_grc_ip_asset,base.group_system,1,0,0,0
 access_fix_grc_licence_r5_admin_read,fix.grc.licence administrator (D6: admins read every register),model_fix_grc_licence,base.group_system,1,0,0,0
 access_fix_grc_regulatory_change_r5_admin_read,fix.grc.regulatory.change administrator (D6: admins read every register),model_fix_grc_regulatory_change,base.group_system,1,0,0,0
+access_fix_sod_mitigation_r6_grc_officer,fix.sod.mitigation GRC officer (round 6),cd_rbac_ext.model_fix_sod_mitigation,group_grc_officer,1,0,0,0
+access_fix_sod_mitigation_r6_qms_auditor,fix.sod.mitigation QMS auditor (round 6),cd_rbac_ext.model_fix_sod_mitigation,cd_qms_process.group_qms_auditor,1,0,0,0
