@@ -350,6 +350,10 @@ class FixPlatformRelease(models.Model):
             # field ships from cd_multi_entity (module-order requirement),
             # so it is read tolerantly here.
             change = getattr(rec, "itsm_change_id", False)
+            # ERP readiness round 5 moved fix.itsm.change reads to the ITSM roles;
+            # the releaser's own checks ran above, so the linked change's state is
+            # read as a system step (this read only, never the whole flow).
+            change = change.sudo() if change else change
             if not change:
                 raise UserError(
                     "Release %s is not linked to an ITSM change: link the change "
