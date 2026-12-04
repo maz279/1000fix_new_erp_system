@@ -201,6 +201,9 @@ def _mine(env, model, domain=None, order=None):
     """The user's own read (company and OU record rules apply), inside the
     user's companies (A05 audit E2 / XC-23)."""
     found = fenced(env, model, domain, order=order)
+    if found is None and model in env:
+        # round 5: a register the caller's role may not read counts nothing
+        return env[model].sudo().browse()
     return found if found is not None else env["res.partner"].browse()
 
 
@@ -825,6 +828,10 @@ REPORTS = {
 
 
 def kpis(env):
+    if not ("fix.ewaste.collection" in env and env["fix.ewaste.collection"].has_access("read")):
+        # ERP readiness round 5: the e-waste tiles are computed over the
+        # collections; a role that may not read them gets the tiles withheld
+        return {}
     today = dhaka_today(env)
     year_start = today - datetime.timedelta(days=364)
     collections = _collections(env)

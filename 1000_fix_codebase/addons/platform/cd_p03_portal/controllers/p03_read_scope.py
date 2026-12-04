@@ -419,3 +419,20 @@ def assert_works_model(env, model, what):
         "%s is for the roles that work %s. Ask an Access Approver for the role if "
         "you need it." % (what, env[model]._description or model)
     )
+
+
+def search_readable(env, model, domain=None, **kw):
+    """ERP readiness round 5 (owner decision 2): the caller's rows of `model`
+    for a KPI tile or report, or None when the caller's role may not read
+    that register at all - the tile is withheld ("—"), never an AccessError
+    that takes the page down and never a sudo count."""
+    if model not in env or not env[model].has_access("read"):
+        return None
+    return env[model].search(domain or [], **kw)
+
+
+def count_readable(env, model, domain=None):
+    """search_count twin of search_readable (None when unreadable)."""
+    if model not in env or not env[model].has_access("read"):
+        return None
+    return env[model].search_count(domain or [])

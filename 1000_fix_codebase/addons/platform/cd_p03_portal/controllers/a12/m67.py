@@ -825,31 +825,41 @@ REPORTS["billing_status"] = billing_status
 
 def kpis(env):
     # R4: caller scope — the reader sees the projects their role may read.
-    projects = env["fix.project"].search([])
-    milestones = env["fix.project.milestone"].search([])
+    # ERP readiness round 5 (owner decision 2): each register is read by the
+    # roles that work it (project managers, sponsors, DOFA tiers, billing); a
+    # tile over a register the caller may not read is withheld (None, "—"),
+    # never an AccessError and never a sudo count.
+    sr = p03_read_scope.search_readable
+    projects = sr(env, "fix.project")
+    milestones = sr(env, "fix.project.milestone")
     tasks = env["fix.project.task"].search([])
     gates = env["fix.project.gate"].search([])
-    billings = env["fix.project.billing"].search([])
+    billings = sr(env, "fix.project.billing")
     today = datetime.date.today()
+
+    def _n(records, keep):
+        return None if records is None else len(records.filtered(keep))
+
     return {
-        "projects_active": len(projects.filtered(lambda p: p.state == "active")),
-        "projects_total": len(projects),
-        "milestones_due_30d": len(
-            milestones.filtered(
-                lambda m: m.due_date and today <= m.due_date <= today + datetime.timedelta(days=30)
-            )
+        "projects_active": _n(projects, lambda p: p.state == "active"),
+        "projects_total": None if projects is None else len(projects),
+        "milestones_due_30d": _n(
+            milestones,
+            lambda m: m.due_date and today <= m.due_date <= today + datetime.timedelta(days=30),
         ),
-        "milestones_overdue": len(milestones.filtered(lambda m: m.overdue)),
+        "milestones_overdue": _n(milestones, lambda m: m.overdue),
         "tasks_open": len(tasks.filtered(lambda t: t.state not in ("done", "cancelled"))),
         "gates_scheduled": len(gates.filtered(lambda g: g.state == "scheduled")),
         # M67-1: invoiced counts POSTED invoices, not text references.
-        "billings_invoiced": len(
-            billings.filtered(lambda b: b.invoice_id and b.state in ("invoiced", "paid"))
+        "billings_invoiced": _n(
+            billings, lambda b: b.invoice_id and b.state in ("invoiced", "paid")
         ),
-        "portfolio_budget": _currency_total(env, projects, "budget"),
+        "portfolio_budget": None if projects is None else _currency_total(env, projects, "budget"),
         # M67 capture audit: decisions waiting on a sponsor or a reviewer.
-        "changes_pending": env["fix.project.change"].search_count([("state", "=", "submitted")]),
-        "deliverables_awaiting": env["fix.project.deliverable"].search_count(
-            [("state", "=", "submitted")]
+        "changes_pending": p03_read_scope.count_readable(
+            env, "fix.project.change", [("state", "=", "submitted")]
+        ),
+        "deliverables_awaiting": p03_read_scope.count_readable(
+            env, "fix.project.deliverable", [("state", "=", "submitted")]
         ),
     }

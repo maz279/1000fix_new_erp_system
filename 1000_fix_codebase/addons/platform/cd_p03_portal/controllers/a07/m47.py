@@ -326,6 +326,10 @@ def _read(env, model, domain=None):
     `sudo().search([])`, so a company-B user was shown company A's estate. The
     company fence stopped that; another unit's rent still showed until the
     search became the caller's (2026-11-07)."""
+    if not env[model].has_access("read"):
+        # ERP readiness round 5: a register the caller's role may not read
+        # shows none of its rows (never an AccessError, never a sudo count)
+        return env[model].sudo().browse()
     scope = _company_domain(env, model) if "company_id" in env[model]._fields else []
     return env[model].search(scope + list(domain or [])).sudo()
 

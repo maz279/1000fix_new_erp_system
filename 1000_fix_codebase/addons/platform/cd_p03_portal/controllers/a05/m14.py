@@ -178,6 +178,9 @@ def _scoped(env, model, domain=None):
     """A05 ERP audit XC-23: the caller's own read (company AND operating-unit
     record rules) inside the caller's companies - never a superuser search."""
     found = fenced(env, model, domain)
+    if found is None and model in env:
+        # round 5: a register the caller's role may not read counts nothing
+        return env[model].sudo().browse()
     return found if found is not None else env["res.partner"].browse()
 
 
@@ -969,6 +972,11 @@ REPORTS = {
 
 
 def kpis(env):
+    if not ("fix.tradein.request" in env and env["fix.tradein.request"].has_access("read")):
+        # ERP readiness round 5: the trade-in tiles are computed over the
+        # requests; a role that may not read them gets the tiles withheld,
+        # never an AccessError (an unreadable register below counts none)
+        return {}
     today = dhaka_today(env)
     year_start = today - datetime.timedelta(days=364)
     requests = _requests(env)

@@ -12,7 +12,6 @@ access_fix_document_exception_records,fix.document.exception,model_fix_document_
 access_fix_physical_record_records,fix.physical.record,model_fix_physical_record,group_document_records,1,1,1,0
 access_fix_document_integrity_check_records,fix.document.integrity.check,model_fix_document_integrity_check,group_document_records,1,0,1,0
 access_fix_document_integrity_check_admin,fix.document.integrity.check,model_fix_document_integrity_check,base.group_system,1,0,1,0
-access_fix_document_integrity_divergence,fix.document.integrity.divergence,model_fix_document_integrity_divergence,base.group_user,1,0,0,0
 access_fix_document_acknowledgement,fix.document.acknowledgement,model_fix_document_acknowledgement,base.group_user,1,1,0,0
 access_fix_disposal_batch_records,fix.disposal.batch,model_fix_disposal_batch,group_document_records,1,1,1,0
 access_fix_disposal_batch_approver,fix.disposal.batch,model_fix_disposal_batch,group_disposal_approver,1,1,0,0
@@ -35,3 +34,6 @@ access_fix_document_template_dofa_tier_2,fix.document.template dofa tier 2,model
 access_fix_document_template_dofa_tier_3,fix.document.template dofa tier 3,model_fix_document_template,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_document_template_dofa_tier_4,fix.document.template dofa tier 4,model_fix_document_template,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_document_template_dofa_tier_5,fix.document.template dofa tier 5,model_fix_document_template,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_document_integrity_divergence_r5_records,fix.document.integrity.divergence r5 records,model_fix_document_integrity_divergence,group_document_records,1,0,0,0
+access_fix_document_integrity_divergence_r5_controller,fix.document.integrity.divergence r5 controller,model_fix_document_integrity_divergence,group_document_controller,1,0,0,0
+access_fix_document_integrity_divergence_r5_system,fix.document.integrity.divergence r5 system,model_fix_document_integrity_divergence,base.group_system,1,0,0,0

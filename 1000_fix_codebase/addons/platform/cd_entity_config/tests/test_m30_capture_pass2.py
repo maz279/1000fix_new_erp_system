@@ -210,16 +210,22 @@ def test_a_platform_admin_saves_the_foreign_masters_from_entity_structure(c, p03
 
 @pytest.mark.parametrize(
     "model",
-    ["fix.org.change", "fix.component.licence", "fix.platform.alert", "fix.capacity.metric"],
+    [
+        "fix.org.change",
+        "fix.component.licence",
+        "fix.platform.alert",
+        "fix.capacity.metric",
+        # ERP readiness round 5: the platform administrators' registers
+        "fix.change.freeze",
+        "fix.runbook",
+    ],
 )
 def test_a_plain_employee_reads_none_of_the_private_registers(c, p03, model):
     got = p03.records(c.plain, model=model, cols=["id"])
     assert got.get("error"), (model, got)
 
 
-@pytest.mark.parametrize(
-    "model", ["fix.branch.capability", "fix.change.freeze", "fix.maintenance.window", "fix.runbook"]
-)
+@pytest.mark.parametrize("model", ["fix.branch.capability", "fix.maintenance.window"])
 def test_a_plain_employee_reads_but_never_writes_operational_registers(c, p03, model):
     assert c.env[model].with_user(c.plain).has_access("read")
     assert not c.env[model].with_user(c.plain).has_access("create")

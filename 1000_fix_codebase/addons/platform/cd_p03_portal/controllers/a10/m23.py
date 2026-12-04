@@ -2,6 +2,8 @@
 # CAPA and internal-audit engines plus the framework models (policy, process
 # register, checklists, gates, certification, management review, CoPQ).
 
+from .. import p03_read_scope as read_scope
+
 SURFACES = {
     "fix.qms.policy": {
         "order": "year desc, id desc",
@@ -412,8 +414,13 @@ def kpis(env):
     # review-input snapshot does — cd_qms_process does not depend on cd_grc,
     # and a KeyError here would kill the whole M23 KPI panel on an estate
     # without M60.
-    findings = env.get("fix.audit.finding")
-    findings = findings.search([("capa_status", "!=", "closed")]) if findings is not None else []
+    # ERP readiness round 5: the GRC finding register is read by the GRC and
+    # QMS roles; a caller who may not read it gets the tile withheld (None).
+    findings = (
+        read_scope.search_readable(env, "fix.audit.finding", [("capa_status", "!=", "closed")])
+        if "fix.audit.finding" in env
+        else []
+    )
     # M23 capture audit (2026-11-19): the process audit now records its own
     # findings (fix.qms.audit.finding) - an open one is any not yet closed
     process_findings = env["fix.qms.audit.finding"].search_count([("state", "!=", "closed")])
@@ -441,7 +448,7 @@ def kpis(env):
             else None
         ),
         "open_ncrs": len(open_ncrs),
-        "audit_findings": len(findings) + process_findings,
+        "audit_findings": None if findings is None else len(findings) + process_findings,
         "first_pass_qc": first_pass,
         "copq": round(sum(float(c.amount or 0.0) for c in copq), 2),
     }

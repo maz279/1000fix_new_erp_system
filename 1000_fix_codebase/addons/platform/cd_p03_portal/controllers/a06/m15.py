@@ -182,8 +182,12 @@ def _pack(title, cols, labels, rows, notes, totals=None, empty=None):
 
 
 def _mine(env, model, domain=None, **kw):
-    """The caller's records of this model in the companies they work in."""
+    """The caller's records of this model in the companies they work in.
+    ERP readiness round 5: a register the caller's role may not read holds
+    none of the caller's records (never an AccessError, never a sudo count)."""
     records = env[model]
+    if not records.has_access("read"):
+        return records.sudo().browse()
     company = [("company_id", "in", env.companies.ids)] if "company_id" in records._fields else []
     return records.search(company + list(domain or []), **kw)
 
@@ -1457,8 +1461,8 @@ def kpis(env):
     accurate = len([ln for ln in lines if _accurate(ln, pct)])
     # KPI-043 / 044: demand met at first request vs backorders this month
     start_dt = _datetime_domain("create_date", month_start, today)
-    issues = env["fix.stock.consumption"].search_count(
-        [*company, ("state", "in", ("consumed", "returned")), *start_dt]
+    issues = len(
+        _mine(env, "fix.stock.consumption", [("state", "in", ("consumed", "returned")), *start_dt])
     )
     backorders = _mine(env, "fix.stock.backorder", start_dt)
     jobs_waiting = {b.service_order_ref for b in backorders if b.service_order_ref}
@@ -1499,9 +1503,15 @@ def kpis(env):
         "pending_counts": env["fix.stock.count"].search_count(
             [*company, ("state", "in", ("draft", "recount", "to_approve", "to_dofa"))]
         ),
-        "open_transfers": env["fix.stock.transfer"].search_count(
-            [*company, ("state", "in", ("draft", "submitted", "approved", "dispatched"))]
-        ),
+        "open_transfers": len(
+            _mine(
+                env,
+                "fix.stock.transfer",
+                [("state", "in", ("draft", "submitted", "approved", "dispatched"))],
+            )
+        )
+        if env["fix.stock.transfer"].has_access("read")
+        else None,
         "van_variance_pcs": round(van_var, 3),
         "kpi_042_accuracy_pct": _pct(accurate, len(lines)),
         "kpi_043_first_request_pct": _pct(issues, issues + len(backorders)),

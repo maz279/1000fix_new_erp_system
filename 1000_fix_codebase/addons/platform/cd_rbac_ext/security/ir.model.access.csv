@@ -10,11 +10,9 @@ access_fix_access_request,fix.access.request,model_fix_access_request,base.group
 access_fix_privileged_session,fix.privileged.session,model_fix_privileged_session,base.group_user,1,1,1,0
 access_fix_sensitive_field,fix.sensitive.field,model_fix_sensitive_field,base.group_user,1,0,0,0
 access_fix_sensitive_field_system,fix.sensitive.field.system,model_fix_sensitive_field,base.group_system,1,1,1,1
-access_fix_jml_event,fix.jml.event,model_fix_jml_event,base.group_user,1,0,0,0
 access_fix_access_certification,fix.access.certification,model_fix_access_certification,base.group_user,1,0,0,0
 access_fix_access_certification_approver,fix.access.certification.approver,model_fix_access_certification,cd_rbac_ext.group_access_approver,1,1,1,0
 access_fix_access_certification_admin,fix.access.certification.admin,model_fix_access_certification,base.group_erp_manager,1,1,1,0
-access_fix_cert_campaign,fix.access.certification.campaign,model_fix_access_certification_campaign,base.group_user,1,0,0,0
 access_fix_cert_campaign_approver,fix.access.certification.campaign.approver,model_fix_access_certification_campaign,cd_rbac_ext.group_access_approver,1,1,1,0
 access_fix_cert_campaign_admin,fix.access.certification.campaign.admin,model_fix_access_certification_campaign,base.group_erp_manager,1,1,1,0
 access_fix_role_assignment_approver,fix.role.assignment.approver,model_fix_role_assignment,cd_rbac_ext.group_access_approver,1,0,0,0
@@ -37,7 +35,6 @@ access_fix_vulnerability_officer,fix.vulnerability.officer,model_fix_vulnerabili
 access_fix_vulnerability_system,fix.vulnerability.system,model_fix_vulnerability,base.group_system,1,1,1,0
 access_fix_module_permission,fix.module.permission,model_fix_module_permission,base.group_user,1,0,0,0
 access_fix_module_permission_system,fix.module.permission.system,model_fix_module_permission,base.group_system,1,1,1,1
-access_fix_jml_permission_line,fix.jml.permission.line,model_fix_jml_permission_line,base.group_user,1,0,0,0
 access_fix_jml_permission_line_system,fix.jml.permission.line.system,model_fix_jml_permission_line,base.group_system,1,1,1,1
 access_fix_service_account_owner,fix.service.account.owner,model_fix_service_account,base.group_user,1,0,0,0
 access_fix_service_account_officer,fix.service.account.officer,model_fix_service_account,cd_rbac_ext.group_security_officer,1,1,1,0
@@ -69,3 +66,8 @@ access_fix_sod_mitigation_dofa_tier_3,fix.sod.mitigation dofa tier 3,model_fix_s
 access_fix_sod_mitigation_dofa_tier_4,fix.sod.mitigation dofa tier 4,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_sod_mitigation_dofa_tier_5,fix.sod.mitigation dofa tier 5,model_fix_sod_mitigation,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_sod_test_r3_access_approver,fix.sod.test access approver (D5: decides access against the SoD results),model_fix_sod_test,cd_rbac_ext.group_access_approver,1,0,0,0
+access_fix_jml_permission_line_r5_hr_user,fix.jml.permission.line r5 hr officer (applies the JML event),model_fix_jml_permission_line,hr.group_hr_user,1,0,0,0
+access_fix_jml_permission_line_r5_erp_manager,fix.jml.permission.line r5 access rights administrator,model_fix_jml_permission_line,base.group_erp_manager,1,0,0,0
+access_fix_jml_event_r5_erp_manager,fix.jml.event r5 access rights administrator,model_fix_jml_event,base.group_erp_manager,1,0,0,0
+access_fix_access_certification_campaign_r5_admin_read,fix.access.certification.campaign administrator (D6: admins read every register),model_fix_access_certification_campaign,base.group_system,1,0,0,0
+access_fix_jml_event_r5_admin_read,fix.jml.event administrator (D6: admins read every register),model_fix_jml_event,base.group_system,1,0,0,0

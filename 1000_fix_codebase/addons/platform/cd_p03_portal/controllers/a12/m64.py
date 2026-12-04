@@ -588,7 +588,11 @@ REPORTS["lineage_coverage"] = lineage_coverage
 
 
 def kpis(env):
-    reqs = env["fix.mdm.steward"].search([])
+    # ERP readiness round 5: the steward requests and remediations are the
+    # MDM stewards' registers; a caller who may not read them gets those
+    # tiles withheld (None)
+    can_steward = env["fix.mdm.steward"].has_access("read")
+    reqs = env["fix.mdm.steward"].search([]) if can_steward else env["fix.mdm.steward"].browse()
     rules = env["fix.mdm.dq.rule"].search([("active", "=", True)])
     lists = env["fix.mdm.code.list"].search([("state", "=", "published")])
     entries = env["fix.mdm.code.entry"].search([])
@@ -599,8 +603,10 @@ def kpis(env):
     except AccessError:
         candidates = env["fix.mdm.duplicate"].browse()
     return {
-        "steward_open": len(reqs.filtered(lambda r: r.state in ("submitted", "in_review"))),
-        "steward_total": len(reqs),
+        "steward_open": len(reqs.filtered(lambda r: r.state in ("submitted", "in_review")))
+        if can_steward
+        else None,
+        "steward_total": len(reqs) if can_steward else None,
         "change_requests_open": len(
             change_requests.filtered(lambda r: r.state in ("submitted", "under_review", "approved"))
         ),
@@ -616,7 +622,9 @@ def kpis(env):
         # M64 capture audit: the steward worklist and the parameter registry
         "remediations_open": env["fix.mdm.dq.remediation"].search_count(
             [("state", "in", ("open", "in_progress"))]
-        ),
+        )
+        if env["fix.mdm.dq.remediation"].has_access("read")
+        else None,
         "parameters_active": env["fix.mdm.business.parameter"].search_count(
             [("state", "=", "active")]
         ),

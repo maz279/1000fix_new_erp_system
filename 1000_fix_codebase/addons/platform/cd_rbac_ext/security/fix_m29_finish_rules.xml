@@ -71,4 +71,19 @@
         <field name="groups" eval="[(4, ref('group_access_approver')), (4, ref('base.group_erp_manager')), (4, ref('base.group_system'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
     </record>
+
+    <!-- ERP readiness round 5 (owner decision 2): an access-certification line
+         is decided by its assigned reviewer (the line manager, often holding
+         no M29 role), so the line is a self-service row: the reviewer reads
+         the lines assigned to them; the access approvers, ERP managers,
+         security officers and auditors read every line. GLOBAL, READ only. -->
+    <record id="rule_fix_access_certification_r5_reviewer_read" model="ir.rule">
+        <field name="name">fix.access.certification: the assigned reviewer reads it; M29 roles read all</field>
+        <field name="model_id" ref="model_fix_access_certification"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if (user.has_group('cd_rbac_ext.group_access_approver') or user.has_group('base.group_erp_manager') or user.has_group('cd_rbac_ext.group_security_officer') or user.has_group('cd_rbac_ext.group_security_auditor') or user.has_group('base.group_system')) else [('reviewer_id', '=', user.id)]</field>
+    </record>
 </odoo>

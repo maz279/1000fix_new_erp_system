@@ -6,6 +6,8 @@ import datetime
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
 
+from .. import p03_read_scope as read_scope
+
 # A11 audit E1: the fields /p03/model/write accepts on each M63 surface,
 # exactly what the M63 workspace forms (static/src/a11/m63.js) offer as
 # editable. A surface with no form accepts nothing. Workflow fields (states,
@@ -648,7 +650,12 @@ REPORTS = {
 
 
 def kpis(env):
-    instances = env["fix.workflow.instance"].search([])
+    # ERP readiness round 5: workflow instances are the DoA administrators'
+    # register; a caller who may not read it gets the instance tiles withheld
+    instances = read_scope.search_readable(env, "fix.workflow.instance")
+    instances_readable = instances is not None
+    if instances is None:
+        instances = env["fix.workflow.instance"].sudo().browse()
     tasks = env["fix.workflow.task"].search([])
     rules = env["fix.business.rule"].search([])
     decided = tasks.filtered(lambda t: t.state == "done" and t.created_at and t.decided_at)
@@ -700,7 +707,9 @@ def kpis(env):
         )
     )
     escalations_mtd = (
-        None if approval_escalations is None else approval_escalations + instance_escalations
+        None
+        if approval_escalations is None or not instances_readable
+        else approval_escalations + instance_escalations
     )
     return {
         "a02_variance_self_approved": a02["cash_variance_self_approved"],
@@ -709,10 +718,10 @@ def kpis(env):
         "a02_completion_evidence_pct": a02["field_completion_evidence_pct"],
         "automation_rate": automation_rate,
         "rules_unsimulated": len(env["fix.approval.matrix"]._rules_in_force_never_simulated()),
-        "interventions_mtd": env["fix.workflow.intervention"].search_count(
-            [("at", ">=", month_start_dt)]
+        "interventions_mtd": read_scope.count_readable(
+            env, "fix.workflow.intervention", [("at", ">=", month_start_dt)]
         ),
-        "open_workflows": len(running),
+        "open_workflows": len(running) if instances_readable else None,
         "avg_approval_time": round(total_hours / len(decided), 1) if decided else 0.0,
         "rule_repository": len(rules),
         "escalations_mtd": escalations_mtd,

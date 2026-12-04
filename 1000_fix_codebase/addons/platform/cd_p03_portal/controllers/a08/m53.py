@@ -586,8 +586,14 @@ def kpis(env):
     """Real M53 tile metrics (BDT unless a count)."""
     companies = env.companies.ids
     month_start = datetime.date.today().replace(day=1)
-    schedules = env["fix.revenue.schedule"].search(
-        [("company_id", "in", companies), ("state", "=", "active")]
+    # ERP readiness round 5: the revenue schedules are the accountants'; a
+    # caller who may not read them gets the deferred-revenue tile withheld
+    schedules = (
+        env["fix.revenue.schedule"].search(
+            [("company_id", "in", companies), ("state", "=", "active")]
+        )
+        if env["fix.revenue.schedule"].has_access("read")
+        else None
     )
     lines = env["fix.revenue.recognition.line"].search(
         [("company_id", "in", companies), ("date", ">=", month_start)]
@@ -600,7 +606,9 @@ def kpis(env):
         ]
     )
     return {
-        "deferred_revenue_balance": round(sum(schedules.mapped("deferred_balance")), 2),
+        "deferred_revenue_balance": None
+        if schedules is None
+        else round(sum(schedules.mapped("deferred_balance")), 2),
         "recognised_mtd": round(sum(lines.mapped("amount")), 2),
         "escrow_held_amount": round(sum(escrow.mapped("amount")), 2),
     }

@@ -198,8 +198,12 @@ def _pack(title, cols, labels, rows, notes, totals=None, empty=None):
 
 
 def _mine(env, model, domain=None, **kw):
-    """The caller's records of this model in the companies they work in."""
+    """The caller's records of this model in the companies they work in.
+    ERP readiness round 5: a register the caller's role may not read holds
+    none of the caller's records (never an AccessError, never a sudo count)."""
     records = env[model]
+    if not records.has_access("read"):
+        return records.sudo().browse()
     company = [("company_id", "in", env.companies.ids)] if "company_id" in records._fields else []
     return records.search(company + list(domain or []), **kw)
 
@@ -261,6 +265,9 @@ def _requested(line):
 def _picked_lines(env, date_from=None, date_to=None):
     """Wave lines the wave itself picked (picked_by / picked_at set)."""
     waves = _mine(env, "fix.wms.wave")
+    if not env["fix.wms.wave.line"].has_access("read"):
+        # ERP readiness round 5: none for a role that may not read the lines
+        return env["fix.wms.wave.line"].sudo().browse()
     return env["fix.wms.wave.line"].search(
         [
             ("wave_id", "in", waves.ids),

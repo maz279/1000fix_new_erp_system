@@ -3,6 +3,8 @@
 # policies, legal matters, PDPA requests and whistleblowing.
 import datetime
 
+from .. import p03_read_scope as read_scope
+
 SURFACES = {
     "fix.risk.register": {
         "order": "id desc",
@@ -454,8 +456,10 @@ REPORTS = {
 
 def kpis(env):
     risks = env["fix.risk.register"].search([])
-    controls = env["fix.control"].search([])
-    licences = env["fix.grc.licence"].search([])
+    # ERP readiness round 5: controls and licences are read by the GRC roles;
+    # a caller who may not read one gets its tile withheld (None)
+    controls = read_scope.search_readable(env, "fix.control")
+    licences = read_scope.search_readable(env, "fix.grc.licence")
     # A10 S6: the legal register's read is gated on the legal group, but the
     # board is an internal-user surface — it keeps sudo and is SCOPED to the
     # caller's companies instead of reading every company's matters.
@@ -471,12 +475,16 @@ def kpis(env):
     above_appetite = len(risks.filtered(lambda r: r.above_appetite))
     return {
         "risks_above_appetite": above_appetite,
-        "control_tests_due": len(
+        "control_tests_due": None
+        if controls is None
+        else len(
             controls.filtered(
                 lambda c: not c.last_tested or c.last_tested <= today - datetime.timedelta(days=365)
             )
         ),
-        "licence_gaps": len(licences.filtered(lambda ln: ln.state in ("expired", "suspended"))),
+        "licence_gaps": None
+        if licences is None
+        else len(licences.filtered(lambda ln: ln.state in ("expired", "suspended"))),
         "policy_attestations": len(
             policies.filtered(lambda p: p.attestation_required and p.state == "approved")
         ),

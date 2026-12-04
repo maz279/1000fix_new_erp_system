@@ -12,7 +12,7 @@ CD-M24-03: e-signature envelopes.
   (a written OSS-alternative review is a governance item); the envelope is
   deliberately provider-independent
 """,
-    "version": "19.0.2.0.1",
+    "version": "19.0.2.0.2",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Platform/Documents",
@@ -20,6 +20,8 @@ CD-M24-03: e-signature envelopes.
     "data": [
         "security/fix_isolation_rules.xml",
         "security/ir.model.access.csv",
+        # ERP readiness round 5: envelopes and signer rows are self-service.
+        "security/fix_esignature_r5_rules.xml",
         "views/fix_esignature_views.xml",
         "data/fix_esignature_cron.xml",
     ],

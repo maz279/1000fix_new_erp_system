@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ERP readiness round 5 (owner decision 2): envelopes and signer rows are
+  self-service. A signer (often a plain employee, base.group_user only) reads
+  the envelope they are asked to sign and their own signer row; the roles
+  that work the register (res.users.fix_esign_reads_all) read every one.
+  GLOBAL and READ only: a base.group_user group rule would be OR-ed with the
+  generated operating-unit rule and narrow nothing.
+-->
+<odoo>
+    <record id="rule_fix_esignature_envelope_r5_signer_read" model="ir.rule">
+        <field name="name">fix.esignature.envelope: its signers (and raiser) read it; the e-signature roles read all</field>
+        <field name="model_id" ref="model_fix_esignature_envelope"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if user.fix_esign_reads_all() else ['|', ('signer_ids.partner_id', '=', user.partner_id.id), ('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_fix_esignature_signer_r5_own_read" model="ir.rule">
+        <field name="name">fix.esignature.signer: the signers of an envelope I sign (or raised) read; the e-signature roles read all</field>
+        <field name="model_id" ref="model_fix_esignature_signer"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[(1, '=', 1)] if user.fix_esign_reads_all() else ['|', ('envelope_id.signer_ids.partner_id', '=', user.partner_id.id), ('envelope_id.create_uid', '=', user.id)]</field>
+    </record>
+</odoo>

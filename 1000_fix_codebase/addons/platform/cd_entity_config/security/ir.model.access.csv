@@ -27,16 +27,13 @@ access_fix_platform_announcement_admin,fix.platform.announcement admin,model_fix
 access_fix_platform_announcement_ack,fix.platform.announcement.ack,model_fix_platform_announcement_ack,base.group_user,1,0,0,0
 access_ir_config_parameter_platform_admin,ir.config_parameter platform admin read,base.model_ir_config_parameter,cd_entity_config.group_platform_admin,1,0,0,0
 access_ir_cron_platform_admin,ir.cron platform admin read,base.model_ir_cron,cd_entity_config.group_platform_admin,1,0,0,0
-access_fix_platform_environment,fix.platform.environment,model_fix_platform_environment,base.group_user,1,0,0,0
 access_fix_platform_environment_admin,fix.platform.environment admin,model_fix_platform_environment,cd_entity_config.group_platform_admin,1,1,1,1
-access_fix_platform_release,fix.platform.release,model_fix_platform_release,base.group_user,1,0,0,0
 access_fix_platform_release_admin,fix.platform.release admin,model_fix_platform_release,cd_entity_config.group_platform_admin,1,1,1,1
 access_fix_locale_pack,fix.locale.pack,model_fix_locale_pack,base.group_user,1,0,0,0
 access_fix_locale_pack_admin,fix.locale.pack admin,model_fix_locale_pack,cd_entity_config.group_platform_admin,1,1,1,1
 access_fix_locale_pack_steward,fix.locale.pack steward,model_fix_locale_pack,cd_entity_config.group_mdm_domain_steward,1,1,1,1
 access_fix_jurisdiction_rule,fix.jurisdiction.rule,model_fix_jurisdiction_rule,base.group_user,1,0,0,0
 access_fix_jurisdiction_rule_admin,fix.jurisdiction.rule admin,model_fix_jurisdiction_rule,cd_entity_config.group_platform_admin,1,1,1,1
-access_fix_mdm_steward,fix.mdm.steward,model_fix_mdm_steward,base.group_user,1,0,0,0
 access_fix_mdm_steward_steward,fix.mdm.steward steward,model_fix_mdm_steward,cd_entity_config.group_mdm_domain_steward,1,1,1,1
 access_fix_mdm_dq_rule,fix.mdm.dq.rule,model_fix_mdm_dq_rule,base.group_user,1,0,0,0
 access_fix_mdm_dq_rule_steward,fix.mdm.dq.rule steward,model_fix_mdm_dq_rule,cd_entity_config.group_mdm_domain_steward,1,1,1,1
@@ -51,7 +48,6 @@ access_fix_payment_gateway,fix.payment.gateway,model_fix_payment_gateway,base.gr
 access_fix_payment_gateway_admin,fix.payment.gateway admin,model_fix_payment_gateway,cd_entity_config.group_platform_admin,1,1,1,1
 access_fix_payment_gateway_approver,fix.payment.gateway approver,model_fix_payment_gateway,cd_entity_config.group_gateway_activation_approver,1,1,0,0
 access_fix_pii_access_log,fix.pii.access.log,model_fix_pii_access_log,cd_entity_config.group_pii_unmasked,1,0,1,0
-access_fix_stamp_duty_schedule,fix.stamp.duty.schedule,model_fix_stamp_duty_schedule,base.group_user,1,0,0,0
 access_fix_stamp_duty_schedule_mgr,fix.stamp.duty.schedule manager,model_fix_stamp_duty_schedule,cd_entity_config.group_dofa_tier_3,1,1,1,1
 access_fix_dofa_ladder_mgr,fix.dofa.ladder ruling,model_fix_dofa_ladder,cd_entity_config.group_dofa_tier_4,1,1,1,1
 access_fix_dofa_threshold_mgr,fix.dofa.threshold ruling,model_fix_dofa_threshold,cd_entity_config.group_dofa_tier_4,1,1,1,1
@@ -70,7 +66,6 @@ access_fix_branch_capability_platform_admin,fix.branch.capability platform admin
 access_fix_branch_capability_system,fix.branch.capability system,model_fix_branch_capability,base.group_system,1,1,1,1
 access_fix_org_change_platform_admin,fix.org.change platform admin,model_fix_org_change,cd_entity_config.group_platform_admin,1,1,1,0
 access_fix_org_change_system,fix.org.change system,model_fix_org_change,base.group_system,1,1,1,0
-access_fix_change_freeze_user,fix.change.freeze user,model_fix_change_freeze,base.group_user,1,0,0,0
 access_fix_change_freeze_platform_admin,fix.change.freeze platform admin,model_fix_change_freeze,cd_entity_config.group_platform_admin,1,1,1,1
 access_fix_change_freeze_system,fix.change.freeze system,model_fix_change_freeze,base.group_system,1,1,1,1
 access_fix_component_licence_platform_admin,fix.component.licence platform admin,model_fix_component_licence,cd_entity_config.group_platform_admin,1,1,1,1
@@ -78,7 +73,6 @@ access_fix_component_licence_system,fix.component.licence system,model_fix_compo
 access_fix_maintenance_window_user,fix.maintenance.window user,model_fix_maintenance_window,base.group_user,1,0,0,0
 access_fix_maintenance_window_platform_admin,fix.maintenance.window platform admin,model_fix_maintenance_window,cd_entity_config.group_platform_admin,1,1,1,1
 access_fix_maintenance_window_system,fix.maintenance.window system,model_fix_maintenance_window,base.group_system,1,1,1,1
-access_fix_runbook_user,fix.runbook user,model_fix_runbook,base.group_user,1,0,0,0
 access_fix_runbook_platform_admin,fix.runbook platform admin,model_fix_runbook,cd_entity_config.group_platform_admin,1,1,1,1
 access_fix_runbook_system,fix.runbook system,model_fix_runbook,base.group_system,1,1,1,1
 access_fix_platform_alert_platform_admin,fix.platform.alert platform admin,model_fix_platform_alert,cd_entity_config.group_platform_admin,1,1,1,1
@@ -100,3 +94,7 @@ access_fix_dofa_threshold_r3_group_account_readonly,fix.dofa.threshold group_acc
 access_fix_dofa_ladder_r3_platform_admin,fix.dofa.ladder platform admin (D5: M30 administers the DOFA set-up),model_fix_dofa_ladder,cd_entity_config.group_platform_admin,1,0,0,0
 access_fix_dofa_threshold_r3_platform_admin,fix.dofa.threshold platform admin (D5: M30 administers the DOFA set-up),model_fix_dofa_threshold,cd_entity_config.group_platform_admin,1,0,0,0
 access_fix_mdm_duplicate_r3_admin_read,fix.mdm.duplicate administrator (D6: admins read every register),model_fix_mdm_duplicate,base.group_system,1,0,0,0
+access_fix_mdm_steward_r5_admin_read,fix.mdm.steward administrator (D6: admins read every register),model_fix_mdm_steward,base.group_system,1,0,0,0
+access_fix_platform_environment_r5_admin_read,fix.platform.environment administrator (D6: admins read every register),model_fix_platform_environment,base.group_system,1,0,0,0
+access_fix_platform_release_r5_admin_read,fix.platform.release administrator (D6: admins read every register),model_fix_platform_release,base.group_system,1,0,0,0
+access_fix_stamp_duty_schedule_r5_admin_read,fix.stamp.duty.schedule administrator (D6: admins read every register),model_fix_stamp_duty_schedule,base.group_system,1,0,0,0

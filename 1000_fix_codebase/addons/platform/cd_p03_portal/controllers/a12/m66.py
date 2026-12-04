@@ -10,6 +10,8 @@
 # sudo, so the role's own read scope is what the numbers show.
 import datetime
 
+from .. import p03_read_scope as read_scope
+
 SURFACES = {
     "fix.itsm.ticket": {
         "order": "id desc",
@@ -426,7 +428,9 @@ def kpis(env):
     # R4: caller scope. A plain internal user sees their own read scope, not
     # the whole company's register through sudo.
     tickets = env["fix.itsm.ticket"].search([])
-    changes = env["fix.itsm.change"].search([])
+    # ERP readiness round 5: the change register is read by the ITSM roles;
+    # a caller who may not read it gets the change tiles withheld.
+    changes = read_scope.search_readable(env, "fix.itsm.change")
     assets = env["fix.itsm.asset"].search([])
     return {
         "tickets_open": len(
@@ -444,8 +448,10 @@ def kpis(env):
             )
         ),
         "tickets_total": len(tickets),
-        "changes_pending": len(changes.filtered(lambda c: c.approval_state == "pending")),
-        "changes_total": len(changes),
+        "changes_pending": None
+        if changes is None
+        else len(changes.filtered(lambda c: c.approval_state == "pending")),
+        "changes_total": None if changes is None else len(changes),
         "assets_in_service": len(assets.filtered(lambda a: a.state == "in_service")),
         "assets_total": len(assets),
     }

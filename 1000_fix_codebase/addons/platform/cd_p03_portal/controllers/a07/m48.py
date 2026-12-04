@@ -227,8 +227,11 @@ def _scope(env, model):
 
 
 def _visible(env, model, domain=(), **kw):
-    """`model` records the caller may see, browsed with sudo for display."""
+    """`model` records the caller may see, browsed with sudo for display.
+    ERP readiness round 5: none when the caller's role may not read `model`."""
     Model = env[model]
+    if not Model.has_access("read"):
+        return Model.sudo().browse()
     return Model.sudo().browse(Model.search(_scope(env, model) + list(domain), **kw).ids)
 
 
@@ -935,12 +938,16 @@ def kpis(env):
     cutoff = _telemetry_cutoff(24)
     devices = _visible(env, "fix.iot.device")
     # Readings dated in [now - 24 h, now]: a future-dated row is not "recent".
-    readings = env["fix.iot.telemetry"].search_count(
-        [
-            ("device_id", "in", devices.ids),
-            ("timestamp", ">=", cutoff),
-            ("timestamp", "<=", _now()),
-        ]
+    readings = (
+        env["fix.iot.telemetry"].search_count(
+            [
+                ("device_id", "in", devices.ids),
+                ("timestamp", ">=", cutoff),
+                ("timestamp", "<=", _now()),
+            ]
+        )
+        if env["fix.iot.telemetry"].has_access("read")
+        else None
     )
     recent = _stream_readings(env, streams, cutoff)
     precision, _tp, _fp = _precision(predictions)
@@ -954,7 +961,7 @@ def kpis(env):
         # while no reading had arrived for 6 days. Now: active streams with at
         # least one reading of their own in the last 24 hours.
         "streams_ingesting": len([s for s in streams if _key(s) in recent]),
-        "ingest_rate_per_hour": round(readings / 24.0, 1),
+        "ingest_rate_per_hour": None if readings is None else round(readings / 24.0, 1),
         "open_alerts": len(alerts),
         # None (shown as "—") when nothing is verified: 0.0 read as 0% precision.
         "prediction_precision": precision,

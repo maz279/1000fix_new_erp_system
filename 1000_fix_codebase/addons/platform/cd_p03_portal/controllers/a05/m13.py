@@ -262,6 +262,11 @@ def fenced(env, model, domain=None, order=None):
     if model not in env:
         return None
     Model = env[model]
+    # ERP readiness round 5 (owner decision 2): a register the caller's role
+    # may not read at all is treated like one that is not installed - the
+    # tile over it is withheld, never an AccessError and never a sudo count.
+    if not Model.has_access("read"):
+        return None
     base = [("company_id", "in", env.companies.ids)] if "company_id" in Model._fields else []
     ids = Model.search([*base, *(domain or [])], order=order).ids
     return Model.sudo().browse(ids)
@@ -352,11 +357,13 @@ def _scope(env):
 
 
 def _assets(env):
-    return fenced(env, "fix.rental.asset")
+    found = fenced(env, "fix.rental.asset")
+    return found if found is not None else env["fix.rental.asset"].sudo().browse()
 
 
 def _reservations(env, domain=None):
-    return fenced(env, "fix.rental.reservation", domain)
+    found = fenced(env, "fix.rental.reservation", domain)
+    return found if found is not None else env["fix.rental.reservation"].sudo().browse()
 
 
 def _ledger(env, reservations=None):
@@ -1625,6 +1632,13 @@ REPORTS = {
 
 def kpis(env):
     today = dhaka_today(env)
+    if not all(
+        m in env and env[m].has_access("read")
+        for m in ("fix.rental.asset", "fix.rental.reservation")
+    ):
+        # round 5: the fleet tiles are computed over the fleet and its
+        # reservations; a role that may not read them gets the tiles withheld
+        return {}
     assets = _assets(env)
     reservations = _reservations(env)
     ledger = _ledger(env, reservations)
