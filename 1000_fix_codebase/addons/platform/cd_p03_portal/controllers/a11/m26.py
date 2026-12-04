@@ -954,8 +954,9 @@ def _ml_kpis(env):
     week_ago = fields_datetime_now() - datetime.timedelta(days=7)
     week_runs = runs.search([("ran_at", ">=", week_ago)])
     latencies = [r.latency_ms for r in week_runs if r.latency_ms]
-    alerts = env["fix.predictive.maintenance"].search_count(
-        [("prediction", "=", "failure_predicted")]
+    # round 6 (PLAT4-3): None for a caller who may not read the predictions
+    alerts = read_scope.count_readable(
+        env, "fix.predictive.maintenance", [("prediction", "=", "failure_predicted")]
     )
     # A2-F07: the denominator is the HUMAN decision, not the engine's
     # suggestion — a suggestion nobody acted on must not inflate the base.

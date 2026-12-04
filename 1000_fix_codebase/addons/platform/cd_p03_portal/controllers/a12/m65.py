@@ -1,3 +1,5 @@
+from .. import p03_read_scope as read_scope
+
 # A12 · M65 Multi-Entity & Localisation — entities, country packs, locale
 # packs, jurisdiction rules and payment gateways.
 #
@@ -597,7 +599,8 @@ def kpis(env):
         "translations_in_review": env["fix.translation.entry"].search_count(
             [("state", "=", "submitted")]
         ),
-        "onboardings_open": env["fix.country.onboarding"].search_count(
-            [("phase", "not in", ("active", "abandoned"))]
+        # round 6 (PLAT4-3): None for a caller who may not read onboardings
+        "onboardings_open": read_scope.count_readable(
+            env, "fix.country.onboarding", [("phase", "not in", ("active", "abandoned"))]
         ),
     }

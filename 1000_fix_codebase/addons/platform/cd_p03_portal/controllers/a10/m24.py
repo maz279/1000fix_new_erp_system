@@ -3,6 +3,8 @@
 # classes (cd_document_core + cd_esignature).
 import datetime
 
+from .. import p03_read_scope as read_scope
+
 SURFACES = {
     "fix.document": {
         "order": "create_date desc, id desc",
@@ -344,7 +346,8 @@ def kpis(env):
         "legal_holds": held,
         # capture pass 2: this KPI counted completed signature envelopes; it is
         # the evidence packs sealed within the five-minute target (KPI-C24-04)
-        "evidence_packs_5min": env["fix.evidence.pack"].search_count(
-            [("state", "=", "sealed"), ("assembly_seconds", "<=", 300)]
+        # round 6 (PLAT4-3): None for a caller who may not read evidence packs
+        "evidence_packs_5min": read_scope.count_readable(
+            env, "fix.evidence.pack", [("state", "=", "sealed"), ("assembly_seconds", "<=", 300)]
         ),
     }

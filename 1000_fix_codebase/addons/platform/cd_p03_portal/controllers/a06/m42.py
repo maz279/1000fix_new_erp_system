@@ -5,6 +5,8 @@ import datetime
 
 from odoo import fields
 
+from .. import p03_read_scope as read_scope
+
 # A06 workflow audit (2026-11-03) M42-9/M42-10: the supplier surface had no
 # action at all (status was changed by typing it). Every lifecycle step is an
 # action here; the forms no longer offer status, state or scores.
@@ -422,19 +424,25 @@ def kpis(env):
     suppliers = _suppliers(env)
     today = datetime.date.today()
     horizon = today + datetime.timedelta(days=90)
-    docs = _of_my_suppliers(env, "fix.supplier.document")
-    expiring = docs.filtered(lambda d: d.valid_to and today <= d.valid_to <= horizon)
-    cars = _of_my_suppliers(env, "fix.supplier.car")
-    risks = _of_my_suppliers(env, "fix.supplier.risk")
-    quals = _of_my_suppliers(env, "fix.supplier.qualification")
-    screenings = _of_my_suppliers(env, "fix.supplier.screening")
+
+    # round 6 (PLAT4-3): a register the caller may not read gives its tile
+    # None ("—"), never an AccessError that blanks the module's tile set
+    def count(model, keep):
+        rows = read_scope.tile(_of_my_suppliers, env, model)
+        return None if rows is None else len(rows.filtered(keep))
+
     return {
         "active_suppliers": len(suppliers.filtered(lambda s: s.status == "active")),
-        "qualified_pending": len(quals.filtered(lambda q: q.state in ("draft", "in_review"))),
-        "docs_expiring_90d": len(expiring),
-        "cars_open": len(cars.filtered(lambda c: c.state != "closed")),
-        "risk_high": len(
-            risks.filtered(lambda r: r.band in ("high", "critical") and r.state == "open")
+        "qualified_pending": count(
+            "fix.supplier.qualification", lambda q: q.state in ("draft", "in_review")
         ),
-        "screening_flags": len(screenings.filtered(lambda s: s.state == "flagged")),
+        "docs_expiring_90d": count(
+            "fix.supplier.document",
+            lambda d: d.valid_to and today <= d.valid_to <= horizon,
+        ),
+        "cars_open": count("fix.supplier.car", lambda c: c.state != "closed"),
+        "risk_high": count(
+            "fix.supplier.risk", lambda r: r.band in ("high", "critical") and r.state == "open"
+        ),
+        "screening_flags": count("fix.supplier.screening", lambda s: s.state == "flagged"),
     }

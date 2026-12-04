@@ -2,6 +2,8 @@
 # article library, troubleshooting trees, media assets and brand bulletins.
 import datetime
 
+from .. import p03_read_scope as read_scope
+
 # M61 capture audit (2026-11-18): reviewers and technicians are internal
 # users; the server checks the rest (publisher, not the author, the QM).
 _INTERNAL = [("share", "=", False)]
@@ -454,8 +456,12 @@ def kpis(env):
     # the old views counter was never incremented, so the tile was always 0.
     feedback = env["fix.knowledge.feedback"].search([])
     resolved = len(feedback.filtered(lambda f: f.resolved == "yes"))
+    # round 6 (PLAT4-3): a register the caller may not read gives its tile
+    # None ("—"), never an AccessError that blanks the module's tile set
+    # (a knowledge author holds no service-order role: coverage is withheld)
+    orders = read_scope.search_readable(env, "fix.service.order")
     combos = {}
-    for order in env["fix.service.order"].search([]):
+    for order in orders or []:
         device = getattr(order, "device_id", False)
         brand = (
             device.brand_id.name if device and getattr(device, "brand_id", False) else "Unspecified"
@@ -481,7 +487,9 @@ def kpis(env):
     )
     return {
         "articles": len(articles),
-        "coverage_serviced": round(len(covered) / len(combos) * 100.0, 1) if combos else 0.0,
+        "coverage_serviced": None
+        if orders is None
+        else (round(len(covered) / len(combos) * 100.0, 1) if combos else 0.0),
         "offline_articles": offline_articles,
         "usefulness_score": round(resolved / len(feedback) * 100.0, 1) if feedback else 0.0,
         "reviews_due": len(published.filtered(lambda a: a.review_due and a.review_due <= today)),

@@ -13,3 +13,7 @@ from . import (
     p03_service_order_api,
     p03_tellme,
 )
+
+# ERP readiness round 6 (PLAT4-3): every workspace module's KPI tiles are
+# served even when one register in them is unreadable for the caller.
+p03_generic_api.read_scope.install_resilient_kpis()

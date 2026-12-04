@@ -398,7 +398,9 @@ def kpis(env):
     # owns it, not invented.
     ncrs = env["fix.ncr"].search([])
     capas = env["fix.capa"].search([])
-    copq = env["fix.qms.copq"].search([])
+    # round 6 (PLAT4-3): a register the caller may not read gives its tile
+    # None ("—"), never an AccessError that blanks the module's tile set
+    copq = read_scope.search_readable(env, "fix.qms.copq")
     open_ncrs = ncrs.filtered(lambda n: n.state != "closed")
     # A10 (D7, M23-10): 'on time' means the verified date beat the due date —
     # counting every verified CAPA as on-time invented the figure the
@@ -426,7 +428,9 @@ def kpis(env):
     process_findings = env["fix.qms.audit.finding"].search_count([("state", "!=", "closed")])
     # first-pass yield is the QC checklist's own verdict: passed over
     # COMPLETED checks (passed or failed). Pending checks measure nothing.
-    completed = env["fix.qc.checklist"].search([("state", "in", ("passed", "failed"))])
+    completed = read_scope.search_readable(
+        env, "fix.qc.checklist", [("state", "in", ("passed", "failed"))]
+    )
     first_pass = (
         round(len(completed.filtered(lambda q: q.state == "passed")) / len(completed) * 100.0, 1)
         if completed
@@ -450,5 +454,5 @@ def kpis(env):
         "open_ncrs": len(open_ncrs),
         "audit_findings": None if findings is None else len(findings) + process_findings,
         "first_pass_qc": first_pass,
-        "copq": round(sum(float(c.amount or 0.0) for c in copq), 2),
+        "copq": None if copq is None else round(sum(float(c.amount or 0.0) for c in copq), 2),
     }

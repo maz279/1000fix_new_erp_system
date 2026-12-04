@@ -10,6 +10,8 @@ import datetime
 
 from odoo import fields
 
+from .. import p03_read_scope as read_scope
+
 SURFACES = {
     "fix.import.order": {
         "order": "create_date desc, id desc",
@@ -773,7 +775,9 @@ REPORTS = {
 def kpis(env):
     """As the caller, in the caller's companies (M44-15)."""
     orders = _orders(env)
-    lcs = _scoped(env, "fix.import.lc")
+    # round 6 (PLAT4-3): a register the caller may not read gives its tile
+    # None ("—"), never an AccessError that blanks the module's tile set
+    lcs = read_scope.tile(_scoped, env, "fix.import.lc")
     boes = _scoped(env, "fix.import.boe")
     arrivals = _scoped(env, "fix.import.arrival", [("state", "!=", "cleared")])
     today = _dhaka_today()
@@ -792,7 +796,9 @@ def kpis(env):
         "open_imports": len(
             orders.filtered(lambda o: o.state not in ("received", "landed", "closed"))
         ),
-        "lc_open": len(lcs.filtered(lambda ln: ln.state in ("applied", "opened", "amended"))),
+        "lc_open": None
+        if lcs is None
+        else len(lcs.filtered(lambda ln: ln.state in ("applied", "opened", "amended"))),
         "boe_unpaid": len(boes.filtered(lambda b: b.state in ("draft", "assessed"))),
         "demurrage_days": sum(rec.demurrage_days or 0 for rec in arrivals),
         "landed_mtd": round(sum(landed.mapped("total_landed")), 2),

@@ -572,8 +572,22 @@ def a02_control_figures(env) -> dict:
         "delivery_otp_verified_pct": 0.0,
         "field_completion_evidence_pct": 0.0,
     }
-    Shift = env.get("fix.cash.shift")
-    if Shift is not None:
+
+    # round 6 (PLAT4-3): a register the caller may not read gives None ("—"),
+    # never an AccessError that blanks every M63 tile (a DoA administrator
+    # holds no front-desk or field-service role)
+    def readable(model):
+        Model = env.get(model)
+        if Model is None:
+            return None
+        if not Model.has_access("read"):
+            return False
+        return Model
+
+    Shift = readable("fix.cash.shift")
+    if Shift is False:
+        out["cash_variance_self_approved"] = None
+    elif Shift is not None:
         approved = Shift.search([("supervisor_variance_approved_by", "!=", False)])
         out["cash_variance_self_approved"] = len(
             approved.filtered(
@@ -582,20 +596,26 @@ def a02_control_figures(env) -> dict:
                 )
             )
         )
-    Cert = env.get("fix.data.wipe.certificate")
-    if Cert is not None:
+    Cert = readable("fix.data.wipe.certificate")
+    if Cert is False:
+        out["wipe_cert_self_verified"] = None
+    elif Cert is not None:
         verified = Cert.search([("verified_by_id", "!=", False)])
         out["wipe_cert_self_verified"] = len(
             verified.filtered(lambda c: c.verified_by_id == c.technician_id)
         )
-    Order = env.get("fix.service.order")
-    if Order is not None:
+    Order = readable("fix.service.order")
+    if Order is False:
+        out["delivery_otp_verified_pct"] = None
+    elif Order is not None:
         delivered = Order.search([("state", "in", ("delivered", "closed"))])
         out["delivery_otp_verified_pct"] = _pct(
             len(delivered.filtered("delivery_otp_verified")), len(delivered)
         )
-    Field = env.get("fix.field.order")
-    if Field is not None:
+    Field = readable("fix.field.order")
+    if Field is False:
+        out["field_completion_evidence_pct"] = None
+    elif Field is not None:
         done = Field.search([("state", "=", "completed")])
         evidenced = done.filtered(
             lambda f: (

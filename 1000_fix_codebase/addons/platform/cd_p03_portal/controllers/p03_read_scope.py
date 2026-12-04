@@ -32,6 +32,7 @@
 # surface may also name `readers` - group xmlids, one of which the caller must
 # hold to read the whole register (M29 audit trail, users, roles, keys); anyone
 # else sees only their own rows there (their own login on the user list).
+import logging
 import re
 
 from odoo.exceptions import AccessError
@@ -47,6 +48,8 @@ _NOT_A_ROLE = (
     "base.group_sanitize_override",
     "base.group_private_addresses",
 )
+
+_logger = logging.getLogger(__name__)
 
 # Administrators read every register (Settings; Access Rights is admin too).
 ADMIN_GROUPS = ("base.group_system",)
@@ -436,3 +439,61 @@ def count_readable(env, model, domain=None):
     if model not in env or not env[model].has_access("read"):
         return None
     return env[model].search_count(domain or [])
+
+
+# ---------------------------------------------------------------------------
+# ERP readiness round 6 (PLAT4-3): a module's whole KPI tile set crashed when
+# ONE register in it was unreadable for the caller (M63 for DoA admins on
+# fix.field.order, M42/M44 for the buyer, M23 for the QMS auditor, M61 for
+# knowledge authors, M15/M16/M24/M26/M65/M09). Two layers:
+#   * `tile(fn)`: a single tile whose register the caller may not read is
+#     None ("—"), the rest of the set is served (the round-3 M33 pattern);
+#   * `install_resilient_kpis()`: every module's kpis(env) - all areas - is
+#     wrapped once, so an AccessError the module did not catch withholds that
+#     module's tiles with the reason instead of failing the KPI route.
+# ---------------------------------------------------------------------------
+_KPI_WRAPPED = "_fix_r6_resilient"
+
+
+def tile(fn, *args, **kwargs):
+    """fn(*args, **kwargs), or None when the caller may not read a register it
+    counts (an honest "—", never an AccessError and never a sudo figure)."""
+    try:
+        return fn(*args, **kwargs)
+    except AccessError:
+        _logger.debug("KPI tile %s withheld", getattr(fn, "__name__", fn), exc_info=True)
+        return None
+
+
+def resilient_kpis(code, compute):
+    """`compute(env)` for module `code`, which never raises AccessError: a
+    register the module did not guard withholds the module's tiles (with the
+    reason) instead of failing the whole KPI payload."""
+    if getattr(compute, _KPI_WRAPPED, False):
+        return compute
+
+    def wrapped(env, *args, **kwargs):
+        try:
+            return compute(env, *args, **kwargs)
+        except AccessError as exc:
+            _logger.info("KPI tiles of %s withheld for uid %s: %s", code, env.uid, exc)
+            return {"_withheld": str(exc).split("\n")[0]}
+
+    setattr(wrapped, _KPI_WRAPPED, True)
+    wrapped.__name__ = getattr(compute, "__name__", "kpis")
+    wrapped.__doc__ = compute.__doc__
+    return wrapped
+
+
+def install_resilient_kpis():
+    """Wrap every workspace module's kpis(env) (each area's MODULES), once."""
+    import importlib
+
+    from ..models.fix_jml_event_permissions import AREAS
+
+    for area in AREAS:
+        pkg = importlib.import_module("odoo.addons.cd_p03_portal.controllers.%s" % area)
+        for code, mod in getattr(pkg, "MODULES", {}).items():
+            compute = getattr(mod, "kpis", None)
+            if callable(compute):
+                mod.kpis = resilient_kpis(code, compute)

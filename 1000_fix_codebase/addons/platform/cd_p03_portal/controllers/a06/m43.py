@@ -722,18 +722,25 @@ REPORTS = {
 
 
 def kpis(env):
-    forecasts = _forecasts(env)
-    measured = _measured(env)
+    # round 6 (PLAT4-3): a register the caller may not read gives its tile
+    # None ("—"), never an AccessError that blanks the module's tile set
+    if not env["fix.demand.forecast"].has_access("read"):
+        forecasts = measured = None
+    else:
+        forecasts = _forecasts(env)
+        measured = _measured(env)
     active = _policies(env, [("state", "=", "active")])
     plans = _plans(env)
     rebalances = env["fix.demand.rebalance"].search(
         [*_company_domain(env), ("state", "=", "approved")]
     )
-    wape = accuracy_measures(measured)["wape_pct"]
+    wape = accuracy_measures(measured)["wape_pct"] if measured is not None else None
     return {
-        "forecasts_pending": len(forecasts.filtered(lambda f: f.state == "draft")),
+        "forecasts_pending": None
+        if forecasts is None
+        else len(forecasts.filtered(lambda f: f.state == "draft")),
         # M43-12: the headline error is the WAPE (key kept for the screen)
-        "mape_pct": wape if wape is not None else 0.0,
+        "mape_pct": None if measured is None else (wape if wape is not None else 0.0),
         "policies_active": len(active),
         "planned_orders": len(plans.filtered(lambda p: p.state == "approved")),
         "rebalance_value_moved": round(sum(rebalances.mapped("stock_value")), 2),

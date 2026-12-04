@@ -16,6 +16,8 @@
 # not see is still needed for ABC, so it is computed as sudo and not shown.
 import datetime
 
+from .. import p03_read_scope as read_scope
+
 COST_GROUP = "cd_wms_structure.group_stock_cost_viewer"
 VAN_VARIANCE_GROUPS = (
     "cd_wms_structure.group_inventory_controller",
@@ -1500,8 +1502,11 @@ def kpis(env):
         "stocked_skus": stocked_parts,
         "stockout_skus": len(stockout.mapped("spare_part_id")),
         "below_min_lines": len(below),
-        "pending_counts": env["fix.stock.count"].search_count(
-            [*company, ("state", "in", ("draft", "recount", "to_approve", "to_dofa"))]
+        # round 6 (PLAT4-3): a tile whose register the caller may not read
+        "pending_counts": read_scope.count_readable(
+            env,
+            "fix.stock.count",
+            [*company, ("state", "in", ("draft", "recount", "to_approve", "to_dofa"))],
         ),
         "open_transfers": len(
             _mine(

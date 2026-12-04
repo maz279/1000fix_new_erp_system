@@ -6,6 +6,8 @@ import datetime
 
 from odoo.exceptions import UserError
 
+from .. import p03_read_scope as read_scope
+
 
 def _own_requisition_orders(prefix=""):
     """Round-3 journeys SCM N-1 (owner decision 2): a requester reads, read
@@ -966,7 +968,9 @@ REPORTS = {
 
 def kpis(env):
     reqs = env["fix.requisition"].search(_company_domain(env))
-    rfqs = env["fix.procurement.rfq"].search(_company_domain(env))
+    # round 6 (PLAT4-3): a register the caller may not read gives its tile
+    # None ("—"), never an AccessError that blanks the module's tile set
+    rfqs = read_scope.search_readable(env, "fix.procurement.rfq", _company_domain(env))
     orders = _orders(env)
     today = _today()
     month_start = today.replace(day=1)
@@ -982,7 +986,7 @@ def kpis(env):
     _bills, blocked = _blocked_bills(env)
     return {
         "open_requisitions": len(reqs.filtered(lambda r: r.state in _OPEN_REQ)),
-        "rfq_open": len(rfqs.filtered(lambda r: r.state == "open")),
+        "rfq_open": None if rfqs is None else len(rfqs.filtered(lambda r: r.state == "open")),
         "po_open": len(orders.filtered(lambda o: o.state in _OPEN_PO)),
         "match_exceptions": len(blocked or []),
         "spend_mtd": round(spend_mtd, 2),
