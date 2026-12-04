@@ -140,15 +140,45 @@ class FixWorkshopPartLineM15(models.Model):
         if held and held.state == "active":
             return held.location_id, held
         fixed = workshop._a06_m15_fixed_store(warranty) if workshop else False
+        order = job.order_id if "order_id" in job._fields else False
         return self.env["fix.stock.location"]._fix_job_store(
             job.company_id,
             workshop.branch_id if workshop else False,
             warranty,
             part,
             self.quantity or 0.0,
-            job_ref=job.name,
+            job_ref=(job.name, order.name if order else False),
             fixed=fixed or None,
         )
+
+    def _a06_adopt_hold(self, held):
+        """Round 6 (SVC4 NEW-2): the part the approved estimate held under the
+        ORDER's name is this bench line's: the hold moves to the job (and the
+        line), so the last unit is reserved and issued once, never held twice."""
+        self.ensure_one()
+        job = self.job_id.sudo()
+        if not held or (held.service_order_ref or "") == job.name:
+            return held
+        previous = held.service_order_ref
+        held.sudo()._guarded().write(
+            {
+                "service_order_ref": job.name,
+                "notes": " | ".join(
+                    filter(
+                        None,
+                        [
+                            held.notes,
+                            "adopted by job %s from order %s (part line %s)"
+                            % (job.name, previous, self.display_name or self.id),
+                        ],
+                    )
+                ),
+            }
+        )
+        held.sudo().message_post(
+            body="Hold moved from order %s to workshop job %s." % (previous, job.name)
+        )
+        return held
 
     def _a06_issue_from_m15(self):
         """Issue this line from the workshop's M15 store, as the system (the
@@ -164,6 +194,7 @@ class FixWorkshopPartLineM15(models.Model):
                 )
             return self.env["fix.stock.consumption"]
         store, reservation = self._a06_m15_store_for(part)
+        reservation = self._a06_adopt_hold(reservation)
         if not store:
             raise UserError(
                 "Workshop %s has no M15 parts store: set one on the workshop (or give its "
@@ -207,7 +238,9 @@ class FixWorkshopPartLineM15(models.Model):
             return self.env["fix.stock.reservation"]
         job = self.job_id.sudo()
         store, held = self._a06_m15_store_for(part)
+        held = self._a06_adopt_hold(held)
         if held:
+            self.sudo()._guarded().write({"m15_reservation_id": held.id})
             return held
         if not store:
             raise UserError(

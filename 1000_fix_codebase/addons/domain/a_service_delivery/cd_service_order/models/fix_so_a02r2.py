@@ -536,6 +536,14 @@ class FixServiceOrderPass2(models.Model):
             except Exception as exc:
                 logger.info("Reservation %s of %s not released: %s", res.name, self.name, exc)
 
+    def action_close(self):
+        """Round 6 (SVC4 NEW-2): a closed order gives back what is still held
+        under its name (a part its estimate held and no bench line used)."""
+        result = super().action_close()
+        for order in self.filtered(lambda o: o.state == "closed"):
+            order._fix_release_part_reservations("Order %s closed" % order.name)
+        return result
+
     def _fix_cancel_downstream(self, reason_code, note) -> None:
         super()._fix_cancel_downstream(reason_code, note)
         self._fix_release_part_reservations("Order %s cancelled (%s)" % (self.name, reason_code))

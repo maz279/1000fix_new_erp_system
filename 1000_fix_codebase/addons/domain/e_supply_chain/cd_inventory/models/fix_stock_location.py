@@ -254,15 +254,20 @@ class FixStockLocation(models.Model):
             return (row.qty - row.reserved) if row else 0.0
 
         if job_ref:
+            # Round 6 (SVC4 NEW-2): a job's part may have been held under its
+            # ORDER's name at estimate approval; the caller passes both refs,
+            # the job's own hold first
+            refs = [job_ref] if isinstance(job_ref, str) else [r for r in job_ref if r]
             held = Reservation.search(
                 [
                     ("state", "=", "active"),
-                    ("service_order_ref", "=", job_ref),
+                    ("service_order_ref", "in", refs),
                     ("part_id", "=", part.id),
                     ("company_id", "=", company.id),
                 ],
                 order="priority, reserved_at, id",
             ).filtered(lambda r: fits(r.location_id) and r.qty_open + EPS >= qty)
+            held = held.sorted(lambda r: refs.index(r.service_order_ref))
             if held:
                 return held[0].location_id, held[0]
         if not van and technician:
