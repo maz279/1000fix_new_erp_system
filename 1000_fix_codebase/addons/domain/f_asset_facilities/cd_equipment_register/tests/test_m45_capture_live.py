@@ -515,7 +515,10 @@ def test_10_an_elapsed_plan_raises_one_job_and_rolls_on_completion(c, ui, js):
         "start_on": str(c.today - timedelta(days=200)),
         "task": "Clean and inspect",
     }
-    assert_refused(save(ui, c.clerk, js, "M45-form-pm-plan", changes=changes))
+    # ERP readiness round 5: the PM plans are the custodian's and the QM's
+    # register - the bench clerk is refused the form itself
+    out = ui.form(c.clerk, model="fix.equipment.pm.plan", fields=cfg_fields(js, "M45-form-pm-plan"))
+    assert out.get("error"), out
     plan = c.env["fix.equipment.pm.plan"].browse(
         new_id(save(ui, c.keeper, js, "M45-form-pm-plan", changes=changes))
     )

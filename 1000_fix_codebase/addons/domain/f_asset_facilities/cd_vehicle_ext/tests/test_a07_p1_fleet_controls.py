@@ -180,9 +180,11 @@ def test_logistics_manager_role_exists_implies_officer_and_admin_holds_it(f):
     assert group.privilege_id == f.env.ref("cd_vehicle_ext.privilege_fleet_operations")
 
 
-def test_plain_employee_reads_but_does_not_keep_the_registers(f):
-    """Documents, drivers and telemetry are the Fleet Officer's; any
-    employee may still read them, and does the driver's own work."""
+def test_the_driver_reads_but_does_not_keep_the_registers(f):
+    """Documents, drivers and telemetry are the Fleet Officer's; the driver
+    (the clerk holds the fleet driver role) reads the vehicle's documents - he
+    carries its permits - and does the driver's own work. ERP readiness round
+    5 (owner decision 2): a plain employee reads none of them."""
     emp = f.env["hr.employee"].create({"name": "A7P1F Clerk Driver"})
     attempts = [
         lambda: f.doc(f.van, "tax", f.today + timedelta(days=30), user=f.clerk),
@@ -201,6 +203,23 @@ def test_plain_employee_reads_but_does_not_keep_the_registers(f):
         .with_user(f.clerk)
         .search_count([("vehicle_id", "=", f.van.id)])
         == 3
+    )
+    plain = (
+        f.env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "A7P1F Plain",
+                "login": "a7p1f_plain_r5",
+                "group_ids": [(6, 0, f.env.ref("base.group_user").ids)],
+            }
+        )
+    )
+    assert refused(
+        f.env,
+        lambda: f.env["fix.vehicle.document"]
+        .with_user(plain)
+        .search_count([("vehicle_id", "=", f.van.id)]),
     )
     # the proper paths: the officer keeps the registers ...
     f.doc(f.van, "route_permit", f.today + timedelta(days=30))

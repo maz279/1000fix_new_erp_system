@@ -1,5 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_bridge_exception_user,fix.bridge.exception user,model_fix_bridge_exception,base.group_user,1,0,0,0
 access_fix_bridge_exception_hse,fix.bridge.exception hse,model_fix_bridge_exception,cd_hse.group_hse_officer,1,1,0,0
 access_fix_bridge_exception_account,fix.bridge.exception account,model_fix_bridge_exception,account.group_account_user,1,1,0,0
 access_fix_asset_finance_request_readonly,fix.asset.finance.request readonly,model_fix_asset_finance_request,account.group_account_readonly,1,0,0,0
@@ -23,3 +22,8 @@ access_fix_asset_cost_entry_logistics,fix.asset.cost.entry logistics manager (D1
 access_fix_asset_cost_entry_cfo,fix.asset.cost.entry CFO (D16 release),model_fix_asset_cost_entry,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_site_lease_account_readonly,fix.site.lease finance (IFRS 16),cd_facility.model_fix_site_lease,account.group_account_readonly,1,0,0,0
 access_fix_site_lease_account_manager,fix.site.lease finance manager (IFRS 16),cd_facility.model_fix_site_lease,account.group_account_manager,1,0,0,0
+access_fix_site_lease_extract_r5_account_manager,fix.site.lease.extract r5 finance manager (IFRS 16),cd_facility.model_fix_site_lease_extract,account.group_account_manager,1,0,0,0
+access_fix_site_lease_extract_r5_account_readonly,fix.site.lease.extract r5 finance read-only (IFRS 16),cd_facility.model_fix_site_lease_extract,account.group_account_readonly,1,0,0,0
+access_fix_site_lease_schedule_r5_account_manager,fix.site.lease.schedule r5 finance manager,cd_facility.model_fix_site_lease_schedule,account.group_account_manager,1,0,0,0
+access_fix_site_lease_schedule_r5_account_readonly,fix.site.lease.schedule r5 finance read-only,cd_facility.model_fix_site_lease_schedule,account.group_account_readonly,1,0,0,0
+access_fix_bridge_exception_r5_admin_read,fix.bridge.exception administrator (D6: admins read every register),model_fix_bridge_exception,base.group_system,1,0,0,0

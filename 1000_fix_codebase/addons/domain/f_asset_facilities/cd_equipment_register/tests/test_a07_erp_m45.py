@@ -493,7 +493,11 @@ def test_m45_09_the_register_takes_its_branch_ou_and_moves_it_on_receipt(c):
     e = fit(c)
     assert e.operating_unit_id == c.ou1
     assert e.calibration_ids.operating_unit_id == c.ou1
-    only_ou2 = _user(c.env, "ou2-only", ous=c.ou2)
+    # ERP readiness round 5: the register is read by its roles only, so the
+    # other unit's reader holds the custodian role (a plain employee reads none)
+    only_ou2 = _user(
+        c.env, "ou2-only", ["cd_equipment_register.group_equipment_custodian"], ous=c.ou2
+    )
     assert not c.env["fix.equipment"].with_user(only_ou2).search([("id", "=", e.id)])
     transfer = (
         c.env["fix.equipment.transfer"]

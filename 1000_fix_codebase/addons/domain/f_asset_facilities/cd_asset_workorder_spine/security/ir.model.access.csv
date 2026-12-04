@@ -1,8 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_maintenance_demand_user,fix.maintenance.demand user,model_fix_maintenance_demand,base.group_user,1,0,0,0
-access_fix_service_order_recheck_user,fix.service.order.recheck user,model_fix_service_order_recheck,base.group_user,1,0,0,0
-access_fix_service_order_device_hold_user,fix.service.order.device.hold user,model_fix_service_order_device_hold,base.group_user,1,0,0,0
-access_fix_asset_alert_user,fix.asset.alert user,model_fix_asset_alert,base.group_user,1,0,0,0
 access_fix_maintenance_demand_facility_manager,fix.maintenance.demand facility manager,model_fix_maintenance_demand,cd_facility.group_facility_manager,1,1,0,0
 access_fix_maintenance_demand_equipment_custodian,fix.maintenance.demand equipment custodian,model_fix_maintenance_demand,cd_equipment_register.group_equipment_custodian,1,1,0,0
 access_fix_maintenance_demand_logistics_manager,fix.maintenance.demand logistics manager,model_fix_maintenance_demand,cd_vehicle_ext.group_logistics_manager,1,1,0,0
@@ -33,3 +29,21 @@ access_fix_monitored_asset_r3_group_iot_operator,fix.monitored.asset group_iot_o
 access_fix_msp_alert_r3_group_iot_admin,fix.msp.alert group_iot_admin (SVC3-2: reads the device it works),cd_msp_contract.model_fix_msp_alert,cd_stream_registry.group_iot_admin,1,0,0,0
 access_fix_msp_alert_r3_group_iot_manager,fix.msp.alert group_iot_manager (SVC3-2: reads the device it works),cd_msp_contract.model_fix_msp_alert,cd_stream_registry.group_iot_manager,1,0,0,0
 access_fix_msp_alert_r3_group_iot_operator,fix.msp.alert group_iot_operator (SVC3-2: reads the device it works),cd_msp_contract.model_fix_msp_alert,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_asset_alert_r5_facility_manager,fix.asset.alert r5 facility manager,model_fix_asset_alert,cd_facility.group_facility_manager,1,0,0,0
+access_fix_asset_alert_r5_equipment_custodian,fix.asset.alert r5 equipment custodian,model_fix_asset_alert,cd_equipment_register.group_equipment_custodian,1,0,0,0
+access_fix_asset_alert_r5_logistics_manager,fix.asset.alert r5 logistics manager,model_fix_asset_alert,cd_vehicle_ext.group_logistics_manager,1,0,0,0
+access_fix_asset_alert_r5_iot_operator,fix.asset.alert r5 iot operator,model_fix_asset_alert,cd_stream_registry.group_iot_operator,1,0,0,0
+access_fix_service_order_device_hold_r5_ws_service_orders,fix.service.order.device.hold r5 service orders,model_fix_service_order_device_hold,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_service_order_device_hold_r5_ws_front_desk,fix.service.order.device.hold r5 front desk,model_fix_service_order_device_hold,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_service_order_device_hold_r5_device_quality,fix.service.order.device.hold r5 device quality manager,model_fix_service_order_device_hold,cd_device_registry.group_device_quality_manager,1,0,0,0
+access_fix_service_order_recheck_r5_ws_service_orders,fix.service.order.recheck r5 service orders,model_fix_service_order_recheck,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_service_order_recheck_r5_ws_front_desk,fix.service.order.recheck r5 front desk,model_fix_service_order_recheck,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_service_order_recheck_r5_device_quality,fix.service.order.recheck r5 device quality manager,model_fix_service_order_recheck,cd_device_registry.group_device_quality_manager,1,0,0,0
+access_fix_service_order_device_hold_r5_device_branch_manager,fix.service.order.device.hold r5 device branch manager,model_fix_service_order_device_hold,cd_device_registry.group_device_branch_manager,1,0,0,0
+access_fix_service_order_device_hold_r5_device_registry_user,fix.service.order.device.hold r5 device registry user,model_fix_service_order_device_hold,cd_device_registry.group_device_registry_user,1,0,0,0
+access_fix_data_wipe_request_r5_equipment_qm,fix.data.wipe.request r5 equipment quality manager (a retired item's erasure gate),cd_data_case.model_fix_data_wipe_request,cd_equipment_register.group_quality_manager,1,0,0,0
+access_fix_data_wipe_request_r5_equipment_custodian,fix.data.wipe.request r5 equipment custodian (a retired item's erasure gate),cd_data_case.model_fix_data_wipe_request,cd_equipment_register.group_equipment_custodian,1,0,0,0
+access_fix_asset_alert_r5_admin_read,fix.asset.alert administrator (D6: admins read every register),model_fix_asset_alert,base.group_system,1,0,0,0
+access_fix_maintenance_demand_r5_admin_read,fix.maintenance.demand administrator (D6: admins read every register),model_fix_maintenance_demand,base.group_system,1,0,0,0
+access_fix_service_order_device_hold_r5_admin_read,fix.service.order.device.hold administrator (D6: admins read every register),model_fix_service_order_device_hold,base.group_system,1,0,0,0
+access_fix_service_order_recheck_r5_admin_read,fix.service.order.recheck administrator (D6: admins read every register),model_fix_service_order_recheck,base.group_system,1,0,0,0

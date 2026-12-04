@@ -176,7 +176,9 @@ def test_9_the_holds_have_a_screen_that_nobody_types_on(w, ui, js):  # noqa: F81
     # every declared column exists: an unknown one is dropped silently
     assert set(screen["cols"]) <= set(out["rows"][0])
     assert "reason" in screen["cols"] and "GD-12" in out["rows"][0]["reason"]
-    # read as the caller: a user of another unit does not list it
+    # read as the caller: a user of another unit does not list it (ERP
+    # readiness round 5: the holds are read by the service-order roles, so the
+    # stranger holds one - a plain employee reads none at all)
     other_ou = w.env["operating.unit"].search(
         [("id", "!=", o.operating_unit_id.id)], limit=1
     ) or w.env["operating.unit"].create(
@@ -194,7 +196,16 @@ def test_9_the_holds_have_a_screen_that_nobody_types_on(w, ui, js):  # noqa: F81
             {
                 "name": "m17_spine_other",
                 "login": "m17_spine_other",
-                "group_ids": [(6, 0, w.env.ref("base.group_user").ids)],
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        (
+                            w.env.ref("base.group_user")
+                            | w.env.ref("cd_rbac_ext.group_ws_service_orders")
+                        ).ids,
+                    )
+                ],
                 "assigned_operating_unit_ids": [(6, 0, other_ou.ids)],
                 "default_operating_unit_id": other_ou.id,
             }

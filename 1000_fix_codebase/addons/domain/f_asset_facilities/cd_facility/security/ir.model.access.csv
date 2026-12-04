@@ -7,36 +7,27 @@ access_fix_facility_work_order_bol,fix.facility.work.order branch operations lea
 access_fix_site_lease_fm,fix.site.lease facility manager,model_fix_site_lease,group_facility_manager,1,1,1,0
 access_fix_site_lease_bol,fix.site.lease branch operations lead,model_fix_site_lease,group_branch_operations_lead,1,1,1,1
 access_fix_site_lease_dofa_t4,fix.site.lease CFO (DOFA tier 4),model_fix_site_lease,cd_entity_config.group_dofa_tier_4,1,0,0,0
-access_fix_site_licence,fix.site.licence,model_fix_site_licence,base.group_user,1,0,0,0
 access_fix_site_licence_fm,fix.site.licence facility manager,model_fix_site_licence,group_facility_manager,1,1,1,0
 access_fix_site_licence_bol,fix.site.licence branch operations lead,model_fix_site_licence,group_branch_operations_lead,1,1,1,1
-access_fix_site_utility,fix.site.utility,model_fix_site_utility,base.group_user,1,0,0,0
 access_fix_site_utility_fm,fix.site.utility facility manager,model_fix_site_utility,group_facility_manager,1,1,1,0
 access_fix_site_utility_bol,fix.site.utility branch operations lead,model_fix_site_utility,group_branch_operations_lead,1,1,1,1
 access_fix_site_condition,fix.site.condition,model_fix_site_condition,base.group_user,1,0,0,0
 access_fix_site_condition_fm,fix.site.condition facility manager,model_fix_site_condition,group_facility_manager,1,1,1,0
 access_fix_site_condition_bol,fix.site.condition branch operations lead,model_fix_site_condition,group_branch_operations_lead,1,1,1,1
-access_fix_site_pm,fix.site.pm,model_fix_site_pm,base.group_user,1,0,0,0
 access_fix_site_pm_bol,fix.site.pm branch operations lead,model_fix_site_pm,group_branch_operations_lead,1,1,1,1
 access_fix_site_safety,fix.site.safety,model_fix_site_safety,base.group_user,1,0,0,0
 access_fix_site_safety_bol,fix.site.safety branch operations lead,model_fix_site_safety,group_branch_operations_lead,1,1,1,1
 access_fix_site_incident,fix.site.incident,model_fix_site_incident,base.group_user,1,1,1,0
 access_fix_site_incident_bol,fix.site.incident branch operations lead,model_fix_site_incident,group_branch_operations_lead,1,1,1,1
-access_fix_site_project,fix.site.project,model_fix_site_project,base.group_user,1,0,0,0
 access_fix_site_project_fm,fix.site.project facility manager,model_fix_site_project,group_facility_manager,1,1,1,0
 access_fix_site_project_bol,fix.site.project branch operations lead,model_fix_site_project,group_branch_operations_lead,1,1,1,1
-access_fix_site_asset,fix.site.asset,model_fix_site_asset,base.group_user,1,0,0,0
 access_fix_site_asset_fm,fix.site.asset facility manager,model_fix_site_asset,group_facility_manager,1,1,1,0
 access_fix_site_asset_bol,fix.site.asset branch operations lead,model_fix_site_asset,group_branch_operations_lead,1,1,1,1
-access_fix_site_risk_exception,fix.site.risk.exception,model_fix_site_risk_exception,base.group_user,1,0,0,0
 access_fix_site_risk_exception_bol,fix.site.risk.exception branch operations lead,model_fix_site_risk_exception,group_branch_operations_lead,1,1,0,0
-access_fix_site_lease_schedule,fix.site.lease.schedule,model_fix_site_lease_schedule,base.group_user,1,0,0,0
-access_fix_site_lease_extract,fix.site.lease.extract,model_fix_site_lease_extract,base.group_user,1,0,0,0
 access_fix_site_type_profile,fix.site.type.profile,model_fix_site_type_profile,base.group_user,1,0,0,0
 access_fix_site_type_profile_bol,fix.site.type.profile branch operations lead,model_fix_site_type_profile,group_branch_operations_lead,1,1,1,0
 access_fix_site_lease_event_fm,fix.site.lease.event facility manager,model_fix_site_lease_event,group_facility_manager,1,1,1,0
 access_fix_site_lease_event_dofa_t4,fix.site.lease.event CFO (DOFA tier 4),model_fix_site_lease_event,cd_entity_config.group_dofa_tier_4,1,0,0,0
-access_fix_site_licence_renewal,fix.site.licence.renewal,model_fix_site_licence_renewal,base.group_user,1,0,0,0
 access_fix_site_licence_renewal_fm,fix.site.licence.renewal facility manager,model_fix_site_licence_renewal,group_facility_manager,1,1,1,0
 access_fix_site_utility_account_fm,fix.site.utility.account facility manager,model_fix_site_utility_account,group_facility_manager,1,1,1,0
 access_fix_site_outage,fix.site.outage,model_fix_site_outage,base.group_user,1,1,1,0
@@ -57,3 +48,23 @@ access_fix_facility_work_order_dofa_tier_2,fix.facility.work.order dofa tier 2,m
 access_fix_facility_work_order_dofa_tier_3,fix.facility.work.order dofa tier 3,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_facility_work_order_dofa_tier_4,fix.facility.work.order dofa tier 4,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_facility_work_order_dofa_tier_5,fix.facility.work.order dofa tier 5,model_fix_facility_work_order,cd_entity_config.group_dofa_tier_5,1,1,0,0
+access_fix_site_lease_extract_r5_fm,fix.site.lease.extract r5 facility manager,model_fix_site_lease_extract,group_facility_manager,1,0,0,0
+access_fix_site_lease_extract_r5_bol,fix.site.lease.extract r5 branch operations lead,model_fix_site_lease_extract,group_branch_operations_lead,1,0,0,0
+access_fix_site_lease_extract_r5_dofa_t4,fix.site.lease.extract r5 dofa tier 4,model_fix_site_lease_extract,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_site_lease_schedule_r5_fm,fix.site.lease.schedule r5 facility manager,model_fix_site_lease_schedule,group_facility_manager,1,0,0,0
+access_fix_site_lease_schedule_r5_bol,fix.site.lease.schedule r5 branch operations lead,model_fix_site_lease_schedule,group_branch_operations_lead,1,0,0,0
+access_fix_site_lease_schedule_r5_dofa_t4,fix.site.lease.schedule r5 dofa tier 4,model_fix_site_lease_schedule,cd_entity_config.group_dofa_tier_4,1,0,0,0
+access_fix_site_risk_exception_r5_ops_director,fix.site.risk.exception r5 operations director (decides it),model_fix_site_risk_exception,group_operations_director,1,0,0,0
+access_fix_site_risk_exception_r5_dofa_tier_5,fix.site.risk.exception r5 dofa tier 5 (decides it),model_fix_site_risk_exception,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_site_risk_exception_r5_fm,fix.site.risk.exception r5 facility manager,model_fix_site_risk_exception,group_facility_manager,1,0,0,0
+access_fix_site_licence_r5_ops_director,fix.site.licence r5 operations director,model_fix_site_licence,group_operations_director,1,0,0,0
+access_fix_site_licence_r5_dofa_tier_5,fix.site.licence r5 dofa tier 5,model_fix_site_licence,cd_entity_config.group_dofa_tier_5,1,0,0,0
+access_fix_site_asset_r5_admin_read,fix.site.asset administrator (D6: admins read every register),model_fix_site_asset,base.group_system,1,0,0,0
+access_fix_site_lease_extract_r5_admin_read,fix.site.lease.extract administrator (D6: admins read every register),model_fix_site_lease_extract,base.group_system,1,0,0,0
+access_fix_site_lease_schedule_r5_admin_read,fix.site.lease.schedule administrator (D6: admins read every register),model_fix_site_lease_schedule,base.group_system,1,0,0,0
+access_fix_site_licence_r5_admin_read,fix.site.licence administrator (D6: admins read every register),model_fix_site_licence,base.group_system,1,0,0,0
+access_fix_site_licence_renewal_r5_admin_read,fix.site.licence.renewal administrator (D6: admins read every register),model_fix_site_licence_renewal,base.group_system,1,0,0,0
+access_fix_site_pm_r5_admin_read,fix.site.pm administrator (D6: admins read every register),model_fix_site_pm,base.group_system,1,0,0,0
+access_fix_site_project_r5_admin_read,fix.site.project administrator (D6: admins read every register),model_fix_site_project,base.group_system,1,0,0,0
+access_fix_site_risk_exception_r5_admin_read,fix.site.risk.exception administrator (D6: admins read every register),model_fix_site_risk_exception,base.group_system,1,0,0,0
+access_fix_site_utility_r5_admin_read,fix.site.utility administrator (D6: admins read every register),model_fix_site_utility,base.group_system,1,0,0,0

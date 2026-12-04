@@ -1,2 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fleet_vehicle_dispatcher,fleet.vehicle dispatcher,fleet.model_fleet_vehicle,cd_field_service.group_fix_field_service_manager,1,0,0,0
+access_fix_vehicle_assignment_r5_field_service_manager,fix.vehicle.assignment r5 field_service_manager (the order's vehicle booking and driver),cd_vehicle_ext.model_fix_vehicle_assignment,cd_field_service.group_fix_field_service_manager,1,0,0,0
+access_fix_vehicle_assignment_r5_field_service_user,fix.vehicle.assignment r5 field_service_user (the order's vehicle booking and driver),cd_vehicle_ext.model_fix_vehicle_assignment,cd_field_service.group_fix_field_service_user,1,0,0,0
+access_fix_driver_r5_field_service_manager,fix.driver r5 field_service_manager (the order's vehicle booking and driver),cd_vehicle_ext.model_fix_driver,cd_field_service.group_fix_field_service_manager,1,0,0,0
+access_fix_driver_r5_field_service_user,fix.driver r5 field_service_user (the order's vehicle booking and driver),cd_vehicle_ext.model_fix_driver,cd_field_service.group_fix_field_service_user,1,0,0,0

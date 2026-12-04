@@ -471,7 +471,10 @@ def test_ops_rows_follow_their_equipments_company(c):
     )
     assert i.company_id == other
     assert not c.env["fix.equipment.issue"].with_user(c.clerk).search([("id", "=", i.id)])
-    outsider, _emp = _user(c.env, "outsider", company=other)
+    # round 5: the register is read by its roles; the outsider holds one
+    outsider, _emp = _user(
+        c.env, "outsider", ["cd_equipment_register.group_equipment_custodian"], company=other
+    )
     assert c.env["fix.equipment.issue"].with_user(outsider).search([("id", "=", i.id)]) == i
 
 

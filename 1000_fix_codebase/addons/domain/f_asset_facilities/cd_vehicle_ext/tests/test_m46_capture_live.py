@@ -283,7 +283,7 @@ def test_the_device_register_holds_one_device_per_vehicle(f):
     dev.with_user(f.officer).action_remove("moved to another van")
     assert dev.state == "stock" and dev.removed_on == f.today
     # a device in stock has no vehicle: the record rules still show it
-    assert f.env["fix.telematics.device"].with_user(f.clerk).search([("id", "=", dev.id)])
+    assert f.env["fix.telematics.device"].with_user(f.officer).search([("id", "=", dev.id)])
     dev.with_user(f.officer).write({"vehicle_id": other.id})
     assert dev.vehicle_id == other and dev.state == "fitted"
 
