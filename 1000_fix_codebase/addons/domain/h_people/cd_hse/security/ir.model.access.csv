@@ -1,7 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_hse_incident,fix.hse.incident,model_fix_hse_incident,base.group_user,1,1,1,0
 access_fix_statutory_accident_register,fix.statutory.accident.register,model_fix_statutory_accident_register,base.group_user,1,0,0,0
-access_fix_hse_hazard,fix.hse.hazard,model_fix_hse_hazard,base.group_user,1,0,0,0
 access_fix_hse_loneworker,fix.hse.loneworker,model_fix_hse_loneworker,base.group_user,1,1,1,0
 access_fix_hse_roadcheck,fix.hse.roadcheck,model_fix_hse_roadcheck,base.group_user,1,1,1,0
 access_fix_hse_incident_mgr,fix.hse.incident.manager,model_fix_hse_incident,hr.group_hr_manager,1,1,1,1
@@ -16,7 +15,6 @@ access_fix_hse_drill_role,fix.hse.drill.role,model_fix_hse_drill,cd_hse.group_hs
 access_fix_hse_health_role,fix.hse.health.role,model_fix_hse_health,cd_hse.group_occupational_health,1,1,1,0
 access_fix_statutory_register_hse,fix.statutory.accident.register.hse,model_fix_statutory_accident_register,cd_hse.group_hse_officer,1,1,1,0
 access_fix_safety_committee_member_role,fix.safety.committee.member.role,model_fix_safety_committee_member,cd_hse.group_hse_officer,1,1,1,1
-access_fix_safety_committee_meeting,fix.safety.committee.meeting,model_fix_safety_committee_meeting,base.group_user,1,0,0,0
 access_fix_safety_committee_meeting_role,fix.safety.committee.meeting.role,model_fix_safety_committee_meeting,cd_hse.group_hse_officer,1,1,1,0
 access_fix_ppe_issue,fix.ppe.issue,model_fix_ppe_issue,base.group_user,1,0,0,0
 access_fix_ppe_issue_role,fix.ppe.issue.role,model_fix_ppe_issue,cd_hse.group_hse_officer,1,1,1,0
@@ -42,10 +40,12 @@ access_fix_hse_emergency_plan_user,fix.hse.emergency.plan.reader,model_fix_hse_e
 access_fix_hse_emergency_plan_role,fix.hse.emergency.plan.role,model_fix_hse_emergency_plan,cd_hse.group_hse_officer,1,1,1,1
 access_fix_driver_hse,fix.driver.hse,cd_vehicle_ext.model_fix_driver,cd_hse.group_hse_officer,1,1,1,0
 access_fix_hse_notice_recipient_role,fix.hse.notice.recipient.role,model_fix_hse_notice_recipient,cd_hse.group_hse_officer,1,1,1,1
-access_fix_hse_notice_recipient_reader,fix.hse.notice.recipient.reader,model_fix_hse_notice_recipient,base.group_user,1,0,0,0
 access_fix_hse_permit_dofa_tier_1,fix.hse.permit dofa tier 1,model_fix_hse_permit,cd_entity_config.group_dofa_tier_1,1,1,0,0
 access_fix_hse_permit_dofa_tier_2,fix.hse.permit dofa tier 2,model_fix_hse_permit,cd_entity_config.group_dofa_tier_2,1,1,0,0
 access_fix_hse_permit_dofa_tier_3,fix.hse.permit dofa tier 3,model_fix_hse_permit,cd_entity_config.group_dofa_tier_3,1,1,0,0
 access_fix_hse_permit_dofa_tier_4,fix.hse.permit dofa tier 4,model_fix_hse_permit,cd_entity_config.group_dofa_tier_4,1,1,0,0
 access_fix_hse_permit_dofa_tier_5,fix.hse.permit dofa tier 5,model_fix_hse_permit,cd_entity_config.group_dofa_tier_5,1,1,0,0
 access_fix_hse_notice_recipient_notifier,fix.hse.notice.recipient statutory notifier (r.69(1) notices),model_fix_hse_notice_recipient,cd_hse.group_statutory_notifier,1,1,1,0
+access_fix_hse_hazard_r5_admin_read,fix.hse.hazard administrator (D6: admins read every register),model_fix_hse_hazard,base.group_system,1,0,0,0
+access_fix_hse_notice_recipient_r5_admin_read,fix.hse.notice.recipient administrator (D6: admins read every register),model_fix_hse_notice_recipient,base.group_system,1,0,0,0
+access_fix_safety_committee_meeting_r5_admin_read,fix.safety.committee.meeting administrator (D6: admins read every register),model_fix_safety_committee_meeting,base.group_system,1,0,0,0
