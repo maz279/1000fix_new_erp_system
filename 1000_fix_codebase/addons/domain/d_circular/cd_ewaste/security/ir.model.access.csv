@@ -1,11 +1,8 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_ewaste_collection,fix.ewaste.collection,model_fix_ewaste_collection,base.group_user,1,0,0,0
-access_fix_esg_metric,fix.esg.metric user (read: computed only),model_fix_esg_metric,base.group_user,1,0,0,0
 access_fix_ewaste_triage,fix.ewaste.triage user,model_fix_ewaste_triage,base.group_user,1,0,0,0
 access_fix_ewaste_triage_assessor,fix.ewaste.triage assessor,model_fix_ewaste_triage,group_ewaste_triage_assessor,1,1,1,0
 access_fix_ewaste_batch_dispatcher,fix.ewaste.batch dispatcher,model_fix_ewaste_batch,group_ewaste_dispatcher,1,1,1,0
 access_fix_ewaste_batch_front_desk,fix.ewaste.batch front desk (KPI read),model_fix_ewaste_batch,cd_rbac_ext.group_ws_front_desk,1,0,0,0
-access_fix_ewaste_battery,fix.ewaste.battery user (read),model_fix_ewaste_battery,base.group_user,1,0,0,0
 access_fix_ewaste_battery_hse,fix.ewaste.battery hse,model_fix_ewaste_battery,group_ewaste_hse_officer,1,1,1,0
 access_fix_ewaste_battery_dispatcher,fix.ewaste.battery dispatcher,model_fix_ewaste_battery,group_ewaste_dispatcher,1,1,0,0
 access_fix_ewaste_battery_compliance,fix.ewaste.battery compliance,model_fix_ewaste_battery,group_ewaste_compliance_officer,1,1,0,0
@@ -16,11 +13,8 @@ access_fix_ewaste_partner_front_desk,fix.ewaste.partner front desk (KPI read),mo
 access_fix_ewaste_certificate_dispatcher,fix.ewaste.certificate dispatcher,model_fix_ewaste_certificate,group_ewaste_dispatcher,1,1,1,0
 access_fix_ewaste_certificate_compliance,fix.ewaste.certificate compliance,model_fix_ewaste_certificate,group_ewaste_compliance_officer,1,1,1,0
 access_fix_ewaste_certificate_front_desk,fix.ewaste.certificate front desk (KPI read),model_fix_ewaste_certificate,cd_rbac_ext.group_ws_front_desk,1,0,0,0
-access_fix_ewaste_return,fix.ewaste.return user,model_fix_ewaste_return,base.group_user,1,0,0,0
 access_fix_ewaste_return_compliance,fix.ewaste.return compliance,model_fix_ewaste_return,group_ewaste_compliance_officer,1,1,1,0
 access_fix_ewaste_return_finance,fix.ewaste.return finance,model_fix_ewaste_return,group_ewaste_finance_approver,1,1,0,0
-access_fix_ewaste_manifest,fix.ewaste.manifest,model_fix_ewaste_manifest,base.group_user,1,0,0,0
-access_fix_ewaste_manifest_line,fix.ewaste.manifest.line,model_fix_ewaste_manifest_line,base.group_user,1,0,0,0
 access_fix_ewaste_basel_pic_compliance,fix.ewaste.basel.pic compliance,model_fix_ewaste_basel_pic,group_ewaste_compliance_officer,1,1,1,0
 access_fix_ewaste_registration_compliance,fix.ewaste.registration compliance,model_fix_ewaste_registration,group_ewaste_compliance_officer,1,1,1,0
 access_fix_ewaste_settlement_dispatcher,fix.ewaste.settlement dispatcher,model_fix_ewaste_settlement,group_ewaste_dispatcher,1,1,1,0
@@ -103,3 +97,28 @@ access_fix_device_identifier_r3_group_ewaste_dispatcher,fix.device.identifier gr
 access_fix_device_identifier_r3_group_ewaste_hse_officer,fix.device.identifier group_ewaste_hse_officer (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_ewaste_hse_officer,1,0,0,0
 access_fix_device_identifier_r3_group_ewaste_triage_assessor,fix.device.identifier group_ewaste_triage_assessor (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_ewaste_triage_assessor,1,0,0,0
 access_fix_ewaste_settlement_r3_admin_read,fix.ewaste.settlement administrator (D6: admins read every register),model_fix_ewaste_settlement,base.group_system,1,0,0,0
+access_fix_esg_metric_r5_compliance,fix.esg.metric r5 compliance officer,model_fix_esg_metric,group_ewaste_compliance_officer,1,0,0,0
+access_fix_esg_metric_r5_finance,fix.esg.metric r5 finance approver,model_fix_esg_metric,group_ewaste_finance_approver,1,0,0,0
+access_fix_ewaste_manifest_r5_dispatcher,fix.ewaste.manifest r5 dispatcher,model_fix_ewaste_manifest,group_ewaste_dispatcher,1,0,0,0
+access_fix_ewaste_manifest_r5_compliance,fix.ewaste.manifest r5 compliance officer,model_fix_ewaste_manifest,group_ewaste_compliance_officer,1,0,0,0
+access_fix_ewaste_manifest_r5_hse,fix.ewaste.manifest r5 hse officer,model_fix_ewaste_manifest,group_ewaste_hse_officer,1,0,0,0
+access_fix_ewaste_manifest_line_r5_dispatcher,fix.ewaste.manifest.line r5 dispatcher,model_fix_ewaste_manifest_line,group_ewaste_dispatcher,1,0,0,0
+access_fix_ewaste_manifest_line_r5_compliance,fix.ewaste.manifest.line r5 compliance officer,model_fix_ewaste_manifest_line,group_ewaste_compliance_officer,1,0,0,0
+access_fix_ewaste_manifest_line_r5_hse,fix.ewaste.manifest.line r5 hse officer,model_fix_ewaste_manifest_line,group_ewaste_hse_officer,1,0,0,0
+access_fix_ewaste_battery_r5_front_desk,fix.ewaste.battery r5 front desk (intake of the collection),model_fix_ewaste_battery,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_ewaste_battery_r5_service_orders,fix.ewaste.battery r5 service orders,model_fix_ewaste_battery,cd_rbac_ext.group_ws_service_orders,1,0,0,0
+access_fix_ewaste_battery_r5_triage,fix.ewaste.battery r5 triage assessor,model_fix_ewaste_battery,group_ewaste_triage_assessor,1,0,0,0
+access_fix_data_wipe_request_r5_group_ewaste_dispatcher,fix.data.wipe.request r5 group_ewaste_dispatcher (the release gate of its item),cd_data_case.model_fix_data_wipe_request,cd_ewaste.group_ewaste_dispatcher,1,0,0,0
+access_fix_data_wipe_certificate_r5_group_ewaste_dispatcher,fix.data.wipe.certificate r5 group_ewaste_dispatcher (the release gate of its item),cd_data_case.model_fix_data_wipe_certificate,cd_ewaste.group_ewaste_dispatcher,1,0,0,0
+access_fix_data_wipe_request_r5_group_ewaste_compliance_officer,fix.data.wipe.request r5 group_ewaste_compliance_officer (the release gate of its item),cd_data_case.model_fix_data_wipe_request,cd_ewaste.group_ewaste_compliance_officer,1,0,0,0
+access_fix_data_wipe_certificate_r5_group_ewaste_compliance_officer,fix.data.wipe.certificate r5 group_ewaste_compliance_officer (the release gate of its item),cd_data_case.model_fix_data_wipe_certificate,cd_ewaste.group_ewaste_compliance_officer,1,0,0,0
+access_fix_data_wipe_request_r5_group_ewaste_triage_assessor,fix.data.wipe.request r5 group_ewaste_triage_assessor (the release gate of its item),cd_data_case.model_fix_data_wipe_request,cd_ewaste.group_ewaste_triage_assessor,1,0,0,0
+access_fix_data_wipe_certificate_r5_group_ewaste_triage_assessor,fix.data.wipe.certificate r5 group_ewaste_triage_assessor (the release gate of its item),cd_data_case.model_fix_data_wipe_certificate,cd_ewaste.group_ewaste_triage_assessor,1,0,0,0
+access_fix_esg_metric_r5_admin_read,fix.esg.metric administrator (D6: admins read every register),model_fix_esg_metric,base.group_system,1,0,0,0
+access_fix_ewaste_battery_r5_admin_read,fix.ewaste.battery administrator (D6: admins read every register),model_fix_ewaste_battery,base.group_system,1,0,0,0
+access_fix_ewaste_collection_r5_admin_read,fix.ewaste.collection administrator (D6: admins read every register),model_fix_ewaste_collection,base.group_system,1,0,0,0
+access_fix_ewaste_manifest_r5_admin_read,fix.ewaste.manifest administrator (D6: admins read every register),model_fix_ewaste_manifest,base.group_system,1,0,0,0
+access_fix_ewaste_manifest_line_r5_admin_read,fix.ewaste.manifest.line administrator (D6: admins read every register),model_fix_ewaste_manifest_line,base.group_system,1,0,0,0
+access_fix_ewaste_return_r5_admin_read,fix.ewaste.return administrator (D6: admins read every register),model_fix_ewaste_return,base.group_system,1,0,0,0
+access_fix_ewaste_collection_r5_finance_approver,fix.ewaste.collection r5 finance_approver,model_fix_ewaste_collection,group_ewaste_finance_approver,1,0,0,0
+access_fix_ewaste_collection_r5_recycler_approver,fix.ewaste.collection r5 recycler_approver,model_fix_ewaste_collection,group_ewaste_recycler_approver,1,0,0,0

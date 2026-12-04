@@ -57,7 +57,7 @@ def test_resale_without_the_revenue_parameter_refuses_before_anything_moves(w):
     rec = listed(w)
     w.env["ir.config_parameter"].sudo().set_param(PARAM, "")
     refused(lambda: rec.with_user(w.controller).action_counter_sell(buyer(w).id), PARAM)
-    assert rec.graded_stock_id.state == "in_stock" and not rec.sale_invoice_id
+    assert rec.sudo().graded_stock_id.state == "in_stock" and not rec.sale_invoice_id
     w.env["ir.config_parameter"].sudo().set_param(PARAM, "A05S6-NO-SUCH")
     refused(lambda: rec.with_user(w.controller).action_counter_sell(buyer(w).id), "A05S6-NO-SUCH")
 

@@ -1,22 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_fix_tradein_request,fix.tradein.request,model_fix_tradein_request,base.group_user,1,0,0,0
-access_fix_refurbishment,fix.refurbishment,model_fix_refurbishment,base.group_user,1,0,0,0
-access_fix_tradein_valuation,fix.tradein.valuation,model_fix_tradein_valuation,base.group_user,1,0,0,0
-access_fix_tradein_provenance,fix.tradein.provenance,model_fix_tradein_provenance,base.group_user,1,0,0,0
 access_fix_tradein_grade,fix.tradein.grade,model_fix_tradein_grade,base.group_user,1,0,0,0
-access_fix_refurb_qa,fix.refurb.qa,model_fix_refurb_qa,base.group_user,1,0,0,0
-access_fix_tradein_harvest,fix.tradein.harvest,model_fix_tradein_harvest,base.group_user,1,0,0,0
-access_fix_tradein_warranty,fix.tradein.warranty,model_fix_tradein_warranty,base.group_user,1,0,0,0
-access_fix_tradein_price_grid,fix.tradein.price.grid,model_fix_tradein_price_grid,base.group_user,1,0,0,0
-access_fix_bulk_buyback,fix.bulk.buyback,model_fix_bulk_buyback,base.group_user,1,0,0,0
-access_fix_bulk_buyback_asset,fix.bulk.buyback.asset,model_fix_bulk_buyback_asset,base.group_user,1,0,0,0
-access_fix_tradein_intake_check,fix.tradein.intake.check,model_fix_tradein_intake_check,base.group_user,1,0,0,0
-access_fix_refurb_qa_test,fix.refurb.qa.test,model_fix_refurb_qa_test,base.group_user,1,0,0,0
-access_fix_refurb_return,fix.refurb.return,model_fix_refurb_return,base.group_user,1,0,0,0
-access_fix_refurb_writeoff,fix.refurb.writeoff,model_fix_refurb_writeoff,base.group_user,1,0,0,0
 access_fix_refurb_ledger_cost,fix.refurb.ledger cost viewer,model_fix_refurb_ledger,cd_wms_structure.group_stock_cost_viewer,1,0,0,0
 access_fix_refurb_ledger_account,fix.refurb.ledger accountant,model_fix_refurb_ledger,account.group_account_user,1,0,0,0
-access_fix_refurb_markdown,fix.refurb.markdown,model_fix_refurb_markdown,base.group_user,1,0,0,0
 access_fix_tradein_request_tradein_valuation_manager,fix.tradein.request tradein valuation manager,model_fix_tradein_request,cd_tradein.group_tradein_valuation_manager,1,1,1,0
 access_fix_tradein_request_tradein_provenance_officer,fix.tradein.request tradein provenance officer,model_fix_tradein_request,cd_tradein.group_tradein_provenance_officer,1,1,1,0
 access_fix_tradein_request_tradein_qa_inspector,fix.tradein.request tradein qa inspector,model_fix_tradein_request,cd_tradein.group_tradein_qa_inspector,1,1,1,0
@@ -165,3 +150,32 @@ access_fix_device_identifier_r3_group_tradein_qa_inspector,fix.device.identifier
 access_fix_device_identifier_r3_group_tradein_valuation_manager,fix.device.identifier group_tradein_valuation_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_tradein_valuation_manager,1,0,0,0
 access_fix_refurb_ledger_r3_fin_manager,fix.refurb.ledger finance manager (RH-2: reads what the accountant reads),model_fix_refurb_ledger,account.group_account_manager,1,0,0,0
 access_fix_refurb_ledger_r3_fin_readonly,fix.refurb.ledger finance readonly (RH-2: reads what the accountant reads),model_fix_refurb_ledger,account.group_account_readonly,1,0,0,0
+access_fix_data_wipe_certificate_r5_group_tradein_provenance_officer,fix.data.wipe.certificate r5 group_tradein_provenance_officer (the release gate of its item),cd_data_case.model_fix_data_wipe_certificate,cd_tradein.group_tradein_provenance_officer,1,0,0,0
+access_fix_data_wipe_certificate_r5_group_refurb_supervisor,fix.data.wipe.certificate r5 group_refurb_supervisor (the release gate of its item),cd_data_case.model_fix_data_wipe_certificate,cd_tradein.group_refurb_supervisor,1,0,0,0
+access_fix_data_wipe_certificate_r5_group_tradein_qa_inspector,fix.data.wipe.certificate r5 group_tradein_qa_inspector (the release gate of its item),cd_data_case.model_fix_data_wipe_certificate,cd_tradein.group_tradein_qa_inspector,1,0,0,0
+access_fix_data_wipe_request_r5_group_refurb_supervisor,fix.data.wipe.request r5 group_refurb_supervisor (the release gate of its item),cd_data_case.model_fix_data_wipe_request,cd_tradein.group_refurb_supervisor,1,0,0,0
+access_fix_data_wipe_request_r5_group_tradein_qa_inspector,fix.data.wipe.request r5 group_tradein_qa_inspector (the release gate of its item),cd_data_case.model_fix_data_wipe_request,cd_tradein.group_tradein_qa_inspector,1,0,0,0
+access_fix_bulk_buyback_r5_admin_read,fix.bulk.buyback administrator (D6: admins read every register),model_fix_bulk_buyback,base.group_system,1,0,0,0
+access_fix_bulk_buyback_asset_r5_admin_read,fix.bulk.buyback.asset administrator (D6: admins read every register),model_fix_bulk_buyback_asset,base.group_system,1,0,0,0
+access_fix_refurb_markdown_r5_admin_read,fix.refurb.markdown administrator (D6: admins read every register),model_fix_refurb_markdown,base.group_system,1,0,0,0
+access_fix_refurb_qa_r5_admin_read,fix.refurb.qa administrator (D6: admins read every register),model_fix_refurb_qa,base.group_system,1,0,0,0
+access_fix_refurb_qa_test_r5_admin_read,fix.refurb.qa.test administrator (D6: admins read every register),model_fix_refurb_qa_test,base.group_system,1,0,0,0
+access_fix_refurb_return_r5_admin_read,fix.refurb.return administrator (D6: admins read every register),model_fix_refurb_return,base.group_system,1,0,0,0
+access_fix_refurb_writeoff_r5_admin_read,fix.refurb.writeoff administrator (D6: admins read every register),model_fix_refurb_writeoff,base.group_system,1,0,0,0
+access_fix_refurbishment_r5_admin_read,fix.refurbishment administrator (D6: admins read every register),model_fix_refurbishment,base.group_system,1,0,0,0
+access_fix_tradein_harvest_r5_admin_read,fix.tradein.harvest administrator (D6: admins read every register),model_fix_tradein_harvest,base.group_system,1,0,0,0
+access_fix_tradein_intake_check_r5_admin_read,fix.tradein.intake.check administrator (D6: admins read every register),model_fix_tradein_intake_check,base.group_system,1,0,0,0
+access_fix_tradein_price_grid_r5_admin_read,fix.tradein.price.grid administrator (D6: admins read every register),model_fix_tradein_price_grid,base.group_system,1,0,0,0
+access_fix_tradein_provenance_r5_admin_read,fix.tradein.provenance administrator (D6: admins read every register),model_fix_tradein_provenance,base.group_system,1,0,0,0
+access_fix_tradein_request_r5_admin_read,fix.tradein.request administrator (D6: admins read every register),model_fix_tradein_request,base.group_system,1,0,0,0
+access_fix_tradein_valuation_r5_admin_read,fix.tradein.valuation administrator (D6: admins read every register),model_fix_tradein_valuation,base.group_system,1,0,0,0
+access_fix_tradein_warranty_r5_admin_read,fix.tradein.warranty administrator (D6: admins read every register),model_fix_tradein_warranty,base.group_system,1,0,0,0
+access_fix_tradein_price_grid_r5_ws_front_desk,fix.tradein.price.grid r5 front desk (the trade-in offer at the counter),model_fix_tradein_price_grid,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_tradein_valuation_r5_ws_front_desk,fix.tradein.valuation r5 front desk (the trade-in offer at the counter),model_fix_tradein_valuation,cd_rbac_ext.group_ws_front_desk,1,0,0,0
+access_fix_graded_stock_r5_refurb_pricing_manager,fix.graded.stock r5 refurb_pricing_manager (the refurbished unit it produced),cd_inventory.model_fix_graded_stock,cd_tradein.group_refurb_pricing_manager,1,0,0,0
+access_fix_graded_stock_r5_refurb_supervisor,fix.graded.stock r5 refurb_supervisor (the refurbished unit it produced),cd_inventory.model_fix_graded_stock,cd_tradein.group_refurb_supervisor,1,0,0,0
+access_fix_graded_stock_r5_tradein_valuation_manager,fix.graded.stock r5 tradein_valuation_manager (the refurbished unit it produced),cd_inventory.model_fix_graded_stock,cd_tradein.group_tradein_valuation_manager,1,0,0,0
+access_fix_graded_stock_r5_tradein_qa_inspector,fix.graded.stock r5 tradein_qa_inspector (the refurbished unit it produced),cd_inventory.model_fix_graded_stock,cd_tradein.group_tradein_qa_inspector,1,0,0,0
+access_fix_graded_stock_r5_tradein_provenance_officer,fix.graded.stock r5 tradein_provenance_officer (the refurbished unit it produced),cd_inventory.model_fix_graded_stock,cd_tradein.group_tradein_provenance_officer,1,0,0,0
+access_fix_graded_stock_r5_refurb_writeoff_approver,fix.graded.stock r5 refurb_writeoff_approver (the refurbished unit it produced),cd_inventory.model_fix_graded_stock,cd_tradein.group_refurb_writeoff_approver,1,0,0,0
+access_fix_tradein_price_grid_r5_workshop_user,fix.tradein.price.grid r5 workshop technician (values a trade-in from the grid),model_fix_tradein_price_grid,cd_workshop.group_fix_workshop_user,1,0,0,0

@@ -142,7 +142,9 @@ class M18:
         its wipe request, the data lab records the destruction against it
         with its log and photo, a second lab person witnesses it in their own
         session, and the wipe verifier verifies it."""
-        request = col._m18_wipe_request()
+        # round 5: the wipe request is read by the roles whose gate waits on it
+        # (the e-waste dispatcher here), not by the counter clerk
+        request = col.with_user(self.dispatcher)._m18_wipe_request()
         assert request.serial_number == serial
         cert = (
             self.env["fix.data.wipe.certificate"]
@@ -156,6 +158,9 @@ class M18:
         certificate (one M18 opened, or its own), the witness confirms it,
         the verifier verifies it."""
         Att = self.env["ir.attachment"].with_user(self.wipe_tech)
+        # ERP readiness round 5: the certificate is the data lab's register -
+        # read it as the lab operator who works it, whoever handed it over
+        handed, cert = cert, cert.with_user(self.wipe_tech)
         tag = (cert.serial_number or str(cert.id)).encode()
         cert.with_user(self.wipe_tech).write(
             {
@@ -172,7 +177,7 @@ class M18:
         cert.with_user(self.wipe_witness).action_witness_destruction()
         cert.with_user(self.verifier).action_verify()
         assert cert.sanitization_status == "verified"
-        return cert
+        return handed
 
     def triage(self, col, grade="recycle", **vals):
         return (

@@ -1,6 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_fix_data_recovery_case,fix.data.recovery.case,model_fix_data_recovery_case,group_data_recovery_operator,1,1,1,0
-access_fix_data_wipe_certificate,fix.data.wipe.certificate,model_fix_data_wipe_certificate,base.group_user,1,0,0,0
 access_fix_data_wipe_certificate_operator,fix.data.wipe.certificate.operator,model_fix_data_wipe_certificate,group_data_recovery_operator,1,1,1,0
 access_fix_data_wipe_certificate_verifier,fix.data.wipe.certificate.verifier,model_fix_data_wipe_certificate,group_wipe_verifier,1,1,0,0
 access_fix_z4_access_audit,fix.z4.access.audit,model_fix_z4_access_audit,group_data_recovery_operator,1,0,0,0
@@ -10,15 +9,11 @@ access_fix_data_media_unit,fix.data.media.unit,model_fix_data_media_unit,group_d
 access_fix_data_cleanroom_slot,fix.data.cleanroom.slot,model_fix_data_cleanroom_slot,group_data_recovery_operator,1,1,1,0
 access_fix_data_evaluation,fix.data.evaluation,model_fix_data_evaluation,group_data_recovery_operator,1,1,1,0
 access_fix_data_quote,fix.data.quote,model_fix_data_quote,group_data_recovery_operator,1,1,1,0
-access_fix_data_backup_plan,fix.data.backup.plan,model_fix_data_backup_plan,base.group_user,1,0,0,0
 access_fix_data_backup_plan_operator,fix.data.backup.plan operator,model_fix_data_backup_plan,group_data_recovery_operator,1,1,1,0
-access_fix_data_backup_test,fix.data.backup.test,model_fix_data_backup_test,base.group_user,1,0,0,0
 access_fix_data_backup_test_operator,fix.data.backup.test operator,model_fix_data_backup_test,group_data_recovery_operator,1,0,1,0
 access_fix_data_confidentiality_undertaking,fix.data.confidentiality.undertaking,model_fix_data_confidentiality_undertaking,group_data_recovery_operator,1,1,1,0
 access_fix_data_retention_hold,fix.data.retention.hold,model_fix_data_retention_hold,group_data_recovery_operator,1,1,1,0
 access_fix_data_recovered_inventory,fix.data.recovered.inventory,model_fix_data_recovered_inventory,group_data_recovery_operator,1,1,1,1
-access_fix_data_wipe_request,fix.data.wipe.request,model_fix_data_wipe_request,base.group_user,1,0,0,0
-access_fix_data_backup_run,fix.data.backup.run,model_fix_data_backup_run,base.group_user,1,0,0,0
 access_fix_data_backup_run_operator,fix.data.backup.run operator,model_fix_data_backup_run,group_data_recovery_operator,1,0,1,0
 access_fix_data_case_read_log_mgr,fix.data.case.read.log.mgr,model_fix_data_case_read_log,group_data_lab_manager,1,0,0,0
 access_fix_data_sanitisation_rule_user,fix.data.sanitisation.rule.user,model_fix_data_sanitisation_rule,base.group_user,1,0,0,0
@@ -44,3 +39,8 @@ access_fix_device_component_r3_group_wipe_verifier,fix.device.component group_wi
 access_fix_device_identifier_r3_group_data_lab_manager,fix.device.identifier group_data_lab_manager (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_data_lab_manager,1,0,0,0
 access_fix_device_identifier_r3_group_data_recovery_operator,fix.device.identifier group_data_recovery_operator (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_data_recovery_operator,1,0,0,0
 access_fix_device_identifier_r3_group_wipe_verifier,fix.device.identifier group_wipe_verifier (SVC3-2: reads the device it works),cd_device_registry.model_fix_device_identifier,group_wipe_verifier,1,0,0,0
+access_fix_data_backup_plan_r5_admin_read,fix.data.backup.plan administrator (D6: admins read every register),model_fix_data_backup_plan,base.group_system,1,0,0,0
+access_fix_data_backup_run_r5_admin_read,fix.data.backup.run administrator (D6: admins read every register),model_fix_data_backup_run,base.group_system,1,0,0,0
+access_fix_data_backup_test_r5_admin_read,fix.data.backup.test administrator (D6: admins read every register),model_fix_data_backup_test,base.group_system,1,0,0,0
+access_fix_data_wipe_certificate_r5_admin_read,fix.data.wipe.certificate administrator (D6: admins read every register),model_fix_data_wipe_certificate,base.group_system,1,0,0,0
+access_fix_data_wipe_request_r5_admin_read,fix.data.wipe.request administrator (D6: admins read every register),model_fix_data_wipe_request,base.group_system,1,0,0,0
