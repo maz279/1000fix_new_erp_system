@@ -72,3 +72,4 @@ access_fix_jml_event_r5_erp_manager,fix.jml.event r5 access rights administrator
 access_fix_access_certification_campaign_r5_admin_read,fix.access.certification.campaign administrator (D6: admins read every register),model_fix_access_certification_campaign,base.group_system,1,0,0,0
 access_fix_jml_event_r5_admin_read,fix.jml.event administrator (D6: admins read every register),model_fix_jml_event,base.group_system,1,0,0,0
 access_fix_sod_mitigation_r6_security_auditor,fix.sod.mitigation security auditor (round 6),model_fix_sod_mitigation,cd_rbac_ext.group_security_auditor,1,0,0,0
+access_fix_sod_test_r6_admin_read,fix.sod.test administrator (round 6 D6: admins read every register),model_fix_sod_test,base.group_system,1,0,0,0

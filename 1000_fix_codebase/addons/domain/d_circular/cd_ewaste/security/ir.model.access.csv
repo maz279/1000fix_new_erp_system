@@ -122,3 +122,15 @@ access_fix_ewaste_manifest_line_r5_admin_read,fix.ewaste.manifest.line administr
 access_fix_ewaste_return_r5_admin_read,fix.ewaste.return administrator (D6: admins read every register),model_fix_ewaste_return,base.group_system,1,0,0,0
 access_fix_ewaste_collection_r5_finance_approver,fix.ewaste.collection r5 finance_approver,model_fix_ewaste_collection,group_ewaste_finance_approver,1,0,0,0
 access_fix_ewaste_collection_r5_recycler_approver,fix.ewaste.collection r5 recycler_approver,model_fix_ewaste_collection,group_ewaste_recycler_approver,1,0,0,0
+access_fix_ewaste_basel_pic_r6_admin_read,fix.ewaste.basel.pic administrator (round 6 D6: admins read every register),model_fix_ewaste_basel_pic,base.group_system,1,0,0,0
+access_fix_ewaste_batch_r6_admin_read,fix.ewaste.batch administrator (round 6 D6: admins read every register),model_fix_ewaste_batch,base.group_system,1,0,0,0
+access_fix_ewaste_certificate_r6_admin_read,fix.ewaste.certificate administrator (round 6 D6: admins read every register),model_fix_ewaste_certificate,base.group_system,1,0,0,0
+access_fix_ewaste_certificate_exception_r6_admin_read,fix.ewaste.certificate.exception administrator (round 6 D6: admins read every register),model_fix_ewaste_certificate_exception,base.group_system,1,0,0,0
+access_fix_ewaste_corporate_disposal_r6_admin_read,fix.ewaste.corporate.disposal administrator (round 6 D6: admins read every register),model_fix_ewaste_corporate_disposal,base.group_system,1,0,0,0
+access_fix_ewaste_corporate_disposal_line_r6_admin_read,fix.ewaste.corporate.disposal.line administrator (round 6 D6: admins read every register),model_fix_ewaste_corporate_disposal_line,base.group_system,1,0,0,0
+access_fix_ewaste_donation_r6_admin_read,fix.ewaste.donation administrator (round 6 D6: admins read every register),model_fix_ewaste_donation,base.group_system,1,0,0,0
+access_fix_ewaste_event_r6_admin_read,fix.ewaste.event administrator (round 6 D6: admins read every register),model_fix_ewaste_event,base.group_system,1,0,0,0
+access_fix_ewaste_obligation_r6_admin_read,fix.ewaste.obligation administrator (round 6 D6: admins read every register),model_fix_ewaste_obligation,base.group_system,1,0,0,0
+access_fix_ewaste_partner_r6_admin_read,fix.ewaste.partner administrator (round 6 D6: admins read every register),model_fix_ewaste_partner,base.group_system,1,0,0,0
+access_fix_ewaste_partner_downstream_r6_admin_read,fix.ewaste.partner.downstream administrator (round 6 D6: admins read every register),model_fix_ewaste_partner_downstream,base.group_system,1,0,0,0
+access_fix_ewaste_registration_r6_admin_read,fix.ewaste.registration administrator (round 6 D6: admins read every register),model_fix_ewaste_registration,base.group_system,1,0,0,0

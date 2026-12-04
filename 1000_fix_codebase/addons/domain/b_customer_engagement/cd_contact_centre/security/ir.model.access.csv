@@ -141,3 +141,4 @@ access_fix_cc_contact_forecast_r5_admin_read,fix.cc.contact.forecast administrat
 access_fix_cc_oncall_rota_r5_admin_read,fix.cc.oncall.rota administrator (D6: admins read every register),model_fix_cc_oncall_rota,base.group_system,1,0,0,0
 access_fix_cc_wfm_shift_r5_admin_read,fix.cc.wfm.shift administrator (D6: admins read every register),model_fix_cc_wfm_shift,base.group_system,1,0,0,0
 access_fix_notif_provider_r5_admin_read,fix.notif.provider administrator (D6: admins read every register),model_fix_notif_provider,base.group_system,1,0,0,0
+access_fix_cc_qa_calibration_line_r6_admin_read,fix.cc.qa.calibration.line administrator (round 6 D6: admins read every register),model_fix_cc_qa_calibration_line,base.group_system,1,0,0,0

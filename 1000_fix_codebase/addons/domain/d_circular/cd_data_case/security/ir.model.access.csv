@@ -44,3 +44,4 @@ access_fix_data_backup_run_r5_admin_read,fix.data.backup.run administrator (D6: 
 access_fix_data_backup_test_r5_admin_read,fix.data.backup.test administrator (D6: admins read every register),model_fix_data_backup_test,base.group_system,1,0,0,0
 access_fix_data_wipe_certificate_r5_admin_read,fix.data.wipe.certificate administrator (D6: admins read every register),model_fix_data_wipe_certificate,base.group_system,1,0,0,0
 access_fix_data_wipe_request_r5_admin_read,fix.data.wipe.request administrator (D6: admins read every register),model_fix_data_wipe_request,base.group_system,1,0,0,0
+access_fix_data_case_read_log_r6_admin_read,fix.data.case.read.log administrator (round 6 D6: admins read every register),model_fix_data_case_read_log,base.group_system,1,0,0,0

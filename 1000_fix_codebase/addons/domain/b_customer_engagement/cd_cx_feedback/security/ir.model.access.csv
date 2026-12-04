@@ -83,3 +83,4 @@ access_fix_survey_r3_admin_read,fix.survey administrator (D6: admins read every 
 access_fix_complaint_r3_admin_read,fix.complaint administrator (D6: admins read every register),model_fix_complaint,base.group_system,1,0,0,0
 access_fix_cx_review_r3_admin_read,fix.cx.review administrator (D6: admins read every register),model_fix_cx_review,base.group_system,1,0,0,0
 access_fix_survey_answer_r3_admin_read,fix.survey.answer administrator (D6: admins read every register),model_fix_survey_answer,base.group_system,1,0,0,0
+access_fix_cx_throttle_r6_admin_read,fix.cx.throttle administrator (round 6 D6: admins read every register),model_fix_cx_throttle,base.group_system,1,0,0,0
