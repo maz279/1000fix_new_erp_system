@@ -624,7 +624,11 @@ def test_m26_x03_pdm_list_respects_operating_unit(c, p03):
             "prediction": "degrading",
         }
     )
-    own = c.env(user=c.clerk.id)["fix.predictive.maintenance"].search_count([("id", "=", p.id)])
+    # round 5: a clerk with no IoT role may not read the register at all
+    try:
+        own = c.env(user=c.clerk.id)["fix.predictive.maintenance"].search_count([("id", "=", p.id)])
+    except AccessError:
+        own = 0
     out = p03.records(model="fix.predictive.maintenance", cols=["name", "operating_unit_id"])
     ids = [r["id"] for r in out.get("rows", [])]
     assert own or p.id not in ids, (
@@ -980,7 +984,8 @@ def test_m26_f01_fairness_check_is_enforced(c):
     _bias_test(c, rev, v, "failed")
     with pytest.raises(REFUSED, match="failed its bias review"):
         v.with_user(sci).action_request_promotion()
-    rows = m26().fairness_summary(c.env(user=c.clerk.id))["rows"]
+    # round 5: model versions are read by the ML roles, so the reviewer reads it
+    rows = m26().fairness_summary(c.env(user=rev.id))["rows"]
     row = next(r for r in rows if r["version"] == "8.8.8" and r["model"] == v.model_id.code)
     # D-L06 (B4): the pack now prints the selection LABELS the grids print,
     # not the raw keys — the assertion moved with the behaviour on purpose.

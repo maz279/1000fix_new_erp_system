@@ -944,9 +944,11 @@ def test_m43_kpis_read_as_the_caller(m43):
 
     plan = _approve(m43, m43.ready_plan())
     # ERP readiness 30 Nov, owner decision 2: the packs read as the caller, and
-    # the caller is a demand role; a plain employee reads no demand record now
-    with pytest.raises(AccessError):
-        m43_api.kpis(m43.env(user=m43.clerk.id))
+    # the caller is a demand role; a plain employee reads no demand record now.
+    # Round 6 (PLAT4-3): an unreadable register withholds its tiles ("-")
+    # instead of an AccessError that crashed the whole KPI route.
+    k0 = m43_api.kpis(m43.env(user=m43.clerk.id))
+    assert "_withheld" in k0 or (k0["forecasts_pending"] is None and k0["mape_pct"] is None), k0
     k = m43_api.kpis(m43.env(user=m43.approver.id))
     assert k["planned_orders"] >= 1
     assert plan.state == "approved"

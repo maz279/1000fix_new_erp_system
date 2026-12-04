@@ -632,7 +632,11 @@ def test_a12f_e10_tax_id_cannot_be_edited_directly(w):
 
 def test_a12f_e10_bank_number_cannot_be_edited_directly(w):
     bank = w.env["res.partner.bank"].create({"partner_id": w.partner.id, "acc_number": "F64-1"})
-    err = _refused(w.env, lambda: bank.with_user(w.contacts).write({"acc_number": "F64-2"}))
+    # round 6: the contact desk may not even read an account number now
+    assert _refused(w.env, lambda: bank.with_user(w.contacts).write({"acc_number": "F64-2"}))
+    # a finance user reads numbers, and M64 still refuses the direct edit
+    fin = _user(w.env, "f64.fin", CONTACTS, "account.group_account_invoice")
+    err = _refused(w.env, lambda: bank.with_user(fin).write({"acc_number": "F64-2"}))
     assert err and "bank-detail change" in err
 
 

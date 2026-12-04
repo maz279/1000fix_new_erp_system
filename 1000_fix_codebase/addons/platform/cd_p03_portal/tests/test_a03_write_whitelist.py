@@ -215,7 +215,10 @@ def _meta(call, env, model, names, record_id=None):
     return {f["name"]: f for f in res["fields"]}
 
 
-def test_guarded_fields_are_served_read_only(clerk_env, call):
+def test_guarded_fields_are_served_read_only(odoo_env, clerk_env, call):
+    # round 5: campaigns are worked by marketing, so the officer opens the form
+    clerk = clerk_env.user
+    clerk.sudo().write({"group_ids": [(4, odoo_env.ref("cd_campaign.group_marketing_officer").id)]})
     meta = _meta(call, clerk_env, "fix.campaign", ["budget_approved", "state", "budget", "name"])
     assert meta["budget_approved"]["readonly"] and meta["state"]["readonly"]
     assert not meta["budget"]["readonly"] and not meta["name"]["readonly"]

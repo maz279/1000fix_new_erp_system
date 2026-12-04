@@ -972,9 +972,11 @@ def test_m42_W04_kpis_read_as_the_caller(c):
 
     active_supplier(c)
     # ERP readiness 30 Nov, owner decision 2: the register is read by the
-    # supplier roles; a plain employee's caller-scoped read is refused
-    with pytest.raises(AccessError):
-        surf.kpis(c.env(user=c.plain.id))
+    # supplier roles; a plain employee's caller-scoped read is refused.
+    # Round 6 (PLAT4-3): the refused register withholds its tiles ("-")
+    # instead of an AccessError that crashed the whole KPI route.
+    k0 = surf.kpis(c.env(user=c.plain.id))
+    assert "_withheld" in k0 or k0.get("active_suppliers") is None, k0
     out = surf.kpis(c.env(user=c.approver.id))
     assert out["active_suppliers"] >= 1
     for name, fn in surf.REPORTS.items():

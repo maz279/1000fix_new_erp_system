@@ -26,8 +26,10 @@ CASES = [
     ("fix.working.time.rule", False, "1000", "hr.group_hr_user"),
     ("fix.roster.publication", False, "1000", "hr.group_hr_user"),
     ("fix.capacity.forecast", False, "1000", "hr.group_hr_user"),
-    ("fix.certification", False, "1000", "hr.group_hr_user"),
-    ("fix.training.enrollment", False, "1000", "hr.group_hr_user"),
+    # round 6 (PPL4 NEW-4): an employee reads their OWN rows (own-record rule)
+    ("fix.certification", True, "1000", "hr.group_hr_user"),
+    # round 6 (PPL4 NEW-4): an employee reads their OWN rows (own-record rule)
+    ("fix.training.enrollment", True, "1000", "hr.group_hr_user"),
     ("fix.audit.evidence", False, "1000", "hr.group_hr_user"),
     ("fix.certification.waiver", False, "1000", "hr.group_hr_user"),
     ("fix.training.session", False, "1000", "hr.group_hr_user"),

@@ -825,11 +825,20 @@ def test_m52_23_accountant_cannot_edit_vendor_bank(c):
 
 
 def test_m52_23b_vendor_bank_edited_after_approval_blocks_release(c):
-    pm = _user(c.env, "a08b2_pm", ["base.group_partner_manager"])
+    # Round 6: only the bank-number roles (finance, treasury, payroll, HR, the
+    # supplier steward / approver) read or write an account number; a plain
+    # contact creator no longer can. The supplier steward makes the edit.
+    pm = _user(
+        c.env,
+        "a08b2_pm",
+        ["base.group_partner_manager", "cd_vendor_portal.group_fix_supplier_steward"],
+    )
+    contact_only = _user(c.env, "a08b2_contact", ["base.group_partner_manager"])
     r = approved_run(c)
     # A12 M64 refuses this edit first when its direct-edit block is on; this
     # test pins the A08 layer behind it, so that layer must see the edit.
     c.env["ir.config_parameter"].sudo().set_param("fix.mdm.enforce_direct_edit_block", "off")
+    assert refused(c.env, lambda: c.vbank.with_user(contact_only).write({"acc_number": "A08B2-X"}))
     c.vbank.with_user(pm).write({"acc_number": "A08B2-SWAPPED-888"})
     assert not c.vbank.fix_confirmed and c.vbank.fix_changed_by_id == pm
     err = refused(c.env, lambda: r.with_user(c.acc2).action_release())
