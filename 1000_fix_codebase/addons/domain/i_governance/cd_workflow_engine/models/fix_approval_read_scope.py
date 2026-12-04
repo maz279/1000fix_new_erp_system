@@ -160,3 +160,45 @@ class FixApprovalHistory(models.Model):
 
     def _check_access(self, operation):
         return self._approval_scope_check(operation, super()._check_access(operation))
+
+
+class FixWorkflowTask(models.Model):
+    """ERP readiness round 6 (PPL4 NEW-1): approval tasks carry the request's
+    amount, record name, requester and justification as related fields
+    (computed in sudo), and every internal user read every task over JSON-RPC.
+    A user now reads a task only when they are its assignee or delegate, its
+    requester, can read its request (the round-5 scope above), or hold an
+    approver / auditor role. The M63 inbox (the caller's own tasks) and the
+    approvable forms' task lists keep working."""
+
+    _name = "fix.workflow.task"
+    _inherit = ["fix.workflow.task", "fix.approval.read.scope.mixin"]
+
+    def _approval_scope_domain(self) -> Domain:
+        uid = self.env.uid
+        Request = self.env["fix.approval.request"].sudo()
+        readable = Request._search(self._approval_request_scope())
+        Task = self.env["fix.workflow.task"].sudo().with_context(active_test=False)
+        # built in sudo: the employee path (assigned_to_id.user_id) must not
+        # depend on the caller's hr.employee rights
+        scope = Task._search(
+            Domain("assigned_user_id", "=", uid)
+            | Domain("on_behalf_of_id", "=", uid)
+            | Domain("assigned_to_id.user_id", "=", uid)
+            | Domain("request_id.requested_by_id", "=", uid)
+            | Domain("request_id", "any!", readable)
+        )
+        return Domain("id", "in", scope)
+
+    @api.model
+    def _search(
+        self, domain, offset=0, limit=None, order=None, *, active_test=True, bypass_access=False
+    ):
+        if not (self.env.su or bypass_access) and not self._approval_reads_all():
+            domain = Domain(domain) & self._approval_scope_domain()
+        return super()._search(
+            domain, offset, limit, order, active_test=active_test, bypass_access=bypass_access
+        )
+
+    def _check_access(self, operation):
+        return self._approval_scope_check(operation, super()._check_access(operation))
