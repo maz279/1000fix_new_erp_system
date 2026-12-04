@@ -70,7 +70,8 @@ SURFACES = {
     "fix.ar.receipt": {
         "order": "receipt_date desc, id desc",
         "limit": 200,
-        "actions": {"action_confirm", "action_reverse"},
+        # round 6 (FIN4 NEW-FIN4-2): the AR accountant discards a draft
+        "actions": {"action_confirm", "action_reverse", "action_discard_draft"},
     },
     "fix.credit.note": {
         "order": "create_date desc, id desc",

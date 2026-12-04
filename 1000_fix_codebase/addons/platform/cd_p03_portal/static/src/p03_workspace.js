@@ -4524,6 +4524,7 @@ export class P03Workspace extends Component {
             cancel_invoice: ["/p03/ar/invoice/cancel", { invoice_id: p.id, reason: p.value }, "Cancelled — mirror posted"],
             writeoff_invoice: ["/p03/ar/invoice/writeoff", { invoice_id: p.id, reason: p.value }, "Written off"],
             reverse_receipt: ["/p03/ar/receipt/reverse", { receipt_id: p.id, reason: p.value }, "Receipt reversed"],
+            discard_receipt: ["/p03/ar/receipt/discard", { receipt_id: p.id, reason: p.value }, "Draft receipt discarded"],
             suppress_dunning: ["/p03/ar/dunning/suppress", { dunning_id: p.id, reason: p.value }, "Dunning suppressed"],
             resolve_dispute: ["/p03/ar/dispute/resolve", { dispute_id: p.id, note: p.value }, "Dispute resolved"],
             lift_dunning: ["/p03/ar/dunning/lift", { dunning_id: p.id, note: p.value }, "Suppression lifted"],
@@ -4881,7 +4882,7 @@ export class P03Workspace extends Component {
         if (!gl || gl.kind !== "ar_receipts" || !gl.data) return [];
         const mix = {};
         for (const r of gl.data.rows) {
-            if (r.state === "reversed") continue;
+            if (r.state === "reversed" || r.state === "discarded") continue;
             const key = r.method || "—";
             const slot = mix[key] || (mix[key] = { method: key, count: 0, amount: 0 });
             slot.count += 1;

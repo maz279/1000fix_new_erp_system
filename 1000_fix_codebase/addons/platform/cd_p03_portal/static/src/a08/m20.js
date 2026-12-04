@@ -276,7 +276,7 @@ export const SCREENS = {
     model: 'fix.ar.receipt',
     title: 'Receipt',
     back: 'M20-receipts',
-    status: { field: 'state', labels: { draft: 'Draft', confirmed: 'Confirmed', reversed: 'Reversed' } },
+    status: { field: 'state', labels: { draft: 'Draft', confirmed: 'Confirmed', reversed: 'Reversed', discarded: 'Discarded' } },
     sections: [
       {
         title: 'Receipt Capture',

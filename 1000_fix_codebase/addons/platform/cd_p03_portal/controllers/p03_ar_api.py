@@ -867,6 +867,19 @@ class P03ArApiController(http.Controller):
         except UserError as exc:
             return {"success": False, "error": _user_error(exc)}
 
+    @http.route("/p03/ar/receipt/discard", type="jsonrpc", auth="user")
+    def ar_receipt_discard(self, receipt_id=None, reason=None, **kw):
+        """Round 6 (FIN4 NEW-FIN4-2): the AR accountant discards a draft
+        receipt captured in error, with a reason."""
+        _require_internal(request.env)
+        try:
+            with request.env.cr.savepoint():
+                receipt = request.env["fix.ar.receipt"].browse(_rid(receipt_id))
+                receipt.action_discard_draft(reason or "")
+                return {"success": True, "state": receipt.state}
+        except UserError as exc:
+            return {"success": False, "error": _user_error(exc)}
+
     @http.route("/p03/ar/allocation/create", type="jsonrpc", auth="user")
     def ar_allocation_create(self, receipt_id=None, invoice_id=None, amount=None, **kw):
         _require_internal(request.env)

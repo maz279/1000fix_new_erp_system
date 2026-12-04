@@ -745,11 +745,14 @@ class FixArReceipt(models.Model):
             ("draft", "Draft"),
             ("confirmed", "Confirmed"),
             ("reversed", "Reversed"),
+            # round 6 (FIN4 NEW-FIN4-2): a draft receipt captured in error
+            ("discarded", "Discarded"),
         ],
         default="draft",
         required=True,
         tracking=True,
     )
+    discard_reason = fields.Char(string="Discard Reason", readonly=True, copy=False)
     allocation_ids = fields.One2many("fix.ar.allocation", "receipt_id", string="Allocations")
     allocated_amount = fields.Monetary(compute="_compute_allocation", store=True)
     unapplied_amount = fields.Monetary(compute="_compute_allocation", store=True)
@@ -770,6 +773,7 @@ class FixArReceipt(models.Model):
 
     RECEIPT_GUARDED = {
         "state",
+        "discard_reason",
         "account_id",
         "posted_move_id",
         "gl_note",
@@ -971,6 +975,32 @@ class FixArReceipt(models.Model):
                     % (company.name, day)
                 ) from None
         return int(value) if float(value).is_integer() else value
+
+    def action_discard_draft(self, reason=None):
+        """Round 6 (FIN4 NEW-FIN4-2): a DRAFT receipt captured in error (a
+        duplicate, the wrong customer) could not be got rid of - there was no
+        cancel and no group may delete. The AR accountant discards a draft,
+        unposted, unallocated receipt with a reason; it stays on record as
+        Discarded (the vendor-bill discard of round 3, mirrored). A confirmed
+        receipt is reversed through its own path."""
+        text = (reason or "").strip()
+        if not text:
+            raise UserError("Say why the draft receipt is discarded (for example: a duplicate).")
+        require_role(self.env, GROUP_ACCOUNTANT, "Discarding a draft receipt")
+        self.check_access("read")
+        user = self.env.user
+        for rec in self:
+            if rec.state != "draft" or rec.posted_move_id or rec.allocation_ids:
+                raise UserError(
+                    "Receipt %s is %s: only a draft, unposted, unallocated receipt is "
+                    "discarded; reverse a confirmed one." % (rec.name or rec.id, rec.state)
+                )
+            rec.sudo()._guarded().write({"state": "discarded", "discard_reason": text[:250]})
+            rec.sudo().message_post(
+                body="Draft receipt discarded by %s: %s" % (user.name, text),
+                author_id=user.partner_id.id,
+            )
+        return True
 
     def action_confirm(self):
         # a Billing clerk captures the draft; an Accountant confirms the posting

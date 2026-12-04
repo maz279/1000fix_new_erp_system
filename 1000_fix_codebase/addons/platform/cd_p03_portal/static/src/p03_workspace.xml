@@ -2920,6 +2920,7 @@
                                                 <td><span t-if="row.gl_posted" class="chip ok">posted</span><t t-else="">—</t></td>
                                                 <td style="white-space: nowrap;">
                                                     <button class="btn btn-sm btn-primary" t-if="row.state === 'draft'" t-on-click="() => this.arReceiptConfirm(row.id)"><t t-esc='t("Confirm")'/></button>
+                                                    <button class="btn btn-sm" t-if="row.state === 'draft'" t-on-click="() => this.glPrompt('Discard draft receipt', 'Why is this draft receipt discarded? (for example: a duplicate)', 'discard_receipt', row.id)">Discard</button>
                                                     <button class="btn btn-sm" t-if="row.state === 'confirmed' &amp;&amp; row.unapplied >= row.amount - 0.005" t-on-click="() => this.glPrompt('Reverse receipt', 'Reversal reason (FR-ARB-027)', 'reverse_receipt', row.id)">Reverse</button>
                                                 </td>
                                             </tr>
