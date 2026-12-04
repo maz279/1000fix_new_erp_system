@@ -181,6 +181,19 @@ def _company_fence(env, model, surface) -> list:
     return ["|"] * (len(leaves) - 1) + leaves
 
 
+def _current_value(record, name):
+    """The current value of a many2one on a form, even when the caller may
+    not read the field or the related register (round 6, PLAT4-4): the id
+    is read sudo and handed back in the caller's environment; callers show
+    its name only, read sudo."""
+    try:
+        value = record[name]
+        value.mapped("id")
+        return value
+    except AccessError:
+        return record.sudo()[name].with_env(record.env)
+
+
 def _picker_source(env, comodel, surface=None, name=None):
     """Where a picker reads. Names are read sudo, since a clerk may pick a partner they
     hold no ACL on. A comodel whose own screens are fenced by record rules is read as the
@@ -1334,19 +1347,28 @@ class P03GenericApiController(http.Controller):
                 # beyond them showed blank. A header many2one becomes a search
                 # box (remote, no list sent); a many2many or a grid cell gets a
                 # search input beside what it shows (truncated).
-                over = options.search_count(domain, limit=PICKER_LIMIT + 1) > PICKER_LIMIT
-                entry["remote"] = field_type == "many2one" and over
-                entry["truncated"] = over
-                entry["choices"] = (
-                    []
-                    if entry["remote"]
-                    else [
-                        {"id": r["id"], "label": r["display_name"]}
-                        for r in options.search_read(domain, ["display_name"], limit=PICKER_LIMIT)
-                    ]
-                )
+                # Round 6 (PLAT4-4): a caller who may not read the related
+                # register (the cashier and the e-waste wipe certificate, the
+                # recruiter and the org position) used to fail the WHOLE form;
+                # the picker is offered empty and marked restricted instead
+                try:
+                    over = options.search_count(domain, limit=PICKER_LIMIT + 1) > PICKER_LIMIT
+                    entry["remote"] = field_type == "many2one" and over
+                    entry["truncated"] = over
+                    entry["choices"] = (
+                        []
+                        if entry["remote"]
+                        else [
+                            {"id": r["id"], "label": r["display_name"]}
+                            for r in options.search_read(
+                                domain, ["display_name"], limit=PICKER_LIMIT
+                            )
+                        ]
+                    )
+                except AccessError:
+                    entry.update(remote=False, truncated=False, choices=[], restricted=True)
                 if record is not None and field_type == "many2one" and len(record) == 1:
-                    current = record[name]
+                    current = _current_value(record, name)
                     if current and all(c["id"] != current.id for c in entry["choices"]):
                         entry["choices"].insert(
                             0, {"id": current.id, "label": current.sudo().display_name}
@@ -1364,6 +1386,15 @@ class P03GenericApiController(http.Controller):
                 # employee's job title computes from the HR-only contract
                 # version) is left empty, never failing the whole form
                 record[entry["name"]] = None
+                if entry["type"] == "many2one":
+                    # round 6 (PLAT4-4): a reference the caller may not read
+                    # shows its name only (read sudo, name only)
+                    current = _current_value(rec, entry["name"])
+                    if current:
+                        record[entry["name"]] = {
+                            "id": current.id,
+                            "label": current.sudo().display_name,
+                        }
                 continue
             if entry["type"] == "attachment":
                 record[entry["name"]] = (
@@ -1376,11 +1407,15 @@ class P03GenericApiController(http.Controller):
                     else None
                 )
             elif entry["type"] == "many2one":
+                # round 6 (PLAT4-4): the name of a reference the caller may not
+                # read is shown (sudo, name only), never an AccessError
                 record[entry["name"]] = (
-                    {"id": value.id, "label": value.display_name} if value else None
+                    {"id": value.id, "label": value.sudo().display_name} if value else None
                 )
             elif entry["type"] == "many2many":
-                record[entry["name"]] = [{"id": r.id, "label": r.display_name} for r in value]
+                record[entry["name"]] = [
+                    {"id": r.id, "label": r.sudo().display_name} for r in value
+                ]
             elif entry["type"] in ("date",):
                 record[entry["name"]] = str(value) if value else ""
             elif entry["type"] == "datetime":
