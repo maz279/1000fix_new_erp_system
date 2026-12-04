@@ -4,8 +4,7 @@
 import datetime
 
 from odoo import fields
-
-from .. import p03_read_scope as read_scope
+from odoo.addons.cd_p03_portal.controllers import p03_read_scope as read_scope
 
 # A06 workflow audit (2026-11-03) M42-9/M42-10: the supplier surface had no
 # action at all (status was changed by typing it). Every lifecycle step is an

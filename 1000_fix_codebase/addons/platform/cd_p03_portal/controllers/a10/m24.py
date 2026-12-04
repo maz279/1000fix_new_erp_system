@@ -3,7 +3,7 @@
 # classes (cd_document_core + cd_esignature).
 import datetime
 
-from .. import p03_read_scope as read_scope
+from odoo.addons.cd_p03_portal.controllers import p03_read_scope as read_scope
 
 SURFACES = {
     "fix.document": {

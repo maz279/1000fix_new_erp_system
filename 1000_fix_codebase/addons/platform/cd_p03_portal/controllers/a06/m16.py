@@ -4,9 +4,8 @@
 # (single-owner surfaces).
 import datetime
 
+from odoo.addons.cd_p03_portal.controllers import p03_read_scope as read_scope
 from odoo.exceptions import UserError
-
-from .. import p03_read_scope as read_scope
 
 
 def _own_requisition_orders(prefix=""):

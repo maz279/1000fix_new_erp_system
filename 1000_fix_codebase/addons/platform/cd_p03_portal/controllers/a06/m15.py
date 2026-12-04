@@ -16,7 +16,7 @@
 # not see is still needed for ABC, so it is computed as sudo and not shown.
 import datetime
 
-from .. import p03_read_scope as read_scope
+from odoo.addons.cd_p03_portal.controllers import p03_read_scope as read_scope
 
 COST_GROUP = "cd_wms_structure.group_stock_cost_viewer"
 VAN_VARIANCE_GROUPS = (

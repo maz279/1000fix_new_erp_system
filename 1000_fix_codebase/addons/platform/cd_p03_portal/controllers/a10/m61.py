@@ -2,7 +2,7 @@
 # article library, troubleshooting trees, media assets and brand bulletins.
 import datetime
 
-from .. import p03_read_scope as read_scope
+from odoo.addons.cd_p03_portal.controllers import p03_read_scope as read_scope
 
 # M61 capture audit (2026-11-18): reviewers and technicians are internal
 # users; the server checks the rest (publisher, not the author, the QM).

@@ -1,4 +1,4 @@
-from .. import p03_read_scope as read_scope
+from odoo.addons.cd_p03_portal.controllers import p03_read_scope as read_scope
 
 # A12 · M65 Multi-Entity & Localisation — entities, country packs, locale
 # packs, jurisdiction rules and payment gateways.
