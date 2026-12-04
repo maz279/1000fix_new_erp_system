@@ -297,12 +297,15 @@ class TestRoutineWorkRegister:
         with pytest.raises(ValidationError, match="above zero"), c.env.cr.savepoint():
             Register.create(dict(base, automated=False, volume_per_month=0))
 
-    def test_plain_user_reads_but_cannot_register_or_review(self, c):
+    def test_plain_user_neither_reads_nor_registers_nor_reviews(self, c):
         Register = c.env["fix.automation.register"]
         row = Register.with_user(c.doa).create(
             {"name": "Post daily cash", "process_area": "Finance", "volume_per_month": 30}
         )
-        assert row.with_user(c.p).read(["name"])
+        # ERP readiness round 5: the register is the DoA administrators'
+        with pytest.raises(AccessError):
+            row.with_user(c.p).read(["name"])
+        assert row.with_user(c.doa2).read(["name"])
         with pytest.raises(AccessError):
             Register.with_user(c.p).create(
                 {"name": "x", "process_area": "x", "volume_per_month": 1}
