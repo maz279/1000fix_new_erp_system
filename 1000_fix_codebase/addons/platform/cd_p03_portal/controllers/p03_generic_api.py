@@ -194,6 +194,29 @@ def _current_value(record, name):
         return record.sudo()[name].with_env(record.env)
 
 
+def _caller_labels(env, records):
+    """{id: the name the caller may see} of `records` (any environment).
+
+    ERP readiness round 7 (SCM5-1, P2 privacy): many2one names on P03 lists,
+    forms and pickers are read sudo so a reader sees a partner's name on a
+    bill - but under sudo a bank account's display name IS its full number,
+    so a buyer read every supplier's account number off the supplier
+    register. A comodel that guards its display name declares
+    `_fix_label_for(user_env)` (res.partner.bank, cd_party_master): its
+    names are computed in the caller's own (non-sudo) environment."""
+    records = records.exists() if records else records
+    if not records:
+        return {}
+    if hasattr(type(records), "_fix_label_for"):
+        return records.sudo()._fix_label_for(env)
+    return {r.id: r.display_name for r in records.sudo()}
+
+
+def _caller_label(env, record):
+    """The name the caller may see of one record (see `_caller_labels`)."""
+    return _caller_labels(env, record).get(record.id, "") if record else ""
+
+
 def _picker_source(env, comodel, surface=None, name=None):
     """Where a picker reads. Names are read sudo, since a clerk may pick a partner they
     hold no ACL on. A comodel whose own screens are fenced by record rules is read as the
@@ -538,6 +561,17 @@ class P03GenericApiController(http.Controller):
             caller_cells = conf.get("rules") or conf.get("caller_scoped")
             reader = records if caller_cells else records.sudo()
             raw, cols = _read_readable(reader, cols) if records else ([], cols)
+            # round 7 (SCM5-1): a guarded comodel's names, as the caller sees them
+            guarded = {}
+            for c in cols:
+                field = env[model]._fields.get(c)
+                if (
+                    field is not None
+                    and field.type == "many2one"
+                    and hasattr(type(env[field.comodel_name]), "_fix_label_for")
+                ):
+                    ids = {r[c][0] for r in raw if isinstance(r.get(c), list | tuple) and r[c]}
+                    guarded[c] = _caller_labels(env, env[field.comodel_name].browse(ids))
             rows = []
             for rec in raw:
                 row = {}
@@ -545,7 +579,8 @@ class P03GenericApiController(http.Controller):
                     v = rec.get(c)
                     meta = fields_meta.get(c, {})
                     if meta.get("type") in ("many2one",) and isinstance(v, list | tuple):
-                        row[c] = {"id": v[0], "name": v[1]} if v else None
+                        name = guarded[c].get(v[0], v[1]) if (v and c in guarded) else None
+                        row[c] = {"id": v[0], "name": name or v[1]} if v else None
                     elif meta.get("type") == "selection":
                         labels = dict(meta.get("selection") or [])
                         # an unset selection is an EMPTY cell, not the literal
@@ -1285,7 +1320,7 @@ class P03GenericApiController(http.Controller):
             target = env.ref(ref, raise_if_not_found=False)
             comodel = env[model]._fields[name].comodel_name
             if target and target._name == comodel:
-                out[name] = {"id": target.id, "label": target.sudo().display_name}
+                out[name] = {"id": target.id, "label": _caller_label(env, target)}
         return out
 
     def _form_field_meta(self, env, model, fields, record=None):
@@ -1365,13 +1400,20 @@ class P03GenericApiController(http.Controller):
                             )
                         ]
                     )
+                    if entry["choices"] and hasattr(type(options), "_fix_label_for"):
+                        # round 7 (SCM5-1): guarded names as the caller sees them
+                        names = _caller_labels(
+                            env, options.browse([c["id"] for c in entry["choices"]])
+                        )
+                        for choice in entry["choices"]:
+                            choice["label"] = names.get(choice["id"], choice["label"])
                 except AccessError:
                     entry.update(remote=False, truncated=False, choices=[], restricted=True)
                 if record is not None and field_type == "many2one" and len(record) == 1:
                     current = _current_value(record, name)
                     if current and all(c["id"] != current.id for c in entry["choices"]):
                         entry["choices"].insert(
-                            0, {"id": current.id, "label": current.sudo().display_name}
+                            0, {"id": current.id, "label": _caller_label(env, current)}
                         )
             out_fields.append(entry)
         return out_fields
@@ -1393,7 +1435,7 @@ class P03GenericApiController(http.Controller):
                     if current:
                         record[entry["name"]] = {
                             "id": current.id,
-                            "label": current.sudo().display_name,
+                            "label": _caller_label(rec.env, current),
                         }
                 continue
             if entry["type"] == "attachment":
@@ -1410,12 +1452,11 @@ class P03GenericApiController(http.Controller):
                 # round 6 (PLAT4-4): the name of a reference the caller may not
                 # read is shown (sudo, name only), never an AccessError
                 record[entry["name"]] = (
-                    {"id": value.id, "label": value.sudo().display_name} if value else None
+                    {"id": value.id, "label": _caller_label(rec.env, value)} if value else None
                 )
             elif entry["type"] == "many2many":
-                record[entry["name"]] = [
-                    {"id": r.id, "label": r.sudo().display_name} for r in value
-                ]
+                names = _caller_labels(rec.env, value)
+                record[entry["name"]] = [{"id": r.id, "label": names.get(r.id, "")} for r in value]
             elif entry["type"] in ("date",):
                 record[entry["name"]] = str(value) if value else ""
             elif entry["type"] == "datetime":

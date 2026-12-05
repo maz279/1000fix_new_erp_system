@@ -16,6 +16,7 @@
 # portal / public users keep their own record rules (a supplier on the vendor
 # portal reads their own account).
 from odoo import api, models
+from odoo.exceptions import AccessError
 
 BANK_NUMBER_FIELDS = frozenset(
     {"acc_number", "sanitized_acc_number", "fix_routing_number", "fix_confirmed_fingerprint"}
@@ -97,3 +98,20 @@ class ResPartnerBankNumberGuard(models.Model):
         for bank in self - mine:
             bank.display_name = "%s account" % (bank.sudo().bank_id.name or "Bank")
         return None
+
+    def _fix_label_for(self, user_env):
+        """{id: the name `user_env`'s user may see} - round 7 (SCM5-1).
+
+        Surfaces that read many2one names sudo (the P03 lists, forms and
+        pickers) ask the comodel for its label: under sudo this model's
+        display name is the full account number. The name is computed in the
+        user's own, non-sudo environment (the guard above), and an account
+        whose row the user may not read at all is named by its bank."""
+        env = user_env(su=False)
+        out = {}
+        for bank in self.with_env(env):
+            try:
+                out[bank.id] = bank.display_name
+            except AccessError:
+                out[bank.id] = "%s account" % (bank.sudo().bank_id.name or "Bank")
+        return out
