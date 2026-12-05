@@ -220,34 +220,46 @@ class P03ServiceOrderApiController(http.Controller):
         trend.reverse()
 
         company = env.company
+        # Round 7 (PLAT5-3): a reader of service orders need not read every
+        # register this page counts (a contract officer, the CX / loyalty
+        # officer and the party registration admin read no QC checklist):
+        # each figure is read through the read scope - None ("-") for a
+        # register the caller's role may not read, never an AccessError that
+        # takes the landing page down.
+        from . import p03_read_scope as read_scope
 
         # Real master options for the workspace selects.
-        branches = env["fix.branch"].search_read([], ["name"], order="name asc", limit=100)
-        tech_domain = (
-            [("job_title", "ilike", "technician")]
-            if env["hr.employee"].search_count([("job_title", "ilike", "technician")])
-            else []
+        branches = (
+            read_scope.search_readable(env, "fix.branch", [], order="name asc", limit=100)
+            or env["fix.branch"].browse()
         )
-        technicians = env["hr.employee"].search_read(
-            tech_domain, ["name"], order="name asc", limit=50
+        technicians_count = read_scope.count_readable(
+            env, "hr.employee", [("job_title", "ilike", "technician")]
+        )
+        tech_domain = [("job_title", "ilike", "technician")] if technicians_count else []
+        technicians = (
+            read_scope.search_readable(env, "hr.employee", tech_domain, order="name asc", limit=50)
+            or env["hr.employee"].browse()
         )
 
         # Revenue MTD — stored estimate totals for estimates approved this
         # month (AS-10 money, summed server-side only).
         month_start = _utc_midnight(env, today.replace(day=1))
-        approved = env["fix.estimate"].search_read(
-            [("state", "=", "approved"), ("approved_at", ">=", month_start)], ["grand_total"]
+        approved = read_scope.search_readable(
+            env, "fix.estimate", [("state", "=", "approved"), ("approved_at", ">=", month_start)]
         )
-        revenue_mtd = sum(a["grand_total"] or 0.0 for a in approved)
+        revenue_mtd = sum(a.grand_total or 0.0 for a in approved) if approved is not None else None
 
         # First-time fix — real QC pass rate (fix.qc.checklist).
-        qc_passed = env["fix.qc.checklist"].search_count([("state", "=", "passed")])
-        qc_total = env["fix.qc.checklist"].search_count([])
-        first_time_fix = round(100.0 * qc_passed / qc_total, 1) if qc_total else None
+        qc_passed = read_scope.count_readable(env, "fix.qc.checklist", [("state", "=", "passed")])
+        qc_total = read_scope.count_readable(env, "fix.qc.checklist", [])
+        first_time_fix = (
+            round(100.0 * qc_passed / qc_total, 1) if qc_total and qc_passed is not None else None
+        )
 
         # Worklist — real operational counts.
-        unassigned_wos = env["fix.work.order"].search_count(
-            [("technician_id", "=", False), ("state", "=", "pending")]
+        unassigned_wos = read_scope.count_readable(
+            env, "fix.work.order", [("technician_id", "=", False), ("state", "=", "pending")]
         )
         awaiting_approval = env["fix.service.order"].search_count(
             [("state", "=", "awaiting_approval")]
@@ -287,8 +299,8 @@ class P03ServiceOrderApiController(http.Controller):
                 }
                 for a in activities
             ],
-            "branches": [b["name"] for b in branches],
-            "technicians": [t["name"] for t in technicians],
+            "branches": branches.mapped("name"),
+            "technicians": technicians.mapped("name"),
             "company": {
                 "name": company.name,
                 "vat": company.vat or "",
