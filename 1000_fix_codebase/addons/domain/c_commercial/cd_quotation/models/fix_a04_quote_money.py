@@ -171,14 +171,51 @@ class FixQuotationMoney(models.Model):
         return problems
 
     # ---- M36-F2: billing-plan invoices never exceed the accepted total ------------
+    # ERP readiness round 7 (CX5-1, P1 money): a quotation is billed through its
+    # billing plan AND through proformas converted to tax invoices; both count
+    # towards the one accepted total, so neither route can bill it twice.
     def _fix_invoiced_total(self, exclude=None):
         self.ensure_one()
-        invoices = self.billing_line_ids.mapped("invoice_id").filtered(
-            lambda i: i.state != "cancelled"
-        )
+        quote = self.sudo()
+        invoices = (
+            quote.billing_line_ids.mapped("invoice_id") | quote.proforma_ids.mapped("invoice_id")
+        ).filtered(lambda i: i.state != "cancelled")
         if exclude:
             invoices -= exclude
         return round(sum(invoices.mapped("total_payable")), 2)
+
+    def _fix_billable_ceiling(self):
+        """What the quotation may be billed in total: the accepted total, or the
+        quotation total before acceptance (a deposit proforma)."""
+        self.ensure_one()
+        quote = self.sudo()
+        return round(quote.accepted_total or quote.amount_total or 0.0, 2)
+
+    def _fix_assert_within_accepted(self, extra, what):
+        """Refuse `what` when it would bill the quotation beyond its ceiling."""
+        self.ensure_one()
+        ceiling = self._fix_billable_ceiling()
+        if ceiling <= 0.0:
+            return
+        plan = self.sudo().billing_line_ids.filtered(lambda b: b.kind != "recurring")
+        billed = self._fix_invoiced_total()
+        if billed + (extra or 0.0) > ceiling + 0.01 * max(len(plan), 1):
+            raise UserError(
+                "Quotation %s: %s would bill BDT %.2f in all, above the BDT %.2f the "
+                "customer accepted (BDT %.2f is already invoiced through its billing plan "
+                "and proformas; BRU-QTE-10)." % (self.name, what, billed + extra, ceiling, billed)
+            )
+
+    def action_create_proforma(self):
+        """CX5-1: a proforma of a quotation already billed in full (or one that
+        would take it beyond the accepted total) is refused at once."""
+        self.ensure_one()
+        if self._fix_invoiced_total() >= self._fix_billable_ceiling() > 0.0:
+            raise UserError(
+                "Quotation %s is already invoiced in full: no proforma is raised (BRU-QTE-10)."
+                % self.name
+            )
+        return super().action_create_proforma()
 
 
 class FixQuotationBillingLineMoney(models.Model):
@@ -208,6 +245,21 @@ class FixQuotationBillingLineMoney(models.Model):
                     % (quote.name, total, accepted)
                 )
         return res
+
+
+class FixSalesProformaMoney(models.Model):
+    _inherit = "fix.sales.proforma"
+
+    def action_convert_to_invoice(self):
+        """CX5-1 (P1 money): converting a quotation's proforma never bills the
+        quotation beyond its accepted total, whatever its billing plan already
+        invoiced (the plan's own guard counts proforma invoices back)."""
+        self.ensure_one()
+        if not self.invoice_id and self.quotation_id:
+            self.quotation_id._fix_assert_within_accepted(
+                self.amount_total, "converting proforma %s" % (self.name or self.id)
+            )
+        return super().action_convert_to_invoice()
 
 
 class FixArInvoiceAdvanceContract(models.Model):
