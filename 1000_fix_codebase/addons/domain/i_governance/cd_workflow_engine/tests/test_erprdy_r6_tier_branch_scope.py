@@ -158,9 +158,11 @@ def test_the_tier_holder_reads_their_own_units_requests_at_or_below_their_tier(w
     assert w.payroll_jashore_t3 not in found
 
 
-def test_a_head_office_tier1_lead_reads_head_office_and_company_wide_payroll(w):
+def test_a_head_office_tier1_lead_reads_head_office_payroll_only(w):
+    # round 7 (PPL5-1): a company-wide period carries no unit and is no longer
+    # given to the head office - no tier holder reads it through the tier clause
     found = _found(w, w.ho_lead, w.ho_requests | w.payroll_jashore)
-    assert found == w.ho_requests
+    assert found == w.payroll_ho
 
 
 def test_finance_manager_and_auditor_still_read_every_request(w):

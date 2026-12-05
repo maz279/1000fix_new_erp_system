@@ -125,6 +125,9 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
             group = self.env.ref(xmlid, raise_if_not_found=False)
             if group:
                 everyone.add(group.id)
+        # Round 7 (PPL5-1 / SVC5-2): a DOFA tier is an approval limit, not a
+        # role that reads the record - Tier 1 alone read 149 models' approvals
+        everyone |= set(self._approval_tier_group_ids())
         roles = [g for g in self.env.user.sudo().all_group_ids.ids if g not in everyone]
         if not roles:
             return False
@@ -138,6 +141,22 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
             )
         )
         return bool(self.env.cr.fetchone())
+
+    @api.model
+    def _approval_tier_group_ids(self):
+        """Every cd_entity_config.group_dofa_tier_* group."""
+        data = (
+            self.env["ir.model.data"]
+            .sudo()
+            .search(
+                [
+                    ("module", "=", "cd_entity_config"),
+                    ("model", "=", "res.groups"),
+                    ("name", "=like", "group_dofa_tier_%"),
+                ]
+            )
+        )
+        return data.mapped("res_id")
 
     @api.model
     def _approval_user_tier(self):
@@ -171,20 +190,46 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
         return out
 
     @api.model
-    def _approval_tier_scope(self):
-        """Owner decision "own tier + branch" (round 6): a DOFA tier holder
-        reads a request routed at or below their tier whose record belongs to
-        one of their operating units (a record without a unit belongs to its
-        company's head office). None when the user holds no tier."""
-        tier = self._approval_user_tier()
+    def _approval_tier_units(self, head_office_units):
+        """Round 7 (PPL5-1): the operating units of the tier clause. Every
+        user is assigned the head-office unit (finance holds all of them), so
+        "assigned units" is no branch at all: a holder's units are their
+        default unit plus the assigned units other than the head office - the
+        head office counts only for head-office staff (default = head office)."""
         user = self.env.user.sudo()
-        units = user.operating_unit_ids.ids if "operating_unit_ids" in user._fields else []
-        if not tier or not units:
+        if "operating_unit_ids" not in user._fields:
+            return []
+        default = (
+            user.default_operating_unit_id.id
+            if "default_operating_unit_id" in user._fields
+            else False
+        )
+        assigned = set(user.operating_unit_ids.ids)
+        if default and default in head_office_units:
+            units = assigned | {default}
+        else:
+            units = assigned - set(head_office_units)
+            if default:
+                units.add(default)
+        return sorted(units)
+
+    @api.model
+    def _approval_tier_scope(self):
+        """Owner decision "own tier + branch" (round 6, narrowed in round 7):
+        a DOFA tier holder reads a request routed WITH a tier at or below
+        their highest tier whose record belongs to one of their own units
+        (`_approval_tier_units`). An untiered request (group-routed access
+        requests, SoD exceptions, IT / MDM changes) and a record that carries
+        no operating unit (payroll, leave, contracts, exits) are never read
+        through this clause. None when the user holds no tier."""
+        tier = self._approval_user_tier()
+        if not tier:
+            return None
+        units = self._approval_tier_units(set(self._approval_head_office_units().values()))
+        if not units:
             return None
         allowed = TIER_ORDER[: TIER_ORDER.index(tier) + 1]
-        at_tier = Domain("tier", "in", allowed) | Domain("tier", "=", False)
-        head_office = self._approval_head_office_units()
-        ho_companies = [c for c, ou in head_office.items() if ou in units]
+        at_tier = Domain("tier", "in", allowed)
         Request = self.env["fix.approval.request"].sudo()
         query = Request._search(at_tier)
         query.order = None
@@ -199,29 +244,17 @@ class FixApprovalReadScopeMixin(models.AbstractModel):
             Model = Model.sudo().with_context(active_test=False)
             ou_field = Model._fields.get("operating_unit_id")
             branch_field = Model._fields.get("branch_id")
-            path = None
             if ou_field is not None and ou_field.comodel_name == "operating.unit":
                 path = "operating_unit_id"
             elif branch_field is not None and branch_field.comodel_name == "fix.branch":
                 path = "branch_id.operating_unit_id"
-            in_model = Domain("res_model", "=", model_name)
-            if path is None:
-                # no unit on the record at all: its company's head office
-                if ho_companies:
-                    by_record |= in_model & Domain("company_id", "in", ho_companies)
-                continue
+            else:
+                continue  # no unit on the record: not readable by tier
             try:
                 local = Model._search([(path, "in", units)])
-                unitless = Model._search([(path, "=", False)])
             except (ValueError, KeyError):
                 continue
-            by_record |= in_model & Domain("res_id", "any!", local)
-            if ho_companies:
-                by_record |= (
-                    in_model
-                    & Domain("res_id", "any!", unitless)
-                    & Domain("company_id", "in", ho_companies)
-                )
+            by_record |= Domain("res_model", "=", model_name) & Domain("res_id", "any!", local)
         return at_tier & by_record
 
     def _approval_scope_check(self, operation, result):
