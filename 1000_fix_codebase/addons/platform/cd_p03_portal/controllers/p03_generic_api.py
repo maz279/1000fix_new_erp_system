@@ -1428,6 +1428,11 @@ class P03GenericApiController(http.Controller):
                 # employee's job title computes from the HR-only contract
                 # version) is left empty, never failing the whole form
                 record[entry["name"]] = None
+                if entry["type"] in ("many2many", "one2many"):
+                    # round 7 (PLAT5-4): a list of a register the caller may
+                    # not read is shown empty and marked restricted
+                    record[entry["name"]] = []
+                    entry["restricted"] = True
                 if entry["type"] == "many2one":
                     # round 6 (PLAT4-4): a reference the caller may not read
                     # shows its name only (read sudo, name only)
@@ -1489,13 +1494,29 @@ class P03GenericApiController(http.Controller):
             if rec and not scoped and not self._in_read_scope(env, model, conf, record_id):
                 rec = read_model.browse()
             if rec:
+                # Round 7 (PLAT5-4): a child grid of a register the caller's
+                # role may not read (M22 learning path requirements:
+                # fix.role.competency for a branch manager) failed the WHOLE
+                # form, as many2one pickers did before round 6; the grid is
+                # served empty and marked restricted instead.
+                try:
+                    children = rec[field_name]
+                    children.mapped("id")
+                except AccessError:
+                    return {
+                        "field": field_name,
+                        "model": comodel,
+                        "fields": out_fields,
+                        "rows": [],
+                        "restricted": True,
+                    }
                 binaries = [m["name"] for m in out_fields if m["type"] == "binary"]
                 plain = (
                     [m for m in out_fields if m["type"] != "binary"]
                     if files_as_links
                     else out_fields
                 )
-                for child in rec[field_name]:
+                for child in children:
                     row = self._form_record(child, plain)
                     if files_as_links:
                         sized = child.with_context(bin_size=True)
