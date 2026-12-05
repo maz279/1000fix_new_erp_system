@@ -42,22 +42,24 @@ for _model, _conf in SURFACES.items():
         _conf["writable"] = WRITABLE[_model]
 
 
+# Round 7 (PLAT5-2): modules, not their kpis functions - resolved at call
+# time, after read_scope.install_resilient_kpis() wrapped them.
 KPIS = {
-    "M28": m28.kpis,
-    "M29": m29.kpis,
-    "M30": m30.kpis,
-    "M64": m64.kpis,
-    "M65": m65.kpis,
-    "M66": m66.kpis,
-    "M67": m67.kpis,
+    "M28": m28,
+    "M29": m29,
+    "M30": m30,
+    "M64": m64,
+    "M65": m65,
+    "M66": m66,
+    "M67": m67,
 }
 
 
 def kpis(env, module=None):
     out = {}
-    for code, fn in KPIS.items():
+    for code, mod in KPIS.items():
         if module in (None, code):
-            out[code] = fn(env)
+            out[code] = mod.kpis(env)
     return out
 
 

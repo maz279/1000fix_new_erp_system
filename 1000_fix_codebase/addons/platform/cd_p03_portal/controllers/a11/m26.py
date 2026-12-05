@@ -946,28 +946,34 @@ REPORTS = {
 }
 
 
-def _ml_kpis(env):
+def kpis(env):
     """E6: every KPI is read AS THE CALLER under the caller's record rules
-    (the sudo reads leaked every company's runs into the strip)."""
-    runs = env["fix.ml.inference.run"]
-    models = env["fix.ml.model"]
+    (the sudo reads leaked every company's runs into the strip).
+
+    Round 7 (PLAT5-2): a register the caller's role may not read withholds
+    its tiles ("—") - the inference runs were read unguarded and the route
+    was never wrapped, so /p03/ml/kpis raised AccessError for M26 readers
+    outside the ML team. Named `kpis` so install_resilient_kpis() wraps it."""
     week_ago = fields_datetime_now() - datetime.timedelta(days=7)
-    week_runs = runs.search([("ran_at", ">=", week_ago)])
-    latencies = [r.latency_ms for r in week_runs if r.latency_ms]
+    week_runs = read_scope.search_readable(
+        env, "fix.ml.inference.run", [("ran_at", ">=", week_ago)]
+    )
+    latencies = [r.latency_ms for r in (week_runs or []) if r.latency_ms]
     # round 6 (PLAT4-3): None for a caller who may not read the predictions
     alerts = read_scope.count_readable(
         env, "fix.predictive.maintenance", [("prediction", "=", "failure_predicted")]
     )
     # A2-F07: the denominator is the HUMAN decision, not the engine's
     # suggestion — a suggestion nobody acted on must not inflate the base.
-    decided = runs.search([("final_value", "!=", False)]).filtered(
-        lambda r: (r.final_value or "").strip()
+    decided = read_scope.search_readable(
+        env, "fix.ml.inference.run", [("final_value", "!=", False)]
     )
-    overridden = decided.filtered(lambda r: r.overridden)
-    try:
-        drift_alerts = env["fix.ml.model.version"].search_count([("drift_score", ">=", 0.2)])
-    except Exception:
-        drift_alerts = None
+    if decided is not None:
+        decided = decided.filtered(lambda r: (r.final_value or "").strip())
+    overridden = decided.filtered(lambda r: r.overridden) if decided is not None else None
+    drift_alerts = read_scope.count_readable(
+        env, "fix.ml.model.version", [("drift_score", ">=", 0.2)]
+    )
     return {
         # registry KPI strip (M26 spec)
         "auto_assign_rate": None,  # needs dispatch-adoption ground truth
@@ -977,12 +983,20 @@ def _ml_kpis(env):
         "override_rate": round(len(overridden) / len(decided) * 100.0, 1) if decided else None,
         "drift_alerts": drift_alerts,
         # measured extras
-        "models_live": models.search_count([("status", "=", "production")]),
-        "models_planned": models.search_count([("status", "=", "planned")]),
-        "runs_7d": len(week_runs),
+        "models_live": read_scope.count_readable(
+            env, "fix.ml.model", [("status", "=", "production")]
+        ),
+        "models_planned": read_scope.count_readable(
+            env, "fix.ml.model", [("status", "=", "planned")]
+        ),
+        "runs_7d": len(week_runs) if week_runs is not None else None,
         "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
         "predictive_alerts": alerts,
     }
+
+
+# the raw tile computation (the control suite reads it directly)
+_ml_kpis = kpis
 
 
 class P03MlApi(http.Controller):
@@ -991,4 +1005,5 @@ class P03MlApi(http.Controller):
     @http.route("/p03/ml/kpis", type="jsonrpc", auth="user", readonly=True)
     def ml_kpis(self, module=None, **kw):
         _require_internal(request.env)
-        return read_scope.module_kpis(request.env, "M26", _ml_kpis)
+        # `kpis` is looked up now: the function install_resilient_kpis wrapped
+        return read_scope.module_kpis(request.env, "M26", kpis)
