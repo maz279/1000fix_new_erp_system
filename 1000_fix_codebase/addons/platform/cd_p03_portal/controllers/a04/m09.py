@@ -5,6 +5,7 @@
 import logging
 
 from odoo import fields, http
+from odoo.exceptions import AccessError
 from odoo.http import request
 
 from .. import p03_read_scope as read_scope
@@ -899,6 +900,10 @@ def kpis(env, date_from=None, date_to=None):
         "claims_under_72h": None,
         "appeals_open": None,
     }
+    # Round 7 (SVC5-3): a role outside warranty claims has its tiles withheld
+    # ("—") without an ERROR traceback in the log for every page load
+    if not env["fix.warranty.claim"].has_access("read"):
+        return out
     try:
         today = _today(env)
         start = date_from or today.replace(day=1)
@@ -915,8 +920,8 @@ def kpis(env, date_from=None, date_to=None):
             leaked.mapped("written_off_amount") if "written_off_amount" in claims._fields else []
         )
         under_72h = submitted.filtered(lambda c: c.submission_latency_hours <= 72)
-        appeals = env["fix.claim.appeal"].search(
-            [("decision", "=", "pending"), ("claim_id", "in", claims.ids)]
+        appeals = read_scope.count_readable(
+            env, "fix.claim.appeal", [("decision", "=", "pending"), ("claim_id", "in", claims.ids)]
         )
         out.update(
             {
@@ -931,9 +936,12 @@ def kpis(env, date_from=None, date_to=None):
                 "claims_under_72h": round(len(under_72h) / len(submitted) * 100.0, 1)
                 if submitted
                 else None,
-                "appeals_open": len(appeals),
+                "appeals_open": appeals,
             }
         )
+    except AccessError:
+        # a register the caller's role may not read: its tiles are withheld
+        _logger.debug("M09 KPI tiles withheld for uid %s", env.uid, exc_info=True)
     except Exception:  # a KPI tile must not break the screen, but is never silent
         _logger.exception("M09 KPIs failed")
     return out
