@@ -595,8 +595,8 @@ def test_retention_limit_and_missing_role_fail_closed(c):
 
     c.env["ir.config_parameter"].sudo().set_param("cd_ap_ext.retention_max_percent", "")
     c.env["ir.config_parameter"].sudo().set_param("cd_ap_ext.account_code.retention_payable", "")
-    b.with_user(c.acc1).action_submit_approval()
-    exc = refused(c.env, lambda: bill_approve(b, c.acc2))
+    # round 7 (SETUP-4): refused at submission, before anything can post
+    exc = refused(c.env, lambda: b.with_user(c.acc1).action_submit_approval())
     assert exc and "cd_ap_ext.account_code.retention_payable" in str(exc)
     b.invalidate_recordset()
     assert not b.move_id

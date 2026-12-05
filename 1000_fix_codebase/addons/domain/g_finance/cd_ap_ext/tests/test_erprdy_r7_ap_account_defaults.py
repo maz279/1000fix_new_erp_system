@@ -21,7 +21,19 @@ RETENTION_PARAM = "cd_ap_ext.account_code.retention_payable"
 
 
 def test_an_ap_role_cannot_name_a_code_the_chart_does_not_hold(c):
-    icp = c.env["ir.config_parameter"].sudo()
+    # the person configuring: a settings administrator (not a system step)
+    admin = (
+        c.env["res.users"]
+        .with_context(no_reset_password=True)
+        .create(
+            {
+                "name": "R7 AP settings admin",
+                "login": "r7.ap.settings@r7.test",
+                "group_ids": [(6, 0, [c.env.ref("base.group_system").id])],
+            }
+        )
+    )
+    icp = c.env["ir.config_parameter"].with_user(admin)
     assert not c.env["account.account"].search([("code", "=", "990299")])
     for param in (GRNI_PARAM, RETENTION_PARAM):
         with pytest.raises(UserError, match="not in the chart of accounts"), c.env.cr.savepoint():

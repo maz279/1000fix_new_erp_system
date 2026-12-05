@@ -97,8 +97,8 @@ class IrConfigParameterApAccounts(models.Model):
     """Round 7 (SETUP-4): an AP account role names an account that exists.
     The setup data set cd_ap_ext.account_code.grni_accrual / retention_payable
     to 990254 / 990255, which no chart holds: nothing said so until a GRNI
-    accrual or a retention bill failed at posting. A role is now refused
-    when it is set to a code no company's chart holds (an empty value clears
+    accrual or a retention bill failed at posting. A person setting a role
+    to a code no company's chart holds is now refused (an empty value clears
     it), and the documents check their role before they post."""
 
     _inherit = "ir.config_parameter"
@@ -119,6 +119,11 @@ class IrConfigParameterApAccounts(models.Model):
 
     @api.model
     def _fix_check_ap_account_code(self, key, value):
+        # a person configuring (settings, the setup loader); the module's own
+        # install-time defaults run as the superuser and are not refused here
+        # (the documents still refuse an unresolvable role before posting)
+        if self.env.su:
+            return
         if not key or not str(key).startswith(AP_ACCOUNT_PARAM_PREFIX):
             return
         code = (value or "").strip()
