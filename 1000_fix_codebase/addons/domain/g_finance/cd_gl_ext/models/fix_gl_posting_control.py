@@ -364,7 +364,22 @@ class AccountMove(models.Model):
         return result
 
     def button_cancel(self):
-        return super(AccountMove, self._fix_state_ctx()).button_cancel()
+        result = super(AccountMove, self._fix_state_ctx()).button_cancel()
+        # Round 7 (FIN5-1): a cancelled entry is never awaiting approval - its
+        # open approval leaves the finance managers' pending list
+        approvals = (
+            self.env["fix.journal.approval"]
+            .sudo()
+            .search(
+                [
+                    ("move_id", "in", self.filtered(lambda m: m.state == "cancel").ids),
+                    ("state", "in", ("draft", "pending", "rejected")),
+                ]
+            )
+        )
+        for approval in approvals:
+            approval._fix_void("the entry was cancelled")
+        return result
 
     def action_fix_reverse_manual(self, reason=None):
         """D1: reverse a posted manual journal from the workspace. The reversal
@@ -735,6 +750,17 @@ class FixJournalApproval(models.Model):
         for rec in self.sudo():
             rec._guarded().write({"state": "rejected"})
         return super()._approval_on_rejected(comment)
+
+    def _approval_clear_stamp(self, reason):
+        """Round 7 (FIN5-1): the engine's generic hand-back hook - run on every
+        recall (and void and rejection) of every approvable. A recalled entry
+        stayed "pending" (only a rejection reset it), so the preparer's
+        re-request was refused and the entry sat in the finance managers'
+        pending list. An entry still awaiting approval when its request is
+        withdrawn goes back to draft (a rejection has already marked it
+        rejected; a void marks it voided after this)."""
+        self.sudo().filtered(lambda r: r.state == "pending")._guarded().write({"state": "draft"})
+        return super()._approval_clear_stamp(reason)
 
     def _fix_void(self, reason):
         for rec in self.sudo():
