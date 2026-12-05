@@ -402,7 +402,8 @@ def test_tax_profile_comes_from_the_employee_master(w):
     )
     # same pay as Nasrin (general / Dhaka); a higher threshold, less tax
     assert gen.taxpayer_category == "general" and slip.tax_withheld < gen.tax_withheld
-    assert "tax=engine_fy2026_27" in slip.statutory_basis
+    # round 7: the Finance Act 2026 baseline is in force for FY 2025-26
+    assert "tax=fa2025_26_2026_27" in slip.statutory_basis
     assert "separation=engine_2026_amendment" in slip.statutory_basis
 
 

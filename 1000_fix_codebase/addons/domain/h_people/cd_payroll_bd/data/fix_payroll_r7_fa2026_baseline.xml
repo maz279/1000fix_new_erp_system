@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ERP readiness round 7 (SETUP-1, P1 money): payroll withheld by the
+     superseded pre-enactment draft table (pack v1, "as coded": Tk 375,000
+     threshold) for every FY 2025-26 / 2026-27 period, because the enacted
+     packs were seeded as drafts and the baseline covered every day to
+     2027-06-30. Finance Act 2026 (passed 29 Jun 2026) is the law for both
+     years: it is now the SOURCED baseline from 2025-07-01, so a period of
+     those years computes on the statutory figures until a Payroll Manager
+     approves a company pack (an approved pack still wins). Pack v1 stays the
+     baseline of the days before 2025-07-01 and every slip keeps the pack it
+     pinned, so history is unchanged; the legacy table stays selectable. -->
+<odoo>
+    <data noupdate="1">
+        <record id="statutory_pack_fa2026_baseline" model="fix.statutory.pack">
+            <field name="company_id" eval="False"/>
+            <field name="state">baseline</field>
+            <field name="basis">sourced</field>
+            <field name="effective_from">2025-07-01</field>
+            <field name="effective_to">2027-06-30</field>
+            <field name="tax_table_rule">fa2025_26_2026_27</field>
+            <field name="tax_free_thresholds" eval='{"general": 400000.0, "female_senior": 450000.0, "disabled_third_gender": 525000.0, "freedom_fighter": 550000.0}'/>
+            <field name="guardian_extra_threshold">50000</field>
+            <field name="tax_slabs" eval='[[300000.0, 0.1], [400000.0, 0.15], [500000.0, 0.2], [2000000.0, 0.25], [None, 0.3]]'/>
+            <field name="minimum_tax">5000</field>
+            <field name="rebate_rate_percent">10</field>
+            <field name="rebate_cap">750000</field>
+            <field name="ot_divisor_hours">208</field>
+            <field name="exemption_ceiling">500000</field>
+            <field name="separation_rule">engine_2026_amendment</field>
+            <field name="resignation_bands" eval='[[0, 7], [5, 15], [10, 30]]'/>
+            <field name="gratuity_bands" eval='{"min_years": 5, "days_upto_12": 30, "days_above_12": 45}'/>
+            <field name="ot_base_components" eval='["basic", "dearness", "ad_hoc"]'/>
+            <field name="festival_bonus_proportionate" eval="False"/>
+            <field name="prepared_by_id" eval="False"/>
+            <field name="source_note">Finance Act 2026 (passed 29 Jun 2026; amends the ITA 2023 rate schedules for AY 2026-27 to AY 2030-31), income years FY 2025-26 and FY 2026-27: tax-free thresholds general 400,000; women and senior citizens (65+) 450,000; persons with disabilities and third gender 525,000; gazetted war-wounded freedom fighters 550,000; parent / legal guardian of a person with a disability +50,000. Bands above the threshold: next 300,000 @ 10%; next 400,000 @ 15%; next 500,000 @ 20%; next 2,000,000 @ 25%; rest @ 30%. Minimum tax 5,000 where income exceeds the threshold. Investment rebate (s.78): lowest of 3% of taxable income, 10% of the allowable investment and 750,000. Salary exemption (Sixth Schedule Part 1): lower of one-third of employment income and 500,000. Sources: PwC Bangladesh, Finance Act 2026 key amendments; ACNABIN, Important changes introduced by the Finance Act 2026 (accessed 5 Dec 2026; SETUP_DATA_WORKBOOK sheets 17-19).</field>
+        </record>
+    </data>
+</odoo>

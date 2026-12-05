@@ -83,10 +83,11 @@ def test_the_approved_enacted_pack_is_in_force_and_drives_the_slip_tax(w):
       v1 (as coded):   threshold 375,000 -> 105,000 @ 10% = 10,500 -> 875.00 / month
       v2 (enacted):    threshold 400,000 ->  80,000 @ 10% =  8,000 -> 666.67 / month
     Karim earns 30,000: taxable 240,000, under both thresholds -> 0."""
-    v1 = w.env.ref("cd_payroll_bd.statutory_pack_v1_as_coded")
+    baseline = w.env.ref("cd_payroll_bd.statutory_pack_fa2026_baseline")
     v2 = _enacted_v2(w)
-    # before the approval the baseline is in force
-    assert w.env["fix.statutory.pack"]._pack_for(w.co, NS) == v1
+    # before the approval the baseline is in force (round 7: the Finance Act
+    # 2026 baseline, no longer the as-coded v1)
+    assert w.env["fix.statutory.pack"]._pack_for(w.co, NS) == baseline
     _approve_pack(w, v2)
     # D2: approving the company-less pack puts it in force for this company
     assert w.env["fix.statutory.pack"]._pack_for(w.co, NS) == v2

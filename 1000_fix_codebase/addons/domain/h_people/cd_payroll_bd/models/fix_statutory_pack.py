@@ -75,7 +75,7 @@ PACK_FIGURES = (
     *RULE_OPTION_FIELDS,
 )
 PACK_STATES = [
-    ("baseline", "As Coded (seeded baseline)"),
+    ("baseline", "Seeded Baseline"),
     ("draft", "Draft"),
     ("approved", "Approved"),
     ("cancelled", "Cancelled"),
@@ -346,10 +346,26 @@ class FixStatutoryPack(models.Model):
             "minimum_tax": float(minimum) if minimum is not None else 0.0,
         }
 
+    @api.model
+    def rule_options_for_rule(self, rule):
+        """Round 7 (SETUP-1): the s.78 rebate and the salary-exemption ceiling
+        a ruled table enacts (Finance Act 2026: 10% / 750,000 and 500,000), as
+        field values - empty for a table that names none."""
+        table = TAX_TABLES_BY_RULE.get(rule) or {}
+        out = {}
+        if table.get("rebate_rate") is not None:
+            out["rebate_rate_percent"] = float(table["rebate_rate"]) * 100.0
+        if table.get("rebate_cap") is not None:
+            out["rebate_cap"] = float(table["rebate_cap"])
+        if table.get("exemption_ceiling") is not None:
+            out["exemption_ceiling"] = float(table["exemption_ceiling"])
+        return out
+
     @api.onchange("tax_table_rule")
     def _onchange_tax_table_rule(self):
         if self.tax_table_rule:
             self.update(self.figures_for_rule(self.tax_table_rule))
+            self.update(self.rule_options_for_rule(self.tax_table_rule))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -369,6 +385,9 @@ class FixStatutoryPack(models.Model):
                 vals.get(f) is not None for f in TAX_FIGURE_FIELDS
             ):
                 vals.update(self.figures_for_rule(rule))
+            for name, value in self.rule_options_for_rule(rule).items():
+                if vals.get(name) is None:
+                    vals[name] = value
             if not vals.get("effective_to") and vals.get("effective_from"):
                 # the June 30 that ends the fiscal year the pack starts in
                 vals["effective_to"] = fiscal_year_of(fields.Date.to_date(vals["effective_from"]))[

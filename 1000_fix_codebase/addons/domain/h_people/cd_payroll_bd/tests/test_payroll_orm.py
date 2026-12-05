@@ -189,11 +189,12 @@ def test_payslip_contract_allowances_and_ita2023_exemption(odoo_env):
     assert slip.gross == 58500.0
     # ITA 2023 Sixth Schedule Part 1 Para 27 (consolidated): medical is part of
     # gross salary now (no separate medical exemption), so the exemption is
-    # 1/3 of 58,500 x 12 = 234,000 (< the 450,000 ceiling). In-force baseline
-    # table: 468,000 taxable - 375,000 threshold = 93,000 at 10% = 9,300/yr
+    # 1/3 of 58,500 x 12 = 234,000 (< the ceiling). In-force baseline (round 7:
+    # Finance Act 2026): 468,000 taxable - 400,000 threshold = 68,000 at 10% =
+    # 6,800/yr (above the 5,000 minimum) -> 566.67 / month
     assert slip.annual_exemption == 234000.0
-    assert slip.tax_withheld == 775.0
-    assert slip.net == 57725.0
+    assert slip.tax_withheld == 566.67
+    assert slip.net == 57933.33
 
 
 def test_payslip_general_slab_tax(odoo_env):
@@ -471,13 +472,13 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
         576.92,
         27576.92,
     )
-    assert slips[nasrin].net == 53525.00
-    # totals: gross 30,576.92 + 60,000; tax 0 + 475; PF (3,000 + 6,000) x 2
+    assert slips[nasrin].net == 53583.33
+    # totals: gross 30,576.92 + 60,000; tax 0 + 416.67; PF (3,000 + 6,000) x 2
     assert period.slip_count == 2
     assert period.gross_total == 90576.92
-    assert period.tax_total == 475.00
+    assert period.tax_total == 416.67
     assert period.pf_total == 18000.00
-    assert period.net_total == 81101.92
+    assert period.net_total == 81160.25
 
     # the slips carry the employee master's salary account and routing
     assert (slips[karim].bank_account_no, slips[karim].routing_no) == (
@@ -503,8 +504,8 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
     _decide(env, period, checker)
     assert period.state == "approved" and period.approval_state == "approved"
     assert (period.calculator_id, period.approved_by_id) == (env.user, checker)
-    assert period.approved_net_total == 81101.92
-    assert _events(env, "payroll.approved", period.id) == [{"period": "2026-01", "net": 81101.92}]
+    assert period.approved_net_total == 81160.25
+    assert _events(env, "payroll.approved", period.id) == [{"period": "2026-01", "net": 81160.25}]
 
     # SOD-29: the approver does not release the file; the releaser does
     with pytest.raises(AccessError, match="Disbursement Releaser"), env.cr.savepoint():
@@ -523,7 +524,7 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
     assert period.state == "paid"
     # Fri 2 + Sat 3 are the weekend -> settles Sunday 4 October
     assert batch.settlement_date == date(2026, 10, 4)
-    assert (batch.employee_count, batch.total_amount) == (2, 81101.92)
+    assert (batch.employee_count, batch.total_amount) == (2, 81160.25)
     assert (batch.company_account_no, batch.company_routing_no) == (
         COMPANY_ACCOUNT,
         COMPANY_ROUTING,
@@ -531,16 +532,16 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
     lines = batch.file_content.split("\r\n")
     assert [line[:1] for line in lines] == ["1", "5", "6", "6", "8", "9", ""]
     assert all(len(line) == 128 for line in lines[:-1])
-    # 27,576.92 + 51,725.00 = 7,930,192 paisa in the batch and file controls
-    assert lines[4][32:44] == "000008110192"
-    assert lines[5][43:55] == "000008110192"
+    # 27,576.92 + 53,583.33 = 8,116,025 paisa in the batch and file controls
+    assert lines[4][32:44] == "000008116025"
+    assert lines[5][43:55] == "000008116025"
     # A09 round 2: the payload names the company and the amounts for M50
     assert _events(env, "payroll.beftn_submitted", period.id) == [
         {
             "period": "2026-01",
             "company_id": payroll_co.company.id,
             "batch_id": batch.id,
-            "amount": 81101.92,
+            "amount": 81160.25,
             "mfs_amount": 0.0,
             "settlement": "2026-10-04",
         }
@@ -554,13 +555,13 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
     assert move.journal_id == payroll_co.company.payroll_journal_id
     assert (move.ref, move.date) == ("Payroll GL Posting - 2026-01", PERIOD_END)
     # Dr basic 30,000 + 60,000; overtime 576.92; employer PF 3,000 + 6,000
-    # Cr net 27,576.92 + 53,525; TDS 0 + 475; PF (3,000 + 6,000) x 2
+    # Cr net 27,576.92 + 53,583.33; TDS 0 + 416.67; PF (3,000 + 6,000) x 2
     # ERP readiness D9: the net payable is one credit per employee (on their
-    # partner): Karim 27,576.92 + Nasrin 53,525
+    # partner): Karim 27,576.92 + Nasrin 53,583.33
     assert _move_lines(move) == [
         ("210100", "Net salary payable - Karim Uddin - 2026-01", 0.0, 27576.92),
-        ("210100", "Net salary payable - Nasrin Sultana - 2026-01", 0.0, 53525.0),
-        ("210200", "Income tax withheld (TDS) - 2026-01", 0.0, 475.0),
+        ("210100", "Net salary payable - Nasrin Sultana - 2026-01", 0.0, 53583.33),
+        ("210200", "Income tax withheld (TDS) - 2026-01", 0.0, 416.67),
         ("210300", "Provident fund payable - 2026-01", 0.0, 18000.0),
         ("610100", "Basic salary - 2026-01", 90000.0, 0.0),
         ("610100", "Overtime - 2026-01", 576.92, 0.0),
@@ -579,8 +580,8 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
             "move_id": move.id,
             "period_end": "2026-01-31",
             "gross": 90576.92,
-            "net": 81101.92,
-            "tax": 475.0,
+            "net": 81160.25,
+            "tax": 416.67,
             "pf": 18000.0,
             "total_debit": 99576.92,
             "total_credit": 99576.92,
@@ -590,8 +591,8 @@ def test_full_cycle_lock_calculate_approve_pay_post(payroll_co):
                     "branch_id": False,
                     "cost_centre": False,
                     "gross": 90576.92,
-                    "tax": 475.0,
-                    "net": 81101.92,
+                    "tax": 416.67,
+                    "net": 81160.25,
                 }
             ],
         }

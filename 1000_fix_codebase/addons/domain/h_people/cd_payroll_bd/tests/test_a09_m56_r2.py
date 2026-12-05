@@ -479,7 +479,13 @@ def test_the_seeded_pack_is_the_code_as_it_stood_and_every_slip_pins_it(w):
     assert isinstance(base.resignation_bands, list) and base.resignation_bands[0] == [0, 7]
     assert isinstance(base.gratuity_bands, dict) and base.gratuity_bands["min_years"] == 5
     assert isinstance(base.ot_base_components, list) and base.ot_base_components[0] == "basic"
-    p = calculated(w)
+    # round 7 (SETUP-1): v1 is the baseline of the days before Finance Act
+    # 2026's first income year (FY 2025-26); a June 2025 run still pins it
+    lock = w.env["fix.attendance.lock"].create(
+        {"name": "Jun 2025", "period_start": date(2025, 6, 1), "period_end": date(2025, 6, 30)}
+    )
+    lock.action_lock()
+    p = calculated(w, "2025-06", date(2025, 6, 1), date(2025, 6, 30))
     slip = slip_of(p, w.karim)
     assert slip.statutory_pack_id == base and slip.statutory_pack_version == 1
     assert "pack=v1 (as coded, unsourced)" in slip.statutory_basis
@@ -561,11 +567,15 @@ def _expected_ytd_tax(slip, prior_income, prior_tax, months):
     own tax functions (no rate typed here)."""
     month = Decimal(str(slip.gross)) - Decimal(str(slip.pf_employee))
     projected = Decimal(str(prior_income)) + month * months
-    exempt = salary_exemption(projected, ceiling=Decimal("450000"))
+    # the slip's pinned pack: its exemption ceiling and tax table (round 7:
+    # the Finance Act 2026 baseline for FY 2025-26)
+    ceiling = Decimal(str(slip.exemption_ceiling or 450000))
+    exempt = salary_exemption(projected, ceiling=ceiling)
     annual = income_tax(
         projected - exempt,
         category=slip.taxpayer_category,
         location=slip.minimum_tax_location,
+        tax_table=slip.statutory_pack_id._engine_tax_table(),
     )
     due = max(annual - Decimal(str(prior_tax)), Decimal(0))
     return float((due / months).quantize(Decimal("0.01")))
@@ -630,7 +640,9 @@ def test_the_gratuity_provision_cron_accrues_once_per_employee_and_month(w):
     karim = mine.filtered(lambda r: r.employee_id == w.karim)
     # 6 completed years at 1,000 a day x 30 days (the existing separation rule)
     assert (karim.completed_years, karim.liability, karim.accrual) == (6, 180000.0, 180000.0)
-    assert "pack=v1 (as coded, unsourced)" in karim.statutory_basis
+    # round 7: the Finance Act 2026 baseline is in force for FY 2025-26
+    fa = w.env.ref("cd_payroll_bd.statutory_pack_fa2026_baseline")
+    assert "pack=v%d (sourced)" % fa.version in karim.statutory_basis
     assert karim.move_id and karim.move_id.state == "posted"
     # February: the movement is the difference only
     Accrual.cron_accrue_gratuity(as_of="2026-02-28")

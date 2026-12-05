@@ -139,9 +139,13 @@ LEGACY_TAX_TABLE = {
     "rebate_cap": "1000000",
 }
 ENACTED_TAX_TABLES: dict[str, dict] = {
-    # Finance Act 2025 / 2026 - FY 2025-26 and FY 2026-27
+    # Finance Act 2026 (passed 29 Jun 2026) - FY 2025-26 and FY 2026-27.
+    # ERP readiness round 7 (SETUP-1): the s.78 rebate is the lowest of 3% of
+    # taxable income, 10% of the allowable investment and BDT 750,000, and the
+    # Sixth Schedule salary exemption the lower of one-third or BDT 500,000
+    # (PwC "Finance Act 2026 key amendments"; ACNABIN, accessed 5 Dec 2026).
     "fa2025_26_2026_27": {
-        "label": "Enacted FY 2025-26 & FY 2026-27 (PwC, reviewed 31 Jul 2026)",
+        "label": "Finance Act 2026: FY 2025-26 & FY 2026-27",
         "thresholds": {
             "general": "400000",
             "female_senior": "450000",
@@ -157,6 +161,9 @@ ENACTED_TAX_TABLES: dict[str, dict] = {
             (None, "0.30"),
         ],
         "minimum_tax": "5000",
+        "rebate_rate": "0.10",
+        "rebate_cap": "750000",
+        "exemption_ceiling": "500000",
     },
     # FY 2027-28 and FY 2028-29
     "fa2027_28_2028_29": {

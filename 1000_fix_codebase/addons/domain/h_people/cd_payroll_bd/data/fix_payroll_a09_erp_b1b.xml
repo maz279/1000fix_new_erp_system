@@ -25,17 +25,17 @@
             <field name="guardian_extra_threshold">50000</field>
             <field name="tax_slabs" eval='[[300000.0, 0.1], [400000.0, 0.15], [500000.0, 0.2], [2000000.0, 0.25], [None, 0.3]]'/>
             <field name="minimum_tax">5000</field>
-            <field name="rebate_rate_percent">15</field>
-            <field name="rebate_cap">1000000</field>
+            <field name="rebate_rate_percent">10</field>
+            <field name="rebate_cap">750000</field>
             <field name="ot_divisor_hours">208</field>
-            <field name="exemption_ceiling">450000</field>
+            <field name="exemption_ceiling">500000</field>
             <field name="separation_rule">engine_2026_amendment</field>
             <field name="resignation_bands" eval='[[0, 7], [5, 15], [10, 30]]'/>
             <field name="gratuity_bands" eval='{"min_years": 5, "days_upto_12": 30, "days_above_12": 45}'/>
             <field name="ot_base_components" eval='["basic", "dearness", "ad_hoc"]'/>
             <field name="festival_bonus_proportionate" eval="False"/>
             <field name="prepared_by_id" eval="False"/>
-            <field name="source_note">Enacted FY 2025-26 &amp; FY 2026-27 personal income tax: general 400,000; women and senior citizens (65+) 450,000; persons with physical challenges 525,000; third gender 525,000; war-wounded gazetted freedom fighters 550,000; parent / legal guardian of a physically challenged person +50,000. Bands above the threshold: next 300,000 @ 10%; next 400,000 @ 15%; next 500,000 @ 20%; next 2,000,000 @ 25%; rest @ 30%. Minimum tax where income exceeds the threshold: 5,000 (new taxpayers: 1,000). Source: PwC Worldwide Tax Summaries, Bangladesh individual taxes, reviewed 31 Jul 2026. Investment rebate 15% / 1,000,000 kept as today's value pending the tax adviser (one source reads 10% / 750,000).</field>
+            <field name="source_note">Enacted FY 2025-26 &amp; FY 2026-27 personal income tax: general 400,000; women and senior citizens (65+) 450,000; persons with physical challenges 525,000; third gender 525,000; war-wounded gazetted freedom fighters 550,000; parent / legal guardian of a physically challenged person +50,000. Bands above the threshold: next 300,000 @ 10%; next 400,000 @ 15%; next 500,000 @ 20%; next 2,000,000 @ 25%; rest @ 30%. Minimum tax where income exceeds the threshold: 5,000 (new taxpayers: 1,000). Source: PwC Worldwide Tax Summaries, Bangladesh individual taxes, reviewed 31 Jul 2026. Finance Act 2026: investment rebate lowest of 3% of taxable income, 10% of the investment and 750,000; salary exemption lower of one-third and 500,000 (round 7, SETUP-1).</field>
         </record>
         <record id="statutory_pack_fy2027_28_enacted" model="fix.statutory.pack">
             <field name="company_id" eval="False"/>

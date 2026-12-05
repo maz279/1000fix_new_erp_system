@@ -20,7 +20,7 @@ CD-M56-01 (P08-M03) — the only P0 module in Category H:
 - payslip.pdf — the Bengali payslip (TR-07's named failure mode)
 - GL posting to M19 on approval; approval SoD negative-tested
 """,
-    "version": "19.0.0.4.5",
+    "version": "19.0.0.4.6",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Human Resources/Payroll",
@@ -49,6 +49,7 @@ CD-M56-01 (P08-M03) — the only P0 module in Category H:
         # A09 ERP audit (2026-11-23): the statutory-pack tables and the
         # gratuity/PAYE wiring added by builder stream B1b.
         "data/fix_payroll_a09_erp_b1b.xml",
+        "data/fix_payroll_r7_fa2026_baseline.xml",
         "views/fix_payroll_views.xml",
         "report/report_payslip_bn.xml",
     ],
