@@ -1034,25 +1034,28 @@ def _slip_with_contract(env, joining, state="active", basic=30000.0):
 
 
 def test_separation_six_years(odoo_env):
-    # 2019-03-15 -> 2026-03-14 = 6 completed years; daily 30,000/30 = 1,000
-    # gratuity 6 x 30 days = 180,000; resignation 6 x 15 days (5-<10y) = 90,000
+    # 2019-03-15 -> 2026-03-14 = 6 completed years and 11 months; daily
+    # 30,000/30 = 1,000. Gratuity (BLA s.2(10), round 7): the part year above
+    # six months counts - 7 x 30 days = 210,000; resignation 6 x 15 days
+    # (5-<10y, completed years) = 90,000
     slip = _slip_with_contract(odoo_env, date(2019, 3, 15), state="terminated")
     result = slip.action_compute_separation(date(2026, 3, 14))
-    assert result == {"gratuity": 180000.0, "resignation": 90000.0}
+    assert result == {"gratuity": 210000.0, "resignation": 90000.0}
     assert _events(odoo_env, "payroll.separation_computed", slip.id) == [
         {
             "employee": "Leaver 2019-03-15",
-            "gratuity": 180000.0,
+            "gratuity": 210000.0,
             "resignation_compensation": 90000.0,
         }
     ]
 
 
 def test_separation_below_gratuity_vesting(odoo_env):
-    # 3 completed years: no gratuity (5-year vesting); 3 x 7 days x 1,000 = 21,000
+    # 3 completed years: the old 5-year cliff paid no gratuity; BLA s.2(10)
+    # has none (round 7) - 3 x 30 x 1,000 = 90,000; resignation 3 x 7 x 1,000
     slip = _slip_with_contract(odoo_env, date(2023, 1, 1))
     assert slip.action_compute_separation(date(2026, 1, 1)) == {
-        "gratuity": 0.0,
+        "gratuity": 90000.0,
         "resignation": 21000.0,
     }
 
@@ -1061,11 +1064,13 @@ def test_separation_below_gratuity_vesting(odoo_env):
     ("notice_days", "expected"),
     [
         # BLA s.20(1)(a): ONE month's notice or wages in lieu (it paid the s.26
-        # 120 days); s.20(2)(c): 30 days per completed year or gratuity if higher
-        (0, 210000.0),  # 6 x 30 x 1,000 = 180,000 (= gratuity) + 30 days in lieu
-        (10, 200000.0),  # 20 days in lieu
-        (30, 180000.0),  # the full month served
-        (120, 180000.0),  # more than a month served: nothing in lieu
+        # 120 days); s.20(2)(c): 30 days per completed year or gratuity if
+        # higher - 6 y 11 m is 7 years of gratuity (s.2(10), round 7) = 210,000
+        # above the 180,000 service compensation
+        (0, 240000.0),  # 210,000 + 30 days in lieu
+        (10, 230000.0),  # 20 days in lieu
+        (30, 210000.0),  # the full month served
+        (120, 210000.0),  # more than a month served: nothing in lieu
     ],
 )
 def test_retrenchment_compensation_follows_s20(odoo_env, notice_days, expected):

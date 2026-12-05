@@ -178,9 +178,12 @@ class FixStatutoryPack(models.Model):
     gratuity_bands = fields.Json(
         string="Gratuity Bands",
         default=lambda self: dict(DEFAULT_GRATUITY_BANDS),
-        help="{'min_years', 'days_upto_12', 'days_above_12'}: the vesting cliff "
-        "and days of basic per completed year. Default: 5 years, 30/45 days "
-        "(engine bands, not verified by labour counsel).",
+        help="{'min_years', 'days_upto_12', 'days_above_12', 'split_years'}: the "
+        "company policy - vesting cliff, days of basic per completed year up to "
+        "and above the split year (default 5 years, 30/45 days, split 12). The "
+        "policy may pay more than BLA 2006 s.2(10), never less: 30 days per year "
+        "of service (a part year above six months counted), 45 days per year "
+        "where the service exceeds ten years, is always the floor.",
     )
     ot_base_components = fields.Json(
         string="Overtime Base Components",
@@ -297,7 +300,10 @@ class FixStatutoryPack(models.Model):
                     "Resignation bands are [minimum completed years, positive days per year]."
                 )
             grat = rec.gratuity_bands or {}
-            if any(int(grat.get(k, 0)) < 0 for k in ("min_years", "days_upto_12", "days_above_12")):
+            if any(
+                int(grat.get(k, 0)) < 0
+                for k in ("min_years", "days_upto_12", "days_above_12", "split_years")
+            ):
                 raise ValidationError("The gratuity band figures cannot be negative.")
             base = rec.ot_base_components or []
             if not base or any(c not in OT_BASE_CHOICES for c in base):
@@ -530,12 +536,16 @@ class FixStatutoryPack(models.Model):
         keyword arguments (M56-F16)."""
         self.ensure_one()
         grat = self.gratuity_bands or {}
-        return {
+        kwargs = {
             "bands": [list(row) for row in (self.resignation_bands or DEFAULT_RESIGNATION_BANDS)],
             "min_years": int(grat.get("min_years", 5)),
             "days_upto_12": int(grat.get("days_upto_12", 30)),
             "days_above_12": int(grat.get("days_above_12", 45)),
         }
+        # round 7 (SETUP-2): the policy's split year is configuration too
+        if grat.get("split_years") is not None:
+            kwargs["split_years"] = int(grat["split_years"])
+        return kwargs
 
     def _engine_ot_base(self):
         """The pack's overtime base components (M56-F17)."""

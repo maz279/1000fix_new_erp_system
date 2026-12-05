@@ -347,22 +347,25 @@ def test_completed_years_rejects_end_before_joining() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Gratuity - 5-year cliff, 30 days to 12 years, 45 days above
+# Gratuity - BLA 2006 s.2(10) floor (round 7, SETUP-2): 30 days per year of
+# service (a part year above six months counted), 45 days per year where the
+# service exceeds ten years; the policy bands (5-year cliff, 30 / 45 split at
+# 12) pay more only where they are higher
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     ("joining", "separation", "expected"),
     [
-        (date(2025, 6, 1), date(2026, 1, 1), D("0.00")),
-        (date(2022, 1, 1), date(2026, 1, 1), D("0.00")),  # 4 years: below the cliff
-        (date(2021, 1, 2), date(2026, 1, 1), D("0.00")),  # one day short of 5 years
+        (date(2025, 6, 1), date(2026, 1, 1), D("30000.00")),  # 7 months: one year
+        (date(2022, 1, 1), date(2026, 1, 1), D("120000.00")),  # 4 years, no cliff
+        (date(2021, 1, 2), date(2026, 1, 1), D("150000.00")),  # 4 y 11 m: 5 years
         (date(2021, 1, 1), date(2026, 1, 1), D("150000.00")),  # 5 x 30 x 1,000
-        (date(2016, 1, 1), date(2026, 1, 1), D("300000.00")),
-        (date(2014, 1, 1), date(2026, 1, 1), D("360000.00")),  # 12 x 30 x 1,000
-        (date(2013, 1, 1), date(2026, 1, 1), D("405000.00")),  # + 1 x 45 x 1,000
-        (date(2011, 1, 1), date(2026, 1, 1), D("495000.00")),
-        (date(2006, 1, 1), date(2026, 1, 1), D("720000.00")),  # 360k + 8 x 45k
+        (date(2016, 1, 1), date(2026, 1, 1), D("300000.00")),  # 10 years: not over ten
+        (date(2014, 1, 1), date(2026, 1, 1), D("540000.00")),  # 12 x 45 x 1,000
+        (date(2013, 1, 1), date(2026, 1, 1), D("585000.00")),  # 13 x 45
+        (date(2011, 1, 1), date(2026, 1, 1), D("675000.00")),  # 15 x 45
+        (date(2006, 1, 1), date(2026, 1, 1), D("900000.00")),  # 20 x 45
     ],
 )
 def test_gratuity_schedule(joining: date, separation: date, expected: Decimal) -> None:

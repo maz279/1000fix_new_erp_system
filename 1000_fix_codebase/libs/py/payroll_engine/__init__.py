@@ -35,9 +35,13 @@
 #     - Legacy minimum tax (Section 173, superseded by the flat 5,000):
 #       Dhaka & Chattogram City Corporation BDT 5,000; other City
 #       Corporations 4,000; non-City areas 3,000.
-#   - Gratuity, Bangladesh Labour (Amendment) Act 2026:
-#     - Minimum 5 completed years required to qualify (vesting threshold).
-#     - 30 days' basic per completed year up to 12 years; 45 days' per year above 12.
+#   - Gratuity, BLA 2006 s.2(10) as amended (ERP readiness round 7, SETUP-2):
+#     - not less than 30 days' wages for every completed year of service or
+#       any part of a year in excess of six months; 45 days' wages for every
+#       such year where the service exceeds ten years. No vesting cliff.
+#     - That is the statutory FLOOR. A company policy (the statutory pack's
+#       gratuity bands: vesting cliff, days per year up to / above a split
+#       year) may pay more, never less: the higher of the two is paid.
 #   - Voluntary-resignation compensation (BLA 2006 Section 27(3) as amended 2026):
 #     - 7 days' wages per year below 5 years' service, 15 days' for 5-<10 years, 30 days' for 10+.
 #   - Retrenchment / Termination compensation (BLA 2006 Section 20 & 26):
@@ -52,6 +56,7 @@
 #     - Standard 128-byte fixed-width ASCII batch file format.
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -208,10 +213,16 @@ ENACTED_TAX_TABLES: dict[str, dict] = {
 }
 
 
-# --- Labour (Amendment) Act 2026 constants ---
-GRATUITY_MIN_YEARS_VESTING = 5  # continuous service cliff for gratuity
-GRATUITY_DAYS_UPTO_12Y = 30  # days of basic per completed year <= 12
-GRATUITY_DAYS_ABOVE_12Y = 45  # days of basic per year beyond 12
+# --- Gratuity: the company-policy bands (the statutory pack's defaults) ---
+GRATUITY_MIN_YEARS_VESTING = 5  # policy cliff (the statute has none)
+GRATUITY_DAYS_UPTO_12Y = 30  # policy days per completed year up to the split year
+GRATUITY_DAYS_ABOVE_12Y = 45  # policy days per year beyond the split year
+GRATUITY_POLICY_SPLIT_YEARS = 12  # policy split year (configurable on the pack)
+# --- Gratuity: the statutory floor, BLA 2006 s.2(10) as amended ---
+GRATUITY_STATUTORY_DAYS = 30  # per year of service (a part year above 6 months counts)
+GRATUITY_STATUTORY_DAYS_LONG = 45  # per year where the service exceeds ...
+GRATUITY_STATUTORY_LONG_SERVICE_YEARS = 10  # ... ten years
+GRATUITY_PART_YEAR_MONTHS = 6  # a part year in excess of six months is a year
 RESIGNATION_BANDS = [  # (min completed years, days of wages per year)
     (0, 7),
     (5, 15),
@@ -389,6 +400,60 @@ def completed_years(joining: date, as_of: date) -> int:
     return max(years, 0)
 
 
+def _add_months(day: date, months: int) -> date:
+    month = day.month - 1 + months
+    year = day.year + month // 12
+    month = month % 12 + 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def gratuity_service_years(joining: date, separation: date) -> int:
+    """BLA 2006 s.2(10): completed years of service, plus one for a part of a
+    year in excess of six months."""
+    years = completed_years(joining, separation)
+    anniversary = _add_months(joining, 12 * years)
+    if separation > _add_months(anniversary, GRATUITY_PART_YEAR_MONTHS):
+        years += 1
+    return years
+
+
+def statutory_gratuity(basic_monthly: Decimal, joining: date, separation: date) -> Decimal:
+    """BLA 2006 s.2(10) as amended - the floor: 30 days' wages for every year
+    of service (a part year above six months counted), 45 days' for every year
+    where the service exceeds ten years. No vesting threshold."""
+    years = gratuity_service_years(joining, separation)
+    if years <= 0:
+        return Decimal("0.00")
+    long_service = separation > _add_months(joining, 12 * GRATUITY_STATUTORY_LONG_SERVICE_YEARS)
+    days = GRATUITY_STATUTORY_DAYS_LONG if long_service else GRATUITY_STATUTORY_DAYS
+    return q2(basic_monthly / Decimal(30) * years * days)
+
+
+def policy_gratuity(
+    basic_monthly: Decimal,
+    joining: date,
+    separation: date,
+    min_years: int | None = None,
+    days_upto_12: int | None = None,
+    days_above_12: int | None = None,
+    split_years: int | None = None,
+) -> Decimal:
+    """The company policy bands (the statutory pack's gratuity bands): a
+    vesting cliff, days per completed year up to the split year and above it."""
+    years = completed_years(joining, separation)
+    if years < (min_years if min_years is not None else GRATUITY_MIN_YEARS_VESTING):
+        return Decimal("0.00")
+    split = split_years if split_years is not None else GRATUITY_POLICY_SPLIT_YEARS
+    daily = basic_monthly / Decimal(30)
+    upto = min(years, split) * (
+        days_upto_12 if days_upto_12 is not None else GRATUITY_DAYS_UPTO_12Y
+    )
+    above = max(years - split, 0) * (
+        days_above_12 if days_above_12 is not None else GRATUITY_DAYS_ABOVE_12Y
+    )
+    return q2(daily * (upto + above))
+
+
 def gratuity(
     basic_monthly: Decimal,
     joining: date,
@@ -396,21 +461,25 @@ def gratuity(
     min_years: int | None = None,
     days_upto_12: int | None = None,
     days_above_12: int | None = None,
+    split_years: int | None = None,
 ) -> Decimal:
-    """Labour (Amendment) Act 2026: 30 days' basic per completed year up to 12
-    years, 45 days' per year above 12. Requires minimum 5 years continuous service.
+    """The gratuity due: the company policy bands, never less than the
+    statutory floor of BLA 2006 s.2(10) (`statutory_gratuity`).
 
-    The band figures default to the module constants; the statutory pack passes
-    the ruled ones (M56-F16: the defaults are NOT verified by labour counsel)."""
-    years = completed_years(joining, separation)
-    if years < (min_years if min_years is not None else GRATUITY_MIN_YEARS_VESTING):
-        return Decimal("0.00")
-    daily = basic_monthly / Decimal(30)
-    upto = min(years, 12) * (days_upto_12 if days_upto_12 is not None else GRATUITY_DAYS_UPTO_12Y)
-    above = max(years - 12, 0) * (
-        days_above_12 if days_above_12 is not None else GRATUITY_DAYS_ABOVE_12Y
+    ERP readiness round 7 (SETUP-2): the engine paid 45 days only for years
+    beyond 12, with a 5-year cliff and a hard-coded 12-year split - short of
+    the statute for every service under 5 years and every service above ten.
+    The band keywords are the pack's policy (they may pay more, never less)."""
+    policy = policy_gratuity(
+        basic_monthly,
+        joining,
+        separation,
+        min_years=min_years,
+        days_upto_12=days_upto_12,
+        days_above_12=days_above_12,
+        split_years=split_years,
     )
-    return q2(daily * (upto + above))
+    return max(policy, statutory_gratuity(basic_monthly, joining, separation))
 
 
 def resignation_compensation(

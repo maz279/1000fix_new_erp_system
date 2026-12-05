@@ -1196,7 +1196,9 @@ def test_death_benefit_is_30_days_a_year_45_at_work_or_the_gratuity_if_higher():
     _y, lines = separation_figures(
         30000.0, date(2025, 1, 1), date(2026, 1, 31), "death", death_min_service_years=2.0
     )
-    assert lines == []  # one year: no benefit, no gratuity (engine vests at 5 years)
+    # one year: no s.19 benefit; the BLA s.2(10) gratuity (no vesting cliff,
+    # round 7) of 1 x 30 days stays due
+    assert [(k, a) for k, _l, a in lines] == [("gratuity", 30000)]
     # leave encashment through I2 rides on top
     _y, lines = separation_figures(
         30000.0,
@@ -1345,7 +1347,7 @@ def test_a_death_exit_under_the_minimum_service_pays_only_the_gratuity_and_at_wo
     ex, patch = _death_exit(w, w.karim, date(2026, 1, 31), min_years=10.0)
     with patch:
         lines = dict(ex._fix_settlement_breakdown()["lines"])
-    assert lines.pop("Gratuity (engine bands)") == 180000.0
+    assert lines.pop("Gratuity (BLA s.2(10))") == 180000.0
     assert not [label for label in lines if "BLA s.19" in label]
     work, patch = _death_exit(w, w.nasrin, date(2026, 1, 31), at_work=True)
     with patch:

@@ -97,8 +97,9 @@ TAX_TABLES_BY_RULE = {
 SEPARATION_RULES = [
     (
         "engine_2026_amendment",
-        "Engine bands citing a Labour (Amendment) Act 2026 (gratuity from 5 years, 45 days "
-        "above 12; resignation 7/15/30 days) - NOT verified by labour counsel",
+        "Gratuity: BLA 2006 s.2(10) floor (30 days a year, 45 where service exceeds 10 "
+        "years) or the pack's policy bands if higher; resignation 7/15/30 days (engine "
+        "bands, NOT verified by labour counsel)",
     ),
 ]
 
@@ -355,7 +356,7 @@ def separation_figures(
                 "Termination compensation, 30 days per completed year (BLA s.26(4))",
             )
         elif grat:
-            lines.append(("gratuity", "Gratuity (engine bands)", q2(grat)))
+            lines.append(("gratuity", "Gratuity (BLA s.2(10))", q2(grat)))
     elif exit_type == "resignation":
         higher_of_service_or_gratuity(
             resignation_compensation(basic, joining, separation, bands=resignation_bands),
@@ -373,7 +374,7 @@ def separation_figures(
             )
     elif exit_type in ("retirement", "contract_end"):
         if grat:
-            lines.append(("gratuity", "Gratuity (engine bands)", q2(grat)))
+            lines.append(("gratuity", "Gratuity (BLA s.2(10))", q2(grat)))
     elif exit_type == "death":
         if death_min_service_years is None:
             raise UserError("A death-in-service settlement needs the s.19 minimum service.")
@@ -388,7 +389,7 @@ def separation_figures(
             )
         elif grat:
             # under the minimum service s.19 pays nothing; the gratuity, if any, stays due
-            lines.append(("gratuity", "Gratuity (engine bands)", q2(grat)))
+            lines.append(("gratuity", "Gratuity (BLA s.2(10))", q2(grat)))
     elif exit_type == "dismissal":
         # s.23 dismissal after a decided disciplinary case: no notice and no
         # service compensation is computed. Whether any compensation or gratuity

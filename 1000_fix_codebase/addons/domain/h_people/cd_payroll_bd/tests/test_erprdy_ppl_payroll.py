@@ -143,12 +143,14 @@ def test_the_pack_s_overtime_base_is_the_slip_s_overtime_base(w):
 
 
 def test_the_pack_s_gratuity_bands_drive_the_separation(w):
-    """Karim joined 2020-01-01: 6 completed years at 31 Oct 2026. The engine's
-    5-year cliff pays him gratuity; a pack whose cliff is 7 years pays none."""
+    """Karim joined 2020-01-01: 6 completed years and 10 months at 31 Oct 2026
+    - 7 years under BLA 2006 s.2(10). A pack whose policy cliff is 7 years
+    no longer takes the gratuity away (round 7, SETUP-2: the statute is the
+    floor); a richer policy (60 days a year) is paid."""
     p = _nov(w)
     slip = slip_of(p, w.karim)
     before = slip.sudo().action_compute_separation(separation_date=NE)
-    assert before["gratuity"] == 6 * 30000.0  # 30 days x 6 years at basic / 30
+    assert before["gratuity"] == 7 * 30000.0  # 30 days x 7 years at basic / 30
     pack = w.as_(w.manager)["fix.statutory.pack"].create(
         {
             "effective_from": NS,
@@ -160,16 +162,28 @@ def test_the_pack_s_gratuity_bands_drive_the_separation(w):
     )
     _approve_pack(w, pack)
     after = slip.sudo().action_compute_separation(separation_date=NE)
-    assert after["gratuity"] == 0.0
+    assert after["gratuity"] == 7 * 30000.0  # the statutory floor stands
+    # a richer policy pays more: 6 completed years x 60 days
+    rich = w.as_(w.manager)["fix.statutory.pack"].create(
+        {
+            "effective_from": date(2026, 10, 15),
+            "ot_divisor_hours": 208.0,
+            "exemption_ceiling": 450000.0,
+            "gratuity_bands": {"min_years": 5, "days_upto_12": 60, "days_above_12": 60},
+            "resignation_bands": [[0, 7], [5, 15], [10, 30]],
+        }
+    )
+    _approve_pack(w, rich)
+    assert slip.sudo().action_compute_separation(separation_date=NE)["gratuity"] == 12 * 30000.0
     # and the settlement lines read the same bands
     _years, lines = separation_figures(
         30000.0,
         date(2020, 1, 1),
         NE,
         "retirement",
-        pack_bands=pack._engine_separation_kwargs(),
+        pack_bands=rich._engine_separation_kwargs(),
     )
-    assert not [key for key, _l, _a in lines if key == "gratuity"]
+    assert [a for key, _l, a in lines if key == "gratuity"] == [Decimal("360000.00")]
 
 
 # ================================================================ D4 branch / unit
