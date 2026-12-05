@@ -793,12 +793,44 @@ class FixApprovableMixin(models.AbstractModel):
         return Unit.browse(head_office.get(company.id)) if company else Unit
 
     def _approval_local(self, users):
-        """The users whose OWN (assigned) units include one of the record's
-        units - never an operating-unit manager's "every unit"."""
+        """The holders who sit at one of the record's units - never an
+        operating-unit manager's "every unit" (`_approval_users_at`)."""
         units = self._approval_units()
         if not units or "assigned_operating_unit_ids" not in users._fields:
             return users.browse()
-        return users.filtered(lambda u: u.sudo().assigned_operating_unit_ids & units)
+        return self._approval_users_at(users, units)
+
+    @api.model
+    def _approval_users_at(self, users, units):
+        """Round 7 (SVC5-1): every real user is assigned the head-office unit,
+        so "assigned units include the record's unit" sent a Head Office key
+        to 39 branch managers and a Jashore manager decided it. A holder sits
+        at a unit when it is their DEFAULT unit; only when no holder's default
+        is one of `units`, the holders with one of `units` among their
+        assigned units - the head-office unit counting only for head-office
+        staff (whose default is the head office, so already ranked first)."""
+        if not users or not units:
+            return users.browse()
+        sudo_users = users.sudo()
+        if "default_operating_unit_id" in sudo_users._fields:
+            home = users.filtered(lambda u: u.sudo().default_operating_unit_id in units)
+            if home:
+                return home
+        head_office = set(self.env["fix.approval.request"]._approval_head_office_units().values())
+
+        def own(user):
+            user = user.sudo()
+            assigned = user.assigned_operating_unit_ids
+            default = (
+                user.default_operating_unit_id
+                if "default_operating_unit_id" in user._fields
+                else assigned.browse()
+            )
+            if not (default and default.id in head_office):
+                assigned = assigned.filtered(lambda o: o.id not in head_office)
+            return bool(assigned & units)
+
+        return users.filtered(own)
 
     def _approval_higher_tier_holders(self, users, tier):
         """No holder of `tier` sits at the record's unit: the lowest higher
@@ -1304,7 +1336,7 @@ class FixApprovalRequest(models.Model):
             return
         units = record._approval_units()
         assignees = tasks.mapped("assigned_user_id")
-        if not units or any(u.sudo().assigned_operating_unit_ids & units for u in assignees):
+        if not units or record._approval_users_at(assignees, units):
             return
         note = "No approver of this request sits at %s: it is routed beyond the unit, to %s." % (
             ", ".join(units.mapped("name")),
