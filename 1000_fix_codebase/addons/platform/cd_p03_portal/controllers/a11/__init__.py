@@ -16,9 +16,12 @@ MODULES = {
     "M63": m63,
 }
 
+# Round 7 (SCM5-2): the module, not its kpis function - the function is
+# resolved at call time, after read_scope.install_resilient_kpis() wrapped it
+# (a dict of functions captured the unwrapped ones at import).
 KPIS = {
-    "M62": m62.kpis,
-    "M63": m63.kpis,
+    "M62": m62,
+    "M63": m63,
 }
 
 SURFACES = {}
@@ -30,7 +33,7 @@ for _mod in MODULES.values():
 
 
 def kpis(env, module=None):
-    return {code: fn(env) for code, fn in KPIS.items() if module in (None, code)}
+    return {code: mod.kpis(env) for code, mod in KPIS.items() if module in (None, code)}
 
 
 class P03WorkflowApi(http.Controller):

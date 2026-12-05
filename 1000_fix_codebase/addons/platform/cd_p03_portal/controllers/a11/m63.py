@@ -689,10 +689,18 @@ def kpis(env):
     # each row — full+verified, partial+verified, nothing — never the number
     # of rows. A 'broken' row (claims an implementation its reference cannot
     # back) is in none of the three and is reported by the gap report.
-    catalogue = env["fix.automation"].with_context(active_test=False).search([])
+    # Round 7 (SCM5-2): a row's coverage resolves its executor (ir.cron.active,
+    # which only administrators read), so the M63 tiles raised AccessError for
+    # finance managers. The caller's role decides WHICH rows are counted (read
+    # as the caller); resolving their state is a system step.
+    catalogue = read_scope.search_readable(
+        env(context=dict(env.context, active_test=False)), "fix.automation"
+    )
     coverage = {"implemented": 0, "partial": 0, "planned": 0, "broken": 0}
-    for row in catalogue:
+    for row in (catalogue if catalogue is not None else env["fix.automation"]).sudo():
         coverage[row.coverage_state] += 1
+    if catalogue is None:
+        coverage = dict.fromkeys(coverage)
     # A4-F06: both rates come from the routine-work register (the 85% target's
     # denominator); with no registered work they are None ("—"), never 0.0.
     #
