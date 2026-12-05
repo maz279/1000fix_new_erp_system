@@ -76,6 +76,27 @@ class ResPartnerBankNumberGuard(models.Model):
         holders = set(self.sudo().mapped("partner_id").ids)
         return bool(holders) and holders <= self._fix_own_holder_ids()
 
+    def search_fetch(self, domain, field_names=None, offset=0, limit=None, order=None):
+        """Round 7 (PPL5-2): the account holder reads their own number through
+        search_read / web_search_read. The ORM checks field access on the
+        EMPTY model there (before the rows are known), where "all rows are
+        the holder's own" cannot be true - so a holder was refused their own
+        salary account. For a user who does not read bank numbers, the rows
+        are found first without the number fields; the number fields are then
+        fetched for the rows found only when every one is the user's own
+        (still refused otherwise, and a search BY a number field stays
+        refused at the domain)."""
+        numbers = BANK_NUMBER_FIELDS & set(field_names or ())
+        if not numbers or self.env.su or self._fix_reads_bank_numbers():
+            return super().search_fetch(
+                domain, field_names, offset=offset, limit=limit, order=order
+            )
+        rest = [name for name in field_names if name not in numbers]
+        records = super().search_fetch(domain, rest, offset=offset, limit=limit, order=order)
+        if records:
+            records.fetch(list(numbers))  # field access is checked on the rows found
+        return records
+
     def _has_field_access(self, field, operation):
         if (
             field.name in BANK_NUMBER_FIELDS
