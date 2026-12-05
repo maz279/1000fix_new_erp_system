@@ -1689,6 +1689,9 @@ class FixApGrniAccrual(models.Model):
         for a in self:
             if a.state == "confirmed":
                 raise UserError("%s is confirmed." % a.name)
+            # round 7 (SETUP-4): the accrual's liability account resolves at
+            # compute, not first at the posting the confirm makes
+            ap_account(self.env, a.company_id, "grni_accrual")
             # A06 X26: one as-at basis, PO receipts and imports without a PO
             rows = grni_rows_as_of(self.env, a.period_end, a.company_id)
             clearing, label = a._fix_clearing()

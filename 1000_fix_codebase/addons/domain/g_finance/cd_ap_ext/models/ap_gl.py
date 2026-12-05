@@ -6,7 +6,7 @@
 # (or default) account FAILS CLOSED with a UserError — nothing is posted to a
 # guessed account. Tax roles (input VAT, TDS/VDS payable) are the tax
 # engine's, so the AP posting and the VAT sub-ledger reconciliation agree.
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.addons.cd_tax_engine_bd.models.fix_tax_master import tax_account
 from odoo.exceptions import UserError
 
@@ -79,11 +79,66 @@ def ap_account(env, company, role):
             .search([("code", "=", code), ("company_ids", "in", company.id)], limit=1)
         )
     if not account:
+        # round 7 (SETUP-4): name the code that is not in the chart, and say
+        # where to set it - the role is refused before any posting starts
+        bad = (" - '%s' is not in the chart" % code) if code else ""
         raise UserError(
-            "No GL account for %s in %s: set system parameter %s to an account code of "
-            "this company's chart. Nothing was posted." % (label, company.name, param)
+            "No GL account for %s in %s%s: set the account in configuration (system "
+            "parameter %s, an account code of this company's chart). Nothing was posted."
+            % (label, company.name, bad, param)
         )
     return account
+
+
+AP_ACCOUNT_PARAM_PREFIX = "cd_ap_ext.account_code."
+
+
+class IrConfigParameterApAccounts(models.Model):
+    """Round 7 (SETUP-4): an AP account role names an account that exists.
+    The setup data set cd_ap_ext.account_code.grni_accrual / retention_payable
+    to 990254 / 990255, which no chart holds: nothing said so until a GRNI
+    accrual or a retention bill failed at posting. A role is now refused
+    when it is set to a code no company's chart holds (an empty value clears
+    it), and the documents check their role before they post."""
+
+    _inherit = "ir.config_parameter"
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._fix_check_ap_account_code(vals.get("key"), vals.get("value"))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "value" in vals or "key" in vals:
+            for rec in self:
+                self._fix_check_ap_account_code(
+                    vals.get("key", rec.key), vals.get("value", rec.value)
+                )
+        return super().write(vals)
+
+    @api.model
+    def _fix_check_ap_account_code(self, key, value):
+        if not key or not str(key).startswith(AP_ACCOUNT_PARAM_PREFIX):
+            return
+        code = (value or "").strip()
+        if not code:
+            return
+        role = key[len(AP_ACCOUNT_PARAM_PREFIX) :]
+        if role not in AP_ACCOUNTS:
+            return
+        found = (
+            self.env["account.account"]
+            .sudo()
+            .with_context(active_test=False)
+            .search_count([("code", "=", code)], limit=1)
+        )
+        if not found:
+            raise UserError(
+                "%s: account code %s is not in the chart of accounts. Set the account in "
+                "configuration to an existing account code (%s)."
+                % (key, code, AP_ACCOUNTS[role][1])
+            )
 
 
 PURCHASE_JOURNAL_PARAM = "cd_ap_ext.bill_journal_code"

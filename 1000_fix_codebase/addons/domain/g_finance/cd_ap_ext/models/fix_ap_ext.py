@@ -1023,6 +1023,9 @@ class FixVendorInvoice(models.Model):
                 "BRU-APE-20: bill %s's retention release date (%s) precedes the bill date "
                 "(%s)." % (self.invoice_ref, self.retention_release_date, self.invoice_date)
             )
+        # round 7 (SETUP-4): the retention payable account resolves now, not
+        # first at posting
+        ap_account(self.env, self.company_id or self.env.company, "retention_payable")
         raw = self.env["ir.config_parameter"].sudo().get_param(PARAM_RETENTION_MAX_PERCENT)
         if raw not in (None, False, ""):
             try:
