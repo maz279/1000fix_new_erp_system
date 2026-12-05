@@ -140,3 +140,66 @@ def test_partner_ledger_grouped_totals_match_the_lines(k):
     for partner in (a, b):
         mine = lines.filtered(lambda ln, p=partner: ln.partner_id == p)
         assert rows[partner.name]["closing"] == round(sum(mine.mapped("balance")), 2)
+
+
+def test_partner_statement_sums_only_the_partner_ledger_lines(k):
+    """ERP readiness round 7 (FIN5-2): the M19 Partner Statement summed EVERY
+    posted line carrying the partner - the expense and the bank leg too - so
+    the fin5 vendor whose AP GL balance is -285,000 closed at 0. It now reads
+    the receivable / payable lines only, as the partner ledger does.
+
+    Bill 10 Oct: Dr expense 285,000 / Cr AP 285,000 (both lines name the
+    vendor). Part payment 15 Nov: Dr AP 85,000 / Cr bank 85,000 (both name
+    him). November statement: opening -285,000, debit 85,000, closing
+    -200,000 - the partner ledger's figures."""
+    import odoo.addons.cd_p03_portal.controllers.a08.m19 as m19
+
+    env, company, cash, equity, income, mig, misc = k
+    Account = env["account.account"].with_company(company)
+    payable = Account.create(
+        {
+            "name": "R7 Payable",
+            "code": "211990",
+            "account_type": "liability_payable",
+            "reconcile": True,
+            "company_ids": [(6, 0, company.ids)],
+        }
+    )
+    expense = Account.create(
+        {
+            "name": "R7 Expense",
+            "code": "601990",
+            "account_type": "expense",
+            "company_ids": [(6, 0, company.ids)],
+        }
+    )
+    vendor = env["res.partner"].create({"name": "R7 FIN5 Vendor"})
+
+    def entry(day, lines):
+        move = env["account.move"].create(
+            {
+                "journal_id": misc.id,
+                "date": day,
+                "move_type": "entry",
+                "line_ids": [
+                    (0, 0, {"account_id": a.id, "partner_id": vendor.id, "debit": d, "credit": c})
+                    for a, d, c in lines
+                ],
+            }
+        )
+        move.action_post()
+
+    entry(date(2026, 10, 10), [(expense, 285000.0, 0.0), (payable, 0.0, 285000.0)])
+    whole = m19.partner_statement(env, partner=vendor.name)
+    assert whole["totals"]["running"] == -285000.0
+    assert {r["account"] for r in whole["rows"]} == {"211990 R7 Payable"}
+    entry(date(2026, 11, 15), [(payable, 85000.0, 0.0), (cash, 0.0, 85000.0)])
+    nov = m19.partner_statement(
+        env, partner=vendor.name, date_from="2026-11-01", date_to="2026-11-30"
+    )
+    assert nov["totals"]["debit"] == 85000.0 and nov["totals"]["credit"] == 0.0
+    assert nov["totals"]["running"] == -200000.0
+    assert "Opening -285000.00 BDT" in " ".join(nov["notes"])
+    ledger = m19.partner_ledger(env, date_from="2026-11-01", date_to="2026-11-30")
+    row = next(r for r in ledger["rows"] if r["partner"] == vendor.name)
+    assert (row["opening"], row["closing"]) == (-285000.0, nov["totals"]["running"])

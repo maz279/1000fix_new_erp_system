@@ -735,11 +735,18 @@ def partner_statement(env, partner=None, date_from=None, date_to=None, **params)
     if not target:
         return {"error": "Party %s not found" % partner}
     d_from, d_to = _parse_d(date_from), _parse_d(date_to)
-    domain = [
+    # Round 7 (FIN5-2): the statement is the partner LEDGER drill-down - the
+    # party's receivable / payable lines only, as partner_ledger() above sums
+    # them. Every line carrying the partner (the expense, the VAT, the bank
+    # leg of a payment) was summed too, so a vendor whose AP balance is
+    # -285,000 closed at 0.
+    party = [
         ("company_id", "=", company.id),
         ("parent_state", "=", "posted"),
         ("partner_id", "=", target.id),
+        ("account_type", "in", ["asset_receivable", "liability_payable"]),
     ]
+    domain = list(party)
     if d_from:
         domain.append(("date", ">=", d_from))
     if d_to:
@@ -747,7 +754,7 @@ def partner_statement(env, partner=None, date_from=None, date_to=None, **params)
     lines = base.search(domain, order="date, id")
     opening = 0.0
     if d_from:
-        before = base.search([*domain[:3], ("date", "<", d_from)])
+        before = base.search([*party, ("date", "<", d_from)])
         opening = sum(before.mapped("balance"))
     running = opening
     rows = []
