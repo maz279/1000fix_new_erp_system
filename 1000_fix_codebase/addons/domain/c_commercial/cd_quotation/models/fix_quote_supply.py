@@ -250,6 +250,28 @@ class FixQuotationBillingLine(models.Model):
         quotes.exists()._sync_from_lines()
         return res
 
+    def _assert_delivered(self):
+        """Round 7 (CX P3): an on-delivery share is billed once its delivery
+        is done - it was invoiced while the delivery was only confirmed.
+        Every delivery the quotation handed to stock must be validated;
+        a quotation with no delivery has nothing to bill on delivery yet."""
+        self.ensure_one()
+        quote = self.quotation_id
+        handoffs = quote.sudo().handoff_ids.filtered(
+            lambda h: h.kind == "delivery" and h.res_model == "stock.picking" and h.res_id
+        )
+        pickings = self.env["stock.picking"].sudo().browse(handoffs.mapped("res_id")).exists()
+        pending = pickings.filtered(lambda p: p.state not in ("done", "cancel"))
+        if not pickings.filtered(lambda p: p.state == "done") or pending:
+            raise UserError(
+                "The on-delivery share of %s is invoiced once its delivery is done (%s)."
+                % (
+                    quote.name,
+                    ", ".join("%s: %s" % (p.name, p.state) for p in (pending or pickings))
+                    or "no delivery has been made",
+                )
+            )
+
     def action_invoice(self):
         """Draft the AR invoice for this share; Finance issues it (number,
         Mushak 6.3, GL). Shares billed by their own engine are refused."""
@@ -266,6 +288,8 @@ class FixQuotationBillingLine(models.Model):
                     "This share is invoiced by %s, not from the plan."
                     % (engine or "the contract / subscription billing")
                 )
+            if line.kind == "on_delivery":
+                line._assert_delivered()
             invoice = Invoice.sudo()._fix_draft_invoice_from_source(
                 "fix.quotation.billing.line",
                 "%s v%d / %s" % (quote.name, quote.version, line.id),
