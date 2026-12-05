@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ERP readiness round 7 (PLAT5-5 / PPL5-2): an employee reads their own
+     salary bank account. The stock rule hr.ir_rule_res_partner_bank_internal_users
+     (base.group_user: bank accounts of non-employees only) refused the
+     holder's own row; this own-record rule for the same group is OR'ed with
+     it, so it opens exactly the user's own accounts (their partner and their
+     employees' work contacts). Every other employee's account stays refused.
+     The account NUMBER is further guarded by fix_partner_bank_guard.py. -->
+<odoo>
+    <record id="rule_res_partner_bank_own_holder" model="ir.rule">
+        <field name="name">Bank accounts: the holder reads their own (round 7)</field>
+        <field name="model_id" ref="base.model_res_partner_bank"/>
+        <field name="domain_force">[('partner_id', 'in', user.fix_own_bank_holder_ids())]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

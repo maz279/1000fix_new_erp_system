@@ -35,7 +35,7 @@ Credit profile: the model of record is cd_billing_engine's fix.credit.profile
 (M20, FR-ARB-030/031) — M33 surfaces it (spec §3.3: M33 holds the value,
 M20 enforces at order time); this module adds no competing model.
 """,
-    "version": "19.0.1.6.8",
+    "version": "19.0.1.6.9",
     "license": "LGPL-3",
     "author": "1000FiX Services Ltd",
     "category": "Platform/Party",
@@ -56,6 +56,7 @@ M20 enforces at order time); this module adds no competing model.
         "data/fix_dedup_rules.xml",
         "data/fix_party_master_a03_data.xml",
         "security/fix_isolation_rules.xml",
+        "security/fix_partner_bank_own_rule.xml",
         "security/ir.model.access.csv",
         "views/fix_party_views.xml",
         "views/fix_party_workspace_views.xml",

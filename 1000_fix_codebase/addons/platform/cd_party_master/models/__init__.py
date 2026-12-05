@@ -30,3 +30,4 @@ from . import (
 from . import fix_party_capture2
 from . import fix_partner_personal  # int5 E: personal fields by role
 from . import fix_partner_bank_guard  # round 6: bank numbers by role
+from . import fix_partner_bank_own_rule  # round 7: the holder reads their own account
