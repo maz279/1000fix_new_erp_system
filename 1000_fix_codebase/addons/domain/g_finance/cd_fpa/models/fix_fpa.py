@@ -76,7 +76,7 @@ class FixBudget(models.Model):
     actuals_refreshed_at = fields.Datetime(string="Actuals Refreshed", readonly=True)
     variance = fields.Monetary(
         compute="_compute_actual",
-        string="Variance (Planned − Actual)",
+        string="Variance (favourable +)",
         currency_field="currency_id",
     )
     state = fields.Selection(
@@ -103,7 +103,16 @@ class FixBudget(models.Model):
         actuals = engine.line_actuals(lines) if lines else {}
         for rec in self:
             rec.actual_amount = sum(actuals.get(line.id, 0.0) for line in rec.line_ids)
-            rec.variance = rec.planned_amount - rec.actual_amount
+            # Round 7 (FIN5-3): one convention, favourable positive - revenue
+            # actual - planned, cost planned - actual - as the budget lines,
+            # the budget-vs-actual report and the M54 tiles sign it (planned -
+            # actual on the whole budget read a revenue beat as adverse)
+            rec.variance = sum(
+                (actuals.get(line.id, 0.0) - line.planned_amount)
+                if line.is_revenue
+                else (line.planned_amount - actuals.get(line.id, 0.0))
+                for line in rec.line_ids
+            )
 
     @api.depends("version_id.state")
     def _compute_state(self) -> None:
