@@ -269,29 +269,51 @@ class FixQcChecklistM23Chain(models.Model):
     def _m23_candidate_templates(self):
         return self.env["fix.qms.checklist"].sudo().search([("state", "=", "published")])
 
+    def _m23_order_profile(self, order):
+        """(device categories, brand, repair level) of an order, from the
+        fields that exist. Round 7 (SETUP-3): the router read
+        order.category_id, order.brand and order.repair_level - none of which
+        a service order carries - so a device-category template was never
+        selected (and an order with no device raised on order.brand). Now:
+          * category: the device's type (its model's), key and label - e.g.
+            "smartphone" / "Smartphone", "appliance_ac" / "Air Conditioner";
+          * brand: the device's brand, else its model's;
+          * repair level: the highest level of the order's workshop jobs."""
+        sudo_order = order.sudo()
+        device = sudo_order.device_id if "device_id" in sudo_order._fields else None
+        model = device.device_model_id if device and "device_model_id" in device._fields else None
+        categories = set()
+        dtype = (device.device_type if device and "device_type" in device._fields else False) or (
+            model.device_type if model and "device_type" in model._fields else False
+        )
+        if dtype:
+            labels = dict(self.env["fix.device.model"]._fields["device_type"].selection or [])
+            categories = {dtype.lower(), str(labels.get(dtype, dtype)).lower()}
+        brand = (device.brand_id.name if device and device.brand_id else "") or (
+            model.brand_id.name if model and "brand_id" in model._fields and model.brand_id else ""
+        )
+        level = ""
+        Job = self.env.get("fix.workshop.job")
+        if Job is not None and {"order_id", "repair_level"} <= set(Job._fields):
+            levels = Job.sudo().search([("order_id", "=", sudo_order.id)]).mapped("repair_level")
+            level = max((lv for lv in levels if lv), default="")
+        return categories, brand or "", level
+
     def _m23_template_matches(self, template, order) -> bool:
         sudo_order = order.sudo()
+        categories, brand, level = self._m23_order_profile(order)
         if template.applies_device_category:
-            category = sudo_order.category_id.name if "category_id" in sudo_order._fields else ""
-            device_cat = (
-                sudo_order.device_id.category_id.name
-                if "device_id" in sudo_order._fields and sudo_order.device_id
-                else ""
-            )
-            if template.applies_device_category not in (category or "", device_cat or ""):
+            wanted = {
+                c.strip().lower() for c in template.applies_device_category.split(",") if c.strip()
+            }
+            if not wanted & categories:
                 return False
-        if template.applies_brand:
-            brand = (
-                sudo_order.device_id.brand_id.name
-                if "device_id" in sudo_order._fields and sudo_order.device_id
-                else (sudo_order.brand or "")
-            )
-            if template.applies_brand != (brand or ""):
-                return False
-        if template.applies_repair_level and template.applies_repair_level != "any":
-            level = sudo_order.repair_level if "repair_level" in sudo_order._fields else ""
-            if template.applies_repair_level != (level or ""):
-                return False
+        if template.applies_brand and (
+            template.applies_brand.strip().lower() != brand.strip().lower()
+        ):
+            return False
+        if template.applies_repair_level not in (False, "any", level):
+            return False
         if template.applies_value_min or template.applies_value_max:
             value = order._fix_amount_due()
             if template.applies_value_min and value < template.applies_value_min:
@@ -303,11 +325,10 @@ class FixQcChecklistM23Chain(models.Model):
             if template.applies_delivery_mode != (mode or ""):
                 return False
         if template.applies_customer_type and template.applies_customer_type != "any":
-            is_corp = (
-                bool(sudo_order.partner_id and sudo_order.partner_id.is_company)
-                if "partner_id" in sudo_order._fields
-                else False
-            )
+            # round 7 (SETUP-3): a service order's party is customer_id
+            party_field = "customer_id" if "customer_id" in sudo_order._fields else "partner_id"
+            party = sudo_order[party_field] if party_field in sudo_order._fields else None
+            is_corp = bool(party and party.is_company)
             kind = "corporate" if is_corp else "retail"
             if template.applies_customer_type != kind:
                 return False
